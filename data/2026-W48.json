@@ -1524,6 +1524,298 @@
    "bot": false,
    "group": "docs/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "345638ad8700b2cd2aed8f6dad57c3737a6ae6b9",
+   "date": "2026-11-28T14:50:30+08:00",
+   "kind": "pr",
+   "pr": 1163,
+   "title": "let cloud sessions do agent work beside chat",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 r000 \u00b7 where coding agent work is built and tried",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "520462e1a87f209d30a1a407bde49aab5fc8443c",
+   "date": "2026-11-28T15:25:22+08:00",
+   "kind": "pr",
+   "pr": 1164,
+   "title": "add delivery drift and shared settings",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "11a128185139d733507f3d508a486dba2d9dad79",
+   "date": "2026-11-28T15:54:37+08:00",
+   "kind": "pr",
+   "pr": 1165,
+   "title": "align delivery docs with how the tools work",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "c589c93be6fa72433e08602fa59fb1a034d40cda",
+   "date": "2026-11-28T16:25:00+08:00",
+   "kind": "pr",
+   "pr": 1166,
+   "title": "record molecule -j timings from a cloud session",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "52dbf71531289f9329860257a214a5fa70def3f7",
+   "date": "2026-11-28T16:54:39+08:00",
+   "kind": "pr",
+   "pr": 1167,
+   "title": "record fixed-name helpers that break molecule -j",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "ca16c76e6bfb335cd751cfd1a62d1177da8cce1f",
+   "date": "2026-11-28T17:51:58+08:00",
+   "kind": "pr",
+   "pr": 1168,
+   "title": "add the molecule helper names project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: molecule-helper-names",
+   "events": [
+    [
+     "project",
+     "molecule-helper-names",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "fb9202fe3b46b3f5ca04722c6c58224c76d40642",
+   "date": "2026-11-28T17:57:18+08:00",
+   "kind": "pr",
+   "pr": 1169,
+   "title": "plan the delivery command",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: delivery-command",
+   "events": [
+    [
+     "adr",
+     "ADR 0123 r000 \u00b7 preparing a series for delivery",
+     "added (approved)"
+    ],
+    [
+     "project",
+     "delivery-command",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "49958d5402b755938c40dd7f586fb8582954dc8b",
+   "date": "2026-11-28T20:22:32+08:00",
+   "kind": "pr",
+   "pr": 1170,
+   "title": "name the step-ca and OpenBao helpers by scenario",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: molecule-helper-names",
+   "events": [
+    [
+     "project",
+     "molecule-helper-names",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "6472352267f33dafe21b034e3d6cab63fb152a3c",
+   "date": "2026-11-28T20:32:34+08:00",
+   "kind": "pr",
+   "pr": 1171,
+   "title": "build a series file from a plan of layers",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: delivery-command",
+   "events": [
+    [
+     "project",
+     "delivery-command",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "ea4da03b08a33e8f990a88876f3ca1e5bb2c7c99",
+   "date": "2026-11-28T21:08:23+08:00",
+   "kind": "pr",
+   "pr": 1172,
+   "title": "make the session the committer",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: delivery-command",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "11324421657d3132a0962376a6e459168ef471f6",
+   "date": "2026-11-28T21:24:47+08:00",
+   "kind": "pr",
+   "pr": 1173,
+   "title": "rescope the helper names project to shared daemons",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: molecule-helper-names",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "9a20dce8a38280f87f19fc7243d3c61ac3a1de2d",
+   "date": "2026-11-28T21:50:22+08:00",
+   "kind": "pr",
+   "pr": 1174,
+   "title": "replay and hand over a series in one command",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: delivery-command",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "19b48eae5e953f46fdda96f5316f9e09985364c1",
+   "date": "2026-11-28T21:55:48+08:00",
+   "kind": "pr",
+   "pr": 1175,
+   "title": "mark helper names stage 2 done with no scenario change",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: molecule-helper-names",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c9ca8e4fc5010f7eca4728425d818dcd5e34f310",
+   "date": "2026-11-28T22:20:39+08:00",
+   "kind": "pr",
+   "pr": 1176,
+   "title": "close the delivery command project",
+   "type": "chore",
+   "bot": false,
+   "group": "Project: delivery-command",
+   "events": [
+    [
+     "adr",
+     "ADR 0123 r000 \u00b7 preparing a series for delivery",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "delivery-command",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "23638bf47c8a3466c2889b5049bb8d97f6fbb0bc",
+   "date": "2026-11-28T22:31:25+08:00",
+   "kind": "pr",
+   "pr": 1177,
+   "title": "fail when two scenarios share a helper name",
+   "type": "test",
+   "bot": false,
+   "group": "Project: molecule-helper-names",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "205199f06d3afe1385890040d669123173975df5",
+   "date": "2026-11-28T23:00:27+08:00",
+   "kind": "pr",
+   "pr": 1178,
+   "title": "drop the stale tracking ref of the session branch",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "3e1ca9aeb0ceac5f58b5c2d3146a3313a3e9e4c3",
+   "date": "2026-11-28T23:27:05+08:00",
+   "kind": "pr",
+   "pr": 1179,
+   "title": "close the molecule helper names project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: molecule-helper-names",
+   "events": [
+    [
+     "project",
+     "molecule-helper-names",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "2ade94a76651a1eaa53a358b613220e14fa37f16",
+   "date": "2026-11-28T23:48:40+08:00",
+   "kind": "pr",
+   "pr": 1180,
+   "title": "record which decision and project rules are checked",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "54759bd816bfb1395f96df291bce0bfee2ad73c0",
+   "date": "2026-11-29T00:06:45+08:00",
+   "kind": "pr",
+   "pr": 1181,
+   "title": "record a rehearsal of what a session would do",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "bf16238143c419fbc662d95b5362e56495c82148",
+   "date": "2026-11-29T00:25:53+08:00",
+   "kind": "pr",
+   "pr": 1182,
+   "title": "close the gaps a session found in the agent rules",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
   }
  ]
 }

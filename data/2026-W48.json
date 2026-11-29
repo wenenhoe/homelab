@@ -1816,6 +1816,18 @@
    "bot": false,
    "group": "docs/",
    "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6e7e977e9a82cd3db606ef661af91dcf76549eba",
+   "date": "2026-11-29T10:24:18+08:00",
+   "kind": "pr",
+   "pr": 1183,
+   "title": "add phone home-screen icons and a link preview image",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
   }
  ]
 }

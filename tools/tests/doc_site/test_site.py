@@ -43,6 +43,12 @@ def test_the_site_is_these_files(tree):
         asset(files, "site", "js"),
         asset(files, "simple", "css"),
         asset(files, "favicon", "svg"),
+        asset(files, "apple-touch-icon", "png"),
+        asset(files, "icon-192", "png"),
+        asset(files, "icon-512", "png"),
+        asset(files, "icon-maskable-512", "png"),
+        asset(files, "social-preview", "png"),
+        "manifest.webmanifest",
     }
 
 

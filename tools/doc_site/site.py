@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
+import json
 import math
 import posixpath
 import re
@@ -18,15 +19,20 @@ from doc_scripts.generate_doc_indexes import generated_blocks, intro_path
 from doc_scripts.view_model import Block, Grid, Groups, Note, Table
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from doc_site import diagrams, home
+from doc_site import diagrams, home, icons
 from doc_site.diagrams import DiagramError, Draw, Drawn
 from doc_site.documents import MARKER, Rendered, render
-from doc_site.markup import BRANCH, REPO_URL, Anchors, Heading, UnsupportedMarkup, blocks, inline, link_resolver, status_key
+from doc_site.icons import Raster
+from doc_site.markup import BRANCH, REPO_URL, SITE_URL, Anchors, Heading, UnsupportedMarkup, blocks, inline, link_resolver, status_key
 from doc_site.summary import ROADMAP_COLUMNS, tiles
 
 PACKAGE = Path(__file__).resolve().parent
 # What a link preview says of a page that has no summary or lede of its own.
 DESCRIPTION = "How the homelab is planned, built, run and recovered."
+# The blue of the icon: the colour of the browser's bar on a phone and of a home-screen app's splash.
+THEME_COLOR = "#0d47a1"
+# Where the web app manifest is, at the root so that its scope is the whole site.
+MANIFEST = "manifest.webmanifest"
 # The page of `docs/README.md`.
 GUIDE = "guide"
 
@@ -537,20 +543,49 @@ def fingerprinted(name: str, data: bytes) -> str:
     return f"assets/{stem}.{hashlib.sha256(data).hexdigest()[:10]}{dot}{extension}"
 
 
-def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.draw) -> dict[str, bytes]:
-    """Every file of the site, by its path under the site's root. Reads only the tree and the stamp it is given, and the bundle that `draw` runs."""
+def _manifest(urls: dict[str, str]) -> bytes:
+    """The web app manifest: what Android's Chrome reads for the icon and name of a page added to the home screen."""
+    entries = [
+        {"src": urls["icon_192"], "sizes": "192x192", "type": "image/png"},
+        {"src": urls["icon_512"], "sizes": "512x512", "type": "image/png"},
+        {"src": urls["icon_maskable"], "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    ]
+    manifest = {
+        "name": "wenenhoe's Homelab",
+        "short_name": "Homelab",
+        "description": DESCRIPTION,
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "background_color": THEME_COLOR,
+        "theme_color": THEME_COLOR,
+        "icons": entries,
+    }
+    return (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+
+
+def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.draw, raster: Raster = icons.draw) -> dict[str, bytes]:
+    """Every file of the site, by its path under the site's root. Reads only the tree and the stamp it is given, and what `draw` and `raster` make."""
     env = Environment(loader=FileSystemLoader(PACKAGE / "templates"), autoescape=True, undefined=StrictUndefined, keep_trailing_newline=True)
+    env.globals.update(site_url=SITE_URL, theme_color=THEME_COLOR, manifest=MANIFEST)
     generated = generated_blocks(root)
     stylesheet = (PACKAGE / "vendor/simple.min.css").read_bytes()
     sri = integrity(stylesheet)
+    png = raster(DESCRIPTION)
     assets = {
         "simple_css": ("simple.css", stylesheet),
         "site_css": ("site.css", (PACKAGE / "assets/site.css").read_bytes()),
         "site_js": ("site.js", (PACKAGE / "assets/site.js").read_bytes()),
         "icon": ("favicon.svg", (PACKAGE / "assets/favicon.svg").read_bytes()),
+        "apple_icon": ("apple-touch-icon.png", png["apple-touch-icon.png"]),
+        "icon_192": ("icon-192.png", png["icon-192.png"]),
+        "icon_512": ("icon-512.png", png["icon-512.png"]),
+        "icon_maskable": ("icon-maskable-512.png", png["icon-maskable-512.png"]),
+        "preview": ("social-preview.png", png["social-preview.png"]),
     }
     urls = {key: fingerprinted(name, data) for key, (name, data) in assets.items()}
     files: dict[str, bytes] = {urls[key]: data for key, (_, data) in assets.items()}
+    files[MANIFEST] = _manifest(urls)
     files["assets/simple-licence.txt"] = (PACKAGE / "vendor/simple.LICENSE").read_bytes()
 
     lineage_list = load_lineages(root)
@@ -596,6 +631,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
             env.get_template("page.html.j2")
             .render(
                 title=title,
+                url=f"{SITE_URL}{view.slug}/",
                 title_id=headings[0].id,
                 description=_plain_text(inline(lede[0], resolve)) if lede else DESCRIPTION,
                 tiles=tiles(view.slug, counted),
@@ -656,6 +692,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
             env.get_template("document.html.j2")
             .render(
                 title=page.title,
+                url=f"{SITE_URL}{document.slug}/",
                 title_id=page.title_id,
                 summary=document.front.get("summary", ""),
                 description=document.front.get("summary") or DESCRIPTION,
@@ -684,6 +721,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
         .render(
             views=[{"href": f"{slug}/", "label": label, "blurb": HOME[slug]} for source, slug, label in NAV if source in targets],
             title=front.title,
+            url=SITE_URL,
             title_id=front.title_id,
             description=DESCRIPTION,
             body=front.html,
@@ -704,7 +742,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
 def page_anchors(root: Path = ROOT) -> dict[str, set[str]]:
     """The ids of each page's headings, its sections and its list of headings, by its slug (`""` for the home page): what a link to the site can
     name after the `#`."""
-    built = build(root, draw=diagrams.skip)
+    built = build(root, draw=diagrams.skip, raster=icons.skip)
     pages = {"": "index.html"} | {path.removesuffix("/index.html"): path for path in built if path.endswith("/index.html")}
     return {slug: set(re.findall(r'<(?:h[1-6]|section|nav)\b[^>]*? id="([^"]+)"', built[path].decode())) for slug, path in pages.items()}
 

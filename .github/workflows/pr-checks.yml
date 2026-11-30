@@ -389,7 +389,10 @@ jobs:
         with:
           install-galaxy-collections: "true"
 
-      # An empty scenarios list runs every scenario of the role.
+      # An empty scenarios list runs every scenario of the role. Four at once
+      # is the runner's core count; the scenario times in the summary include
+      # that contention, and the shard table is balanced on one at a time
+      # (molecule-timings.yml, which -j cannot write).
       - name: Run molecule test — ${{ matrix.shard.name }}
         env:
           MATRIX_ROLE: ${{ matrix.shard.role }}
@@ -397,7 +400,7 @@ jobs:
         run: |
           args=()
           for scenario in $MATRIX_SCENARIOS; do args+=(-s "$scenario"); done
-          uv run ./scripts/molecule-test-all.sh "$MATRIX_ROLE" "${args[@]}"
+          uv run ./scripts/molecule-test-all.sh -j 4 "$MATRIX_ROLE" "${args[@]}"
         working-directory: ansible
 
       # if: always() - partial coverage from a mid-run failure is still

@@ -100,8 +100,8 @@ jobs:
         with:
           install-galaxy-collections: "true"
 
-      # The same run as the pull request's molecule job, with the timings
-      # written to a file as well. An empty scenarios list runs every scenario.
+      # The pull request's molecule run, but one scenario at a time, since -j
+      # refuses to write timings, and with the timings written to a file. An empty scenarios list runs every scenario.
       - name: Run molecule test — ${{ matrix.shard.name }}
         env:
           MATRIX_ROLE: ${{ matrix.shard.role }}

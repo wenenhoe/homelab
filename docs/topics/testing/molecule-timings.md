@@ -59,4 +59,4 @@ Nothing writes the table. To apply a proposal, change `.github/molecule-shards.y
 
 ## Reading the numbers
 
-Times are the runner's, so a leg's time moves with its load; the 30-second and 10% margins keep a repack from following that noise. A measurement is taken once per digest, not averaged. A change that touches a shared path (the Galaxy requirements, `ansible.cfg`, the coverage callback) changes every digest and so measures every role once.
+The timing run runs one scenario at a time, since `-j` refuses to write times, while a pull request's leg runs four at once. The table therefore balances sums of one-at-a-time times, and a leg takes less than its sum. Times are the runner's, so a leg's time moves with its load; the 30-second and 10% margins keep a repack from following that noise. A measurement is taken once per digest, not averaged. A change that touches a shared path (the Galaxy requirements, `ansible.cfg`, the coverage callback) changes every digest and so measures every role once.

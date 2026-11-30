@@ -22,7 +22,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 | `ci.checksums`, `ci.provenance` | that [pinned release hashes](release-checksum-check.md) and [image digests](image-provenance-check.md) are the publisher's |
 | `ci.scan` | setup for the security scans |
 | `ci.shell_tests` | the pinned Bats clones ([shell tests](../../testing/shell-tests.md)) |
-| `ci.timing` | the scheduled [Molecule timing run](../../testing/molecule-timings.md), and the report of the on-demand [`-j` trial](../../testing/molecule-testing.md#timing--j-on-a-runner) |
+| `ci.timing` | the scheduled [Molecule timing run](../../testing/molecule-timings.md) |
 | `ci.fixtures` | data a job seeds before a real run, derived from the repo |
 | `ci.branches` | keeping the long-lived branches in step |
 | `ci.promotion` | the [promotion checklist](#promotion-checklist) |
@@ -54,7 +54,7 @@ Some jobs run modules on the runner's own `python3` and install nothing. Those m
 | `uv-lock` | `pyproject.toml` or `uv.lock` changed | `uv sync --locked`: an unregenerated or broken lockfile fails. | yes |
 | `python-unit-tests` | `python_unit_tests` | `pytest ansible/tests/ tools/tests/` over all cores, with provider calls and `rclone` mocked. | yes |
 | `deploy-ordering-check` | `deploy_ordering` | The real `deploy.yaml` and `restore.yaml` against a CI inventory ([deploy ordering](gates.md#deploy-ordering-check)). | yes |
-| `molecule` | any role touched | One leg per role, or per [shard](#sharded-roles), running [`molecule-test-all.sh`](../../testing/molecule-testing.md#running-scenarios) and uploading coverage and timings. | via gate |
+| `molecule` | any role touched | One leg per role, or per [shard](#sharded-roles), running [`molecule-test-all.sh -j 4`](../../testing/molecule-testing.md#running-scenarios) and uploading coverage and timings. | via gate |
 | `molecule-coverage` | always | Merges the legs' coverage and holds each tested role to its [floor](gates.md#molecule-coverage-gate); does nothing when none was tested. | via gate |
 | `release-checksums` | `tools/ci/checksums/**` or a file with a pinned release hash or apt key fingerprint changed | Pinned hashes and apt keys are the publisher's ([release checksum check](release-checksum-check.md)). | yes |
 | `provenance` | `tools/ci/provenance/**` or a file that can pin an image changed | Pinned digests are signed or attested by the publisher ([provenance check](image-provenance-check.md)). | yes |
@@ -97,7 +97,7 @@ A run takes as long as its slowest `molecule` leg. [`.github/molecule-shards.yml
 - **Order is not guaranteed.** Split roles are listed first, but Actions may start a long leg behind short ones when the concurrent-job limit is reached. A run of every role is bounded by that limit, not by its longest leg.
 - **When to split.** The role's leg is the longest in a typical run, and its time is spread over scenarios; one dominant scenario cannot be split. Each leg also pays its own checkout and setup.
 
-Shards are balanced on measured times, which a [scheduled run](../../testing/molecule-timings.md) keeps current and proposes changes from. [Coverage](gates.md#molecule-coverage-gate) still gates per role.
+A leg runs four scenarios at once ([ADR 0124 (Molecule leg core use)](../../../decisions/0124-molecule-leg-core-use/revision-000.md)), so it takes less than the sum of its scenarios' times, bounded below by its longest scenario. Shards are balanced on measured times, which a [scheduled run](../../testing/molecule-timings.md) keeps current and proposes changes from. [Coverage](gates.md#molecule-coverage-gate) still gates per role.
 
 ## Cache warming
 

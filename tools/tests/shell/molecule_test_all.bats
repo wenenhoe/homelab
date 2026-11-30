@@ -198,6 +198,55 @@ output of foo:b"
   run ! grep -c ' test -s c$' "$CALLS"
 }
 
+# hang_stub: a test run that never ends on its own and writes what it has done so far.
+hang_stub() {
+  stub molecule <<'BODY'
+[ "${@: -3:1}" = test ] || exit 0
+echo "output so far of $(basename "$PWD"):${*: -1}"
+sleep 5
+BODY
+}
+
+@test "-j stops a scenario past MOLECULE_SCENARIO_TIMEOUT, tears it down and fails its role" {
+  hang_stub
+  MOLECULE_SCENARIO_TIMEOUT=1 run -1 bash "$SCRIPT" -j 2 foo -s a
+  assert_line "--- foo: a (FAILED) ---"
+  assert_line "output so far of foo:a"
+  assert_line "--- timed out after 1s; tearing it down ---"
+  assert_line "FAILED: foo"
+  assert_line --regexp '^\| foo \| a \| [0-9]+ \| FAILED \|$'
+  assert_equal "$(calls_to molecule | grep -c ' destroy -s a$')" 1
+}
+
+@test "-j gives a scenario that fails in time no time-out message and no teardown" {
+  FAIL_ON=foo:a run -1 bash "$SCRIPT" -j 2 foo -s a
+  run ! grep -q 'timed out' <<< "$output"
+  assert_equal "$(calls_to molecule | grep -c ' destroy ')" 0
+}
+
+@test "-j refuses a MOLECULE_SCENARIO_TIMEOUT that is not a whole number of seconds" {
+  MOLECULE_SCENARIO_TIMEOUT=soon run -2 bash "$SCRIPT" -j 2 foo
+  assert_output --partial "MOLECULE_SCENARIO_TIMEOUT is a whole number of seconds"
+  assert_equal "$(calls_to molecule | grep -c ' test -s ')" 0
+}
+
+@test "a cancelled -j run prints what each scenario still running had written" {
+  hang_stub
+  bash "$SCRIPT" -j 2 foo -s a -s b > "$BATS_TEST_TMPDIR/out" 2>&1 &
+  local pid=$! status=0
+  # SIGINT is ignored by a background job of a non-interactive shell, so SIGTERM stands for the cancel.
+  until [ "$(grep -c -- '--- started:' "$BATS_TEST_TMPDIR/out")" -ge 2 ]; do sleep 0.1; done
+  sleep 0.5
+  kill -TERM "$pid"
+  wait "$pid" || status=$?
+  assert_equal "$status" 130
+  run cat "$BATS_TEST_TMPDIR/out"
+  assert_line "--- foo: a (still running) ---"
+  assert_line "output so far of foo:a"
+  assert_line "--- foo: b (still running) ---"
+  assert_line "output so far of foo:b"
+}
+
 @test "-j with MOLECULE_TIMINGS_FILE is refused and runs nothing" {
   MOLECULE_TIMINGS_FILE="$BATS_TEST_TMPDIR/timings.tsv" run -2 bash "$SCRIPT" -j 2 foo
   assert_output --partial "cannot be used with MOLECULE_TIMINGS_FILE"

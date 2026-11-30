@@ -29,7 +29,12 @@
 # failure starts no further scenario of that role while those already running
 # finish. Every scenario's `molecule dependency` runs first, one at a time:
 # concurrent installs would write the same Galaxy directory. Times taken this
-# way include contention, so -j refuses MOLECULE_TIMINGS_FILE.
+# way include contention, so -j refuses MOLECULE_TIMINGS_FILE. A scenario that
+# runs past MOLECULE_SCENARIO_TIMEOUT seconds (900 unless set) is stopped,
+# torn down and counted as failed, with the time-out named in its output: its
+# output is held until it ends, so a hung one would otherwise leave nothing in
+# a job that was cancelled. A cancelled run prints the output held so far for
+# every scenario still running.
 #
 # Without -s, each role whose scenarios all passed is then held to its floor in
 # molecule-coverage/thresholds.yaml, from this run's data alone, and a role
@@ -117,10 +122,13 @@ scenarios_of() {
     done
 }
 
+# MOLECULE_LIMIT, set for one call, stops the run after that many seconds
+# (status 124) and kills what is left 30 s later.
 molecule_in() {
-    local role=$1
+    local role=$1 limit=()
     shift
-    (cd "roles/$role" && molecule --base-config "$molecule_base_config" "$@")
+    [ -z "${MOLECULE_LIMIT:-}" ] || limit=(timeout --kill-after=30 "$MOLECULE_LIMIT")
+    (cd "roles/$role" && "${limit[@]}" molecule --base-config "$molecule_base_config" "$@")
 }
 
 failed=()
@@ -168,7 +176,23 @@ run_in_parallel() {
     local -A role_failed=()
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
-    trap 'kill $(jobs -p) 2>/dev/null; exit 130' INT TERM
+    trap 'print_held_output; kill $(jobs -p) 2>/dev/null; exit 130' INT TERM
+    scenario_timeout=${MOLECULE_SCENARIO_TIMEOUT:-900}
+    if ! [[ "$scenario_timeout" =~ ^[1-9][0-9]*$ ]]; then
+        echo "MOLECULE_SCENARIO_TIMEOUT is a whole number of seconds, not '$scenario_timeout'." >&2
+        exit 2
+    fi
+
+    # Reads run_in_parallel's own arrays, which are in scope while it runs.
+    print_held_output() {
+        local j
+        for j in "${!job_role[@]}"; do
+            [ "${state[j]}" = running ] || continue
+            echo
+            echo "--- ${job_role[j]}: ${job_name[j]} (still running) ---"
+            cat "$work/$j.log"
+        done
+    }
 
     for role in "${roles[@]}"; do
         scenarios_of "$role"
@@ -198,7 +222,14 @@ run_in_parallel() {
             (
                 started=$SECONDS
                 result=passed
-                molecule_in "${job_role[i]}" test -s "${job_name[i]}" >"$work/$i.log" 2>&1 || result=FAILED
+                status=0
+                MOLECULE_LIMIT=$scenario_timeout molecule_in "${job_role[i]}" test -s "${job_name[i]}" >"$work/$i.log" 2>&1 || status=$?
+                [ "$status" -eq 0 ] || result=FAILED
+                if [ "$status" -eq 124 ]; then
+                    echo "--- timed out after ${scenario_timeout}s; tearing it down ---" >>"$work/$i.log"
+                    # Bounded, so a teardown that hangs too cannot hold the leg.
+                    MOLECULE_LIMIT=120 molecule_in "${job_role[i]}" destroy -s "${job_name[i]}" >>"$work/$i.log" 2>&1 || true
+                fi
                 echo "$result $((SECONDS - started))" >"$work/$i.tmp"
                 mv "$work/$i.tmp" "$work/$i.status"
             ) &

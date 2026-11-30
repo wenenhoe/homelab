@@ -22,15 +22,20 @@
 # GITHUB_STEP_SUMMARY is set, land in the job summary: they show which
 # roles are worth splitting across runners. When MOLECULE_TIMINGS_FILE is
 # set, each row is also written there as tab-separated role, scenario,
-# seconds and result, which tools/ci/timing reads.
+# seconds and result, which tools/ci/timing reads. MOLECULE_WALL_FILE is the
+# other measurement: one row for the whole run of a single role, as tab-separated
+# role, scenarios (comma-separated), jobs, seconds and result. It is the time a
+# pull request's leg takes, contention included, where the per-scenario file
+# is the time each scenario takes alone.
 #
 # With -j N, N scenarios run at once, across roles too, on one Docker
 # daemon. Each scenario's output is printed whole when it ends, and a role's
 # failure starts no further scenario of that role while those already running
 # finish. Every scenario's `molecule dependency` runs first, one at a time:
 # concurrent installs would write the same Galaxy directory. Times taken this
-# way include contention, so -j refuses MOLECULE_TIMINGS_FILE. A scenario that
-# runs past MOLECULE_SCENARIO_TIMEOUT seconds (900 unless set) is stopped,
+# way include contention, so -j refuses MOLECULE_TIMINGS_FILE; the whole run's
+# time, which MOLECULE_WALL_FILE records, is the figure that stays comparable.
+# A scenario that runs past MOLECULE_SCENARIO_TIMEOUT seconds (900 unless set) is stopped,
 # torn down and counted as failed, with the time-out named in its output: its
 # output is held until it ends, so a hung one would otherwise leave nothing in
 # a job that was cancelled. A cancelled run prints the output held so far for
@@ -87,6 +92,10 @@ done
 
 if [ "${#selected[@]}" -gt 0 ] && [ "${#roles[@]}" -ne 1 ]; then
     usage
+fi
+if [ -n "${MOLECULE_WALL_FILE:-}" ] && [ "${#roles[@]}" -ne 1 ]; then
+    echo "MOLECULE_WALL_FILE times one role's run, so exactly one role must be named." >&2
+    exit 2
 fi
 if [ "$jobs" -gt 1 ] && [ -n "${MOLECULE_TIMINGS_FILE:-}" ]; then
     echo "-j cannot be used with MOLECULE_TIMINGS_FILE: times taken side by side are not comparable." >&2
@@ -281,11 +290,13 @@ if [ "${#selected[@]}" -eq 0 ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
     done
 fi
 
+wall_started=$SECONDS
 if [ "$jobs" -gt 1 ]; then
     run_in_parallel
 else
     run_serially
 fi
+wall_seconds=$((SECONDS - wall_started))
 
 table="| Role | Scenario | Seconds | Result |"$'\n'"| :--- | :--- | ---: | :--- |"
 for row in "${timings[@]}"; do
@@ -303,6 +314,13 @@ if [ -n "${MOLECULE_TIMINGS_FILE:-}" ]; then
     for row in "${timings[@]}"; do
         printf '%s\n' "${row//|/$'\t'}" >>"$MOLECULE_TIMINGS_FILE"
     done
+fi
+
+if [ -n "${MOLECULE_WALL_FILE:-}" ]; then
+    scenarios_of "${roles[0]}"
+    wall_result=passed
+    [ "${#failed[@]}" -eq 0 ] || wall_result=FAILED
+    printf '%s\t%s\t%s\t%s\t%s\n' "${roles[0]}" "$(IFS=,; echo "${scenarios[*]}")" "$jobs" "$wall_seconds" "$wall_result" >"$MOLECULE_WALL_FILE"
 fi
 
 if [ -n "$check_coverage" ]; then

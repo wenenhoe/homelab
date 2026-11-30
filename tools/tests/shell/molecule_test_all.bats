@@ -253,6 +253,41 @@ BODY
   assert_equal "$(calls_to molecule)" ""
 }
 
+@test "MOLECULE_WALL_FILE gets one row for the whole run: role, scenarios, jobs, seconds and result" {
+  MOLECULE_WALL_FILE="$BATS_TEST_TMPDIR/wall" run bash "$SCRIPT" -j 2 foo
+  assert_success
+  assert_equal "$(wc -l <"$BATS_TEST_TMPDIR/wall" | tr -d ' ')" 1
+  assert_equal "$(cut -f1,2,3,5 "$BATS_TEST_TMPDIR/wall")" "$(printf 'foo\ta,b,c\t2\tpassed')"
+  assert_regex "$(cut -f4 "$BATS_TEST_TMPDIR/wall")" '^[0-9]+$'
+}
+
+@test "MOLECULE_WALL_FILE names only the scenarios -s chose, and works without -j" {
+  MOLECULE_WALL_FILE="$BATS_TEST_TMPDIR/wall" run bash "$SCRIPT" foo -s c -s a
+  assert_success
+  assert_equal "$(cut -f1,2,3,5 "$BATS_TEST_TMPDIR/wall")" "$(printf 'foo\tc,a\t1\tpassed')"
+}
+
+@test "MOLECULE_WALL_FILE records a failed run as FAILED, and the run still fails" {
+  overlap_stub 1
+  MOLECULE_WALL_FILE="$BATS_TEST_TMPDIR/wall" FAIL_ON=foo:b run -1 bash "$SCRIPT" -j 2 foo
+  assert_equal "$(cut -f1,5 "$BATS_TEST_TMPDIR/wall")" "$(printf 'foo\tFAILED')"
+}
+
+@test "MOLECULE_WALL_FILE is accepted with MOLECULE_TIMINGS_FILE, which -j still refuses" {
+  MOLECULE_WALL_FILE="$BATS_TEST_TMPDIR/wall" MOLECULE_TIMINGS_FILE="$BATS_TEST_TMPDIR/timings.tsv" run bash "$SCRIPT" foo
+  assert_success
+  assert_equal "$(wc -l <"$BATS_TEST_TMPDIR/wall" | tr -d ' ')" 1
+  assert_equal "$(wc -l <"$BATS_TEST_TMPDIR/timings.tsv" | tr -d ' ')" 3
+}
+
+@test "MOLECULE_WALL_FILE is refused without exactly one role, and runs nothing" {
+  MOLECULE_WALL_FILE="$BATS_TEST_TMPDIR/wall" run -2 bash "$SCRIPT" foo bar
+  assert_output --partial "exactly one role"
+  MOLECULE_WALL_FILE="$BATS_TEST_TMPDIR/wall" run -2 bash "$SCRIPT"
+  assert_equal "$(calls_to molecule)" ""
+  [ ! -e "$BATS_TEST_TMPDIR/wall" ]
+}
+
 # coverage_checks: the role of each coverage report, in call order.
 coverage_checks() {
   calls_to python3 | grep ' report ' | sed -E 's/^.*--role ([^ ]+).*$/\1/' | tr '\n' ' ' | sed 's/ $//'

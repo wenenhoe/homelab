@@ -59,6 +59,46 @@ is answered by running the real fixtures, not by reading documentation.
 - The same option also runs `secrets/vault_backed`. If not, the Vault-calling
   scenarios are excluded from the host and stay covered by CI only.
 
+## What a spike in a cloud session showed
+
+Options 1 and 2 were each run once as a non-root account in a
+[cloud session](../topics/engineering/hosted-sessions.md), whose machine has no
+systemd, no `/dev/kvm` and a cgroup v1 base, so it stands in for the coding-agent
+host only in part. The account could not connect to the machine's root-owned
+Docker socket. Option 3 was not run: nested virtualization is absent there.
+
+| Scenario | Rootless Podman | Rootless Docker |
+| :--- | :--- | :--- |
+| `compose/default` | Passes: create, converge, idempotence, verify | Passes, with the cgroup condition below |
+| `secrets/vault_backed` | Fails: the step-ca helper never reports healthy | Passes, helper unchanged, with the same condition |
+
+- **Podman does not see the step-ca image's `HEALTHCHECK`.** The image's manifest
+  is OCI format, and Podman reads a `HEALTHCHECK` only from a Docker-format one,
+  so `test_cli_compatible: true` in
+  [`start_step_ca_test_target.yaml`](../../ansible/roles/molecule_helpers/tasks/start_step_ca_test_target.yaml)
+  finds nothing to run. Podman also schedules checks through systemd timers, which
+  a host with no user session never starts. An explicit check on a copy of the
+  helper, with the checks fired by a loop, got one run through converge and failed
+  idempotence on a certificate error; a rerun failed earlier on the health status.
+  Whether a real user session with linger makes Podman pass is not known.
+- **Rootless Docker needed the cgroup tree writable by the account.** With only a
+  subtree delegated, the nested daemon in the fixture could not create
+  `system.slice` under the `/sys/fs/cgroup` bind the fixtures mount read-write.
+  The spike gave the account the whole cgroup2 tree, which no host should do, so
+  this passes only if systemd's delegation to the user is enough for that bind.
+  Podman ran `compose/default` with only a subtree delegated.
+- **Both also needed**, in the session only: `/dev/net/tun` and `/dev/fuse`
+  readable by the account, and `iproute2` for rootless Docker. Podman copies the
+  proxy variables into containers by default; rootless Docker does not.
+- **Not covered:** `molecule-test-all.sh`, the rest of the matrix, concurrent
+  scenarios (`-j`), and per-container memory and CPU limits, which the session's
+  cgroup mount cannot offer.
+
+What is left to check, on a scratch VM shaped like the host (Ubuntu 24.04,
+systemd, cgroup v2): rootless Docker with only the delegated subtree that
+`user@.service` provides, to see whether `compose/default` still passes; and
+whether rootless Podman under a real user session runs the image's health check.
+
 ## Leaning
 
 None. After adoption the claimed scenarios are run from

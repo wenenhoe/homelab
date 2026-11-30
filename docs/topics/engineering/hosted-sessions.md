@@ -72,14 +72,16 @@ uv sync --locked --group dev
 read -r -p 'role: ' role
 ```
 
-```bash
-(cd "ansible/roles/$role" && uv run molecule test -s default)
-```
-
-Every scenario of the role, which also checks [its coverage floor](../testing/molecule-testing.md#coverage):
+Before a change is delivered, every scenario of the role, which also checks [its coverage floor](../testing/molecule-testing.md#coverage):
 
 ```bash
 (cd ansible && uv run ./scripts/molecule-test-all.sh "$role")
+```
+
+One scenario while working on it. It does not check the coverage floor, so a delivery that rests on it says so:
+
+```bash
+(cd "ansible/roles/$role" && uv run molecule test -s default)
 ```
 
 [`molecule-testing.md`](../testing/molecule-testing.md) lists the scenarios.

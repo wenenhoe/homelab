@@ -49,18 +49,20 @@ A leg whose scenarios all passed alone is then run again with `-j 4`, as a pull 
 
 ## The report
 
-`ci.timing.report` writes a table to the job summary and, when anything should change, `molecule-shards.proposed.yml` to the `molecule-timings` artifact (kept 30 days), next to `state.json`. For each measured role it packs the scenarios longest first into the least loaded shard, in as many shards as fit the target of 5 minutes a leg, and reports the role when:
+`ci.timing.report` writes a table to the job summary and, when anything should change, `molecule-shards.proposed.yml` to the `molecule-timings` artifact (kept 30 days), next to `state.json`. For each measured role it packs the scenarios longest first into the least loaded shard, in the fewest shards whose slowest leg is estimated to fit the target of 5 minutes a leg, and reports the role when:
 
 - its longest leg is past the target and the new layout shortens it by at least 30 seconds and 10%;
 - fewer legs would hold it within the target, which saves about 15 seconds of setup for each leg dropped;
 - it has as many legs as it needs and a repack shortens the longest by the same margin.
 
-A role whose slowest scenario alone is over the target is shown with that scenario as the floor: no table gets it lower. The proposal is in the table's own format. A role that would need only one leg is a comment, since the table lists split roles only.
+A role whose slowest scenario alone is over the target is shown with that scenario as the floor: no table gets it lower. When no layout fits, the proposal has the fewest legs that come within the gain margin (30 seconds and 10%) of the best one, so a role held up by that scenario is not split for nothing. The proposal is in the table's own format. A role that would need only one leg is a comment, since the table lists split roles only.
 
-Every recorded leg is also listed with the sum of its scenarios alone, how long it took as a whole at `-j 4` and the ratio of the two, and a changed role shows the longest of its current legs as a whole next to the longest by sum. Nothing is packed on the whole-leg times yet: they are there to be read against the sums.
+Every recorded leg is also listed with the sum of its scenarios alone, how long it took as a whole at `-j 4` and the ratio of the two, and a changed role shows the longest of its current legs as a whole next to the estimate.
+
+A leg's time is estimated, not read: the larger of its slowest scenario and its scenarios' sum divided by the role's speedup. The speedup is the median of what the role's recorded legs of two or more scenarios gained at `-j 4`, at most the number of scenarios and at least 1. A leg of one scenario is that scenario's time, and a role with no recorded leg is estimated by the sum, as it was timed alone. The recorded whole-leg time of a layout is shown beside the estimate so the two can be checked against each other.
 
 Nothing writes the table. To apply a proposal, change `.github/molecule-shards.yml` in a pull request; `detect-changes` and `test_molecule_shards.py` check that it covers each scenario exactly once.
 
 ## Reading the numbers
 
-The per-scenario run takes one scenario at a time, since `-j` refuses to write per-scenario times, while a pull request's leg runs four at once. The table therefore balances sums of one-at-a-time times, and a leg takes less than its sum; the whole-leg times at `-j 4` show by how much. Times are the runner's, so a leg's time moves with its load; the 30-second and 10% margins keep a repack from following that noise. A measurement is taken once per digest, not averaged. A change that touches a shared path (the Galaxy requirements, `ansible.cfg`, the coverage callback) changes every digest and so measures every role once.
+The per-scenario run takes one scenario at a time, since `-j` refuses to write per-scenario times, while a pull request's leg runs four at once. The estimate above turns the one-at-a-time times into a time at `-j 4`; the recorded whole-leg times show how far it is off. The `-j 4` run follows the one-at-a-time run on the same runner, so its images are already pulled and the whole-leg times, and the speedups taken from them, run optimistic: a single-scenario leg took a median of about 18% less than alone in the first run. Times are the runner's, so a leg's time moves with its load; the 30-second and 10% margins keep a repack from following that noise. A measurement is taken once per digest, not averaged. A change that touches a shared path (the Galaxy requirements, `ansible.cfg`, the coverage callback) changes every digest and so measures every role once.

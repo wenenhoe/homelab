@@ -86,6 +86,56 @@ class TestChanges:
         assert changes(recorded(r={})) == []
 
 
+class TestEstimate:
+    def test_a_leg_of_one_scenario_is_that_scenarios_time(self):
+        assert report.estimate(["a"], {"a": 120}, 3.0) == 120
+
+    def test_a_leg_with_no_observed_speedup_is_its_sum(self):
+        assert report.estimate(["a", "b"], {"a": 100, "b": 50}, None) == 150
+
+    def test_the_sum_is_cut_by_the_speedup_but_never_below_the_slowest_scenario(self):
+        assert report.estimate(["a", "b", "c"], {"a": 100, "b": 100, "c": 100}, 2.0) == 150
+        assert report.estimate(["a", "b", "c"], {"a": 300, "b": 10, "c": 10}, 2.0) == 300
+
+    def test_the_speedup_counts_for_no_more_than_the_scenarios_that_can_run_at_once(self):
+        assert report.estimate(["a", "b"], {"a": 100, "b": 100}, 5.0) == 100
+
+    def test_a_speedup_under_one_is_not_a_slowdown_to_plan_on(self):
+        assert report.estimate(["a", "b"], {"a": 100, "b": 50}, 0.8) == 150
+
+
+class TestSpeedup:
+    def test_it_is_the_median_of_alone_summed_over_whole_for_legs_of_two_or_more(self):
+        state = with_legs(recorded(r={"a": 100, "b": 100, "c": 100, "d": 100, "e": 50}), "r", (("a", "b"), 100), (("c", "d"), 200), (("e",), 10))
+        assert report.speedup(state["roles"]["r"]) == 1.5
+
+    def test_a_role_with_no_such_leg_has_none(self):
+        assert report.speedup(recorded(r={"a": 1})["roles"]["r"]) is None
+        assert report.speedup(with_legs(recorded(r={"a": 9}), "r", (("a",), 5))["roles"]["r"]) is None
+
+
+class TestChangesFromLegTimes:
+    def test_a_role_that_fits_the_target_side_by_side_is_not_split_though_its_sum_is_past_it(self):
+        state = with_legs(recorded(r={"a": 200, "b": 150, "c": 100}), "r", (("a", "b", "c"), 230))
+        assert report.changes(state, {}, 300, GAIN_SECONDS, GAIN_RATIO) == []
+
+    def test_a_role_held_up_by_one_slow_scenario_is_not_split_for_a_gain_below_the_margin(self):
+        state = with_legs(recorded(r={"huge": 400, "a": 100, "b": 100, "c": 100}), "r", (("huge", "a", "b", "c"), 410))
+        assert report.changes(state, {}, 300, GAIN_SECONDS, GAIN_RATIO) == []
+
+    def test_a_role_no_layout_fits_takes_the_fewest_legs_that_reach_the_best_time(self):
+        state = recorded(r={"huge": 400, "a": 50, "b": 50, "c": 50})
+        (change,) = report.changes(state, {}, 300, GAIN_SECONDS, GAIN_RATIO)
+        assert change.proposed_longest == 400
+        assert len(change.proposed) == 2
+
+    def test_a_split_role_that_fits_side_by_side_in_fewer_legs_is_proposed_in_fewer(self):
+        state = with_legs(recorded(r={"a": 200, "b": 200, "c": 200}), "r", (("a", "b"), 190), (("c",), 200))
+        (change,) = report.changes(state, {"r": [["a", "b"], ["c"]]}, 300, GAIN_SECONDS, GAIN_RATIO)
+        assert (change.why, len(change.proposed)) == ("fewer legs fit the target", 1)
+        assert change.proposed_longest <= 300
+
+
 class TestTableText:
     def test_a_proposal_is_in_the_tables_own_format(self):
         (change,) = changes(recorded(slow={"a": 500, "b": 400, "c": 300, "d": 200}))
@@ -115,7 +165,7 @@ class TestMarkdown:
         state = with_legs(recorded(r={"a": 300, "b": 250, "c": 200, "d": 150}), "r", (("a", "b"), 400), (("c", "d"), 220))
         (change,) = changes(state, {"r": [["a", "b"], ["c", "d"]]})
         assert change.parallel_longest == 400
-        assert "| r | 2 | 9m10s | 6m40s |" in report.markdown(state, ["r"], [change], TARGET)
+        assert "| r | 2 | 6m11s | 6m40s |" in report.markdown(state, ["r"], [change], TARGET)
 
     def test_the_longest_whole_leg_is_left_out_when_a_leg_of_the_table_was_not_timed_as_one(self):
         state = with_legs(recorded(r={"a": 300, "b": 250, "c": 200, "d": 150}), "r", (("a", "b"), 400))

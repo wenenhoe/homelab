@@ -22,7 +22,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 | `ci.checksums`, `ci.provenance` | that [pinned release hashes](release-checksum-check.md) and [image digests](image-provenance-check.md) are the publisher's |
 | `ci.scan` | setup for the security scans |
 | `ci.shell_tests` | the pinned Bats clones ([shell tests](../../testing/shell-tests.md)) |
-| `ci.timing` | the scheduled [Molecule timing run](../../testing/molecule-timings.md) |
+| `ci.timing` | the scheduled [Molecule timing run](../../testing/molecule-timings.md), and the report of the on-demand [`-j` trial](../../testing/molecule-testing.md#timing--j-on-a-runner) |
 | `ci.fixtures` | data a job seeds before a real run, derived from the repo |
 | `ci.branches` | keeping the long-lived branches in step |
 | `ci.promotion` | the [promotion checklist](#promotion-checklist) |

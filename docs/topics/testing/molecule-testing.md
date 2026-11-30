@@ -44,6 +44,24 @@ Every scenario of every role:
 
 The script prints a table of seconds per scenario, which CI also puts in the job summary and which shows whether a role is worth splitting across runners. With `MOLECULE_TIMINGS_FILE` set it writes the same rows, tab-separated, to that file for [the scheduled timing run](molecule-timings.md), and refuses `-j`, since times taken side by side are not comparable.
 
+### Timing `-j` on a runner
+
+[`molecule-parallel-trial.yml`](../../../.github/workflows/molecule-parallel-trial.yml) runs on demand only. On one GitHub-hosted runner it runs the roles it is given serial, then with `-j 2`, then with `-j 4`, so the runner's noise is the same in all three. `-j` refuses `MOLECULE_TIMINGS_FILE`, so the wall time is taken around each run. It reads and writes no Actions cache, so the shard table's timings are untouched. Its inputs are `roles`, separated by spaces (the default is `apt docker host_hardening qemu_guest_agent cd_agent`, which start no helper on the shared daemon), and `repeats`, from 1 to 5, each repeat on a runner of its own.
+
+The job summary of each repeat has the wall time and speedup of each mode, each scenario's seconds and result in all three, and the failure messages of a mode that failed; the full logs are an artifact kept 7 days. The serial run goes first and pulls the images the other two then find, which favours them. A repeat fails when any run fails.
+
+The default roles, three repeats:
+
+```sh
+gh workflow run molecule-parallel-trial.yml -f repeats=3
+```
+
+A run that mixes in roles that start a helper on the control node's daemon (`secrets`) and ones that run long. It takes several times as long, so one repeat:
+
+```sh
+gh workflow run molecule-parallel-trial.yml -f roles='secrets tailscale_node caddy bind9' -f repeats=1
+```
+
 ## Scenario matrix
 
 One line per scenario. What exactly each one asserts is in its `verify.yml` and, for refusals, its `converge.yml`.

@@ -65,7 +65,7 @@ The `compose` role meets the ADR's "restarts the container" by having Compose re
 - The mounts are read from the deployed `compose.yaml`, in short and long syntax, by `ansible/filter_plugins/compose_mounts.py`. Named volumes, the Docker socket and other host paths are not counted.
 - It covers whatever wrote the file before the deploy tasks ran, a role's own template included, not only catalog configs and scripts.
 - An app with no such mount gets no override file, and one left from before is removed.
-- Nothing is driven by a task's `changed` result. Volume-seeded files keep the `compose_app_extra_changed` restart.
+- Nothing is driven by a task's `changed` result. A file seeded into a volume is not part of this: seeding leaves a restart pending on the host (`restart-pending`), which the deploy carries out and `compose_app_extra_changed` reports ([`volumes.md`](../topics/deploy/volumes.md#the-seed-record)).
 
 Compose reads the override from the project directory without being named, since the role passes no file list. A changed label recreates only the service that carries it. A running container keeps the old content of a replaced single file until then.
 
@@ -82,12 +82,12 @@ Compose reads the override from the project directory without being named, since
 - **Allowed to change:** `allowed_paths` in the frontmatter, enforced.
 - **One stage at a time:** work the first stage that is not `Done`, deliver it, and stop.
 - **Must not change:** any ADR revision beyond the edits [`docs/decisions/README.md#assumptions`](../decisions/README.md#assumptions) permits; the Decision of ADR 0087; any volume an app writes to; the Docker socket mounts.
-- **Relevant files and interfaces:** `ansible/roles/compose/tasks/init.yaml` and `deploy.yaml` for the direct deploy path and the stack bring-up, which `caddy`, `bind9` and `openbao` call directly; `ansible/filter_plugins/app_deploy_plan.py` and its test for the shape of a filter; `ansible/roles/caddy/tasks/main.yaml`, which seeds its volume by hand; `ansible/roles/backup_agent/templates/compose.yaml.j2` for the existing read-only file mounts; `docs/topics/deploy/volumes.md` for what exists now.
+- **Relevant files and interfaces:** `ansible/roles/compose/tasks/init.yaml` and `deploy.yaml` for the direct deploy path and the stack bring-up, which `caddy`, `bind9` and `openbao` call directly; `ansible/filter_plugins/app_deploy_plan.py` and its test for the shape of a filter; `ansible/roles/caddy/tasks/main.yaml`, which validates the staged Caddyfile and seeds its volume with `seed_pending.yaml`; `ansible/roles/backup_agent/templates/compose.yaml.j2` for the existing read-only file mounts; `docs/topics/deploy/volumes.md` for what exists now.
 - **Required checks:** `pre-commit run --all-files`; `pytest ansible/tests/ tools/tests/`; the Molecule scenario of every role a stage touches; for stage 3, a fresh deploy of each service.
 
 ## Risks
 
-- A role that restarts its service on its own change, as `caddy` does for the Caddyfile, would restart it twice once the file is a mount; the stage that moves the file drops that restart.
+- `caddy`'s restart for a changed Caddyfile comes from the restart that seeding the `caddyfile` volume leaves pending. Once the file is a mount, the label recreates the service, so the stage that moves the file drops the `seed_pending.yaml` call; keeping it would restart Caddy twice.
 - A label can be read by anything with read access to the Docker API. A checksum of a secret file gives nothing away only while every secret in it is a generated random value, as the keys in `s3-identity.json` are. A secret file holding a value a person chose stops the work.
 - A bind-mounted file must exist before its container first starts, or Docker creates a directory at that path; each stage checks that the deploy writes the file before it brings the stack up.
 - A host keeps a removed volume until the cleanup playbook runs, so stages 2 to 4 leave unused volumes until stage 5.

@@ -93,6 +93,7 @@ Compose reads the override from the project directory without being named, since
 - A host keeps a removed volume until the cleanup playbook runs, so stages 2 to 4 leave unused volumes until stage 5.
 - Compose reads `compose.override.yaml` only when no `-f` is given, and `docker/minecraft/scripts/run_restore.sh` runs `docker compose -f compose.yaml up -d`. Once minecraft mounts a file from the stack directory (stage 3), that `up` starts its services from `compose.yaml` alone, without the `homelab.mounted-files-sha256` label, so the restore recreates them and the next deploy recreates them again with the label. The change that moves minecraft's file has to make the script read the override, by naming it or by dropping `-f`. The other `-f compose.yaml` uses are unaffected: the CI boot test runs on a copy that has no override, and a Molecule scenario only restarts.
 - A secret file that its process does not own is unreadable there even at `0600`, and the volume it came from may have hidden that by chowning it; stage 4 checks the owner on a running container, not only the mode.
+- Removing a volume does not remove the host's record of what was seeded into it, `<app>/_seed/<volume>/` ([`volumes.md`](../topics/deploy/volumes.md#the-seed-record)): `cleanup_stale_volumes.yaml` and the cleanup playbook delete the volume and leave the record until the stack directory goes. It is harmless, since a volume created again under that name resets its record, but stage 5 removes each record with its volume so no file names one that is gone.
 
 ## Open items
 

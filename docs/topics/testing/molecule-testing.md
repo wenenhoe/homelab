@@ -40,27 +40,9 @@ Every scenario of every role:
 ./ansible/scripts/molecule-test-all.sh
 ```
 
-`molecule-test-all.sh` runs one `molecule test -s <scenario>` at a time from each role's directory, in name order, and stops a role at its first failure. With `-j N` it runs N at once, across roles too, on the one Docker daemon: every scenario's dependencies are installed first, one at a time, each scenario's output is printed whole when it ends, and a failure starts no further scenario of that role. CI does not use `-j`. A throwaway helper a scenario starts on the control node's daemon (the `secrets` scenarios') is named from its role and scenario (`step-ca-<role>-<scenario>`, `openbao-<role>-<scenario>`, with host directories, a network and a published port of its own; [`vars/helper_names.yml`](../../../ansible/roles/molecule_helpers/vars/helper_names.yml) derives the names, and the helpers take them as variables), and [`test_molecule_helper_names.py`](../../../ansible/tests/test_molecule_helper_names.py) fails when two such scenarios resolve to one container, network, host directory or port. Every other scenario starts its helpers inside its own Docker-in-Docker platform, on a daemon of its own, so the fixed names (`step-ca-test`, `openbao-test`, `lldap-test`, `seaweedfs-test`, `caddy-proxy`) cannot collide, and `-j` is safe for every role. A scenario that starts a helper on the control node passes its own names and ports, or the check fails. `molecule test --all` from `ansible/` does not work: Molecule's scenario glob does not reach `roles/*/molecule/*/`, and a recursive glob rejects the many scenarios named `default` as duplicates.
+`molecule-test-all.sh` runs one `molecule test -s <scenario>` at a time from each role's directory, in name order, and stops a role at its first failure. With `-j N` it runs N at once, across roles too, on the one Docker daemon: every scenario's dependencies are installed first, one at a time, each scenario's output is printed whole when it ends, and a failure starts no further scenario of that role. A CI leg runs with `-j 4`, as many as a runner has cores ([ADR 0124 (Molecule leg core use)](../../decisions/0124-molecule-leg-core-use/revision-000.md)). A throwaway helper a scenario starts on the control node's daemon (the `secrets` scenarios') is named from its role and scenario (`step-ca-<role>-<scenario>`, `openbao-<role>-<scenario>`, with host directories, a network and a published port of its own; [`vars/helper_names.yml`](../../../ansible/roles/molecule_helpers/vars/helper_names.yml) derives the names, and the helpers take them as variables), and [`test_molecule_helper_names.py`](../../../ansible/tests/test_molecule_helper_names.py) fails when two such scenarios resolve to one container, network, host directory or port. Every other scenario starts its helpers inside its own Docker-in-Docker platform, on a daemon of its own, so the fixed names (`step-ca-test`, `openbao-test`, `lldap-test`, `seaweedfs-test`, `caddy-proxy`) cannot collide, and `-j` is safe for every role. A scenario that starts a helper on the control node passes its own names and ports, or the check fails. `molecule test --all` from `ansible/` does not work: Molecule's scenario glob does not reach `roles/*/molecule/*/`, and a recursive glob rejects the many scenarios named `default` as duplicates.
 
 The script prints a table of seconds per scenario, which CI also puts in the job summary and which shows whether a role is worth splitting across runners. With `MOLECULE_TIMINGS_FILE` set it writes the same rows, tab-separated, to that file for [the scheduled timing run](molecule-timings.md), and refuses `-j`, since times taken side by side are not comparable.
-
-### Timing `-j` on a runner
-
-[`molecule-parallel-trial.yml`](../../../.github/workflows/molecule-parallel-trial.yml) runs on demand only. On one GitHub-hosted runner it runs the roles it is given serial, then with `-j 2`, then with `-j 4`, so the runner's noise is the same in all three. `-j` refuses `MOLECULE_TIMINGS_FILE`, so the wall time is taken around each run. It reads and writes no Actions cache, so the shard table's timings are untouched. Its inputs are `roles`, separated by spaces (the default is `apt docker host_hardening qemu_guest_agent cd_agent`, which start no helper on the shared daemon), and `repeats`, from 1 to 5, each repeat on a runner of its own.
-
-The job summary of each repeat has the wall time and speedup of each mode, each scenario's seconds and result in all three, and the failure messages of a mode that failed; the full logs are an artifact kept 7 days. The serial run goes first and pulls the images the other two then find, which favours them. A repeat fails when any run fails.
-
-The default roles, three repeats:
-
-```sh
-gh workflow run molecule-parallel-trial.yml -f repeats=3
-```
-
-A run that mixes in roles that start a helper on the control node's daemon (`secrets`) and ones that run long. It takes several times as long, so one repeat:
-
-```sh
-gh workflow run molecule-parallel-trial.yml -f roles='secrets tailscale_node caddy bind9' -f repeats=1
-```
 
 ## Scenario matrix
 

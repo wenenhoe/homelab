@@ -30,6 +30,7 @@ These are set on the account and the [cloud environment](https://code.claude.com
 | `git push` and `gh` are denied | The commands a session would reach the remote with are refused |
 | The `github` and `claude-code-remote` MCP servers are denied | Their tools, which write to GitHub or start and schedule sessions, are not offered; reading GitHub through them goes too |
 | A `SessionStart` hook | Prepares Docker, in a cloud session only |
+| A `Stop` hook | Asks once, when a reply ends, for a delivery of commits no series was recorded for ([the record and the stop hook](delivering-a-series.md#the-record-and-the-stop-hook)) |
 
 A deny rule matches the command as written, so it guides a session and is [not a security boundary](https://code.claude.com/docs/en/permissions): `git -C . push` is not matched. A server is denied by name, so one that is added or renamed is not covered.
 

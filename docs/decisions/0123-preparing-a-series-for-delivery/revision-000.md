@@ -7,7 +7,8 @@ short: "Preparing a series"
 solution: "One command that checks the commits, builds the series file, replays it skipping only what the machine cannot run, and prints the handover"
 summary: "How the author of a series builds and checks it before handing it over."
 topic: repository-tooling
-status: accepted
+status: superseded
+superseded_by: 1
 weight: light
 related: [ADR-0037, ADR-0112, ADR-0122]
 ---
@@ -17,13 +18,6 @@ related: [ADR-0037, ADR-0112, ADR-0122]
 ## Problem
 
 A series must be handed over built on the current base, in the commit form, checked as far as the machine allows, with what was not checked said.
-
-## Context
-
-- The recipe was carried out by hand, and a step left out went unnoticed: a replay skipped, and a skip list naming hooks the repository does not have.
-- Chat sessions and cloud sessions both write series ([ADR 0122 (Where coding-agent work runs)](../0122-where-coding-agent-work-is-built-and-tried/revision-000.md)). A cloud session has Docker; a chat sandbox may have none, and one without a daemon also had `CLAUDE_CODE_REMOTE` set to `true`.
-- There the Docker hooks, `gitleaks` and `zizmor` could not run.
-- A replay with no terminal needs `--accept-stops`, which [ADR 0112 (Landing a patch series)](../0112-landing-a-series-of-dependent-changes-on-main/revision-004.md) keeps for a machine that is thrown away and holds no credential.
 
 ## Decision
 
@@ -37,14 +31,6 @@ A series must be handed over built on the current base, in the commit form, chec
 - It runs no Molecule scenario and lists each changed role as not verified.
 - It prints the layers, those on the stop list or touching a hook, CI or tooling path, what was skipped, and the maintainer's commands.
 - It reuses `land_series`'s stop list without changing that tool, and holds what is particular to this repository in one object. Nothing is built for a second one.
-
-## Alternatives considered
-
-- **Trim the prose by hand.** The steps stay manual, which is where the trial failed.
-- **Claude Code hooks.** They act in one tool and guard from inside the agent's own environment.
-- **Choosing skips by kind of session.** The sandbox above shows no reliable sign of it.
-- **A commit-form check in `land_series` or a `commit-msg` hook.** A change to that tool is applied by hand, and a hook runs only where installed.
-- **Running Molecule in the command.** Slow, and only possible with Docker.
 
 ## Reconsideration triggers
 

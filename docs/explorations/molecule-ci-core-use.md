@@ -44,16 +44,33 @@ Across roles that start no helper: `apt`, `docker`, `host_hardening`, `qemu_gues
 - **`-j` within the existing shards.** Shortens the slowest legs if the scenarios do not contend much. The timing run would still measure one at a time, so the table would be balanced on numbers CI no longer runs at.
 - **`-j` with fewer legs.** Saves each removed leg's setup too. The table and ADR 0115 would need to describe a leg by something other than a sum of times.
 
+## What a runner showed
+
+[The trial workflow](../../.github/workflows/molecule-parallel-trial.yml) ran on `ubuntu-26.04` runners with 4 CPUs, each repeat serial, then `-j 2`, then `-j 4` on its own runner. The serial run goes first and pulls the images the other two find already there, so the speedups are a little generous. 111 scenario runs, none failed, and every scenario that ran serial also passed side by side.
+
+Roles that start no helper (`apt`, `docker`, `host_hardening`, `qemu_guest_agent`, `cd_agent`; 6 scenarios), three repeats:
+
+| Repeat | Serial | `-j 2` | `-j 4` |
+| :--- | ---: | ---: | ---: |
+| 1 | 567 s | 372 s (1.52×) | 316 s (1.79×) |
+| 2 | 508 s | 329 s (1.54×) | 270 s (1.88×) |
+| 3 | 548 s | 392 s (1.40×) | 306 s (1.79×) |
+
+A run is bounded by `cd_agent`'s `default`, 192 s to 224 s serial and 201 s to 237 s with `-j 4`, so `-j 4` saves little beyond `-j 2` once that scenario is the only one left running. The other scenarios took 1.0× to 1.5× their serial time with `-j 4` (`docker` 109 s to 151 s, `host_hardening` 63 s to 94 s, `qemu_guest_agent` 47 s to 65 s in repeat 1).
+
+One mixed run, one repeat, of 19 scenarios: `secrets` (10, which start helpers on the control node's daemon), `tailscale_node` (4), `caddy` (2) and `bind9` (3). Serial took 1192 s, `-j 2` 723 s (1.65×) and `-j 4` 502 s (2.37×). The `-j 4` run is bounded by `bind9`'s `secondary`, 186 s serial and 189 s side by side. `secrets` passed all ten both ways.
+
 ## Still to check
 
-- Whether scenarios of different roles that share no helper pass side by side on one daemon on a **runner**, and how often, over many runs, they fail only that way. The cloud session's runs below are not a runner's.
-- The time a leg of two saves against its summed serial times, and a leg of four, on a runner.
-- Whether `tailscale_node` passes side by side. It could not be run in the cloud session below, so no `-j` result exists for it.
+- How often scenarios fail only side by side, over many runs. Four runs of three modes, none failed, so nothing here separates a rare failure from none. The mixed run has one repeat.
+- Whether the saving on the slowest real leg is large. The default roles above are a made-up leg; a leg of a shard from the [table](../topics/engineering/ci/pipeline.md#sharded-roles) in a pull request that can be thrown away would say it directly.
+
+Answered: scenarios of different roles that share no helper pass side by side on a runner, in all three repeats; a leg of two saves 1.4× to 1.5× and a leg of four 1.8× to 1.9× on the default roles, 2.4× on the mixed run; and `tailscale_node` passes side by side, all four scenarios, which the cloud session could not show.
 
 ## Leaning
 
 Time `-j` on a runner, in a leg of a pull request that can be thrown away. The cloud session's saving is large when a leg holds many short scenarios and small when one scenario dominates, so CI follows only if the saving on the slowest leg is large and the runs are as reliable as serial ones.
 
-The trial on a runner would be a separate workflow that runs on demand only, not a mode of [`molecule-timings.yml`](../../.github/workflows/molecule-timings.yml). That workflow records serial times into a shared Actions cache that the shard table is balanced on, and `-j` refuses to write times. A separate one has no cache write, and runs a role serial and then with `-j 2` and `-j 4` on one runner, so runner noise cancels out. It is a workflow file, so the series that adds it is on the stop list, and `workflow_dispatch` generally needs the file on the default branch before it can be run.
+The trial on a runner is a separate workflow that runs on demand only, not a mode of [`molecule-timings.yml`](../../.github/workflows/molecule-timings.yml). That workflow records serial times into a shared Actions cache that the shard table is balanced on, and `-j` refuses to write times. It has no cache write, and runs a role serial and then with `-j 2` and `-j 4` on one runner, so runner noise cancels out.
 
-That workflow is [`molecule-parallel-trial.yml`](../../.github/workflows/molecule-parallel-trial.yml), run with the commands in [Timing `-j` on a runner](../topics/testing/molecule-testing.md#timing--j-on-a-runner): the default roles, which start no helper, for the first two items above, and one mixed run with `secrets` and `tailscale_node` for the third and for helper-bearing roles. The serial run goes first and pulls the images the others reuse, so its time is the one a runner's cold start inflates.
+The trial workflow is run with the commands in [Timing `-j` on a runner](../topics/testing/molecule-testing.md#timing--j-on-a-runner). The runs so far favour trying `-j` in a thrown-away leg next, since the saving is large where several scenarios of similar length share a leg and bounded by the longest scenario where one dominates.

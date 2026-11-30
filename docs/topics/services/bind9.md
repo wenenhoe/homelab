@@ -172,8 +172,8 @@ so they only fire on change.
 
 It also seeds its own `config` volume directly rather than through
 `compose_app`'s generic staging: renders `named.conf`/zone files to
-`bind9_config_dir`, then reuses `seed_volume.yaml` directly, gated on
-`bind9_dns_changed`. See [`volumes.md`](../deploy/volumes.md).
+`bind9_config_dir`, then seeds the `config` volume with `seed_pending.yaml`
+whenever the volume is not what was staged. See [`volumes.md`](../deploy/volumes.md#the-seed-record).
 
 Zone/config rendering and image pull/deploy are independently taggable:
 `--tags infra` re-renders and reloads DNS data without touching the
@@ -184,8 +184,8 @@ image; `--tags images` redeploys without touching DNS data. See
 
 `docker/bind9/compose.yaml.j2`: `ubuntu/bind9` runs as a dedicated
 `bind:bind` user/group (uid/gid `9970`), binds `53/tcp` and `53/udp` on
-all interfaces, and mounts four volumes: `config` (seeded when
-`bind9_dns_changed`, see [`volumes.md`](../deploy/volumes.md)) plus
+all interfaces, and mounts four volumes: `config` (seeded when it is not what was staged,
+see [`volumes.md`](../deploy/volumes.md#the-seed-record)) plus
 `cache`/`records`/`run` for BIND's own state. Recursion is disabled — it
 only answers authoritatively for its own zones. While no secondary is
 declared `allow-transfer { none; }` refuses zone transfers; once one is, only

@@ -5,6 +5,10 @@
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
   vars:
+    ansible_user: root
+    compose_source_dir: "{{ playbook_dir }}/files/docker"
+    project_root: "{{ playbook_dir }}"
+    bind9_manage_resolv_conf: false
     compose_deploy_dir: /opt/stacks
     bind9_config_dir: "{{ compose_deploy_dir }}/bind9/_staging/config"
   tasks:
@@ -183,3 +187,113 @@
       retries: 10
       delay: 3
       failed_when: bind9_dig_host_result.stdout | trim != '192.0.2.20'
+
+    # --- A zone change whose seed fails, and the run that finishes it -------------------
+    # The seed container's image does not exist, so the seed task fails once the new zone
+    # is staged, and the next run, which stages nothing new, still has to seed and restart.
+    - name: Read bind9 before the change
+      community.docker.docker_container_info:
+        name: bind9
+      register: bind9_recovery_before
+
+    - name: Add a record to the first zone  # noqa: var-naming[no-role-prefix]
+      ansible.builtin.set_fact:
+        dns_zones: >-
+          {{ [dns_zones[0] | combine({'extra_records': dns_zones[0].extra_records
+             + [{'name': 'recovery', 'type': 'A', 'value': '127.0.0.9'}]})] + dns_zones[1:] }}
+
+    - name: Run the bind9 role with a seed that fails
+      block:
+        - name: Resolve compose_apps against the app catalog
+          ansible.builtin.include_role:
+            name: molecule_helpers
+            tasks_from: resolve_compose_apps.yaml
+        - name: Run the bind9 role
+          ansible.builtin.include_role:
+            name: bind9
+          vars:
+            compose_seed_image: seed-recovery-missing.invalid/alpine:0  # noqa: var-naming[no-role-prefix]
+      rescue:
+        - name: Note where the run stopped
+          ansible.builtin.set_fact:
+            bind9_recovery_stopped_at: "{{ ansible_failed_task.name }}"
+
+    - name: Read bind9 after the failed seed
+      community.docker.docker_container_info:
+        name: bind9
+      register: bind9_recovery_failed
+
+    - name: Look for the record in the volume and for the restart that is owed
+      community.docker.docker_container:
+        name: bind9-config-volume-read
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - bind9_config:/mnt:ro
+        command: grep -c recovery /mnt/zones/db.svc.lan.example.test
+        detach: false
+        cleanup: true
+        output_logs: true
+      register: bind9_recovery_volume
+      changed_when: false
+      failed_when: false
+
+    - name: Look for the pending restart
+      ansible.builtin.stat:
+        path: /opt/stacks/bind9/_seed/config/restart-pending
+      register: bind9_recovery_owed
+
+    - name: Confirm the zone is staged, the volume and bind9 are as they were, and the restart is owed
+      ansible.builtin.assert:
+        that:
+          - bind9_recovery_stopped_at is search('Copy staged content into volume')
+          - bind9_recovery_volume.container.Output | trim == '0'
+          - bind9_recovery_failed.container.State.StartedAt == bind9_recovery_before.container.State.StartedAt
+          - bind9_recovery_owed.stat.exists
+
+    - name: Run the bind9 role again
+      ansible.builtin.include_role:
+        name: bind9
+
+    - name: Read bind9 after the run that finished the seed
+      community.docker.docker_container_info:
+        name: bind9
+      register: bind9_recovery_done
+
+    - name: Look for the record in the volume and for the restart that was owed
+      community.docker.docker_container:
+        name: bind9-config-volume-read
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - bind9_config:/mnt:ro
+        command: grep -c recovery /mnt/zones/db.svc.lan.example.test
+        detach: false
+        cleanup: true
+        output_logs: true
+      register: bind9_recovery_volume_done
+      changed_when: false
+      failed_when: false
+
+    - name: Look for the pending restart again
+      ansible.builtin.stat:
+        path: /opt/stacks/bind9/_seed/config/restart-pending
+      register: bind9_recovery_owed_done
+
+    - name: Confirm the zone reached the volume, bind9 was restarted and nothing is owed
+      ansible.builtin.assert:
+        that:
+          - bind9_recovery_volume_done.container.Output | trim == '1'
+          - bind9_recovery_done.container.State.StartedAt != bind9_recovery_before.container.State.StartedAt
+          - not bind9_recovery_owed_done.stat.exists
+
+    - name: Run the bind9 role with nothing to change
+      ansible.builtin.include_role:
+        name: bind9
+
+    - name: Read bind9 after the run with nothing to do
+      community.docker.docker_container_info:
+        name: bind9
+      register: bind9_recovery_idle
+
+    - name: Confirm that run restarted nothing
+      ansible.builtin.assert:
+        that: bind9_recovery_idle.container.State.StartedAt == bind9_recovery_done.container.State.StartedAt

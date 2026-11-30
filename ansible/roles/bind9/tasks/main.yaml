@@ -113,7 +113,6 @@
   loop:
     - { src: 'named.conf.j2', dest: 'named.conf' }
     - { src: 'named.conf.local.j2', dest: 'named.conf.local' }
-  register: bind9_config_files
   tags:
     - infra
 
@@ -128,7 +127,6 @@
     group: bind
     mode: '0640'
   when: bind9_transfers_enabled | bool
-  register: bind9_key_file
   no_log: true
   tags:
     - infra
@@ -191,34 +189,22 @@
     (item.1.content is not defined) or
     (item.0.content | regex_replace(strip_serial_re, '') !=
      live_content | regex_replace(strip_serial_re, ''))
-  register: bind9_zone_written
   no_log: true
   tags:
     - infra
 
-- name: Set a consolidated DNS change flag
-  ansible.builtin.set_fact:
-    bind9_dns_changed: >-
-      {{
-        bind9_config_files.changed or
-        bind9_key_file.changed | default(false) or
-        (bind9_zone_written.results
-         | default([])
-         | selectattr('changed', 'equalto', true)
-         | list | length > 0)
-      }}
-  tags:
-    - infra
-
-- name: Seed the config volume from staging, now that it's up to date
+# Seeded whenever the config volume is not what was staged, not only when a file
+# changed in this run, so a run that stopped after staging is finished by the
+# next one. Zone files are rewritten only when their non-serial content differs
+# (above), so a run with nothing to change leaves the staged tree as it was.
+- name: Seed the config volume from staging
   ansible.builtin.include_role:
     name: compose
-    tasks_from: seed_volume
+    tasks_from: seed_pending
   vars:
     compose_app_item: "{{ bind9_compose_app_item }}"
     compose_volume_item:
       name: config
-  when: bind9_dns_changed | bool
   tags:
     - infra
 
@@ -293,17 +279,14 @@
     - infra
     - images
 
-# Tagged for both images (recreate on a fresh pull) and infra (restart on
-# zone/config changes). bind9_dns_changed is only set by the infra-tagged
-# tasks above, so it's defaulted here — under `--tags images` alone it
-# falls back to false.
+# Tagged for both images (recreate on a fresh pull) and infra (restart when a
+# seeded zone or config is pending).
 - name: Deploy and restart bind9 now that its config is ready
   ansible.builtin.include_role:
     name: compose
     tasks_from: deploy
   vars:
     compose_app_item: "{{ bind9_compose_app_item }}"
-    compose_app_extra_changed: "{{ bind9_dns_changed | default(false) }}"
   tags:
     - images
     - infra

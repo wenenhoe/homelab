@@ -50,19 +50,18 @@ rebuilt role would gain.
 - Every scenario passes on the maintainer's setup. Existing scenarios can
   therefore judge a new implementation, as far as its interface lets them run.
 - A [cloud session](../topics/engineering/hosted-sessions.md) does not yet run
-  every scenario successfully ([what was seen](molecule-ci-core-use.md#what-a-cloud-session-showed)),
+  every scenario successfully,
   so a session cannot try every role before delivering it.
 
 ### Iteration time
 
 - A full `molecule test` is a slow inner loop: the scenarios of `compose` alone
-  take many minutes one at a time ([measured](molecule-ci-core-use.md#what-a-cloud-session-showed)).
+  take many minutes one at a time.
 - A new design does not by itself make a scenario faster. Faster layers exist or
   could: pytest for logic moved into filters and modules, `argument_specs` for
   input checks, `molecule converge` and `verify` on a kept instance while
   working, and the full sequence before delivery.
-- Running scenarios side by side is a separate question that [another
-  exploration](molecule-ci-core-use.md) weighs for CI.
+- CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first
 

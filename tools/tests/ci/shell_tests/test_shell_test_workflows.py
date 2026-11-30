@@ -89,7 +89,10 @@ class TestJob:
 
     def test_bats_runs_from_the_fetched_clone_on_the_fetched_libraries(self, job):
         run = step_running(job, 'BATS_LIB_PATH="$RUNNER_TEMP/bats"')["run"]
-        assert run == 'BATS_LIB_PATH="$RUNNER_TEMP/bats" "$RUNNER_TEMP/bats/bats-core/bin/bats" --print-output-on-failure tools/tests/shell'
+        assert run == (
+            'BATS_LIB_PATH="$RUNNER_TEMP/bats" "$RUNNER_TEMP/bats/bats-core/bin/bats"'
+            " --jobs 4 --no-parallelize-within-files --print-output-on-failure tools/tests/shell"
+        )
 
     def test_the_install_the_fetch_and_the_run_wait_for_a_suite_to_exist(self, job):
         steps = [

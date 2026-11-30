@@ -49,7 +49,7 @@ BATS_LIB_PATH="$CLONES" "$CLONES/bats-core/bin/bats" --jobs 4 --no-parallelize-w
 
 ## In CI
 
-The `shell-tests` job of `pr-checks.yml` runs when a pull request changes a shell script or `.sh.j2` template, a file under `tools/tests/shell/` or `tools/ci/shell_tests/`, or `tools/ci/verification.py` (the `shell_tests` output in [Change scoping](../engineering/ci/change-scoping.md#change-scoped-not-a-full-sweep)). It runs on the runner's own Bash and GNU userland, with the locked environment for the templates and `python3` for the fetch. It is not a matrix job, so it can be required directly: a pull request that changes none of those paths reports it skipped.
+The `shell-tests` job of `pr-checks.yml` runs when a pull request changes a shell script or `.sh.j2` template, a file under `tools/tests/shell/` or `tools/ci/shell_tests/`, `tools/tests/ci/shell_tests/` (the tests of this job's workflow), `.github/workflows/pr-checks.yml` (which holds the job) or `tools/ci/verification.py` (the `shell_tests` output in [Change scoping](../engineering/ci/change-scoping.md#change-scoped-not-a-full-sweep)). It runs on the runner's own Bash and GNU userland, with the locked environment for the templates and `python3` for the fetch. It is not a matrix job, so it can be required directly: a pull request that changes none of those paths reports it skipped.
 
 Its steps, in order:
 

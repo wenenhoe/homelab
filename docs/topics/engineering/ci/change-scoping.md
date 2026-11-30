@@ -23,7 +23,7 @@ How `detect-changes` decides which jobs a PR queues: the scoped outputs it feeds
 | `renovate_config` | `renovate.json5`, `renovate.yml` or the check ([validating the config](renovate.md#validating-the-config)) | no |
 | `doc_site` | The renderer, the generator and what it reads (all of `docs/`, the root `README.md`, the inventory), `pages.yml`, the lockfile ([publishing](../../documentation/doc-site.md#publishing)) | no |
 | `tofu` | Anything under `tofu/`, the provider lock included ([`tofu-checks`](pipeline.md#jobs)) | no |
-| `shell_tests` | A `.sh` or `.sh.j2` file or the shell tests and their tooling ([in CI](../../testing/shell-tests.md#in-ci)) | no |
+| `shell_tests` | A `.sh` or `.sh.j2` file, the shell tests and their tooling, the tests of the job's workflow, or `pr-checks.yml` ([in CI](../../testing/shell-tests.md#in-ci)) | no |
 | `shell_test_pins` | The Bats pins or their verifier; gates the pin check inside `shell-tests` ([where it runs](../../testing/shell-test-pins.md#where-it-runs)) | no |
 
 `compose_apps` is computed by [`compose_apps.py`](../../../../tools/ci/scope/compose_apps.py), the one reader of the exclusion list. A directory with no compose file is not an app. The `compose` role stages `configs/` and `scripts/` before the stack boots, and the boot test builds the `Dockerfile` in place of the published image, so each changes what it exercises.

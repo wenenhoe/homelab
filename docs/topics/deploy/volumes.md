@@ -50,7 +50,8 @@ Some volumes need to hold files Ansible generates — rendered configs,
 static scripts — not just app-written data. Ansible can't write directly
 into a volume's mount target, so anything whose `configs`/`scripts` `dest`
 matches a declared volume name is rendered to a staging path
-(`<app>/_staging/<volume>/...`) and copied in only when it changes:
+(`<app>/_staging/<volume>/...`) and copied in whenever the volume does not
+hold what was last seeded from it:
 
 ```yaml
 configs:
@@ -66,10 +67,27 @@ The `app_deploy_plan` filter classifies each item once per app (`compose_app_dep
 | :--- | :--- | :--- |
 | Which items | `dest` names no declared volume; a script when the app has no `scripts` volume | `dest` is inside a declared volume; a script when it has one |
 | Written to | the final path | `<app>/_staging/<volume>/` |
-| Change detection | by the task that writes it | checksum diff against the last staged copy |
-| Reaches the stack | as written | `seed_volume.yaml` copies the changed volume in (`cp -a /src/. /dest/`) and flags `compose_app_extra_changed`, so the stack restarts only on a change |
+| Change detection | by the task that writes it | the volume's [seed record](#the-seed-record) against its staged tree |
+| Reaches the stack | as written | `seed_pending.yaml` seeds a volume whose record differs from its staged tree (`seed_volume.yaml` copies it in with `cp -a /src/. /dest/`) and leaves a restart pending, which `deploy.yaml` carries out |
 
-A `dest` naming a volume with nothing inside it (`data`, not `data/<file>`) fails the run, naming the app and volume. The copy only adds or overwrites staged files, so an app's own runtime data in the volume is left alone.
+A `dest` naming a volume with nothing inside it (`data`, not `data/<file>`) fails the run, naming the app and volume. The copy only adds or overwrites staged files, so an app's own runtime data in the volume is left alone. A seeded file the app edited is copied over again only when the volume is seeded again, as it was before.
+
+### The seed record
+
+What was seeded and what is owed to the running app are kept on the host, in `<app>/_seed/<volume>/`, outside `_staging` so a seed never copies them into the volume or a backup of it. Neither depends on whether a task changed a file in the run, so a run that stopped part way is finished by the next one:
+
+| File | Written | Says |
+| :--- | :--- | :--- |
+| `seeded` | after a seed has copied successfully | the digest of the staged tree (path, type, mode, owner and content of every entry, the part of a file `cp -a` carries) and the volume's creation time |
+| `restart-pending` | before the copy starts, so a seed that fails part way owes it too | a restart is owed to the app |
+
+- **When a volume is seeded.** `seed_pending.yaml` computes the digest and the creation time and seeds when they are not what `seeded` holds. A failure after the content was staged, before the seed finished or before `seeded` was written therefore leaves the volume to be seeded by the next run, whether or not the staged file changed again.
+- **A volume that was created again.** `ensure_volume.yaml` writes `absent` to `seeded` before it creates a volume that does not exist, and the creation time is part of the record. A volume's creation time has a resolution of a second, so the first covers one created again at once, and the second covers one created outside Ansible.
+- **When the app is restarted.** `restart_pending.yaml`, which `deploy.yaml` runs after the stack is up, restarts the app when a `restart-pending` file exists and removes it only once the restart has succeeded. A run that stopped between the seed and the restart, or whose restart failed, restarts on the next one; a run with nothing pending restarts nothing and its report says `ok`. `compose_app_extra_changed` is set to whether a restart was pending.
+- **A volume with no record.** One seeded before records existed, or one whose seed failed, has no `seeded` file. Every staged file that is in the volume with the same content is taken as it is: the record is written and nothing is seeded or restarted, which matters for an app a restart would seal (`openbao`). Anything else is seeded. Owner and mode are not compared there, so a volume that differs only in those is taken as it is, and a staged change seeds it. A file the app edited is a difference, so a volume with no record is seeded over it once.
+- **Cost.** A run reads the volume's creation time, finds the staged tree with its checksums and reads two small files per seeded volume. No container runs unless a volume is seeded or has no record, and the app's container is not entered.
+
+`reset_volume.yaml` seeds with `seed_volume.yaml`, so it writes the same record, and it removes `restart-pending` after it has recreated the app from the reset volume.
 
 ## Self-managed apps (`bind9`, `caddy`)
 
@@ -80,7 +98,13 @@ batch role, each with its own pre-existing config-change detection
 (`bind9_config_dir` → `_staging/config`; Caddyfile →
 `_staging/caddyfile/Caddyfile`) and reuse `seed_volume.yaml` directly
 (`include_role: {name: compose, tasks_from: seed_volume}`), gated on
-their own change flag.
+their own change flag. A seed through `seed_volume.yaml` is recorded and
+leaves a restart pending like any other.
+
+Under `--tags`, the seed tasks are tagged `infra` and run with the role that
+stages the volume, and the restart is tagged `infra` too. `--tags images` brings
+the stack up (`up` is tagged `always`) and leaves a pending restart for a run
+that reaches it, and `--tags infra` seeds and restarts without pulling images.
 
 ## Single-file and subdirectory mounts
 
@@ -113,7 +137,7 @@ A running container keeps the old content of a file that Ansible replaced, becau
 - An app with no such mount gets no override file, and one left from before is removed.
 - The label is readable by anything with access to the Docker API, so a file that holds a secret is mounted this way only when every secret in it is a generated random value.
 
-A mounted file must exist before its container first starts, or Docker creates a directory at that path: the file is written by `init.yaml`, before the stack comes up. Files seeded into a volume keep the `compose_app_extra_changed` restart, and a directory where the app writes beside a file Ansible placed stays a volume.
+A mounted file must exist before its container first starts, or Docker creates a directory at that path: the file is written by `init.yaml`, before the stack comes up. Files seeded into a volume keep the [pending restart](#the-seed-record), and a directory where the app writes beside a file Ansible placed stays a volume.
 
 ## What stays a bind mount
 

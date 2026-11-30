@@ -1,0 +1,66 @@
+---
+# What the container and the volume hold now, read from Docker and the host and not from
+# a task's result. Sets compose_recovery_* facts.
+- name: Read the app container
+  community.docker.docker_container_info:
+    name: seedapp-app-1
+  register: compose_recovery_container
+
+- name: Read the config the container loaded when it started
+  community.docker.docker_container_exec:
+    container: seedapp-app-1
+    command: cat /tmp/loaded.conf
+  register: compose_recovery_loaded
+  changed_when: false
+  when: compose_recovery_container.exists
+
+# A throwaway container reads the volume itself, so what is asserted does not rest
+# on the app's container being there.
+- name: Read the volume
+  community.docker.docker_container:
+    name: seedapp-volume-read
+    image: "{{ molecule_helpers_alpine_image }}"
+    volumes:
+      - seedapp_data:/data:ro
+    command:
+      - sh
+      - -c
+      - "head -n1 /data/app.conf; head -n1 /data/edited.conf; cat /data/app-state 2>/dev/null || echo none"
+    detach: false
+    cleanup: true
+    output_logs: true
+  register: compose_recovery_volume_read
+  changed_when: false
+
+- name: Read the record of the last seed
+  ansible.builtin.stat:
+    path: "{{ compose_deploy_dir }}/seedapp/_seed/data/seeded"
+  register: compose_recovery_record
+
+- name: Read the content of that record
+  ansible.builtin.slurp:
+    src: "{{ compose_deploy_dir }}/seedapp/_seed/data/seeded"
+  register: compose_recovery_record_content
+  failed_when: false
+
+- name: Look for a pending restart
+  ansible.builtin.stat:
+    path: "{{ compose_deploy_dir }}/seedapp/_seed/data/restart-pending"
+  register: compose_recovery_pending
+
+- name: Read the staged config
+  ansible.builtin.slurp:
+    src: "{{ compose_deploy_dir }}/seedapp/_staging/data/app.conf"
+  register: compose_recovery_staged
+
+- name: Put what was read in one place
+  ansible.builtin.set_fact:
+    compose_recovery_now:
+      id: "{{ compose_recovery_container.container.Id | default('') }}"
+      started: "{{ compose_recovery_container.container.State.StartedAt | default('') }}"
+      loaded: "{{ compose_recovery_loaded.stdout | default('') | trim }}"
+      volume: "{{ compose_recovery_volume_read.container.Output.splitlines() }}"
+      record: "{{ (compose_recovery_record_content.content | b64decode | trim) if compose_recovery_record_content.content is defined else '' }}"
+      record_mtime: "{{ compose_recovery_record.stat.mtime | default(0) }}"
+      pending: "{{ compose_recovery_pending.stat.exists }}"
+      staged: "{{ compose_recovery_staged.content | b64decode | trim }}"

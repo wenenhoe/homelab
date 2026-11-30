@@ -260,9 +260,16 @@ class TestReport:
 
 
 class TestSeedImageAndExpected:
-    def test_the_digest_pinned_alpine_image_is_read_from_the_seed_task(self, tmp_path):
+    @pytest.mark.parametrize(
+        "text",
+        [
+            pytest.param("    image: alpine:3.24@sha256:" + "b" * 64 + "\n    command: x\n", id="task"),
+            pytest.param('compose_seed_image: "alpine:3.24@sha256:' + "b" * 64 + '"\n', id="quoted default"),
+        ],
+    )
+    def test_the_digest_pinned_alpine_image_is_read_from_the_seed_image_setting(self, tmp_path, text):
         tasks = tmp_path / "seed.yaml"
-        tasks.write_text("    image: alpine:3.24@sha256:" + "b" * 64 + "\n    command: x\n")
+        tasks.write_text(text)
         assert host.seed_image(tasks) == "alpine:3.24@sha256:" + "b" * 64
 
     def test_a_task_file_without_one_stops(self, tmp_path):
@@ -271,7 +278,7 @@ class TestSeedImageAndExpected:
         with pytest.raises(SystemExit, match="no alpine image with a digest"):
             host.seed_image(tasks)
 
-    def test_the_real_seed_task_holds_a_pinned_image(self):
+    def test_the_real_seed_image_setting_is_pinned(self):
         assert host.seed_image().startswith("alpine:")
 
     def test_expected_takes_the_address_from_dns_and_the_zone_from_the_inventory(self, secrets_dir):

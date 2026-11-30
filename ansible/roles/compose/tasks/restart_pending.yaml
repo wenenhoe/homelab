@@ -1,0 +1,47 @@
+---
+# Restarts an app's stack when a seed left a restart pending, and clears the
+# marks once the restart has succeeded. Included by deploy.yaml, and by roles that
+# seed after the app is up (tinyauth_ca_trust).
+#
+# Expects compose_app_item.
+#
+# seed_volume.yaml writes <stack>/_seed/<volume>/restart-pending before it copies;
+# nothing else removes it. A run that stopped between the seed and here, or whose
+# restart failed, therefore restarts on the next run, and a run with nothing
+# pending restarts nothing. Sets compose_app_extra_changed to whether a restart
+# was pending, and registers the restart as compose_app_deploy_restart_result.
+- name: Look for a pending restart ({{ compose_app_item.name }})
+  ansible.builtin.find:
+    paths: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed"
+    patterns: restart-pending
+    recurse: true
+    hidden: true
+    file_type: file
+  register: compose_app_pending_restarts
+  tags:
+    - infra
+
+- name: Note whether a restart is pending ({{ compose_app_item.name }})
+  ansible.builtin.set_fact:
+    compose_app_extra_changed: "{{ compose_app_pending_restarts.matched > 0 }}"
+  tags:
+    - infra
+
+- name: Restart if a seed is pending ({{ compose_app_item.name }})
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}"
+    state: restarted
+  when: compose_app_extra_changed
+  register: compose_app_deploy_restart_result
+  tags:
+    - infra
+
+- name: Clear the pending restart ({{ compose_app_item.name }})
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ compose_app_pending_restarts.files }}"
+  loop_control:
+    label: "{{ item.path | regex_replace('^' ~ compose_deploy_dir ~ '/', '') }}"
+  tags:
+    - infra

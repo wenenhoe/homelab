@@ -1,0 +1,16 @@
+---
+ansible_user: root
+compose_deploy_dir: /opt/stacks
+compose_source_dir: "{{ playbook_dir }}/files/docker"
+project_root: "{{ playbook_dir }}"  # noqa: var-naming[no-role-prefix]
+app_catalog:  # noqa: var-naming[no-role-prefix]
+  seedapp:
+    volumes:
+      - name: data
+    configs:
+      - src: app.conf.j2
+        dest: data/app.conf
+      - src: edited.conf.j2
+        dest: data/edited.conf
+compose_apps:  # noqa: var-naming[no-role-prefix]
+  - name: seedapp

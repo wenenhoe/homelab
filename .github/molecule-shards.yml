@@ -18,7 +18,7 @@ step_ca_cert:
   - [renewal_timing]
 compose:
   - [reset, scripts, build, mounted_files]
-  - [volumes, cleanup, default]
+  - [volumes, cleanup, default, seed_recovery]
 backup_agent:
   - [default]
   - [no_stop_apps, varying_cron]

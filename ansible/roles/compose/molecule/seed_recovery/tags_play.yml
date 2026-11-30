@@ -1,0 +1,51 @@
+---
+# Runs as ansible-playbook with --tags, from verify.yml. The first task is how compose_app
+# reaches init and deploy (an include tagged images); the others are how caddy and bind9 do
+# (a seed tagged infra, a deploy tagged images and infra).
+- name: Tag selections
+  hosts: all
+  become: true
+  tasks:
+    # apply, since a tag on a dynamic include does not reach the tasks it includes.
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+        apply:
+          tags:
+            - always
+      tags:
+        - always
+
+    - name: Init and deploy, as compose_app does
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: main.yaml
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+      when: tags_play_flow == 'compose_app'
+      tags:
+        - images
+
+    - name: Seed, as caddy and bind9 do
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: seed_pending
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+        compose_volume_item:
+          name: data
+      when: tags_play_flow == 'self_managed'
+      tags:
+        - infra
+
+    - name: Deploy, as caddy and bind9 do
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: deploy
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+      when: tags_play_flow == 'self_managed'
+      tags:
+        - images
+        - infra

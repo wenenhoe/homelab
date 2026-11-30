@@ -1,24 +1,44 @@
 ---
 # ---------------------------------------------------------------------------
-# Reusable single-volume seeder. Included once per volume that had at least
-# one changed staged file this run (see init.yaml — compose_app_changed_seed_volumes).
+# Reusable single-volume seeder: copies a volume's whole staging tree into it
+# and records that it did. Most callers reach it through seed_pending.yaml,
+# which decides whether a volume needs it; reset_volume.yaml calls it directly.
 #
-# Expects (via loop_var from init.yaml):
-#   compose_app_item     — the resolved app entry (name, etc.)
-#   compose_volume_item  — one entry from compose_app_item.volumes whose
-#                          staged content changed this run
+# Expects:
+#   compose_app_item     - the resolved app entry (name, etc.)
+#   compose_volume_item  - one entry from compose_app_item.volumes
 #
-# Bulk-copies the app's whole staging subtree for this volume
-# (_staging/<volume>/...) over the top of the volume's current content.
-# Anything else already in the volume (app-generated state living alongside
-# the seeded file) is untouched — cp only ever adds/overwrites what's in the
-# source tree.
+# Bulk-copies the app's staging subtree for this volume (_staging/<volume>/...)
+# over the top of the volume's current content. Anything else already in the
+# volume (app-generated state living alongside the seeded file) is untouched:
+# cp only ever adds/overwrites what's in the source tree.
+#
+# Order matters for a run that stops part way (seed_state.yaml says what each
+# file is): the restart is marked pending before the copy, and the seed is
+# recorded only after it. A failure at any point leaves the next run to seed
+# again, or to restart, and never to skip either.
 # ---------------------------------------------------------------------------
+
+- name: "Work out what is staged ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.include_tasks: seed_state.yaml
+  tags:
+    - infra
+
+- name: "Mark the restart pending ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ compose_seed_dir }}/restart-pending"
+    force: false
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  tags:
+    - infra
 
 - name: "Copy staged content into volume ({{ compose_app_item.name ~ '_' ~ compose_volume_item.name }})"
   community.docker.docker_container:
     name: "{{ compose_app_item.name }}-{{ compose_volume_item.name }}-seed"
-    image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    image: "{{ compose_seed_image }}"
     command: ["sh", "-c", "cp -a /src/. /dest/"]
     volumes:
       - "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_staging/{{ compose_volume_item.name }}:/src:ro"
@@ -40,5 +60,15 @@
     detach: false
     cleanup: true
     state: started
+  tags:
+    - infra
+
+- name: "Record the seed ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.copy:
+    content: "{{ compose_seed_wanted }}\n"
+    dest: "{{ compose_seed_dir }}/seeded"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
   tags:
     - infra

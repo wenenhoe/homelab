@@ -1,0 +1,376 @@
+---
+# converge.yml deployed version 1. Each step below changes what is staged, stops a run part
+# way or runs the role again, then reads the container, the volume and the host's record of
+# the seed: what the app loaded when it started, what the volume holds and which container
+# is running, not only whether a task reported a change.
+- name: Verify
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+  vars:
+    compose_recovery_v1: "{{ playbook_dir }}/files/docker"
+    compose_recovery_v2: "{{ playbook_dir }}/files/docker_changed"
+  tasks:
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    # --- Version 1, as the first run left it -----------------------------------------
+    - name: Read the app after the first run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the first run seeded, started the app on the content and left no restart pending
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.volume[0] == 'version=v1'
+          - compose_recovery_now.volume[1] == 'edited=staged'
+          - compose_recovery_now.record is match('^[0-9a-f]{64} ')
+          - not compose_recovery_now.pending
+    - name: Keep what version 1 looked like
+      ansible.builtin.set_fact:
+        compose_recovery_v1_now: "{{ compose_recovery_now }}"
+
+    - name: Write what an app writes, in the volume beside the seeded files
+      community.docker.docker_container_exec:
+        container: seedapp-app-1
+        command: sh -c "echo app-wrote > /data/app-state; echo edited=by-the-app > /data/edited.conf"
+      changed_when: true
+
+    # --- A run with nothing to do -----------------------------------------------------
+    - name: Run again from the same source
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after a run with nothing to do
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm nothing was seeded or restarted, the report says ok, and the app's data is as it left it
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'ok'
+          - compose_recovery_now.id == compose_recovery_v1_now.id
+          - compose_recovery_now.started == compose_recovery_v1_now.started
+          - compose_recovery_now.record == compose_recovery_v1_now.record
+          - compose_recovery_now.record_mtime == compose_recovery_v1_now.record_mtime
+          - not compose_recovery_now.pending
+          - compose_recovery_now.volume == ['version=v1', 'edited=by-the-app', 'app-wrote']
+
+    # --- Stopped between staging and seeding -----------------------------------------
+    # The seed container's image does not exist, so the seed task itself fails once the
+    # version 2 config is staged.
+    - name: Stage version 2 and fail to seed it
+      ansible.builtin.include_tasks: tasks/stop_after_init.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v2 }}"
+        compose_recovery_image: seed-recovery-missing.invalid/alpine:0
+
+    - name: Read the app after the failed seed
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm version 2 is staged, nothing reached the volume or the app, and the restart is owed
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_stopped_at is search('Copy staged content into volume')
+          - compose_recovery_now.staged == 'version=v2'
+          - compose_recovery_now.volume == ['version=v1', 'edited=by-the-app', 'app-wrote']
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.id == compose_recovery_v1_now.id
+          - compose_recovery_now.started == compose_recovery_v1_now.started
+          - compose_recovery_now.record == compose_recovery_v1_now.record
+          - compose_recovery_now.pending
+
+    # The staged file is unchanged in this run, so nothing a task reports as changed
+    # says the volume is behind it.
+    - name: Run again from version 2
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v2 }}"
+
+    - name: Read the app after the run that finished the seed
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume holds version 2, the app was restarted and loaded it, and the app's own data stayed
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'changed'
+          - compose_recovery_now.volume[0] == 'version=v2'
+          - compose_recovery_now.volume[2] == 'app-wrote'
+          - compose_recovery_now.loaded == 'version=v2'
+          - compose_recovery_now.id == compose_recovery_v1_now.id
+          - compose_recovery_now.started != compose_recovery_v1_now.started
+          - compose_recovery_now.record != compose_recovery_v1_now.record
+          - not compose_recovery_now.pending
+    - name: Keep what version 2 looked like
+      ansible.builtin.set_fact:
+        compose_recovery_v2_now: "{{ compose_recovery_now }}"
+
+    # --- Stopped between seeding and the restart ---------------------------------------
+    - name: Seed version 1 again and stop before the stack is deployed
+      ansible.builtin.include_tasks: tasks/stop_after_init.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run that stopped after seeding
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume holds version 1 and the app is still running on version 2
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_stopped_at == 'Fail between initialising and deploying'
+          - compose_recovery_now.volume[0] == 'version=v1'
+          - compose_recovery_now.loaded == 'version=v2'
+          - compose_recovery_now.started == compose_recovery_v2_now.started
+          - compose_recovery_now.record != compose_recovery_v2_now.record
+          - compose_recovery_now.pending
+
+    # The seed is recorded, so this run seeds nothing; what it still owes is the restart.
+    - name: Run again from version 1
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run that restarted it
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the app was restarted onto version 1 and no restart is owed
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'changed'
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.started != compose_recovery_v2_now.started
+          - not compose_recovery_now.pending
+    - name: Keep what the app looked like once settled
+      ansible.builtin.set_fact:
+        compose_recovery_settled: "{{ compose_recovery_now }}"
+
+    - name: Run once more
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run with nothing to do
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm that run seeded and restarted nothing
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'ok'
+          - compose_recovery_now.started == compose_recovery_settled.started
+          - compose_recovery_now.record == compose_recovery_settled.record
+          - compose_recovery_now.record_mtime == compose_recovery_settled.record_mtime
+          - not compose_recovery_now.pending
+
+    # --- No record of a seed (a host from before records existed) ----------------------
+    - name: Remove the host's records of what was seeded
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/seedapp/_seed"
+        state: absent
+
+    - name: Run with a volume that already holds the staged content
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run that found no record
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume was taken as it was, recorded, and the app left running
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'ok'
+          - compose_recovery_now.record == compose_recovery_settled.record
+          - compose_recovery_now.started == compose_recovery_settled.started
+          - compose_recovery_now.id == compose_recovery_settled.id
+          - not compose_recovery_now.pending
+
+    - name: Change a seeded file in the volume and remove the records again
+      community.docker.docker_container_exec:
+        container: seedapp-app-1
+        command: sh -c "echo version=tampered > /data/app.conf"
+      changed_when: true
+
+    - name: Remove the host's records of what was seeded, again
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/seedapp/_seed"
+        state: absent
+
+    - name: Run with a volume that differs from the staged content
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run that found a different volume
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume was seeded and the app restarted onto it
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'changed'
+          - compose_recovery_now.volume[0] == 'version=v1'
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.started != compose_recovery_settled.started
+          - not compose_recovery_now.pending
+
+    # --- A volume removed and created again -------------------------------------------
+    - name: Take the stack down and remove its volume
+      community.docker.docker_compose_v2:
+        project_src: "{{ compose_deploy_dir }}/seedapp"
+        state: absent
+
+    - name: Remove the volume
+      community.docker.docker_volume:
+        name: seedapp_data
+        state: absent
+
+    - name: Create an empty volume of the same name, outside the role
+      community.docker.docker_volume:
+        name: seedapp_data
+        labels:
+          homelab.app: seedapp
+          homelab.volume: data
+
+    - name: Run onto the empty volume
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run onto the new volume
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the new volume was seeded, and what the old one held is gone
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.volume == ['version=v1', 'edited=staged', 'none']
+          - compose_recovery_now.loaded == 'version=v1'
+          - not compose_recovery_now.pending
+
+    # ensure_volume.yaml resets the record before it creates a volume, since the volume's
+    # creation time has a resolution of a second and a volume created again at once would
+    # look like the old one.
+    - name: Ensure a volume that does not exist yet
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: ensure_volume.yaml
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+        compose_volume_item:
+          name: scratch
+
+    - name: Read the record kept for it
+      ansible.builtin.slurp:
+        src: "{{ compose_deploy_dir }}/seedapp/_seed/scratch/seeded"
+      register: compose_recovery_scratch_record
+
+    - name: Confirm the record says nothing was seeded
+      ansible.builtin.assert:
+        that: compose_recovery_scratch_record.content | b64decode | trim == 'absent'
+
+    - name: Remove that volume
+      community.docker.docker_volume:
+        name: seedapp_scratch
+        state: absent
+
+    # --- reset_volume.yaml ------------------------------------------------------------
+    - name: Reset the volume
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: reset_volume.yaml
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+        compose_volume_item:
+          name: data
+        compose_reset_volume_confirm: true
+
+    - name: Read the app after the reset
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the reset volume holds the seeded content, and no restart is owed for it
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.volume == ['version=v1', 'edited=staged', 'none']
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.record is match('^[0-9a-f]{64} ')
+          - not compose_recovery_now.pending
+    - name: Keep what the app looked like after the reset
+      ansible.builtin.set_fact:
+        compose_recovery_reset: "{{ compose_recovery_now }}"
+
+    - name: Run after the reset
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after that run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the run after a reset has nothing to do
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'ok'
+          - compose_recovery_now.started == compose_recovery_reset.started
+          - compose_recovery_now.record == compose_recovery_reset.record
+
+    # --- Tag selections ----------------------------------------------------------------
+    - name: Seed version 2 and stop before the stack is deployed
+      ansible.builtin.include_tasks: tasks/stop_after_init.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v2 }}"
+
+    - name: Run with --tags images, as the compose_app role reaches the app
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - "{{ lookup('ansible.builtin.env', 'MOLECULE_INVENTORY_FILE') }}"
+          - "{{ playbook_dir }}/tags_play.yml"
+          - --tags
+          - images
+          - -e
+          - compose_source_dir={{ compose_recovery_v2 }}
+          - -e
+          - tags_play_flow=compose_app
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: Read the app after --tags images
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm --tags images neither restarted the app nor lost the restart it owes
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.volume[0] == 'version=v2'
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.started == compose_recovery_reset.started
+          - compose_recovery_now.pending
+
+    - name: Run with --tags infra, as caddy and bind9 reach the app
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - "{{ lookup('ansible.builtin.env', 'MOLECULE_INVENTORY_FILE') }}"
+          - "{{ playbook_dir }}/tags_play.yml"
+          - --tags
+          - infra
+          - -e
+          - compose_source_dir={{ compose_recovery_v2 }}
+          - -e
+          - tags_play_flow=self_managed
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: Read the app after --tags infra
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm --tags infra restarted the app onto version 2 and cleared what was owed
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.loaded == 'version=v2'
+          - compose_recovery_now.started != compose_recovery_reset.started
+          - not compose_recovery_now.pending

@@ -1,0 +1,18 @@
+---
+# Initialise and deploy the app from the source in compose_recovery_source, and set compose_recovery_status to
+# the status the end-of-run report would give it.
+- name: Start a report for this run
+  ansible.builtin.set_fact:
+    compose_app_results: []
+
+- name: Initialise and deploy the app
+  ansible.builtin.include_role:
+    name: compose
+    tasks_from: main.yaml
+  vars:
+    compose_source_dir: "{{ compose_recovery_source }}"
+    compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+
+- name: Read the status the report gives the app
+  ansible.builtin.set_fact:
+    compose_recovery_status: "{{ (compose_app_results | selectattr('name', 'equalto', 'seedapp') | first).status }}"

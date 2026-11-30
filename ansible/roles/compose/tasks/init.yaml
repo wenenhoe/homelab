@@ -5,10 +5,6 @@
 #
 # Expects compose_app_item: one entry from resolved_apps.
 
-- name: Reset extra-changed flag ({{ compose_app_item.name }})
-  ansible.builtin.set_fact:
-    compose_app_extra_changed: false
-
 - name: Ensure app directories exist ({{ compose_app_item.name }})
   ansible.builtin.file:
     path: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/{{ item }}"
@@ -85,7 +81,7 @@
 
 # Scripts and configs share the same direct-vs-volume-seeded split, made by
 # the app_deploy_plan filter (ansible/filter_plugins/). Scripts come out
-# config-shaped, so both feed the same staging/seed-detection logic below -
+# config-shaped, so both feed the same staging and seeding logic below -
 # just via `copy` instead of `template`, since scripts are static.
 - name: Classify configs and scripts as direct or volume-seeded ({{ compose_app_item.name }})
   ansible.builtin.set_fact:
@@ -142,7 +138,6 @@
   loop: "{{ compose_app_deploy_plan.scripts.seeded }}"
   loop_control:
     label: "{{ compose_app_item.name }}/_staging/{{ item.volume_name }}/{{ item.volume_relpath }}"
-  register: compose_app_staged_scripts
 
 - name: Deploy config files - direct, not volume-backed ({{ compose_app_item.name }})
   ansible.builtin.template:
@@ -168,29 +163,24 @@
   loop: "{{ compose_app_deploy_plan.configs.seeded }}"
   loop_control:
     label: "{{ compose_app_item.name }}/_staging/{{ item.volume_name }}/{{ item.volume_relpath }}"
-  register: compose_app_staged_configs
   no_log: "{{ item.no_log | default(false) }}"
 
-- name: Work out which volumes have changed staged content ({{ compose_app_item.name }})
-  ansible.builtin.set_fact:
-    compose_app_changed_seed_volumes: >-
-      {{
-        (
-          (compose_app_staged_configs.results | default([]))
-          + (compose_app_staged_scripts.results | default([]))
-        )
-        | selectattr('changed', 'equalto', true)
-        | map(attribute='item.volume_name')
-        | unique | list
-      }}
-
-- name: Seed changed volumes from staging ({{ compose_app_item.name }})
-  ansible.builtin.include_tasks: seed_volume.yaml
-  loop: "{{ compose_app_item.volumes | default([]) | selectattr('name', 'in', compose_app_changed_seed_volumes) | list }}"
+# A volume with staged content is seeded when its staged tree is not what was
+# last seeded into it (seed_pending.yaml), whether or not a file changed in this
+# run, so a run that stopped between staging and seeding is finished by the next
+# one. Only volumes that the catalog stages into are considered: caddy, bind9 and
+# tinyauth_ca_trust stage their own volumes' content and seed it after their own
+# checks.
+- name: Seed volumes whose staged content is not what they hold ({{ compose_app_item.name }})
+  ansible.builtin.include_tasks: seed_pending.yaml
+  loop: >-
+    {{
+      compose_app_item.volumes | default([])
+      | selectattr('name', 'in',
+          (compose_app_deploy_plan.configs.seeded + compose_app_deploy_plan.scripts.seeded)
+          | map(attribute='volume_name') | unique | list)
+      | list
+    }}
   loop_control:
     loop_var: compose_volume_item
     label: "{{ compose_app_item.name }}/{{ compose_volume_item.name }}"
-
-- name: Roll up extra-changed flag ({{ compose_app_item.name }})
-  ansible.builtin.set_fact:
-    compose_app_extra_changed: "{{ compose_app_changed_seed_volumes | length > 0 }}"

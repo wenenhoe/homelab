@@ -1,0 +1,75 @@
+---
+# Seeds one volume when what was last seeded into it is not its staged content,
+# and does nothing otherwise. Included once per volume by init.yaml, and by the
+# roles that stage a volume themselves (caddy, bind9, tinyauth_ca_trust) after
+# their own checks.
+#
+# Expects compose_app_item and compose_volume_item.
+#
+# The decision is derived from the host's record of the last successful seed
+# (seed_state.yaml), not from whether a task changed a file in this run, so a run
+# that failed after staging or after seeding is finished by the next one. A seed
+# also leaves the app's restart pending (restart_pending.yaml).
+#
+# A volume with no record yet is one that was seeded before records existed, or
+# one whose seed failed. The first is adopted as it is when every staged file is
+# in the volume with the same content: it is neither reseeded nor restarted,
+# which matters for an app a restart would seal (openbao). Any other volume is
+# seeded. Ownership and mode are not compared, so a volume that differs only in
+# those is adopted, and the next staged change seeds it.
+- name: "Work out what is staged and what was last seeded ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.include_tasks: seed_state.yaml
+  tags:
+    - infra
+
+- name: "Compare the volume with the staged tree, as no seed is recorded ({{ compose_app_item.name ~ '_' ~ compose_volume_item.name }})"
+  community.docker.docker_container:
+    name: "{{ compose_app_item.name }}-{{ compose_volume_item.name }}-seed-check"
+    image: "{{ compose_seed_image }}"
+    command:
+      - sh
+      - -c
+      - cd /src && find . -type f | while IFS= read -r f; do cmp -s "$f" "/dest/$f" || exit 1; done
+    volumes:
+      - "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_staging/{{ compose_volume_item.name }}:/src:ro"
+      - "{{ compose_app_item.name }}_{{ compose_volume_item.name }}:/dest:ro"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    # Reads files another user owns at 0600; it writes nothing.
+    capabilities:
+      - DAC_READ_SEARCH
+    security_opts:
+      - no-new-privileges:true
+    detach: false
+    cleanup: true
+    state: started
+  register: compose_seed_comparison
+  # A difference is the container's exit status, which is not a failure here.
+  failed_when: false
+  changed_when: false
+  when: compose_seed_recorded == ''
+  tags:
+    - infra
+
+- name: "Adopt a volume that already holds the staged content ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.copy:
+    content: "{{ compose_seed_wanted }}\n"
+    dest: "{{ compose_seed_dir }}/seeded"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when:
+    - compose_seed_recorded == ''
+    - compose_seed_comparison.status | default(1) == 0
+  tags:
+    - infra
+
+- name: "Seed the volume from staging ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.include_tasks: seed_volume.yaml
+  when: >-
+    compose_seed_recorded != compose_seed_wanted
+    and not (compose_seed_recorded == '' and compose_seed_comparison.status | default(1) == 0)
+  tags:
+    - infra

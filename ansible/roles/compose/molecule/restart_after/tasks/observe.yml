@@ -1,0 +1,31 @@
+---
+# What each app's container is, read from Docker and the host. Sets compose_after_now.
+- name: Read the provider container
+  community.docker.docker_container_info:
+    name: provider-app-1
+  register: compose_after_provider
+
+- name: Read the consumer container
+  community.docker.docker_container_info:
+    name: consumer-app-1
+  register: compose_after_consumer
+
+- name: Look for a restart owed to the consumer
+  ansible.builtin.stat:
+    path: "{{ compose_deploy_dir }}/provider/_restart_after"
+  register: compose_after_owed
+
+- name: Look for a pending restart of the provider
+  ansible.builtin.stat:
+    path: "{{ compose_deploy_dir }}/provider/_seed/data/restart-pending"
+  register: compose_after_pending
+
+- name: Put what was read in one place
+  ansible.builtin.set_fact:
+    compose_after_now:
+      provider_id: "{{ compose_after_provider.container.Id }}"
+      provider_started: "{{ compose_after_provider.container.State.StartedAt }}"
+      consumer_id: "{{ compose_after_consumer.container.Id }}"
+      consumer_started: "{{ compose_after_consumer.container.State.StartedAt }}"
+      owed: "{{ compose_after_owed.stat.exists }}"
+      pending: "{{ compose_after_pending.stat.exists }}"

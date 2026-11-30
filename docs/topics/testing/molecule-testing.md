@@ -66,6 +66,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `scripts` | Both script deployment paths: direct copy and volume-seeded. |
 | | `mounted_files` | A changed read-only mounted config and script recreate the service that mounts them and no other, also on the run after one that failed before deploying; a second run changes nothing; an app with no such mount has no override file. |
 | | `seed_recovery` | A seed that fails after staging and a seed with no restart after it are each finished by the next run, which seeds and restarts what is owed and leaves what the app wrote; a run with nothing to do seeds and restarts nothing; a volume with no record is taken as it is when it matches and seeded when it does not; a volume created again is seeded; `reset_volume.yaml` leaves nothing owed; `--tags images` leaves a pending restart and `--tags infra` carries it out. |
+| | `restart_after` | The apps an app lists in `restart_after` are restarted after it is recreated or restarted onto seeded content, also on the run after one whose restart of them failed; a run that did neither restarts nothing. |
 | | `build` | The `build: true` deploy branch. |
 | | `cleanup` | `cleanup.yaml` dry run, keep-content path and label-fallback teardown. |
 | | `reset` | A reset restores seeded config, discards runtime state, and refuses without confirmation. |

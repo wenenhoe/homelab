@@ -126,11 +126,41 @@
 # requests until its own heartbeat notices. The catalog's `restart_after` lists
 # those apps; an app whose directory is not on the host yet is left for its own
 # first deploy.
+#
+# The restart they are owed is recorded on the host, in <stack>/_restart_after,
+# as soon as this app is recreated here (or restarted, in restart_pending.yaml),
+# and removed only once they have been restarted. A run that stopped between the
+# two therefore restarts them on the next one, and a run that did neither
+# restarts nothing.
+- name: Owe the apps that hold a connection to it a restart ({{ compose_app_item.name }})
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_restart_after"
+    force: false
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when:
+    - compose_app_item.restart_after | default([]) | length > 0
+    - compose_app_deploy_up_result.changed | default(false)
+  tags:
+    - images
+    - infra
+
+- name: Look for a restart owed to the apps that hold a connection to it ({{ compose_app_item.name }})
+  ansible.builtin.stat:
+    path: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_restart_after"
+  register: compose_app_deploy_owed
+  when: compose_app_item.restart_after | default([]) | length > 0
+  tags:
+    - images
+    - infra
+
 - name: Look for the apps to restart after it ({{ compose_app_item.name }})
   ansible.builtin.stat:
     path: "{{ compose_deploy_dir }}/{{ item }}/compose.yaml"
   loop: "{{ compose_app_item.restart_after | default([]) }}"
-  when: (compose_app_deploy_up_result.changed | default(false)) or (compose_app_deploy_restart_result.changed | default(false))
+  when: compose_app_deploy_owed.stat.exists | default(false)
   register: compose_app_deploy_dependents
   tags:
     - images
@@ -143,6 +173,15 @@
   loop: "{{ compose_app_deploy_dependents.results | selectattr('stat', 'defined') | selectattr('stat.exists') | list }}"
   loop_control:
     label: "{{ item.item }}"
+  tags:
+    - images
+    - infra
+
+- name: Clear the restart owed to the apps that hold a connection to it ({{ compose_app_item.name }})
+  ansible.builtin.file:
+    path: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_restart_after"
+    state: absent
+  when: compose_app_deploy_owed.stat.exists | default(false)
   tags:
     - images
     - infra

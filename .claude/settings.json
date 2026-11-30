@@ -24,6 +24,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" != true ] || { cd \"$CLAUDE_PROJECT_DIR\"/tools && python3 -m deliver_series.stop \"$CLAUDE_PROJECT_DIR\"; }",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

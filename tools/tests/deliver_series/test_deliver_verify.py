@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -141,6 +142,41 @@ def test_a_series_that_fails_a_stage_is_not_handed_over(
     assert said in err
     assert "a hook failed" in err
     assert "0001-0001.series" not in [path.name for path in workspace.out.iterdir()]
+
+
+def delivered(workspace: Workspace) -> str | None:
+    shown = subprocess.run(
+        ["git", "-C", str(workspace.work), "rev-parse", "-q", "--verify", "refs/delivered/series"], capture_output=True, text=True, check=False
+    )
+    return shown.stdout.strip() or None
+
+
+def test_a_delivered_series_is_recorded_against_the_commit_it_was_built_from(workspace: Workspace, plan_file: Path, calls: Path) -> None:
+    head = workspace.commit("feat(gateway): add the vm")
+    plan_file.write_text("gateway-vm 1\n")
+
+    assert run_full(workspace, plan_file) == 0
+
+    assert delivered(workspace) == head
+
+
+def test_a_series_that_is_only_built_is_not_recorded(workspace: Workspace, plan_file: Path) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    plan_file.write_text("gateway-vm 1\n")
+
+    assert run_full(workspace, plan_file, "--build-only") == 0
+
+    assert delivered(workspace) is None
+
+
+def test_a_series_that_fails_the_replay_is_not_recorded(workspace: Workspace, plan_file: Path, calls: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    plan_file.write_text("gateway-vm 1\n")
+    monkeypatch.setenv("FAKE_FAIL", "all")
+
+    assert run_full(workspace, plan_file) == 1
+
+    assert delivered(workspace) is None
 
 
 def test_the_command_refuses_a_base_that_moved_while_it_ran(workspace: Workspace, calls: Path) -> None:

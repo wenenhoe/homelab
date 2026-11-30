@@ -749,9 +749,15 @@ jobs:
         run: python3 -m ci.shell_tests.fetch "$RUNNER_TEMP/bats"
         working-directory: tools
 
+      # --jobs uses GNU parallel, which the runner image carries. Whole files
+      # run side by side and the tests inside one file stay in order:
+      # within-file parallelism was slower on the same suite (59s against 39s
+      # on 4 cores).
       - name: Run the shell tests
         if: steps.suite.outputs.present == 'true'
-        run: BATS_LIB_PATH="$RUNNER_TEMP/bats" "$RUNNER_TEMP/bats/bats-core/bin/bats" --print-output-on-failure tools/tests/shell
+        run: >-
+          BATS_LIB_PATH="$RUNNER_TEMP/bats" "$RUNNER_TEMP/bats/bats-core/bin/bats"
+          --jobs 4 --no-parallelize-within-files --print-output-on-failure tools/tests/shell
 
   # Fallback for stacks the boot-test job deliberately excludes: only the
   # excluded apps are checked, since anything compose-boot-test covers gets

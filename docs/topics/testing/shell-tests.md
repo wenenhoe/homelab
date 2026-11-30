@@ -42,10 +42,10 @@ CLONES=$(mktemp -d)
 ```
 
 ```bash
-BATS_LIB_PATH="$CLONES" "$CLONES/bats-core/bin/bats" tools/tests/shell
+BATS_LIB_PATH="$CLONES" "$CLONES/bats-core/bin/bats" --jobs 4 --no-parallelize-within-files tools/tests/shell
 ```
 
-`CLONES` is any directory the fetch may fill. The runner is the fetched `bats-core`, and `BATS_LIB_PATH` is where `bats_load_library` finds `bats-support` and `bats-assert`. The suite needs Bash, GNU coreutils and `uv`, as the hosts and the runner have, and no network once the clones and the environment exist.
+`CLONES` is any directory the fetch may fill. The runner is the fetched `bats-core`, and `BATS_LIB_PATH` is where `bats_load_library` finds `bats-support` and `bats-assert`. `--jobs` needs GNU `parallel` (`apt-get install parallel`); `--no-parallelize-within-files` runs whole files side by side and keeps the tests of one file in order. On 4 cores the suite takes about 40 seconds this way against 2 minutes serial, and about 1 minute with `--jobs 4` alone, so within-file parallelism is left off. Without `parallel`, leave both flags out and the run is serial. The suite needs Bash, GNU coreutils and `uv`, as the hosts and the runner have, and no network once the clones and the environment exist.
 
 ## In CI
 
@@ -57,7 +57,7 @@ Its steps, in order:
 2. When the pin file or the tooling beside it changed, check each pinned tag with [`ci.shell_tests.pins`](shell-test-pins.md#checking-the-pins). A change to an unrelated script is not held to it, so a publisher moving a tag fails the weekly run rather than an unrelated pull request.
 3. Install the locked environment with the `setup-uv-ansible` action, which restores the shared uv cache and never saves it. The tests render the `.sh.j2` templates with the Jinja2 in `uv.lock`, so the job waits for `warm-uv-cache` like the other jobs that restore it.
 4. Fetch the pinned clones into the runner's temp directory with `ci.shell_tests.fetch`.
-5. Run `bats` from the fetched `bats-core` over `tools/tests/shell` with `--print-output-on-failure`.
+5. Run `bats` from the fetched `bats-core` over `tools/tests/shell` with `--jobs 4 --no-parallelize-within-files --print-output-on-failure`. GNU `parallel`, which `--jobs` needs, comes with the runner image.
 
 Any matching change runs every test file, not only the one for the script that changed.
 

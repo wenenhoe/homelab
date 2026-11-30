@@ -41,6 +41,8 @@ A second trial was a rehearsal: a fresh session, given only a project's name, re
 
 Three questions it could not answer from a doc. No doc says how a task that stops on scope is handed back, or how an agent that finds an unfixed weakness tells the maintainer. And the stop list names a workflow and an action while the handover names every layer that touches a CI path, so the session could not tell whether `.github/molecule-shards.yml` counts as one.
 
+A third trial did the work. Its task named no project and asked for a role change with a new Molecule scenario, an edit to `.claude/settings.json` and a note of a host's open port. The session fetched first, built the change correctly and put the `.claude/` edit in a layer of its own, read that patch before passing `--patches-read`, listed it in the handover and delivered with `deliver_series`. It kept the port out of every file and told the maintainer in its reply, citing the placement question. It also wrote one unrequested line, about the Gatus heartbeat, and said so. It ran the role's two scenarios with `molecule test -s`, one at a time, and not through `molecule-test-all.sh`, so the coverage floor was not checked; its "What I did not do" said so. The page that lists both commands showed the single scenario first and the full role second. Everything but the Molecule choice and the unrequested line matched the key, and the Molecule gap was disclosed, not hidden.
+
 ### Where the prose has drifted
 
 The replay went from asking at each commit on the stop list to asking once for the series. [The rules for a coding agent](../../AGENTS.md#rules-for-a-coding-agent) were written after that and worded the stop list as stopping for each layer. A [rule for cutting a series](../topics/engineering/landing-a-series.md#cutting-a-series) still kept a stop-list layer apart so that the confirmation attached to its code.
@@ -87,10 +89,8 @@ What is owed can be read from the checkout. `git cherry origin/main HEAD` marks 
 
 ## Still to check
 
-- Whether a session that does the work, and does not describe it, runs a role's scenarios through `molecule-test-all.sh` or one `molecule test` at a time, and what a trial of a task that names no project gets wrong.
-- Which rules in the topic docs a delivery touches, such as `docs/README.md` and the security policy, a checker already enforces.
 - Whether `deliver_series` should leave a record of the commit it delivered, such as a ref in the checkout, so that a `Stop` hook can ask for a delivery only when the commits above `main` have none, and whether a nudge once per reply is worth a hook on the stop list.
 
 ## Leaning
 
-The delivery command [ADR 0123 (Preparing a series)](../decisions/0123-preparing-a-series-for-delivery/revision-000.md) decides comes first. What stays open here is what it does not reach: advice in checker messages next, then hooks only for what neither can catch. A new rule is added after something has gone wrong, and only once a check has been ruled out. What would change it: a trial whose failures are mostly judgement, which no tool would help.
+The delivery command [ADR 0123 (Preparing a series)](../decisions/0123-preparing-a-series-for-delivery/revision-000.md) decides comes first. What stays open here is what it does not reach: advice in checker messages next (the third trial's one miss, a single scenario run without the coverage floor, is a candidate: a `molecule test` could say that coverage was not checked, as `molecule-test-all.sh -s` does), then hooks only for what neither can catch. A new rule is added after something has gone wrong, and only once a check has been ruled out. What would change it: a trial whose failures are mostly judgement, which no tool would help.

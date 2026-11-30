@@ -18,6 +18,11 @@ def recorded(**roles):
     return {"version": 1, "roles": {role: {"fingerprint": "f", "measured": "2026-11-01", "seconds": seconds} for role, seconds in roles.items()}}
 
 
+def with_legs(state, role, *legs):
+    state["roles"][role]["legs"] = [{"scenarios": list(scenarios), "jobs": 4, "seconds": seconds} for scenarios, seconds in legs]
+    return state
+
+
 def changes(state, table=None):
     return report.changes(state, table or {}, TARGET, GAIN_SECONDS, GAIN_RATIO)
 
@@ -104,7 +109,37 @@ class TestMarkdown:
     def test_a_change_is_a_row_with_the_legs_and_longest_leg_before_and_after(self):
         (change,) = changes(recorded(slow={"a": 500, "b": 400, "c": 300, "d": 200}))
         text = report.markdown(recorded(slow={"a": 500, "b": 400, "c": 300, "d": 200}), ["slow"], [change], TARGET)
-        assert "| slow | 1 | 23m20s | 3 | 8m20s | 8m20s | longest leg is past the target |" in text
+        assert "| slow | 1 | 23m20s | — | 3 | 8m20s | 8m20s | longest leg is past the target |" in text
+
+    def test_a_change_shows_the_longest_whole_leg_of_the_current_table_when_every_leg_has_one(self):
+        state = with_legs(recorded(r={"a": 300, "b": 250, "c": 200, "d": 150}), "r", (("a", "b"), 400), (("c", "d"), 220))
+        (change,) = changes(state, {"r": [["a", "b"], ["c", "d"]]})
+        assert change.parallel_longest == 400
+        assert "| r | 2 | 9m10s | 6m40s |" in report.markdown(state, ["r"], [change], TARGET)
+
+    def test_the_longest_whole_leg_is_left_out_when_a_leg_of_the_table_was_not_timed_as_one(self):
+        state = with_legs(recorded(r={"a": 300, "b": 250, "c": 200, "d": 150}), "r", (("a", "b"), 400))
+        (change,) = changes(state, {"r": [["a", "b"], ["c", "d"]]})
+        assert change.parallel_longest is None
+
+    def test_a_leg_matches_the_table_whatever_order_its_scenarios_are_in(self):
+        state = with_legs(recorded(r={"a": 300, "b": 250, "c": 200, "d": 150}), "r", (("b", "a"), 400), (("d", "c"), 220))
+        (change,) = changes(state, {"r": [["a", "b"], ["c", "d"]]})
+        assert change.parallel_longest == 400
+
+    def test_every_recorded_leg_is_a_row_with_its_scenarios_alone_summed_against_its_whole_time(self):
+        state = with_legs(recorded(r={"a": 300, "b": 250}), "r", (("a", "b"), 275))
+        text = report.markdown(state, ["r"], [], TARGET)
+        assert "| r | a, b | 9m10s | 4m35s (-j 4) | 2.0x |" in text
+
+    def test_a_table_of_legs_follows_the_change_table_too(self):
+        state = with_legs(recorded(slow={"a": 500, "b": 400, "c": 300, "d": 200}), "slow", (("a", "b", "c", "d"), 900))
+        (change,) = changes(state)
+        text = report.markdown(state, ["slow"], [change], TARGET)
+        assert "| slow | a, b, c, d | 23m20s | 15m00s (-j 4) | 1.6x |" in text
+
+    def test_with_no_leg_times_there_is_no_leg_table(self):
+        assert "Whole leg" not in report.markdown(recorded(a={"x": 1}), ["a"], [], TARGET)
 
     @pytest.mark.parametrize(("seconds", "expected"), [(0, "0m00s"), (65, "1m05s"), (600, "10m00s")])
     def test_minutes_pads_the_seconds(self, seconds, expected):

@@ -87,6 +87,69 @@ class TestMerge:
         assert merged["roles"]["b"]["fingerprint"] == "fb"
 
 
+ROWS_A = [("a", "x", 10, "passed"), ("a", "y", 20, "passed")]
+
+
+class TestLegs:
+    def test_a_legs_whole_run_time_is_recorded_with_its_role(self):
+        walls = [("a", ("x", "y"), 4, 25, "passed")]
+        merged, problems = merge.merge(recorded(), CURRENT, ON_DISK, ROWS_A, TODAY, walls=walls)
+        assert merged["roles"]["a"]["legs"] == [{"scenarios": ["x", "y"], "jobs": 4, "seconds": 25}]
+        assert problems == []
+
+    def test_the_legs_of_a_split_role_are_recorded_in_scenario_order(self):
+        walls = [("a", ("y",), 4, 21, "passed"), ("a", ("x",), 4, 11, "passed")]
+        merged, _ = merge.merge(recorded(), CURRENT, ON_DISK, ROWS_A, TODAY, walls=walls)
+        assert [leg["scenarios"] for leg in merged["roles"]["a"]["legs"]] == [["x"], ["y"]]
+
+    def test_a_role_with_no_leg_times_has_no_legs_key(self):
+        merged, problems = merge.merge(recorded(), CURRENT, ON_DISK, ROWS_A, TODAY)
+        assert "legs" not in merged["roles"]["a"]
+        assert problems == []
+
+    def test_a_failed_leg_is_reported_and_left_out_while_the_role_is_still_recorded(self):
+        walls = [("a", ("x", "y"), 4, 25, "FAILED")]
+        merged, problems = merge.merge(recorded(), CURRENT, ON_DISK, ROWS_A, TODAY, walls=walls)
+        assert merged["roles"]["a"]["seconds"] == {"x": 10, "y": 20}
+        assert "legs" not in merged["roles"]["a"]
+        assert problems == ["a: leg not recorded at -j (FAILED: x, y)"]
+
+    def test_a_leg_that_ran_a_scenario_not_timed_alone_is_reported_and_left_out(self):
+        walls = [("a", ("ghost", "x"), 4, 25, "passed")]
+        merged, problems = merge.merge(recorded(), CURRENT, ON_DISK, ROWS_A, TODAY, walls=walls)
+        assert "legs" not in merged["roles"]["a"]
+        assert problems == ["a: leg not recorded at -j (it ran scenarios that were not timed alone: ghost, x)"]
+
+    def test_a_leg_timed_twice_is_reported_once_and_neither_time_is_trusted(self):
+        walls = [("a", ("x",), 4, 11, "passed"), ("a", ("x",), 4, 12, "passed"), ("a", ("y",), 4, 21, "passed")]
+        merged, problems = merge.merge(recorded(), CURRENT, ON_DISK, ROWS_A, TODAY, walls=walls)
+        assert merged["roles"]["a"]["legs"] == [{"scenarios": ["y"], "jobs": 4, "seconds": 21}]
+        assert problems == ["a: leg not recorded at -j (timed more than once: x)"]
+
+    def test_leg_times_of_a_role_that_was_not_recorded_are_dropped_with_it(self):
+        walls = [("a", ("x",), 4, 11, "passed")]
+        merged, _ = merge.merge(recorded(), CURRENT, ON_DISK, [("a", "x", 10, "passed")], TODAY, walls=walls)
+        assert merged["roles"] == {}
+
+    def test_a_newer_measurement_replaces_the_legs_of_the_old_one(self):
+        before = recorded(a={**old("stale", x=1, y=2), "legs": [{"scenarios": ["x", "y"], "jobs": 4, "seconds": 99}]})
+        merged, _ = merge.merge(before, CURRENT, ON_DISK, ROWS_A, TODAY)
+        assert "legs" not in merged["roles"]["a"]
+
+
+class TestReadWalls:
+    def test_every_wall_file_under_the_directory_is_read_whatever_its_depth_and_tsv_files_are_not(self, root):
+        (root / "timings-a-1").mkdir()
+        (root / "timings-a-1" / "a.wall").write_text("a\tx,y\t4\t30\tpassed\n")
+        (root / "timings-a-1" / "a.tsv").write_text("a\tx\t1\tpassed\n")
+        assert merge.read_walls(root) == [("a", ("x", "y"), 4, 30, "passed")]
+
+    def test_an_unreadable_row_names_its_file(self, root):
+        (root / "bad.wall").write_text("nonsense\n")
+        with pytest.raises(state.ResultError, match=r"bad\.wall:1"):
+            merge.read_walls(root)
+
+
 class TestReadResults:
     def test_every_tsv_file_under_the_directory_is_read_whatever_its_depth(self, root):
         (root / "timings-a-1").mkdir()
@@ -110,10 +173,12 @@ class TestMain:
         monkeypatch.setattr(merge.molecule_shards, "scenarios_on_disk", lambda _root, role: ON_DISK[role])
         (root / "results").mkdir()
         (root / "results" / "leg.tsv").write_text("a\tx\t1\tpassed\na\ty\t2\tpassed\n")
+        (root / "results" / "leg.wall").write_text("a\tx,y\t4\t2\tpassed\n")
         summary = root / "summary.md"
         monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
         argv = ["--state", str(root / "s.json"), "--results", str(root / "results"), "--out", str(root / "s.json"), "--expect", '["a","b"]']
         assert merge.main(argv) == 0
         assert sorted(state.load(root / "s.json")["roles"]) == ["a"]
+        assert state.load(root / "s.json")["roles"]["a"]["legs"] == [{"scenarios": ["x", "y"], "jobs": 4, "seconds": 2}]
         assert "::warning::b: no timings received" in capsys.readouterr().out
         assert "- b: no timings received" in summary.read_text()

@@ -1,0 +1,126 @@
+---
+id: EXP-ansible-role-design
+title: "How should the Ansible roles and their scenarios be designed so that they are quicker to change?"
+type: exploration
+status: open
+summary: "Whether to rebuild the roles from scratch, redesign them one at a time or only speed up the test loop, and how tests would come first."
+topic: deployment-platform
+related: [ADR-0065, ADR-0087]
+---
+
+# How should the Ansible roles and their scenarios be designed so that they are quicker to change?
+
+The roles and their Molecule scenarios were mostly written without running them
+while writing: a change was tried in CI or on the maintainer's setup, and the
+result carried back. A session that runs Molecule changes that, and raises
+whether the roles should be designed again, up to a rebuild from scratch. What
+hurts is slow iteration and untidy design. Confidence in what the roles do is
+not the complaint, since the scenarios cover them. It cannot be answered yet:
+where the time of a change goes is not measured, and nothing shows how much a
+rebuilt role would gain.
+
+## What bears on it
+
+### The roles today
+
+- There are about 30 roles besides `molecule_helpers`, and their scenario files
+  hold more than twice as many lines as the role code. [Task coverage
+  floors](../topics/testing/molecule-testing.md#coverage) show which tasks ran,
+  not what was asserted about them.
+- No role declares its inputs with `argument_specs`. Several name many inventory
+  variables directly (`backup_agent`, `cloud_sync` and `bind9` most), so a
+  scenario has to rebuild that inventory state for itself, such as
+  `resolved_apps`.
+- `compose` is a library with several entry points that other roles call one by
+  one, so its interface constrains the design of its callers.
+- About a quarter of the lines in the roles' task files are comments, many of
+  them recording a tool quirk or an ordering trap that a new implementation
+  would have to learn again.
+- Scenarios call a role directly and never through `deploy.yaml`
+  ([tag wiring](../topics/testing/molecule-testing.md#what-molecule-scenarios-cant-catch-tag-wiring)),
+  so the wiring between roles is outside them.
+- Role paths are named by CI scoping, the shard table, the coverage floors and
+  the docs, so a rename or a new layout reaches beyond the roles.
+
+### What is settled
+
+- Hosts can be rebuilt from scratch, so a new design need not converge on what a
+  host runs now. Persistent data still comes back by restore, so a change to a
+  volume's name or layout has to be carried through backup and restore.
+- Every scenario passes on the maintainer's setup. Existing scenarios can
+  therefore judge a new implementation, as far as its interface lets them run.
+- A [cloud session](../topics/engineering/hosted-sessions.md) does not yet run
+  every scenario successfully ([what was seen](molecule-ci-core-use.md#what-a-cloud-session-showed)),
+  so a session cannot try every role before delivering it.
+
+### Iteration time
+
+- A full `molecule test` is a slow inner loop: the scenarios of `compose` alone
+  take many minutes one at a time ([measured](molecule-ci-core-use.md#what-a-cloud-session-showed)).
+- A new design does not by itself make a scenario faster. Faster layers exist or
+  could: pytest for logic moved into filters and modules, `argument_specs` for
+  input checks, `molecule converge` and `verify` on a kept instance while
+  working, and the full sequence before delivery.
+- Running scenarios side by side is a separate question that [another
+  exploration](molecule-ci-core-use.md) weighs for CI.
+
+### Tests first
+
+- Writing scenarios first helps only if they say what the role must do from
+  somewhere other than the implementation. One author writing both can put the
+  same wrong assumption in each, so a short contract per role would be written
+  and reviewed before either: bad input, a fresh run, a second run, a rerun after
+  a partial failure, removal of something no longer declared, a dependency that
+  is down, and check mode.
+- Running a role does not find a case nobody asked about. The contract is where
+  those cases are asked.
+- A test written first has to be seen to fail for the expected reason, as
+  [negative-path scenarios](../topics/testing/molecule-testing.md#writing-assertions)
+  already require of their assertions.
+
+### Still to check
+
+- Where the time of one change goes: instance creation, image pulls, converge,
+  the idempotence run, verify, CI, or the rounds between a session and the
+  maintainer.
+- Why the scenarios that fail in a cloud session do so.
+- Whether Molecule's [ansible-native
+  configuration](https://docs.ansible.com/projects/molecule/ansible-native/)
+  would cut the repetition in `molecule.yml` or the time of a run. The
+  [driver and platforms style](https://docs.ansible.com/projects/molecule/pre-ansible-native/)
+  in use is kept for compatibility.
+- What the restore path needs from any volume a new design would rename.
+
+## Options
+
+- **Rebuild all roles from scratch.** One coherent design, and rebuildable hosts
+  make it possible. It relearns what the comments and refusal scenarios hold,
+  collides with open work on the same roles (such as the move to bind-mounted
+  config files in `compose` and `caddy`), and its gain is unknown until late.
+- **Agree a standard and migrate role by role.** The standard would cover
+  declared inputs per entry point, inventory read at the edges, shared scenario
+  scaffolding and the test layers. Existing scenarios guard each step. Old and
+  new styles live side by side for a long time.
+- **Rebuild one role as an experiment, then choose between the two above.** The
+  role is written from its contract, tests first, by a session that does not
+  read the old implementation or its history, and may be thrown away. It is
+  judged on whether it passes the old scenarios, adapted only for its interface,
+  which known cases it missed, whether it is simpler, and how long an iteration
+  took. `bind9` is a candidate: it has a history of fixes and three scenarios,
+  and has passed in a cloud session. It calls `compose`, so the experiment says
+  little about the shared library's own design.
+- **Only speed up the test loop.** The cheapest answer to slow iteration, with
+  no migration. It leaves the design as it is.
+- **Leave both as they are.** Nothing to build. Both complaints stay.
+
+New roles can follow the contract and tests-first approach under any of these,
+since they have nothing to migrate.
+
+## Leaning
+
+First measure where an iteration's time goes and get a session running the
+scenarios of the role under experiment, then run the one-role experiment. A
+clear gain would lead to a standard and a migration, worst roles first.
+Otherwise the work is on the test loop, and the standard is applied to a role
+when it is next changed. A rebuild of everything at once would need the
+experiment to show that migrating step by step cannot reach the same design.

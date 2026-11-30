@@ -65,7 +65,7 @@ The options:
 4. Clones the remote fresh, with its history, and installs the hooks there. A base that moved since the series was built is refused.
 5. Replays the series with `land_series --dry-run --accept-stops` on that clone, as [the replay](landing-a-series.md#replay) describes, with the `SKIP` it decided. `land_series` is run as it is in the checkout, unchanged. Its output is `<first number>-<last number>.log` beside the series file, and its first progress line names it.
 6. Applies the series to the clone and, for each pull request in turn, runs the pre-push hooks on its last commit over its own commits, as `--land` does.
-7. Renames the file to `.series` only when both passed, and prints the handover.
+7. Renames the file to `.series` only when both passed, records the commit it delivered ([the record](#the-record-and-the-stop-hook)), and prints the handover.
 
 A failure of the replay or the push stage names the failing commit and quotes the last lines of the output, leaves no `.series` file, and exits non-zero.
 
@@ -103,3 +103,17 @@ A test fails when the pre-commit configuration holds a hook ending in `-docker` 
 ## The handover
 
 It prints the series file's path, the layers, the commits on the stop list with their files, the layers that touch a hook, CI or tooling path, and what was not checked: each skipped hook with its reason, and each changed Ansible role, since no Molecule scenario is run. It ends with the maintainer's replay and `--land` commands, which a test holds equal to those of [`landing-a-series.md`](landing-a-series.md#replay). Reply with it and attach the series file.
+
+## The record and the stop hook
+
+On success it points the ref `refs/delivered/series` of the checkout at `HEAD`, which the commits it delivered end in. A ref is used because a file in the checkout would be an untracked change, which the command refuses to build from. A `--build-only` run, a refused one and a failed replay record nothing. A failure to record is reported and does not fail the delivery.
+
+A `Stop` hook in [`.claude/settings.json`](../../../.claude/settings.json), run in a cloud session only, reads the record through [`deliver_series.stop`](../../../tools/deliver_series/stop.py). When a reply ends and `git cherry origin/main HEAD` finds a commit that is not on `main` by patch, and the ref is not `HEAD`, the hook blocks the end of the reply once and says how many commits are owed and which command delivers them. `git cherry` marks a commit that landed under another hash as present, so a landed series is not owed again; a commit made after the record is.
+
+It lets the stop go when:
+
+- no commit is owed, or `HEAD` is the recorded commit;
+- a stop hook already continued the turn, so a session that holds commits back on purpose is asked once per reply and no more;
+- git cannot answer, or the input is not readable.
+
+It is a nudge from inside the agent's own environment and not a boundary: a session can ignore it, and it acts in Claude Code only. It compares with `origin/main` whatever base a series was built for. [ADR 0123 (Preparing a series)](../../decisions/0123-preparing-a-series-for-delivery/revision-001.md) says why it exists. The environment's own stop hook, which asks for a push, is [a separate matter](hosted-sessions.md#what-the-hook-prepares).

@@ -9,6 +9,7 @@ and named. --build-only stops after the series file is written, with nothing rep
 
 Numbering starts at 0001, or after the highest number in the series files named by --after, which are the ones not merged yet.
 The series file is written in --out, a new directory when not given, and never inside the checkout.
+When it ends with the series file replayed, it records the commit it delivered as the ref refs/delivered/series, which the stop hook reads.
 Runs only where CLAUDE_CODE_REMOTE is `true`.
 """
 
@@ -21,7 +22,7 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from deliver_series import handover
+from deliver_series import handover, marker
 from deliver_series.build import BuildError, assign, check_form, write
 from deliver_series.needs import Probe, skipped
 from deliver_series.plan import PlanError, check_numbers, numbering_after, parse_plan
@@ -102,6 +103,10 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
         machine = Machine(who, skips, make_shim(Path(shim_dir)))
         verify(checkout, layers, unchecked, args.base, machine, TOOLS, unchecked.with_suffix("").with_suffix(".log"), progress, rev(checkout, ref))
     series = unchecked.rename(unchecked.with_suffix(""))
+    try:
+        marker.record(checkout, rev(checkout, "HEAD"))
+    except (OSError, RepoError) as error:
+        progress(f"the series is built, but its delivery was not recorded, so the stop hook may ask again: {error}")
     return "\n\n".join([handover.render(series, layers, paths, skips), handover.commands()])
 
 

@@ -46,3 +46,21 @@ def test_the_session_start_hook_runs_nothing_outside_a_cloud_session(tmp_path: P
     done = subprocess.run(["sh", "-c", command], env={"CLAUDE_PROJECT_DIR": str(tmp_path / "absent")}, capture_output=True, text=True, check=False)
 
     assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+
+
+def stop_commands() -> list[str]:
+    return [hook["command"] for entry in SETTINGS["hooks"]["Stop"] for hook in entry["hooks"]]
+
+
+def test_the_stop_hook_names_a_module_that_exists() -> None:
+    (command,) = stop_commands()
+
+    assert importlib.util.find_spec(command.split(" -m ")[1].split(" ")[0]) is not None
+
+
+def test_the_stop_hook_runs_nothing_outside_a_cloud_session(tmp_path: Path) -> None:
+    (command,) = stop_commands()
+
+    done = subprocess.run(["sh", "-c", command], env={"CLAUDE_PROJECT_DIR": str(tmp_path / "absent")}, capture_output=True, text=True, check=False)
+
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", "")

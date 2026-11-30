@@ -49,5 +49,5 @@ def reason(count: int) -> str:
     noun = "commit" if count == 1 else "commits"
     return (
         f"{count} {noun} above {HOMELAB.remote}/{HOMELAB.default_base} {'is' if count == 1 else 'are'} not on it and no series was delivered for HEAD. "
-        "Deliver them with `deliver_series` (docs/topics/engineering/delivering-a-series.md), or tell the maintainer why they are not delivered."
+        "Deliver them with `deliver_series` (docs/topics/engineering/writing-a-series.md), or tell the maintainer why they are not delivered."
     )

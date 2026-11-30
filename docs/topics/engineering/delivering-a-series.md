@@ -1,61 +1,8 @@
 # Delivering a Series
 
-How a session turns the commits of a change into the `.series` file the maintainer lands ([`landing-a-series.md`](landing-a-series.md)), with [`tools/deliver_series`](../../../tools/deliver_series). [ADR 0123 (Preparing a series)](../../decisions/0123-preparing-a-series-for-delivery/revision-000.md) says why it is one command. It checks the commits, builds the series file, replays it, runs the push stage and prints the handover, so no step of delivery is carried out by hand. What is particular to this repository (its remote, the committer, the hooks and their needs, the tooling paths and the maintainer's commands) is one object, [`repository.py`](../../../tools/deliver_series/repository.py).
+What [`tools/deliver_series`](../../../tools/deliver_series) does, refuses and skips when a session turns the commits of a change into the `.series` file the maintainer lands. How to cut, name and run it is in [`writing-a-series.md`](writing-a-series.md), which is what an author reads; this page is the reference behind it. [ADR 0123 (Preparing a series)](../../decisions/0123-preparing-a-series-for-delivery/revision-000.md) says why it is one command. It checks the commits, builds the series file, replays it, runs the push stage and prints the handover, so no step of delivery is carried out by hand. What is particular to this repository (its remote, the committer, the hooks and their needs, the tooling paths and the maintainer's commands) is one object, [`repository.py`](../../../tools/deliver_series/repository.py).
 
-It runs only where `CLAUDE_CODE_REMOTE` is `true` and refuses anywhere else, since a series is written on a machine that is thrown away ([`hosted-sessions.md`](hosted-sessions.md)). A cut of the commits into layers comes first: [`landing-a-series.md`](landing-a-series.md#cutting-a-series) says what is a commit and what is a layer.
-
-## The plan
-
-One line per layer, in landing order, in a file written outside the checkout:
-
-```text
-<slug> <number of commits> [<title>]
-```
-
-- The commits are those above `origin/<base>`, oldest first, and the counts add up to all of them.
-- A layer of one commit may leave out its title, which is then its commit's subject. A layer of several is given one, a subject of [the commit form](conventions.md#commits) of at most 72 characters ([naming a layer](landing-a-series.md#naming-a-layer)).
-- Numbering starts at `0001`, or after the highest number in each series file given with `--after`, the files not yet merged. A slug of those files is not reused.
-
-For example, a layer of two commits and one of a single commit:
-
-```text
-gateway-vm 2 feat(gateway): declare the production gateway
-gateway-docs 1
-```
-
-## Running it
-
-From `tools/` in the checkout, with the branch on the tip of the base:
-
-```bash
-# paste alone; it waits for the plan file's path
-read -r -p 'plan file: ' plan
-```
-
-A replay can run longer than the 10 minutes a foreground command is given, so run it in the background, with what it prints in a log file. Pass `--patches-read` only after reading the patches of the commits on the stop list:
-
-```bash
-out=$(mktemp -d)
-log="$out.log"
-(uv run python -m deliver_series "$plan" --repo .. --out "$out" --patches-read; echo "exit $?") > "$log" 2>&1 &
-run=$!
-```
-
-Then wait for the process rather than for a length of time. This returns when the run ends, or after 590 seconds, in which case run it again:
-
-```bash
-timeout 590 tail --pid="$run" -f "$log"
-```
-
-The options:
-
-| Option | Meaning |
-| :--- | :--- |
-| `--patches-read` | The patches of the commits on [the stop list](landing-a-series.md#the-stop-list) were read, so they may be replayed. Without it a series with such a commit is refused, naming the commits and their files |
-| `--build-only` | Write the series file and stop: nothing is replayed, no hook is skipped and no handover is printed |
-| `--out DIR` | The directory for the series file and its log, a new one otherwise. One inside the checkout is refused, since the file would be an untracked change |
-| `--base BRANCH` | The branch the series lands on, `main` otherwise; it puts `# base: BRANCH` in the manifest |
-| `--after FILE` | A series file not merged yet, which numbering follows (repeatable) |
+It runs only where `CLAUDE_CODE_REMOTE` is `true` and refuses anywhere else, since a series is written on a machine that is thrown away ([`hosted-sessions.md`](hosted-sessions.md)).
 
 ## What it does
 

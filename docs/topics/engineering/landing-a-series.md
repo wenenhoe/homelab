@@ -50,39 +50,9 @@ From 1a2b3c4... Mon Sep 17 00:00:00 2001
 
 A session that writes a series starts numbering at `0001a` on a fresh checkout of `main`; files attached to it are the only sign of work not yet merged.
 
-A number is a pull request and each letter is a commit in it. Commits that share a number share a slug, and a slug belongs to one number; the tool refuses anything else. Pull requests land in number order. A slug is lowercase kebab-case, and `main`, `maintenance` and `develop` are refused. A slug is not reused from an earlier series: it is the name of the pull request's branch. Keep a pull request to a few commits that each stand alone: a squash would lose each change's blame, and a long list is noise. [Cutting a series](#cutting-a-series) says what is a commit and what is a layer, and [Naming a layer](#naming-a-layer) its slug and its title.
+A number is a pull request and each letter is a commit in it. Commits that share a number share a slug, and a slug belongs to one number; the tool refuses anything else. Pull requests land in number order. A slug is lowercase kebab-case, and `main`, `maintenance` and `develop` are refused. A slug is not reused from an earlier series: it is the name of the pull request's branch. Keep a pull request to a few commits that each stand alone: a squash would lose each change's blame, and a long list is noise. [Cutting a series](writing-a-series.md#cutting-a-series) says what is a commit and what is a layer, and [Naming a layer](writing-a-series.md#naming-a-layer) its slug and its title.
 
 A fix to a layer that has landed is a new commit with the next letter, or a new number. A file that repeats earlier layers unchanged is fine, since a commit already in the base is skipped, so a follow-up file can hold only the new commits.
-
-## Cutting a series
-
-A layer costs and a commit does not. Each layer is a full CI run waited for before the next one opens, a merge to `main` ([a deploy](branching.md)), a confirmation by hand, and the unit one revert undoes. A commit costs none of that and keeps its own blame. A series is therefore a few layers of several commits each, never a layer per commit.
-
-**A commit** is one logical change that stands alone. The replay checks every commit, so one that cannot pass without the next is not yet a commit. A change's tests and the docs that describe it ride with it, and a correction found while writing the series is made in the commit it corrects: a series adds no fix-up of its own, unlanded work.
-
-**A layer** starts as the whole of one theme: everything in the series that serves one purpose, such as one feature, one fix, or one decision and the docs it moves. A second layer needs a reason from this list, and no other counts:
-
-1. **A stage.** A project stage is one pull request ([What a stage is](../../projects/README.md#what-a-stage-is)).
-2. **An order the checks force.** The replay judges a layer's project scope against the state before its pull request, so a widened `allowed_paths` has to merge in an earlier layer than the one that needs it. One early layer carries every widening the series needs, not one layer per widening.
-3. **A revert of its own.** The rest of the series still makes sense without it, and the maintainer could want to undo one and keep the other. If both would always be undone together, they are one layer.
-4. **A review.** A layer that trips a criterion of [`pr-review.md`](../security/policy/pr-review.md#when-it-is-worth-asking) stays apart from layers that do not, so the review attaches to the code that asked for it. The docs that describe that code stay with it.
-
-These always join the layer that does the work, as commits in it:
-
-- Opening a stage, marking it done, and any other edit to the project doc's table or status.
-- Edits to one document, or to one project, decision or exploration: one layer, with a commit for each point that stands alone.
-- A layer of fewer than about 30 changed lines that shares a file or a theme with a neighbouring layer.
-
-A docs-only layer has a reason of its own only under the first two; otherwise it joins the nearest docs layer of the series, whatever the theme.
-
-Before writing the manifest, list the layers and say under which of the four reasons each is separate from the one before. A layer with none becomes commits in that one. A layer past about six commits is checked the same way for a split.
-
-## Naming a layer
-
-A layer is known by two names: its slug, which is the branch and shows in the merge commit, and its title, which is a subject ([`conventions.md`](conventions.md#commits) has its form).
-
-- **The slug names the theme.** Two to four words, about 30 characters at most. It leaves out what the title carries, the type (`feat-`, `docs-`) and the kind of file (`-exploration`), and it names the theme rather than the step (`gateway-vm-startup-order`, not `stage-four-done`). Layers of one series that carry on one piece of work begin with the same word, so their branches sort together.
-- **The title names the layer.** It is the one line `main`'s history keeps for the change, so it says what the whole layer is for. A layer of one commit is titled by that commit's subject. A layer of several is given a `# title` line ([the input](#the-input)), because its first commit is in dependency order and usually names one step, such as a refactor; the line is left out only when the first commit already names the layer.
 
 ## Replay
 
@@ -94,9 +64,7 @@ The replay applies the series on a scratch worktree of `origin/main` (fetched fi
 
 ### The stop list
 
-A commit that changes `.githooks/`, `.pre-commit-config.yaml`, `.config/`, a workflow, an action, `.claude/`, `tools/` or the Python dependencies (`pyproject.toml`, `uv.lock`) is on the stop list, since that code can run on this machine: the replay and the checks run most of it, and Claude Code runs the hooks `.claude/` names when a session is opened in the clone. The paths come from the commit `git am` makes, with every hook off, not from the patch text, so no way of writing a patch hides one, and every commit is applied before anything is asked, since applying runs nothing it adds.
-
-Only `.github/workflows/` and `.github/actions/` of `.github/` are on the list, so a commit that changes `.github/molecule-shards.yml` is not. [`deliver_series`](delivering-a-series.md#the-handover) still names a layer that changes anything under `.github/` among those that touch a hook, CI or tooling path.
+A commit that changes code a hook, the checks or Claude Code run on this machine is on the stop list; [`writing-a-series.md`](writing-a-series.md#the-stop-list) says which paths, and why. The paths come from the commit `git am` makes, with every hook off, not from the patch text, so no way of writing a patch hides one, and every commit is applied before anything is asked, since applying runs nothing it adds.
 
 The replay lists those commits together, each with its files, their added and removed line counts, and what runs them: hooks, configuration and dependencies; CI workflows and actions; coding agent settings and hooks; tool tests; tools code. It then asks once for the whole series:
 
@@ -104,7 +72,7 @@ The replay lists those commits together, each with its files, their added and re
 - `v` opens the diff of the listed files, and no others, in `less`. `q` returns to the prompt with the terminal as it was. Without `less`, or with `TERM=dumb`, the diff is printed.
 - Anything else stops the run. With no terminal it stops and names the commits and files.
 
-`--accept-stops` prints the same list and replays without asking. It is taken only with `--dry-run`, and is for a machine that is thrown away and holds no credential, such as the one a series is written on ([delivering a series](delivering-a-series.md)). The tool cannot tell what machine it is on: `--dry-run` limits what the run keeps, not what the series' code can do while it runs, so the flag is not for the maintainer's own.
+`--accept-stops` prints the same list and replays without asking. It is taken only with `--dry-run`, and is for a machine that is thrown away and holds no credential, such as the one a series is written on ([writing a series](writing-a-series.md)). The tool cannot tell what machine it is on: `--dry-run` limits what the run keeps, not what the series' code can do while it runs, so the flag is not for the maintainer's own.
 
 A control or format character in a subject, a file name or a diff is shown as an escape, such as `\x1b`, so a patch cannot hide or rewrite what is on screen.
 

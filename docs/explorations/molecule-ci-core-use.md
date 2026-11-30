@@ -32,6 +32,10 @@ A [cloud session](../topics/engineering/hosted-sessions.md) has 4 cores and 15 G
 
 Every scenario passed both ways, the coverage floors held, and the two scenarios of `compose` that fail on purpose failed the same way in both. Free memory stayed above 11 GB, disk use rose by 3 GB to 12 GB, and CPU use peaked at 91% to 94%. The second set is bounded by its longest scenario, `bind9`'s `secondary` at 288 s, which no `-j` shortens.
 
+Across roles that start no helper: `apt`, `docker`, `host_hardening`, `qemu_guest_agent`, `cd_agent` and `tailscale_node` together, three runs with `-j 4` and one serial. Every scenario of the first five passed all three times, and the coverage floors held. The whole `-j 4` run took 437 s, 461 s and 496 s. The serial times of the same scenarios sum to 722 s, so the saving is 1.5× to 1.7×, with the three `tailscale_node` attempts inside the `-j` times and not in the sum. The run is bounded by `cd_agent`'s `default`, 286 s serial and 305 s to 326 s side by side. The other scenarios took 1.0× to 1.9× their serial time side by side, the slowest ratio in the first run, which also pulled images.
+
+`tailscale_node` fails in the cloud session serial and side by side alike, for reasons of the session: the kernel has no `net.ipv6.conf.all.forwarding`, which `client_node` sets in its `prepare.yml`, and `pkgs.tailscale.com` does not resolve for `default` and `drift`. Serial stops the role at `client_node`, so only that scenario failed there. It says nothing about contention.
+
 `secrets`, with the most scenarios, failed four of its ten with `-j 4` while its helpers had fixed names, with errors such as `lookup step-ca-test: no such host`. With helper names per scenario, all ten pass with `-j 4`. A run of the twelve roles that start a helper with `-j 4` passed 25 of 30 scenarios, and the five that failed (`step_ca_cert/default`, `tinyauth/default`, `tinyauth_ca_trust/default`, `lldap_bootstrap/default`, `backup_agent/default`) fail the same way alone.
 
 ## Options
@@ -42,8 +46,9 @@ Every scenario passed both ways, the coverage floors held, and the two scenarios
 
 ## Still to check
 
-- Whether scenarios of different roles that share no helper pass side by side on one daemon on a runner, and how often, over many runs, they fail only that way. One run of three roles in a cloud session did not.
-- The time a leg of two saves against its summed serial times, and a leg of four on a runner.
+- Whether scenarios of different roles that share no helper pass side by side on one daemon on a **runner**, and how often, over many runs, they fail only that way. The cloud session's runs below are not a runner's.
+- The time a leg of two saves against its summed serial times, and a leg of four, on a runner.
+- Whether `tailscale_node` passes side by side. It could not be run in the cloud session below, so no `-j` result exists for it.
 
 ## Leaning
 

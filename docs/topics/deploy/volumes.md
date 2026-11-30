@@ -101,6 +101,9 @@ batch role, each with its own pre-existing config-change detection
 their own change flag. A seed through `seed_volume.yaml` is recorded and
 leaves a restart pending like any other.
 
+`tinyauth_ca_trust` stages `ca-bundle.pem` into tinyauth's `data` volume and
+seeds and restarts the same way, once tinyauth is up.
+
 Under `--tags`, the seed tasks are tagged `infra` and run with the role that
 stages the volume, and the restart is tagged `infra` too. `--tags images` brings
 the stack up (`up` is tagged `always`) and leaves a pending restart for a run

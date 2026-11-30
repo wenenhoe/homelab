@@ -2,6 +2,13 @@
 - name: Verify
   hosts: all
   become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+    # The root certificate the role reads is where step_ca_client cached it in converge.yml.
+    - "{{ playbook_dir }}/../../../step_ca_client/defaults/main.yaml"
+  vars:
+    ansible_user: root
+    compose_deploy_dir: /opt/stacks
   tasks:
     # tinyauth's own molecule/default/verify.yml explains why Health.Status
     # (not just container Status) is the real assertion: its LDAP client
@@ -66,3 +73,106 @@
       register: tinyauth_ca_trust_verify_bundle
       changed_when: false
       failed_when: tinyauth_ca_trust_verify_bundle.rc != 0
+
+    # --- A run that stops after seeding, before the restart -----------------------------
+    # The system bundle the role reads is replaced by a copy with a marker line, so the
+    # bundle changes. The stack's compose file is moved away for the run, which makes the
+    # restart fail after the new bundle was seeded.
+    - name: Make a system bundle that differs from the host's
+      ansible.builtin.shell:
+        cmd: set -o pipefail && { cat /etc/ssl/certs/ca-certificates.crt; echo '# interrupted-run marker'; } > /tmp/alt-ca-bundle.pem
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Read tinyauth before the interrupted run
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_ca_trust_before
+
+    - name: Move the compose file away and run the role
+      block:
+        - name: Move the compose file away
+          ansible.builtin.command: mv /opt/stacks/tinyauth/compose.yaml /opt/stacks/tinyauth/compose.yaml.away
+          changed_when: true
+        - name: Run the role against the changed bundle
+          ansible.builtin.include_role:
+            name: tinyauth_ca_trust
+          vars:
+            tinyauth_ca_trust_system_bundle_path: /tmp/alt-ca-bundle.pem
+      rescue:
+        - name: Note where the run stopped
+          ansible.builtin.set_fact:
+            tinyauth_ca_trust_stopped_at: "{{ ansible_failed_task.name }}"
+      always:
+        - name: Put the compose file back
+          ansible.builtin.command: mv /opt/stacks/tinyauth/compose.yaml.away /opt/stacks/tinyauth/compose.yaml
+          changed_when: true
+
+    - name: Read tinyauth after the interrupted run
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_ca_trust_interrupted
+
+    - name: Look for the bundle's marker in the volume, which a throwaway container reads
+      community.docker.docker_container:
+        name: tinyauth-ca-trust-volume-read
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - tinyauth_data:/data:ro
+        command: grep -c "interrupted-run marker" /data/ca-bundle.pem
+        detach: false
+        cleanup: true
+        output_logs: true
+      register: tinyauth_ca_trust_marker
+      changed_when: false
+      failed_when: false
+
+    - name: Look for the restart that is owed
+      ansible.builtin.stat:
+        path: /opt/stacks/tinyauth/_seed/data/restart-pending
+      register: tinyauth_ca_trust_owed
+
+    - name: Confirm the bundle was seeded, tinyauth was not restarted, and the restart is owed
+      ansible.builtin.assert:
+        that:
+          - tinyauth_ca_trust_stopped_at is search('Restart if a seed is pending')
+          - tinyauth_ca_trust_marker.container.Output | trim == '1'
+          - tinyauth_ca_trust_interrupted.container.State.StartedAt == tinyauth_ca_trust_before.container.State.StartedAt
+          - tinyauth_ca_trust_owed.stat.exists
+
+    - name: Run the role again against the same bundle
+      ansible.builtin.include_role:
+        name: tinyauth_ca_trust
+      vars:
+        tinyauth_ca_trust_system_bundle_path: /tmp/alt-ca-bundle.pem
+
+    - name: Read tinyauth after the run that finished it
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_ca_trust_finished
+
+    - name: Look for the restart that is owed now
+      ansible.builtin.stat:
+        path: /opt/stacks/tinyauth/_seed/data/restart-pending
+      register: tinyauth_ca_trust_owed_now
+
+    - name: Confirm tinyauth was restarted and nothing is owed
+      ansible.builtin.assert:
+        that:
+          - tinyauth_ca_trust_finished.container.State.StartedAt != tinyauth_ca_trust_interrupted.container.State.StartedAt
+          - not tinyauth_ca_trust_owed_now.stat.exists
+
+    - name: Run the role a third time against the same bundle
+      ansible.builtin.include_role:
+        name: tinyauth_ca_trust
+      vars:
+        tinyauth_ca_trust_system_bundle_path: /tmp/alt-ca-bundle.pem
+
+    - name: Read tinyauth after the run with nothing to do
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_ca_trust_idle
+
+    - name: Confirm that run restarted nothing
+      ansible.builtin.assert:
+        that: tinyauth_ca_trust_idle.container.State.StartedAt == tinyauth_ca_trust_finished.container.State.StartedAt

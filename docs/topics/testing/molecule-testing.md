@@ -111,7 +111,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `openbao_cli` | `default` | Pinned `.deb` install, version matching the server, TLS `bao status`, and the server unit masked. |
 | | `not_running` | No `openbao` container: fails before downloading anything. |
 | `tinyauth` | `default` | Real tinyauth binds to a throwaway lldap and reports healthy. |
-| `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). |
+| `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle seeded by a run whose restart failed is restarted onto by the next run, and a run after that restarts nothing. |
 | | `not_running` | No tinyauth: the guard fails before any CA bundle work. |
 | `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, the Docker API proxy rules call by call, stale-schedule removal and the freshness push. |
 | | `no_stop_apps` | With no app to stop, no Docker API proxy or rules file is rendered; a changed schedule recreates the agent. |

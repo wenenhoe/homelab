@@ -40,12 +40,13 @@ session cookie reaches the upstream with an empty `Cookie` header.
 ## Deploy ordering
 
 Config generation and deploy/restart happen in Play 2, before any
-backend app exists. `caddy_config_changes.changed` decides whether to
-seed the `caddyfile` volume and forces a restart for Caddyfile-only
-changes (via `compose_app_extra_changed`) — the kind of change Compose
-can't detect on its own. See [`volumes.md`](../deploy/volumes.md).
+backend app exists. The `caddyfile` volume is seeded whenever it is not the
+staged Caddyfile, and a seed leaves a restart pending that the deploy carries
+out, so a Caddyfile-only change restarts Caddy (a change Compose can't detect on
+its own) and a run that stopped after staging, or after seeding, is finished by
+the next. See [`volumes.md`](../deploy/volumes.md#the-seed-record).
 
-Before the volume is seeded, every run validates the staged Caddyfile with `caddy validate` in a throwaway container of the image the compose file runs, with no network. A config Caddy rejects, such as two site blocks for one host, fails the play while the previous Caddyfile is still the one being served.
+Before the volume is seeded, every run validates the staged Caddyfile with `caddy validate` in a throwaway container of the image the compose file runs, with no network. A config Caddy rejects, such as two site blocks for one host, fails the play while the previous Caddyfile is still the one being served, and it is not seeded on a later run either: the validation runs again before the seed each time.
 
 ## Runtime config
 

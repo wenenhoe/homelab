@@ -1,0 +1,137 @@
+---
+# converge.yml deployed Caddy from a valid Caddyfile. Each step changes the apps that are
+# routed, runs the role and reads the container, the volume and the host's record of the seed.
+- name: Verify
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+  tasks:
+    - name: Wait for the caddy container to report healthy
+      community.docker.docker_container_info:
+        name: caddy
+      register: caddy_health
+      until: (caddy_health.container.State.Health.Status | default('')) == 'healthy'
+      retries: 15
+      delay: 10
+
+    - name: Read Caddy after the first run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm Caddy loaded the seeded Caddyfile and no restart is owed
+      ansible.builtin.assert:
+        that:
+          - "'public.apps.localhost' in caddy_now.loaded"
+          - caddy_now.volume == caddy_now.staged
+          - not caddy_now.pending
+    - name: Keep what the first run left
+      ansible.builtin.set_fact:
+        caddy_v1: "{{ caddy_now }}"
+
+    # --- A Caddyfile Caddy rejects ------------------------------------------------------
+    # Two apps for one host give two site blocks for it.
+    - name: Route a second app to a host that is already routed
+      ansible.builtin.set_fact:
+        caddy_extra_apps:
+          - name: clash_app
+            routes:
+              default: {host: authed, upstream: "clash:8080", auth: false}
+
+    - name: Run the role with the clashing Caddyfile
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+
+    - name: Read Caddy after the rejected Caddyfile
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the Caddyfile was rejected, staged and not seeded, and Caddy still serves the previous one
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at is search('Validate the staged Caddyfile')
+          - "'clash:8080' in caddy_now.staged"
+          - caddy_now.volume == caddy_v1.volume
+          - caddy_now.record == caddy_v1.record
+          - caddy_now.started == caddy_v1.started
+          - not caddy_now.pending
+
+    # The staged file does not change in this run, so a seed that ran when the template changed
+    # would not run again: what stops it now is the validation.
+    - name: Run the role with the clashing Caddyfile again
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+
+    - name: Read Caddy after the second rejection
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the rejected Caddyfile still has not been seeded
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at is search('Validate the staged Caddyfile')
+          - caddy_now.volume == caddy_v1.volume
+          - caddy_now.record == caddy_v1.record
+          - caddy_now.started == caddy_v1.started
+
+    # --- A valid change whose seed fails ---------------------------------------------------
+    - name: Route an app that is valid in place of the clashing one
+      ansible.builtin.set_fact:
+        caddy_extra_apps:
+          - name: extra_app
+            routes:
+              default: {host: extra, upstream: "extra:8080", auth: false}
+
+    - name: Run the role with a seed that fails
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+      vars:
+        caddy_seed_image: seed-recovery-missing.invalid/alpine:0
+
+    - name: Read Caddy after the failed seed
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the new Caddyfile is staged and validated, the volume and Caddy are as they were, and the restart is owed
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at is search('Copy staged content into volume')
+          - "'extra:8080' in caddy_now.staged"
+          - caddy_now.volume == caddy_v1.volume
+          - caddy_now.started == caddy_v1.started
+          - caddy_now.pending
+
+    # The template renders the same file as it did, so only the record says it was not seeded.
+    - name: Run the role
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+
+    - name: Wait for the caddy container to report healthy
+      community.docker.docker_container_info:
+        name: caddy
+      register: caddy_health
+      until: (caddy_health.container.State.Health.Status | default('')) == 'healthy'
+      retries: 15
+      delay: 10
+
+    - name: Read Caddy after the run that finished the seed
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume holds the new Caddyfile, Caddy was restarted onto it and nothing is owed
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at == ''
+          - caddy_now.volume == caddy_now.staged
+          - caddy_now.volume != caddy_v1.volume
+          - "'extra.apps.localhost' in caddy_now.loaded"
+          - caddy_now.started != caddy_v1.started
+          - not caddy_now.pending
+    - name: Keep what the settled Caddy looked like
+      ansible.builtin.set_fact:
+        caddy_settled: "{{ caddy_now }}"
+
+    - name: Run the role with nothing to change
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+
+    - name: Read Caddy after the run with nothing to do
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm that run seeded and restarted nothing
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at == ''
+          - caddy_now.started == caddy_settled.started
+          - caddy_now.record == caddy_settled.record
+          - not caddy_now.pending

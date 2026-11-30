@@ -1,0 +1,22 @@
+---
+# Run the caddy role with compose_apps as it is now. Sets caddy_stopped_at to the name of the
+# task a failed run stopped at, and to '' when the run succeeded.
+- name: Resolve compose_apps against the app catalog
+  ansible.builtin.include_role:
+    name: molecule_helpers
+    tasks_from: resolve_compose_apps.yaml
+
+- name: Run the caddy role
+  block:
+    - name: Run the caddy role, as the deploy does
+      ansible.builtin.include_role:
+        name: caddy
+      vars:
+        compose_seed_image: "{{ caddy_seed_image | default(molecule_helpers_alpine_image) }}"  # noqa: var-naming[no-role-prefix]
+    - name: Note that the run succeeded
+      ansible.builtin.set_fact:
+        caddy_stopped_at: ""
+  rescue:
+    - name: Note where the run stopped
+      ansible.builtin.set_fact:
+        caddy_stopped_at: "{{ ansible_failed_task.name }}"

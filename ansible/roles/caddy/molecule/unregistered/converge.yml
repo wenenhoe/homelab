@@ -6,10 +6,8 @@
 # scenario, which always registers caddy — nor by the real fleet, since
 # every current host_vars file registers caddy too.
 #
-# "Seed the caddyfile volume from staging" is gated on both
-# caddy_config_changes.changed and caddy_has_compose_app: gated on the
-# former alone, it would run with the {} fallback the moment the
-# Caddyfile changed (essentially every first run) and fail on
+# "Seed the caddyfile volume from staging" is gated on caddy_has_compose_app:
+# without it, it would run with the {} fallback on every run and fail on
 # compose_app_item.name being undefined.
 #
 # Expected behaviour: the Caddyfile still renders to staging

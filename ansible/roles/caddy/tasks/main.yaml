@@ -37,7 +37,6 @@
     owner: root
     group: root
     mode: "0644"
-  register: caddy_config_changes
   tags:
     - infra
 
@@ -86,29 +85,30 @@
   tags:
     - infra
 
+# After the validation above, which a failing Caddyfile stops the play at: a
+# staged Caddyfile that was rejected is never seeded, on this run or a later
+# one. The volume is seeded whenever it is not what was staged, not only when the
+# template changed, so a run that stopped after staging is finished by the next.
 - name: Seed the caddyfile volume from staging
   ansible.builtin.include_role:
     name: compose
-    tasks_from: seed_volume
+    tasks_from: seed_pending
   vars:
     compose_app_item: "{{ caddy_compose_app_item }}"
     compose_volume_item:
       name: caddyfile
-  when: caddy_has_compose_app and caddy_config_changes.changed # noqa: no-handler
+  when: caddy_has_compose_app
   tags:
     - infra
 
 # Tagged for both images (Compose pulls the GHCR image like any other app)
-# and infra (restart when only the Caddyfile changed). caddy_config_changes
-# is only set by the infra-tagged task above, so it's defaulted here —
-# under `--tags images` alone it falls back to false.
+# and infra (restart when a seeded Caddyfile is pending).
 - name: Deploy and restart caddy now that its config/image is ready
   ansible.builtin.include_role:
     name: compose
     tasks_from: deploy
   vars:
     compose_app_item: "{{ caddy_compose_app_item }}"
-    compose_app_extra_changed: "{{ caddy_config_changes.changed | default(false) }}"
   when: caddy_has_compose_app
   tags:
     - images

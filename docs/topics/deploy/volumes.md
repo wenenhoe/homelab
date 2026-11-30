@@ -92,15 +92,14 @@ What was seeded and what is owed to the running app are kept on the host, in `<a
 ## Self-managed apps (`bind9`, `caddy`)
 
 `bind9` and `caddy` deploy themselves outside the generic `compose_app`
-batch role, each with its own pre-existing config-change detection
-(`bind9`'s serial-stripped zone diffing, `caddy`'s plain template
-`register`). Both point their rendering at a staging path
+batch role. Both point their rendering at a staging path
 (`bind9_config_dir` → `_staging/config`; Caddyfile →
-`_staging/caddyfile/Caddyfile`) and reuse `seed_volume.yaml` directly
-(`include_role: {name: compose, tasks_from: seed_volume}`), gated on
-their own change flag. A seed through `seed_volume.yaml` is recorded and
-leaves a restart pending like any other.
-
+`_staging/caddyfile/Caddyfile`) and seed it with `seed_pending.yaml`
+(`include_role: {name: compose, tasks_from: seed_pending}`) after their own
+checks, so the seed follows the same record as any other volume. `init.yaml`
+seeds only the volumes the catalog stages into, so it never seeds these. `caddy`
+runs `caddy validate` on the staged Caddyfile on every run before the seed: a
+file Caddy rejects stops the play and is not seeded, on that run or a later one.
 `tinyauth_ca_trust` stages `ca-bundle.pem` into tinyauth's `data` volume and
 seeds and restarts the same way, once tinyauth is up.
 

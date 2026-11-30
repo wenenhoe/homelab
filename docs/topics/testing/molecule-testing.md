@@ -83,6 +83,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `rotate_secret` | Runs the real `rotate-secret.yaml`: each value changes and its KV version rises by exactly one. |
 | | `snapshot_restore` | The [restore drill](../security/openbao/backup-restore.md) on a second node. Runs on every bump of the OpenBao pin. |
 | `caddy` | `default` | Custom Caddy build and deploy; a `read_only: true` route proxies reads and answers writes with 405. |
+| | `seed_recovery` | A Caddyfile Caddy rejects is staged and never seeded, on that run or the next; a seed that fails after validation is finished by the next run, which restarts Caddy onto it; a run with nothing to do restarts nothing. |
 | | `unregistered` | Without the Compose app, config renders and the image builds but nothing deploys. |
 | `caddy_cert_expiry` | `default` | The check script against a live TLS handshake, the Gatus push config, and the `OnFailure=` alert for an unknown name. |
 | | `no_routed_apps` | A host with no `caddy:` route fails, naming what is missing. |
@@ -91,7 +92,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `telegram_topic_pins` | *(none)* | Runs only on the control node (`pin-telegram-topics.yaml`). |
 | `gatus_push` | *(none)* | Library role, covered through the roles that include it. |
 | `systemd_reload` | *(none)* | Library role, covered through the roles that include it. |
-| `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. |
+| `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. A zone change whose seed fails is seeded and restarted onto by the next run, and a run with nothing to change restarts nothing. |
 | | `secondary` | Primary and secondary: keyed transfers only, matching serials, and a new record arrives without a restart. |
 | | `invalid_host_records` | Each bad host record is refused by the check that names it, and valid edge cases pass. |
 | `seaweedfs_bucket` | `default` | Creates a missing bucket; a plain delete leaves no version or delete marker, so a prune frees space. |

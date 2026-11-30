@@ -77,13 +77,23 @@ def render(layers: Sequence[Layer], base: str, repo: Path) -> bytes:
     return ("\n".join(lines) + "\n\n").encode() + b"".join(patches)
 
 
+def series_name(layers: Sequence[Layer]) -> str:
+    """`<number>-<slug>.series` for the first layer, with the last number after the first when there are several.
+
+    The slug is what keeps the files of sessions that work side by side apart: a slug names a pull request's branch and is never reused.
+    """
+    first, last = layers[0], layers[-1]
+    span = f"{first.number:04d}" if first is last else f"{first.number:04d}-{last.number:04d}"
+    return f"{span}-{first.plan.slug}.series"
+
+
 def write(layers: Sequence[Layer], base: str, repo: Path, out: Path, suffix: str = "") -> Path:
     """Write the series file in `out` after reading it back the way `land_series` does; `suffix` marks a file that has not passed its checks."""
     try:
         data = render(layers, base, repo)
     except RepoError as error:
         raise BuildError(str(error)) from error
-    name = f"{layers[0].number:04d}-{layers[-1].number:04d}.series"
+    name = series_name(layers)
     path = out / f"{name}{suffix}"
     if path.exists() or (out / name).exists():
         raise BuildError(f"{path} exists already")

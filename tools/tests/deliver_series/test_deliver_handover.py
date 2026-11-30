@@ -49,11 +49,11 @@ def test_each_changed_role_is_listed_as_not_verified() -> None:
 
 
 def test_the_handover_names_the_layers_what_was_skipped_and_what_was_not_run() -> None:
-    text = handover.render(Path("/out/0001-0002.series"), LAYERS, PATHS, {"zizmor": "the GitHub API: answered 403"})
+    text = handover.render(Path("/out/0001-0002-gateway-vm.series"), LAYERS, PATHS, {"zizmor": "the GitHub API: answered 403"})
 
     assert text == "\n".join(
         [
-            "Series file: /out/0001-0002.series",
+            "Series file: /out/0001-0002-gateway-vm.series",
             "",
             "Layers:",
             "- 0001 tool-fix: fix(tool): mend it (2 commits)",
@@ -78,7 +78,7 @@ def test_the_handover_names_the_layers_what_was_skipped_and_what_was_not_run() -
 def test_a_series_with_nothing_skipped_says_so() -> None:
     plain = [Layer(1, PlannedLayer("docs-only", 1, None), (commit("d" * 40, "docs(x): y"),))]
 
-    text = handover.render(Path("/out/0001-0001.series"), plain, {"d" * 40: ["docs/x.md"]}, {})
+    text = handover.render(Path("/out/0001-gateway-vm.series"), plain, {"d" * 40: ["docs/x.md"]}, {})
 
     assert text.endswith("Not checked:\n- nothing skipped; no Molecule scenario is run by a delivery")
 

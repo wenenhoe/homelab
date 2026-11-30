@@ -39,6 +39,41 @@ def test_a_series_is_written_that_land_series_reads(workspace: Workspace, plan_f
     assert parse_base(written.read_bytes()) is None
 
 
+def test_the_file_is_named_for_its_first_layer(workspace: Workspace, plan_file: Path) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    plan_file.write_text("gateway-vm 1\n")
+
+    assert deliver(workspace, plan_file) == 0
+
+    assert [path.name for path in series_files(workspace)] == ["0001-gateway-vm.series"]
+
+
+def test_a_file_of_several_layers_names_the_range_and_the_first_layer(workspace: Workspace, plan_file: Path) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    workspace.commit("docs(gateway): describe it")
+    workspace.commit("chore(gateway): tidy it")
+    plan_file.write_text("gateway-vm 1\ngateway-docs 1\ngateway-tidy 1\n")
+
+    assert deliver(workspace, plan_file) == 0
+
+    assert [path.name for path in series_files(workspace)] == ["0001-0003-gateway-vm.series"]
+
+
+def test_series_of_sessions_with_one_layer_each_do_not_share_a_name(workspace: Workspace, plan_file: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    other = tmp_path_factory.mktemp("other")
+    workspace.commit("feat(gateway): add the vm")
+    plan_file.write_text("gateway-vm 1\n")
+    assert deliver(workspace, plan_file) == 0
+    git(workspace.work, "reset", "-q", "--hard", "origin/main")
+    workspace.commit("feat(router): add the router")
+    plan_file.write_text("router-box 1\n")
+
+    assert main([str(plan_file), "--repo", str(workspace.work), "--out", str(other), "--build-only"]) == 0
+
+    assert [path.name for path in other.iterdir()] == ["0001-router-box.series"]
+    assert [path.name for path in series_files(workspace)] == ["0001-gateway-vm.series"]
+
+
 def test_numbering_follows_a_series_not_yet_merged(workspace: Workspace, plan_file: Path, tmp_path: Path) -> None:
     earlier = tmp_path / "earlier.series"
     workspace.commit("feat(gateway): add the vm")

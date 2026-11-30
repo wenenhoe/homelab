@@ -46,3 +46,20 @@ class TestParseResults:
     def test_a_row_of_another_shape_names_its_source_and_line(self, line):
         with pytest.raises(state.ResultError, match=r"leg\.tsv:2: expected role"):
             state.parse_results(f"a\tx\t1\tpassed\n{line}\n", "leg.tsv")
+
+
+class TestParseWalls:
+    def test_each_row_is_role_scenarios_jobs_seconds_and_result_with_the_scenarios_sorted(self):
+        assert state.parse_walls("a\ty,x\t4\t300\tpassed\n") == [("a", ("x", "y"), 4, 300, "passed")]
+
+    def test_blank_lines_are_ignored_and_a_row_with_no_scenarios_has_an_empty_set(self):
+        assert state.parse_walls("\na\t\t1\t5\tFAILED\n\n") == [("a", (), 1, 5, "FAILED")]
+
+    @pytest.mark.parametrize(
+        "line",
+        ["a\tx\t4\t3", "a\tx\tfour\t3\tpassed", "a\tx\t4\tslow\tpassed", "a\tx\t4\t3\tpassed\textra"],
+        ids=["short", "jobs not a number", "seconds not a number", "long"],
+    )
+    def test_a_row_of_another_shape_names_its_source_and_line(self, line):
+        with pytest.raises(state.ResultError, match=r"leg\.wall:2: expected role"):
+            state.parse_walls(f"a\tx\t4\t3\tpassed\n{line}\n", "leg.wall")

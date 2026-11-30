@@ -84,7 +84,7 @@ jobs:
     if: needs.plan.outputs.roles != '[]'
     name: measure (${{ matrix.shard.name }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +113,22 @@ jobs:
           uv run ./scripts/molecule-test-all.sh "$MATRIX_ROLE" "${args[@]}"
         working-directory: ansible
 
+      # The same leg again as a pull request runs it, four scenarios at once,
+      # recording only how long the whole leg took: that figure stays
+      # comparable where one scenario's time beside three others does not.
+      # Not if: always(), since a leg whose scenarios failed alone is not
+      # recorded and its time at -j would have nothing to be read against.
+      - name: Run molecule test at -j 4 — ${{ matrix.shard.name }}
+        env:
+          MATRIX_ROLE: ${{ matrix.shard.role }}
+          MATRIX_SCENARIOS: ${{ matrix.shard.scenarios }}
+          MOLECULE_WALL_FILE: ${{ runner.temp }}/timings-${{ matrix.shard.name }}.wall
+        run: |
+          args=()
+          for scenario in $MATRIX_SCENARIOS; do args+=(-s "$scenario"); done
+          uv run ./scripts/molecule-test-all.sh -j 4 "$MATRIX_ROLE" "${args[@]}"
+        working-directory: ansible
+
       # if: always() - the scenarios that passed before a failure are still
       # in the file, and ci.timing.merge decides what it can record.
       - name: Upload timings
@@ -120,7 +136,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: timings-${{ matrix.shard.name }}
-          path: ${{ runner.temp }}/timings-${{ matrix.shard.name }}.tsv
+          path: |
+            ${{ runner.temp }}/timings-${{ matrix.shard.name }}.tsv
+            ${{ runner.temp }}/timings-${{ matrix.shard.name }}.wall
           if-no-files-found: ignore
           retention-days: 1
 

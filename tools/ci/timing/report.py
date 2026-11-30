@@ -9,6 +9,12 @@ met), when it runs past the target as it is, or when it has more shards than
 the target needs. A role whose slowest scenario alone is longer than the
 target is reported with that scenario as the floor: no table gets it below.
 
+The seconds each scenario took alone are what the layouts are packed on. Where
+a role's legs were also run side by side (`-j`, as a pull request runs them),
+the report shows how long each leg took as a whole next to the sum of its
+scenarios alone, and the longest such leg of the current table; nothing is
+packed on those times.
+
 Nothing here edits the table. With --proposal the proposed shards of the
 reported roles are written to a file in the table's own format.
 
@@ -42,6 +48,7 @@ class Change:
     proposed_longest: int
     floor: int
     why: str
+    parallel_longest: int | None = None
 
 
 def pack(seconds: dict[str, int], count: int) -> list[list[str]]:
@@ -58,6 +65,18 @@ def pack(seconds: dict[str, int], count: int) -> list[list[str]]:
 
 def longest(shards: list[list[str]], seconds: dict[str, int]) -> int:
     return max(sum(seconds[name] for name in shard) for shard in shards)
+
+
+def leg_seconds(entry: dict) -> dict[tuple[str, ...], int]:
+    """The recorded whole-run time of each leg, keyed by its sorted scenarios."""
+    return {tuple(sorted(leg["scenarios"])): leg["seconds"] for leg in entry.get("legs", [])}
+
+
+def parallel_longest(entry: dict, shards: list[list[str]]) -> int | None:
+    """The longest whole-run time among `shards`, or None unless every shard has a recorded one."""
+    recorded = leg_seconds(entry)
+    times = [recorded.get(tuple(sorted(shard))) for shard in shards]
+    return None if None in times else max(times)
 
 
 def changes(
@@ -87,7 +106,7 @@ def changes(
             why = "legs are unevenly loaded"
         else:
             continue
-        out.append(Change(role, current, proposed, now, then, floor, why))
+        out.append(Change(role, current, proposed, now, then, floor, why, parallel_longest(entry, current)))
     return out
 
 
@@ -107,6 +126,19 @@ def minutes(seconds: int) -> str:
     return f"{seconds // 60}m{seconds % 60:02d}s"
 
 
+def leg_table(recorded: dict) -> list[str]:
+    """One row for each recorded leg: its scenarios alone, summed, against its whole-run time."""
+    rows = []
+    for role, entry in sorted(recorded["roles"].items()):
+        for leg in entry.get("legs", []):
+            alone = sum(entry["seconds"].get(name, 0) for name in leg["scenarios"])
+            speedup = f"{alone / leg['seconds']:.1f}x" if leg["seconds"] else "—"
+            rows.append(f"| {role} | {', '.join(leg['scenarios'])} | {minutes(alone)} | {minutes(leg['seconds'])} (-j {leg['jobs']}) | {speedup} |")
+    if not rows:
+        return []
+    return ["", "| Role | Leg | Alone, summed | Whole leg | Speedup |", "| :--- | :--- | ---: | ---: | ---: |", *rows]
+
+
 def markdown(recorded: dict, current_roles: list[str], changed: list[Change], target: int) -> str:
     unmeasured = sorted(set(current_roles) - set(recorded["roles"]))
     lines = ["### Molecule shard balance", ""]
@@ -115,17 +147,19 @@ def markdown(recorded: dict, current_roles: list[str], changed: list[Change], ta
         lines += ["", f"Not measured yet: {', '.join(unmeasured)}."]
     if not changed:
         lines += ["", "The table is within the thresholds for every measured role."]
-        return "\n".join(lines) + "\n"
+        return "\n".join([*lines, *leg_table(recorded)]) + "\n"
     lines += [
         "",
-        "| Role | Legs now | Longest now | Legs proposed | Longest proposed | Slowest scenario | Why |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | :--- |",
+        "| Role | Legs now | Longest now | Longest now, side by side | Legs proposed | Longest proposed | Slowest scenario | Why |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
     ]
     for change in changed:
+        side = minutes(change.parallel_longest) if change.parallel_longest is not None else "—"
         lines.append(
-            f"| {change.role} | {len(change.current)} | {minutes(change.current_longest)} | {len(change.proposed)} | "
+            f"| {change.role} | {len(change.current)} | {minutes(change.current_longest)} | {side} | {len(change.proposed)} | "
             f"{minutes(change.proposed_longest)} | {minutes(change.floor)} | {change.why} |"
         )
+    lines += leg_table(recorded)
     return "\n".join(lines) + "\n"
 
 

@@ -1,0 +1,147 @@
+---
+# converge.yml deployed version 1 of both apps. The provider mounts nothing the consumer reads: what is
+# checked is whether the consumer was restarted, by its start time, after each way the provider's
+# own container is replaced. The consumer's compose file is made invalid for a run, so the restart
+# fails after the provider was recreated or restarted.
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    compose_after_v1: "{{ playbook_dir }}/files/docker"
+    compose_after_v2: "{{ playbook_dir }}/files/docker_changed"
+    compose_after_v3: "{{ playbook_dir }}/files/docker_config"
+  tasks:
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    - name: Read the apps after the first run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm nothing is owed after the first run
+      ansible.builtin.assert:
+        that:
+          - not compose_after_now.owed
+          - not compose_after_now.pending
+    - name: Keep what version 1 looked like
+      ansible.builtin.set_fact:
+        compose_after_v1_now: "{{ compose_after_now }}"
+
+    - name: Keep the consumer's compose file
+      ansible.builtin.copy:
+        src: "{{ compose_deploy_dir }}/consumer/compose.yaml"
+        dest: /tmp/consumer-compose.yaml
+        remote_src: true
+        mode: "0644"
+
+    # --- The provider is recreated, and the restart of the consumer fails ---------------
+    - name: Make the consumer's compose file invalid
+      ansible.builtin.copy:
+        content: "services: [\n"
+        dest: "{{ compose_deploy_dir }}/consumer/compose.yaml"
+        mode: "0644"
+
+    - name: Deploy the provider with a changed compose file
+      ansible.builtin.include_tasks: tasks/deploy_provider.yml
+      vars:
+        compose_after_source: "{{ compose_after_v2 }}"
+
+    - name: Read the apps after the failed restart of the consumer
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the provider was recreated, the consumer was not restarted, and the restart is owed
+      ansible.builtin.assert:
+        that:
+          - compose_after_stopped_at is search('Restart the apps that hold a connection to it')
+          - compose_after_now.provider_id != compose_after_v1_now.provider_id
+          - compose_after_now.consumer_started == compose_after_v1_now.consumer_started
+          - compose_after_now.owed
+
+    - name: Put the consumer's compose file back
+      ansible.builtin.copy:
+        src: /tmp/consumer-compose.yaml
+        dest: "{{ compose_deploy_dir }}/consumer/compose.yaml"
+        remote_src: true
+        mode: "0644"
+
+    # The provider is not recreated in this run, so only the record says the consumer is owed.
+    - name: Deploy the provider again
+      ansible.builtin.include_tasks: tasks/deploy_provider.yml
+      vars:
+        compose_after_source: "{{ compose_after_v2 }}"
+
+    - name: Read the apps after the run that restarted the consumer
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the consumer was restarted, the provider was left alone and nothing is owed
+      ansible.builtin.assert:
+        that:
+          - compose_after_stopped_at == ''
+          - compose_after_now.consumer_started != compose_after_v1_now.consumer_started
+          - compose_after_now.consumer_id == compose_after_v1_now.consumer_id
+          - not compose_after_now.owed
+    - name: Keep what the apps looked like once settled
+      ansible.builtin.set_fact:
+        compose_after_settled: "{{ compose_after_now }}"
+
+    - name: Deploy the provider once more
+      ansible.builtin.include_tasks: tasks/deploy_provider.yml
+      vars:
+        compose_after_source: "{{ compose_after_v2 }}"
+
+    - name: Read the apps after the run with nothing to do
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm that run restarted nothing
+      ansible.builtin.assert:
+        that:
+          - compose_after_now.provider_started == compose_after_settled.provider_started
+          - compose_after_now.consumer_started == compose_after_settled.consumer_started
+          - not compose_after_now.owed
+
+    # --- The provider is restarted onto seeded content, and the restart of the consumer fails
+    - name: Make the consumer's compose file invalid again
+      ansible.builtin.copy:
+        content: "services: [\n"
+        dest: "{{ compose_deploy_dir }}/consumer/compose.yaml"
+        mode: "0644"
+
+    - name: Deploy the provider with a changed seeded config
+      ansible.builtin.include_tasks: tasks/deploy_provider.yml
+      vars:
+        compose_after_source: "{{ compose_after_v3 }}"
+
+    - name: Read the apps after the second failed restart
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the provider was restarted in place, the consumer was not, and the restart is owed
+      ansible.builtin.assert:
+        that:
+          - compose_after_stopped_at is search('Restart the apps that hold a connection to it')
+          - compose_after_now.provider_started != compose_after_settled.provider_started
+          - compose_after_now.consumer_started == compose_after_settled.consumer_started
+          - not compose_after_now.pending
+          - compose_after_now.owed
+
+    - name: Put the consumer's compose file back, again
+      ansible.builtin.copy:
+        src: /tmp/consumer-compose.yaml
+        dest: "{{ compose_deploy_dir }}/consumer/compose.yaml"
+        remote_src: true
+        mode: "0644"
+
+    - name: Deploy the provider after the second failure
+      ansible.builtin.include_tasks: tasks/deploy_provider.yml
+      vars:
+        compose_after_source: "{{ compose_after_v3 }}"
+
+    - name: Read the apps after the run that restarted the consumer again
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the consumer was restarted and nothing is owed
+      ansible.builtin.assert:
+        that:
+          - compose_after_stopped_at == ''
+          - compose_after_now.consumer_started != compose_after_settled.consumer_started
+          - not compose_after_now.owed

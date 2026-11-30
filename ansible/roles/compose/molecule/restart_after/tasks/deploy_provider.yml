@@ -1,0 +1,19 @@
+---
+# Initialise and deploy the provider from the source in compose_after_source, and stop at the
+# first failure. Sets compose_after_stopped_at to the name of the task that failed, '' if none.
+- name: Deploy the provider
+  block:
+    - name: Initialise and deploy the provider
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: main.yaml
+      vars:
+        compose_source_dir: "{{ compose_after_source }}"
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'provider') | first }}"
+    - name: Note that the run succeeded
+      ansible.builtin.set_fact:
+        compose_after_stopped_at: ""
+  rescue:
+    - name: Note where the run stopped
+      ansible.builtin.set_fact:
+        compose_after_stopped_at: "{{ ansible_failed_task.name }}"

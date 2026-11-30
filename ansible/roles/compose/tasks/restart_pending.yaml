@@ -36,6 +36,23 @@
   tags:
     - infra
 
+# The apps that hold a connection to this one are owed a restart now, which
+# deploy.yaml carries out; recorded before the pending restart is cleared so a
+# run that stops here still owes it.
+- name: Owe the apps that hold a connection to it a restart ({{ compose_app_item.name }})
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_restart_after"
+    force: false
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when:
+    - compose_app_extra_changed
+    - compose_app_item.restart_after | default([]) | length > 0
+  tags:
+    - infra
+
 - name: Clear the pending restart ({{ compose_app_item.name }})
   ansible.builtin.file:
     path: "{{ item.path }}"

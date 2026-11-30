@@ -17,7 +17,7 @@ step_ca_cert:
   - [default, not_running, probe_fails]
   - [renewal_timing]
 compose:
-  - [reset, scripts, build, mounted_files]
+  - [reset, scripts, build, mounted_files, restart_after]
   - [volumes, cleanup, default, seed_recovery]
 backup_agent:
   - [default]

@@ -1,10 +1,10 @@
 # Working in a Claude Code Cloud Session
 
-A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) is a disposable virtual machine with a fresh clone of the repository, in which Docker runs. This page says what it needs, what the repository gives it and how it differs from CI, which stays the authority. A session delivers a change as every other one does ([`landing-a-series.md`](landing-a-series.md)). [ADR 0122 (Where coding-agent work runs)](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-000.md) says why sessions are used this way.
+A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) is a disposable virtual machine with a fresh clone of the repository, in which Docker runs. This page says what it needs, what the repository gives it and how it differs from CI, which stays the authority. A session delivers a change as every other one does ([`writing-a-series.md`](writing-a-series.md)). [ADR 0122 (Where coding-agent work runs)](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-000.md) says why sessions are used this way.
 
 ## Starting a task and handing it over
 
-The session's clone can be behind `main`, for one when a series lands after the session starts. [The rules for a coding agent](../../../AGENTS.md#rules-for-a-coding-agent) have a session fetch before it reads the task. The maintainer cannot reach the machine's files, so the session builds the `.series` file with [`deliver_series`](delivering-a-series.md), outside the checkout, where it is not left as an untracked file, and attaches it to its reply.
+The session's clone can be behind `main`, for one when a series lands after the session starts. [The rules for a coding agent](../../../AGENTS.md#rules-for-a-coding-agent) have a session fetch before it reads the task. The maintainer cannot reach the machine's files, so the session builds the `.series` file with [`deliver_series`](writing-a-series.md#running-it), outside the checkout, where it is not left as an untracked file, and attaches it to its reply.
 
 A session takes one task, and a series has one writer: stop one session before another changes what it was working on. What it reports as verified is kept apart from what it assumed, and CI is the authority.
 
@@ -21,7 +21,7 @@ These are set on the account and the [cloud environment](https://code.claude.com
 
 ## What the repository sets
 
-[`.claude/settings.json`](../../../.claude/settings.json) applies to Claude Code wherever it opens the repository, a clone on one's own machine included. A change to it is on [the stop list](landing-a-series.md#the-stop-list).
+[`.claude/settings.json`](../../../.claude/settings.json) applies to Claude Code wherever it opens the repository, a clone on one's own machine included. A change to it is on [the stop list](writing-a-series.md#the-stop-list).
 
 | Setting | Effect |
 | :--- | :--- |

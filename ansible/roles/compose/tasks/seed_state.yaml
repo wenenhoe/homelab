@@ -1,0 +1,63 @@
+---
+# Works out what a volume's staged content is, and what was last seeded into it.
+# Included by seed_pending.yaml and seed_volume.yaml.
+#
+# Expects compose_app_item and compose_volume_item. Sets:
+#   compose_seed_dir      - the app's record of this volume, outside _staging so a
+#                           seed never copies it into the volume
+#   compose_seed_wanted   - the digest of the staged tree (seed_tree_digest, which
+#                           covers what cp -a copies) and the volume's CreatedAt
+#   compose_seed_recorded - the same pair as the last successful seed wrote it,
+#                           or '' when no seed has been recorded
+#
+# The record is on the host and not in the volume, so it is neither copied into
+# a backup nor visible to the app. CreatedAt tells a volume that was removed and
+# created again; its resolution is one second, so ensure_volume.yaml also
+# resets the record whenever it creates a volume.
+- name: "Find the staged tree ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.find:
+    paths: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_staging/{{ compose_volume_item.name }}"
+    file_type: any
+    recurse: true
+    hidden: true
+    get_checksum: true
+  register: compose_seed_staged
+  tags:
+    - infra
+
+- name: "Read the volume ({{ compose_app_item.name ~ '_' ~ compose_volume_item.name }})"
+  community.docker.docker_volume_info:
+    name: "{{ compose_app_item.name }}_{{ compose_volume_item.name }}"
+  register: compose_seed_volume
+  tags:
+    - infra
+
+- name: "Read the last recorded seed ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.slurp:
+    src: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed/{{ compose_volume_item.name }}/seeded"
+  register: compose_seed_record
+  # A missing file is the expected state of a volume nothing has seeded yet.
+  failed_when: false
+  tags:
+    - infra
+
+- name: "Work out the staged tree and the recorded seed ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.set_fact:
+    compose_seed_dir: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed/{{ compose_volume_item.name }}"
+    compose_seed_wanted: >-
+      {{ compose_seed_staged.files
+         | seed_tree_digest(compose_deploy_dir ~ '/' ~ compose_app_item.name ~ '/_staging/' ~ compose_volume_item.name)
+      }} {{ compose_seed_volume.volume.CreatedAt }}
+    compose_seed_recorded: "{{ (compose_seed_record.content | b64decode | trim) if compose_seed_record.content is defined else '' }}"
+  tags:
+    - infra
+
+- name: "Create the seed record directory ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.file:
+    path: "{{ compose_seed_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  tags:
+    - infra

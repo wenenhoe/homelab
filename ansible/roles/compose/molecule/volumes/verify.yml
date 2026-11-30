@@ -5,6 +5,7 @@
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
   vars:
+    ansible_user: root
     compose_deploy_dir: /opt/stacks
   tasks:
     # --- Deploy-time assertions -------------------------------------------

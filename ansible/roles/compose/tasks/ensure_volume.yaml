@@ -5,10 +5,40 @@
 # Ensures the external volume "<app>_<volume>" exists, labelled so it can
 # be found later without the app still being in the catalog (see
 # cleanup.yaml).
+#
+# A volume that does not exist yet gets its seed record written as "absent"
+# before it is created: whatever an earlier volume of this name had seeded says
+# nothing about the new one, and an "absent" record is never equal to a staged
+# tree, so the new volume is seeded without first being compared with it
+# (seed_pending.yaml). The record goes first so a run that stops between the two
+# tasks leaves a record that is stale for no volume.
 
 - name: "Set volume facts ({{ [compose_app_item.name, compose_volume_item.name] | path_join }})"
   ansible.builtin.set_fact:
     compose_volume_full_name: "{{ compose_app_item.name }}_{{ compose_volume_item.name }}"
+
+- name: "Look for the volume ({{ compose_volume_full_name }})"
+  community.docker.docker_volume_info:
+    name: "{{ compose_volume_full_name }}"
+  register: compose_volume_existing
+
+- name: "Create the seed record directory for a new volume ({{ compose_volume_full_name }})"
+  ansible.builtin.file:
+    path: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed/{{ compose_volume_item.name }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when: not compose_volume_existing.exists
+
+- name: "Reset the seed record for a new volume ({{ compose_volume_full_name }})"
+  ansible.builtin.copy:
+    content: "absent\n"
+    dest: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed/{{ compose_volume_item.name }}/seeded"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: not compose_volume_existing.exists
 
 - name: "Ensure volume exists ({{ compose_volume_full_name }})"
   community.docker.docker_volume:

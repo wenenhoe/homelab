@@ -274,6 +274,14 @@
     },
     {
       customType: "regex",
+      description: "the compose role's seed image (defaults/main.yaml), a role variable rather than a tasks/ file the ansible manager reads",
+      managerFilePatterns: ["/^ansible/roles/compose/defaults/main\\.ya?ml$/"],
+      matchStrings: ["compose_seed_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""],
+      autoReplaceStringTemplate: 'compose_seed_image: "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
+      datasourceTemplate: "docker",
+    },
+    {
+      customType: "regex",
       description: "openbao's pinned image, a plain Ansible variable default rather than a recognized image: key under a docker module",
       managerFilePatterns: ["/^ansible/roles/openbao/defaults/main\\.ya?ml$/"],
       matchStrings: ["openbao_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""],

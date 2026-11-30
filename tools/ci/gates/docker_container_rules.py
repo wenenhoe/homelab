@@ -96,6 +96,11 @@ EXCEPTIONS: Exceptions = {
             "cap_add:NET_BIND_SERVICE": "the binary carries a file capability for low ports, so the kernel refuses the exec once every capability is dropped",
         },
     },
+    "ansible/roles/compose/tasks/seed_pending.yaml": {
+        "Compare the volume with the staged tree, as no seed is recorded ({{ compose_app_item.name ~ '_' ~ compose_volume_item.name }})": {
+            "cap_add:DAC_READ_SEARCH": "cmp reads files and directories other users own at 0600 and 0700; it only reads them",
+        },
+    },
     "ansible/roles/compose/tasks/seed_volume.yaml": {
         "Copy staged content into volume ({{ compose_app_item.name ~ '_' ~ compose_volume_item.name }})": {
             "cap_add:CHOWN": "cp -a keeps each file's owner",

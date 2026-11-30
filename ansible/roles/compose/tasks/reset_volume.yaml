@@ -8,6 +8,10 @@
 # everything except what Ansible manages" version, for when the file(s)
 # to remove aren't known/named individually.
 #
+# The seed is recorded and leaves the restart pending, as in any seed
+# (seed_volume.yaml). The app is recreated below, from the volume as it now is,
+# so the restart is not owed and is cleared there.
+#
 # Tears the app's container down (not just stops it) before touching the
 # volume - see the note above the docker_volume task below for why.
 #
@@ -103,3 +107,9 @@
   loop: "{{ compose_reset_volume_blocking_projects }}"
   loop_control:
     label: "{{ item }}"
+
+# The stack was recreated from the reset volume, so it has read what was seeded.
+- name: "Clear the pending restart the seed left ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
+  ansible.builtin.file:
+    path: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed/{{ compose_volume_item.name }}/restart-pending"
+    state: absent

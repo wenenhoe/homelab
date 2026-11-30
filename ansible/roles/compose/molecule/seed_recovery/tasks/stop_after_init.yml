@@ -1,0 +1,21 @@
+---
+# Initialise the app from the source in compose_recovery_source and stop, as a run does that fails
+# before the stack is deployed. compose_recovery_image, if set, replaces the image the seed uses,
+# which makes the seed itself fail. Sets compose_recovery_stopped_at to the name of the task that failed.
+- name: Initialise the app and stop
+  block:
+    - name: Initialise the app
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: init.yaml
+      vars:
+        compose_source_dir: "{{ compose_recovery_source }}"
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+        compose_seed_image: "{{ compose_recovery_image | default(molecule_helpers_alpine_image) }}"
+    - name: Fail between initialising and deploying
+      ansible.builtin.fail:
+        msg: simulated failure after init
+  rescue:
+    - name: Note where the run stopped
+      ansible.builtin.set_fact:
+        compose_recovery_stopped_at: "{{ ansible_failed_task.name }}"

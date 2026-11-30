@@ -4,10 +4,11 @@
 # config is generated, so their container is up before anything
 # downstream needs it).
 #
-# Expects compose_app_item (a resolved_apps entry) and optional
-# compose_app_extra_changed (set true when config outside the compose
-# file changed — e.g. Caddyfile, named.conf/zones — so the container
-# should restart even though docker_compose_v2 sees no diff).
+# Expects compose_app_item (a resolved_apps entry). Content seeded into one of
+# its volumes (seed_volume.yaml) is not seen by a running container and Compose
+# cannot tell it changed, so a seed leaves a restart pending on the host, which
+# restart_pending.yaml carries out after the stack is up. A restart that was
+# pending when an earlier run stopped is carried out by this one.
 #
 # Appends this app's result to compose_app_results, which the deploy_report
 # filter turns into the end-of-run report (Play 10 of deploy.yaml). Every
@@ -112,16 +113,11 @@
   tags:
     - always
 
-# Separate from `up` above: for when Caddyfile/named.conf/zone
-# content changed but the compose file/image didn't, which Compose can't
-# detect on its own (a rebuilt local image with the same tag IS already
-# picked up by the "present" task above).
-- name: Restart if its config changed ({{ compose_app_item.name }})
-  community.docker.docker_compose_v2:
-    project_src: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}"
-    state: restarted
-  when: compose_app_extra_changed | default(false)
-  register: compose_app_deploy_restart_result
+# Separate from `up` above: for when seeded content changed but the compose
+# file/image didn't, which Compose can't detect on its own (a rebuilt local
+# image with the same tag IS already picked up by the "present" task above).
+- name: Restart if seeded content is pending ({{ compose_app_item.name }})
+  ansible.builtin.include_tasks: restart_pending.yaml
   tags:
     - infra
 
@@ -160,7 +156,6 @@
           'status': (
             (compose_app_deploy_up_result.changed | default(false))
             or (compose_app_deploy_restart_result.changed | default(false))
-            or (compose_app_extra_changed | default(false))
           ) | ternary('changed', 'ok')
         }]
       }}

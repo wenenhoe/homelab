@@ -40,7 +40,7 @@ from utils.repo import INVENTORY_PATH, PROJECT_ROOT, connect_ssh, main_domain, s
 COMMAND_TIMEOUT_SECONDS = 60
 
 # The image the compose role seeds volumes with, so every host has it already.
-SEED_TASKS = PROJECT_ROOT / "ansible/roles/compose/tasks/seed_volume.yaml"
+SEED_TASKS = PROJECT_ROOT / "ansible/roles/compose/defaults/main.yaml"
 GROUP_VARS = PROJECT_ROOT / "ansible/inventory/group_vars/all/main.yaml"
 TAILSCALE_VARS = PROJECT_ROOT / "ansible/inventory/host_vars/tailscale.yaml"
 
@@ -270,7 +270,7 @@ def ssh_runner(client) -> Runner:
 
 
 def seed_image(tasks: Path = SEED_TASKS) -> str:
-    match = re.search(r"image:\s*(alpine:\S+@sha256:[0-9a-f]{64})", tasks.read_text())
+    match = re.search(r"image:\s*\"?(alpine:\S+@sha256:[0-9a-f]{64})", tasks.read_text())
     if match is None:
         raise SystemExit(f"no alpine image with a digest in {tasks}")
     return match.group(1)

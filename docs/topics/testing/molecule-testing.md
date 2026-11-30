@@ -65,6 +65,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `volumes` | Named-volume creation, config seeding with owner and mode kept, teardown. |
 | | `scripts` | Both script deployment paths: direct copy and volume-seeded. |
 | | `mounted_files` | A changed read-only mounted config and script recreate the service that mounts them and no other, also on the run after one that failed before deploying; a second run changes nothing; an app with no such mount has no override file. |
+| | `seed_recovery` | A seed that fails after staging and a seed with no restart after it are each finished by the next run, which seeds and restarts what is owed and leaves what the app wrote; a run with nothing to do seeds and restarts nothing; a volume with no record is taken as it is when it matches and seeded when it does not; a volume created again is seeded; `reset_volume.yaml` leaves nothing owed; `--tags images` leaves a pending restart and `--tags infra` carries it out. |
 | | `build` | The `build: true` deploy branch. |
 | | `cleanup` | `cleanup.yaml` dry run, keep-content path and label-fallback teardown. |
 | | `reset` | A reset restores seeded config, discards runtime state, and refuses without confirmation. |
@@ -110,7 +111,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `openbao_cli` | `default` | Pinned `.deb` install, version matching the server, TLS `bao status`, and the server unit masked. |
 | | `not_running` | No `openbao` container: fails before downloading anything. |
 | `tinyauth` | `default` | Real tinyauth binds to a throwaway lldap and reports healthy. |
-| `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). |
+| `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle seeded by a run whose restart failed is restarted onto by the next run, and a run after that restarts nothing. |
 | | `not_running` | No tinyauth: the guard fails before any CA bundle work. |
 | `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, the Docker API proxy rules call by call, stale-schedule removal and the freshness push. |
 | | `no_stop_apps` | With no app to stop, no Docker API proxy or rules file is rendered; a changed schedule recreates the agent. |

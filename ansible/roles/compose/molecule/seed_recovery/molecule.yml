@@ -1,0 +1,40 @@
+---
+# Covers seeding and the restart that follows it after a run that stopped part way
+# (seed_pending.yaml, seed_volume.yaml, restart_pending.yaml): a seed that failed after the
+# content was staged, and a seed that was followed by no restart, are each finished by the
+# next run; a run with nothing to do seeds and restarts nothing and leaves what the app wrote;
+# a volume created again or a record that is missing is dealt with as seed_pending.yaml says;
+# and --tags images leaves a pending restart for a run that reaches it.
+driver:
+  name: docker
+platforms:
+  - name: compose-seed-recovery-instance
+    image: ghcr.io/wenenhoe/molecule-dind:latest@sha256:3019b41970da7152988f640e46768641d709d62b1e517b04a2ceab71252092de
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /tmp
+    command: /lib/systemd/systemd
+    pre_build_image: true
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

@@ -28,11 +28,13 @@ The per-host agent that reports host and container metrics to the hub; it runs o
 ## Observability
 
 - The agent's container health check runs in the container, and the hub shows a system as down when its agent stops reporting.
+- Each system has a Status alert, set by hand in the hub, which notifies the maintainer on the host and container monitoring topic once the system has been down for 10 minutes ([`beszel.md`](../monitoring/beszel.md#alerts)).
+- Unknown: what notices the `dockerproxy` sidecar stopping while the agent still reports; check by stopping it on one host and watching the hub.
 - A rebuilt host's agent fails with a fingerprint mismatch and logs it on every retry ([`beszel.md`](../monitoring/beszel.md#rebuilding-a-host)).
 
 ## Disaster recovery
 
-Not backed up; recovery tier 3. A redeploy restores the agent, and the fingerprint on the hub must be updated by hand for a rebuilt host ([`rebuild-runbook.md`](../disaster-recovery/rebuild-runbook.md#still-done-by-hand)). Acceptable loss and downtime: Unknown.
+Not backed up; recovery tier 3. A redeploy restores the agent, and the fingerprint on the hub must be updated by hand for a rebuilt host ([`rebuild-runbook.md`](../disaster-recovery/rebuild-runbook.md#still-done-by-hand)). Acceptable loss: the metrics for the time the agent is down; the fingerprint needs no backup. Acceptable downtime: 24 hours.
 
 ## Lifecycle
 

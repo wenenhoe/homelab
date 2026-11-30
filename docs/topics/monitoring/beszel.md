@@ -161,9 +161,12 @@ a rebuild of `security` restore the hub first.
 ## Alerts
 
 Not Ansible-managed: each system's alerts are set in the hub and live in its
-database. `storage` has a disk usage alert, above 80% for 10 minutes, because
-its disk holds the [on-site backup store](../records/seaweedfs.md#observability).
-It is sent through the [notification channel](#alert-notifications).
+database. They are sent through the [notification channel](#alert-notifications).
+
+- **Status**, on every system: fires when the system has been down for 10
+  minutes. Set it on each system added to the hub.
+- **Disk usage**, on `storage`: above 80% for 10 minutes, because its disk holds
+  the [on-site backup store](../records/seaweedfs.md#observability).
 
 ## Alert notifications
 

@@ -61,9 +61,9 @@ The options:
 
 1. Refuses where `CLAUDE_CODE_REMOTE` is not `true`, then fetches the base and checks the checkout and each commit ([what it refuses](#what-it-refuses)).
 2. Probes the machine and decides [which hooks to skip](#what-it-skips). It installs nothing.
-3. Writes the series file as `.series.unchecked` and reads it back the way `land_series` does.
+3. Writes the series file as `.series.unchecked` and reads it back the way `land_series` does. The file is named `<number>-<slug>.series` for its first layer, `<first number>-<last number>-<slug>.series` when it holds several. A slug names a branch and is not reused, so series built side by side in different sessions do not share a name.
 4. Clones the remote fresh, with its history, and installs the hooks there. A base that moved since the series was built is refused.
-5. Replays the series with `land_series --dry-run --accept-stops` on that clone, as [the replay](landing-a-series.md#replay) describes, with the `SKIP` it decided. `land_series` is run as it is in the checkout, unchanged. Its output is `<first number>-<last number>.log` beside the series file, and its first progress line names it.
+5. Replays the series with `land_series --dry-run --accept-stops` on that clone, as [the replay](landing-a-series.md#replay) describes, with the `SKIP` it decided. `land_series` is run as it is in the checkout, unchanged. Its output is the series file's name with `.log` beside it, and its first progress line names it.
 6. Applies the series to the clone and, for each pull request in turn, runs the pre-push hooks on its last commit over its own commits, as `--land` does.
 7. Renames the file to `.series` only when both passed, records the commit it delivered ([the record](#the-record-and-the-stop-hook)), and prints the handover.
 

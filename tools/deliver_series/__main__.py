@@ -9,6 +9,7 @@ and named. --build-only stops after the series file is written, with nothing rep
 
 Numbering starts at 0001, or after the highest number in the series files named by --after, which are the ones not merged yet.
 The series file is written in --out, a new directory when not given, and never inside the checkout.
+It is named for its first layer, `0001-gateway-vm.series`, or `0001-0003-gateway-vm.series` for three layers.
 When it ends with the series file replayed, it records the commit it delivered as the ref refs/delivered/series, which the stop hook reads.
 Runs only where CLAUDE_CODE_REMOTE is `true`.
 """

@@ -62,10 +62,10 @@ def test_a_series_is_replayed_and_handed_over(workspace: Workspace, plan_file: P
     assert run_full(workspace, plan_file) == 0
 
     out = capsys.readouterr().out
-    assert f"Series file: {workspace.out / '0001-0001.series'}" in out
+    assert f"Series file: {workspace.out / '0001-gateway-vm.series'}" in out
     assert "- 0001 gateway-vm: " + TITLE + " (2 commits)" in out
     assert 'uv run python -m land_series "$series" --repo .. --land' in out
-    assert sorted(path.name for path in workspace.out.iterdir()) == ["0001-0001.log", "0001-0001.series"]
+    assert sorted(path.name for path in workspace.out.iterdir()) == ["0001-gateway-vm.log", "0001-gateway-vm.series"]
     made = pre_commit_calls(calls)
     assert made[0].startswith("pre-commit install |")
     assert f"pre-commit run --hook-stage pre-push --from-ref {base} --to-ref HEAD | SKIP= BASE={base} AT=docs(gateway): describe it" in made
@@ -141,7 +141,7 @@ def test_a_series_that_fails_a_stage_is_not_handed_over(
     err = capsys.readouterr().err
     assert said in err
     assert "a hook failed" in err
-    assert "0001-0001.series" not in [path.name for path in workspace.out.iterdir()]
+    assert "0001-gateway-vm.series" not in [path.name for path in workspace.out.iterdir()]
 
 
 def delivered(workspace: Workspace) -> str | None:

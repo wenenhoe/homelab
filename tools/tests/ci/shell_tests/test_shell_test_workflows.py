@@ -172,6 +172,8 @@ class TestFilters:
             "tools/ci/shell_tests/pins.txt",
             "tools/ci/shell_tests/fetch.py",
             "tools/ci/verification.py",
+            "tools/tests/ci/shell_tests/test_shell_test_workflows.py",
+            ".github/workflows/pr-checks.yml",
             "script.sh",
             "ansible/roles/x/templates/check.sh.j2",
         ],

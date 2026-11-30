@@ -1,0 +1,128 @@
+name: Molecule parallel trial
+
+# On demand only. Runs the chosen roles' scenarios on one GitHub-hosted runner
+# three times, serial, `molecule-test-all.sh -j 2` and `-j 4`, so the runner's
+# own noise is in all three, and reports the wall time of each, every
+# scenario's result and the failure messages in the job summary. `-j` refuses
+# MOLECULE_TIMINGS_FILE, so the wall time is taken around each run.
+#
+# Nothing here reads or writes the Actions cache of molecule-timings.yml, so the
+# shard table's timings are untouched; the logs are an artifact kept 7 days.
+# See docs/topics/testing/molecule-testing.md#timing--j-on-a-runner.
+#
+# Dispatch it from the default branch: GitHub runs a workflow_dispatch from the
+# file as it is on the branch chosen, and lists the workflow only once the
+# file is on the default branch.
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch:
+    inputs:
+      roles:
+        description: Roles to run, separated by spaces
+        type: string
+        default: apt docker host_hardening qemu_guest_agent cd_agent
+      repeats:
+        description: Repeats, each on a runner of its own, from 1 to 5
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      roles: ${{ steps.plan.outputs.roles }}
+      repeats: ${{ steps.plan.outputs.repeats }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: ./.github/actions/setup-uv-ansible
+        with:
+          locked: "true"
+
+      - name: Check the roles and the repeat count
+        id: plan
+        env:
+          ROLES: ${{ inputs.roles }}
+          REPEATS: ${{ inputs.repeats }}
+        run: uv run python -m ci.timing.trial plan --roles "$ROLES" --repeats "$REPEATS"
+        working-directory: tools
+
+  trial:
+    needs: plan
+    name: trial (${{ matrix.repeat }})
+    runs-on: ubuntu-26.04
+    # Three runs of the default roles take about 30 minutes; a run that mixes
+    # in the slow roles takes several times that.
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        repeat: ${{ fromJson(needs.plan.outputs.repeats) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv + Ansible Galaxy collections
+        uses: ./.github/actions/setup-uv-ansible
+        with:
+          install-galaxy-collections: "true"
+
+      # A failed run does not stop the next one: each is a result. The script
+      # writes its timings table to GITHUB_STEP_SUMMARY, which is pointed at a
+      # file of the mode's own so the report can read it back. GITHUB_ACTIONS
+      # is set, so the script skips the per-role coverage floor, as in a pull
+      # request's leg. Containers a failed run left behind are removed, so
+      # they do not sit on the next run's cores and names.
+      - name: Run the roles, serial then -j 2 then -j 4
+        env:
+          ROLES: ${{ needs.plan.outputs.roles }}
+          RESULTS: ${{ runner.temp }}/molecule-trial
+        run: |
+          mkdir -p "$RESULTS"
+          read -ra roles <<<"$ROLES"
+          for mode in serial j2 j4; do
+            args=()
+            case "$mode" in
+              j2) args=(-j 2) ;;
+              j4) args=(-j 4) ;;
+            esac
+            echo "::group::$mode"
+            started=$SECONDS
+            set +e
+            GITHUB_STEP_SUMMARY="$RESULTS/$mode.table" uv run ./scripts/molecule-test-all.sh "${args[@]}" "${roles[@]}" 2>&1 | tee "$RESULTS/$mode.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            printf '%s\t%s\t%s\n' "$mode" "$status" "$((SECONDS - started))" >>"$RESULTS/modes.tsv"
+            echo "::endgroup::"
+            docker ps -aq | xargs -r docker rm -f
+            docker network prune -f
+          done
+        working-directory: ansible
+
+      # if: always() - a failed run is the result the trial is after. The step
+      # fails the job when any run failed, so a red run is a run with a failure.
+      - name: Report
+        if: always()
+        env:
+          REPEAT: ${{ matrix.repeat }}
+          RESULTS: ${{ runner.temp }}/molecule-trial
+        run: uv run python -m ci.timing.trial report --dir "$RESULTS" --repeat "$REPEAT"
+        working-directory: tools
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: molecule-trial-${{ matrix.repeat }}
+          path: ${{ runner.temp }}/molecule-trial
+          if-no-files-found: ignore
+          retention-days: 7

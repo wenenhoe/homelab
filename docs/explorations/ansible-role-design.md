@@ -120,10 +120,14 @@ rebuilt role would gain.
   in one call where each volume had its own, and the seed record's directory is
   made only for a volume with no record. A run of `bind9`'s `default` with nothing
   to change fell from about 44 to 37 seconds (three runs each, taken alternately on
-  one instance), 8 of which are the run's fixed start. A Docker module costs about
-  4 seconds in an instance against 1 to 1.5 for a `file` or `slurp` task, so the Docker
-  calls per volume are what is left: `seed_state.yaml` still reads each volume
-  alone for its creation time.
+  one instance), 8 of which are the run's fixed start. Timed with `profile_tasks`,
+  that run is 30 seconds of about 25 tasks that reach the host, each costing 0.8 to
+  1.5 seconds whatever module it is: a `docker_volume_info` took 1.3, a `slurp` 0.9
+  and a `file` 1.0. What a change saves is therefore the tasks it removes, and
+  swapping `seed_state.yaml`'s `docker_volume_info` for a `docker volume inspect`
+  command, which prints the same creation time, saved nothing in three runs each.
+  What a no-change run of `compose` still sends to the host: about 20 tasks, three
+  of them for each seeded volume's state, and the rest per app.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first

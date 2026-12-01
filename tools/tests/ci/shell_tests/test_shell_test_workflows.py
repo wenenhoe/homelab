@@ -72,8 +72,16 @@ class TestJob:
     def test_the_run_is_bounded(self, job):
         assert job["timeout-minutes"] <= 15
 
-    def test_it_installs_only_the_locked_environment_the_templates_are_rendered_in(self, job):
-        assert [step["uses"].split("@")[0] for step in job["steps"] if "uses" in step] == ["actions/checkout", "./.github/actions/setup-uv-ansible"]
+    def test_it_installs_only_the_locked_environment_the_templates_are_rendered_in_and_caches_the_clones(self, job):
+        assert [step["uses"].split("@")[0] for step in job["steps"] if "uses" in step] == [
+            "actions/checkout",
+            "./.github/actions/setup-uv-ansible",
+            "./.github/actions/cache-bats-clones",
+        ]
+
+    def test_the_clone_cache_is_the_directory_the_fetch_fills(self, job):
+        (step,) = [step for step in job["steps"] if step.get("uses") == "./.github/actions/cache-bats-clones"]
+        assert step["with"] == {"path": "${{ runner.temp }}/bats"}
 
     def test_that_environment_is_the_locked_one_and_does_not_save_the_cache(self, job):
         (step,) = [step for step in job["steps"] if step.get("uses") == "./.github/actions/setup-uv-ansible"]
@@ -96,11 +104,11 @@ class TestJob:
 
     def test_the_install_the_fetch_and_the_run_wait_for_a_suite_to_exist(self, job):
         steps = [
-            *[step for step in job["steps"] if step.get("uses") == "./.github/actions/setup-uv-ansible"],
+            *[step for step in job["steps"] if step.get("uses") in {"./.github/actions/setup-uv-ansible", "./.github/actions/cache-bats-clones"}],
             step_running(job, "python3 -m ci.shell_tests.fetch"),
             step_running(job, 'BATS_LIB_PATH="$RUNNER_TEMP/bats"'),
         ]
-        assert [step["if"] for step in steps] == ["steps.suite.outputs.present == 'true'"] * 3
+        assert [step["if"] for step in steps] == ["steps.suite.outputs.present == 'true'"] * 4
 
     def test_the_pin_check_runs_only_when_the_pins_or_their_tooling_changed(self, job):
         step = step_running(job, "python3 -m ci.shell_tests.pins check")

@@ -1,0 +1,21 @@
+name: Cache the pinned Bats clones
+description: >-
+  Restores and saves the directory `python3 -m ci.shell_tests.fetch`
+  fills, so the clones come from the Actions cache instead of GitHub.
+  Run it before the fetch, which accepts a clone already at its pinned
+  commit and refuses one at any other. The key is the pin file's hash and
+  there is no prefix fallback, so a restored clone is always at the pin.
+
+inputs:
+  path:
+    description: The directory the fetch fills.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Cache the Bats clones
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: bats-clones-${{ runner.os }}-${{ hashFiles('tools/ci/shell_tests/pins.txt') }}

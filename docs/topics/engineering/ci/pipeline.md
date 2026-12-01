@@ -50,7 +50,7 @@ Some jobs run modules on the runner's own `python3` and install nothing. Those m
 | `warm-pre-commit-cache` | always | Populates the pre-commit hook-environment cache. | yes |
 | `pre-commit-checks` | always | Every commit-stage hook on every file, then gitleaks over the pull request's commits. | yes |
 | `project-checks` | always | `check_doc_change` over the merge-base diff: the [project and record checks](../../documentation/project-checks.md#the-four-project-and-record-checks-as-one-command). | yes |
-| `ansible-lint` | `ansible/**` or the lint config changed | The push-stage hook, over the whole `ansible/` tree. | yes |
+| `ansible-lint` | `ansible/**` or the lint config changed | The push-stage hook, over the whole `ansible/` tree, with the collections restored from the Galaxy cache. | yes |
 | `uv-lock` | `pyproject.toml` or `uv.lock` changed | `uv sync --locked`: an unregenerated or broken lockfile fails. | yes |
 | `python-unit-test-shards` | `python_unit_tests` | One leg per [shard](#sharded-unit-tests): `pytest ansible/tests/ tools/tests/ --shard N` over all cores, with provider calls and `rclone` mocked. | via gate |
 | `python-unit-tests` | `python_unit_tests` | Fails unless every shard passed; the check name the rulesets hold for the unit tests. | yes |
@@ -120,6 +120,13 @@ Each shared cache has one job that may write it. Every other job restores only. 
 | Ansible Galaxy collections | `ansible/requirements.yml` and `molecule_helpers`' two requirements files | `warm-galaxy-cache` | `save-galaxy-cache` |
 | pre-commit hook environments | `.config/.pre-commit-config.yaml` | `warm-pre-commit-cache` | `save-precommit-cache` |
 
+Two smaller caches have a single consuming job each, so they have no warm job on a pull request and no race to avoid. Each is a composite action that restores and saves in the one job:
+
+| Cache | Keyed on | Used by | Action |
+| :--- | :--- | :--- | :--- |
+| OpenTofu providers (`plugin_cache_dir` in `~/.tofurc`) | the three `.terraform.lock.hcl` files; falls back by prefix to the latest older entry, so a provider bump downloads only what changed | `tofu-checks` | [`cache-tofu-providers`](../../../../.github/actions/cache-tofu-providers/action.yml) |
+| Pinned Bats clones | `tools/ci/shell_tests/pins.txt`, with no fallback, so a restored clone is always at its pin | `shell-tests` | [`cache-bats-clones`](../../../../.github/actions/cache-bats-clones/action.yml) |
+
 - The warm jobs have no `if:` and do not wait on `detect-changes`, so an evicted cache is rebuilt on any pull request.
 - They do not wait on each other: on a cold run a little repeated work is cheaper than a longer critical path.
 - `warm-pre-commit-cache` runs `pre-commit install-hooks` only, so it needs no Docker.
@@ -127,7 +134,7 @@ Each shared cache has one job that may write it. Every other job restores only. 
 
 ### Base-branch warming
 
-A cache saved by a pull-request run is visible only to that pull request; other pull requests can restore only what their base branch saved ([GitHub's cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)). [`warm-caches.yml`](../../../../.github/workflows/warm-caches.yml) therefore saves all three on `main`, in one job.
+A cache saved by a pull-request run is visible only to that pull request; other pull requests can restore only what their base branch saved ([GitHub's cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)). [`warm-caches.yml`](../../../../.github/workflows/warm-caches.yml) therefore saves all five on `main`, in one job.
 
 | Trigger | Why |
 | :--- | :--- |

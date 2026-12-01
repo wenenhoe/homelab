@@ -1,0 +1,31 @@
+name: Cache OpenTofu providers
+description: >-
+  Points OpenTofu's plugin cache (`plugin_cache_dir` in `~/.tofurc`) at a
+  directory restored from and saved to the Actions cache, so `tofu init` copies a provider already there instead
+  of downloading it from the registry. Run it after checkout and before
+  the first `tofu init`. The key hashes every provider lock file; a changed
+  lock (a Renovate provider bump) restores the nearest older entry by
+  prefix, so only the providers that changed are downloaded. The entry is
+  saved when the job ends, by the one job that runs it: tofu-checks in
+  pr-checks.yml, and warm-caches.yml on main, which is what other pull
+  requests restore.
+
+runs:
+  using: composite
+  steps:
+    # The directory must exist before `tofu init`, which does not create it.
+    # The CLI config file, not TF_PLUGIN_CACHE_DIR through $GITHUB_ENV: an
+    # action that writes the environment file is a zizmor `github-env`
+    # finding, and the config file is read by every later `tofu` step alike.
+    - name: Create the plugin cache directory and point OpenTofu at it
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/tofu-plugin-cache"
+        printf 'plugin_cache_dir = "%s"\n' "$RUNNER_TEMP/tofu-plugin-cache" > "$HOME/.tofurc"
+
+    - name: Cache OpenTofu providers
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/tofu-plugin-cache
+        key: tofu-providers-${{ runner.os }}-${{ hashFiles('tofu/.terraform.lock.hcl', 'tofu/scratch/*/.terraform.lock.hcl') }}
+        restore-keys: tofu-providers-${{ runner.os }}-

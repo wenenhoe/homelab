@@ -56,7 +56,7 @@ Its steps, in order:
 1. Look for a `.bats` file under `tools/tests/shell/`. `bats-core` 1.14 exits non-zero when it finds no test, and the path filter can't tell a change with no suite behind it from one with, so with no `.bats` file the job ends with a notice and the steps below are skipped.
 2. When the pin file or the tooling beside it changed, check each pinned tag with [`ci.shell_tests.pins`](shell-test-pins.md#checking-the-pins). A change to an unrelated script is not held to it, so a publisher moving a tag fails the weekly run rather than an unrelated pull request.
 3. Install the locked environment with the `setup-uv-ansible` action, which restores the shared uv cache and never saves it. The tests render the `.sh.j2` templates with the Jinja2 in `uv.lock`, so the job waits for `warm-uv-cache` like the other jobs that restore it.
-4. Fetch the pinned clones into the runner's temp directory with `ci.shell_tests.fetch`.
+4. Restore the clones from the Actions cache, keyed on the pin file, then fetch them into the runner's temp directory with `ci.shell_tests.fetch`, which accepts a clone already at its pin and so downloads nothing on a hit ([cache](../engineering/ci/pipeline.md#cache-warming)).
 5. Run `bats` from the fetched `bats-core` over `tools/tests/shell` with `--jobs 4 --no-parallelize-within-files --print-output-on-failure`. GNU `parallel`, which `--jobs` needs, comes with the runner image.
 
 Any matching change runs every test file, not only the one for the script that changed.

@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # One job, one writer per cache: the three keys are distinct, so
+  # One job, one writer per cache: the five keys are distinct, so
   # there is nothing to race — unlike pr-checks.yml, where many jobs
   # would otherwise try to save the same key.
   warm-caches:
@@ -41,3 +41,30 @@ jobs:
           save-galaxy-cache: "true"
           install-precommit-hooks: "true"
           save-precommit-cache: "true"
+
+      - name: Cache OpenTofu providers (writes the cache on main)
+        uses: ./.github/actions/cache-tofu-providers
+
+      # Same version as pr-checks.yml's tofu-checks job.
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "v1.13.10"
+          tofu_wrapper: false
+
+      # The three roots tofu-checks initialises; -lockfile=readonly so the
+      # cache is filled with exactly the locked providers.
+      - name: Download the locked providers
+        run: |
+          for root in tofu tofu/scratch/opnsense tofu/scratch/ubuntu; do
+            tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
+          done
+
+      - name: Cache the pinned Bats clones (writes the cache on main)
+        uses: ./.github/actions/cache-bats-clones
+        with:
+          path: ${{ runner.temp }}/bats
+
+      - name: Fetch the pinned Bats clones
+        run: python3 -m ci.shell_tests.fetch "$RUNNER_TEMP/bats"
+        working-directory: tools

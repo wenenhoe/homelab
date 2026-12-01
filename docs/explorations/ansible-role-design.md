@@ -115,6 +115,15 @@ rebuilt role would gain.
   in a Molecule instance and `ensure_volume.yaml` runs five or six for each
   volume. A deploy on a real host pays a task's cost too, over SSH, for every
   volume of every app; that is not measured.
+- `ensure_volume.yaml` and `seed_state.yaml` were then trimmed: a volume that
+  exists is no longer sent to `docker_volume`, `init.yaml` lists the host's volumes
+  in one call where each volume had its own, and the seed record's directory is
+  made only for a volume with no record. A run of `bind9`'s `default` with nothing
+  to change fell from about 44 to 37 seconds (three runs each, taken alternately on
+  one instance), 8 of which are the run's fixed start. A Docker module costs about
+  4 seconds in an instance against 1 to 1.5 for a `file` or `slurp` task, so the Docker
+  calls per volume are what is left: `seed_state.yaml` still reads each volume
+  alone for its creation time.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first

@@ -7,7 +7,7 @@ short: DR exercise cadence
 solution: A small set of exercise kinds on a cadence set by a recovery tier, with the tier derived from the catalog plus one flag for the systems every restore depends on, and results kept in a private record
 summary: Which disaster-recovery exercises the repository runs, how often, and how the cadence follows from what a system's loss would cost, so the restore paths are exercised before they are needed.
 topic: backup-recovery
-status: approved
+status: accepted
 related: [ADR-0012, ADR-0111, ADR-0099, ADR-0100]
 ---
 
@@ -22,17 +22,13 @@ the maintainer remembers, and a path that is never chosen is never tested.
 
 ## Context
 
-- **What exists.** A real fire drill restores one app on a scratch host. A restore
-  drill rebuilds the secrets store from its snapshot
-  ([ADR 0111 (Secrets store recovery)](../0111-recovering-the-secrets-store-from-total-loss/revision-000.md),
-  [ADR 0099 (Rebuilding security from nothing)](../0099-rebuilding-security-from-nothing/revision-000.md)).
-  A rebuild runbook destroys and recreates a host from the repository and its
-  backups. Automated checks prove that backups land
-  ([ADR 0012 (Backup verification)](../0012-verifying-backups-actually-land/revision-000.md)).
-  The maintainer's drill record keeps each real restore, with its source, privately.
-- **No cadence is stated anywhere.** None of those documents or decisions says how
-  often a drill runs, which apps it covers in turn, or when a cloud copy rather than
-  the on-site one is the source.
+- **What exists.** A real fire drill restores one app on a scratch host, a restore drill
+  rebuilds the secrets store from its snapshot
+  ([ADR 0111](../0111-recovering-the-secrets-store-from-total-loss/revision-000.md),
+  [ADR 0099](../0099-rebuilding-security-from-nothing/revision-000.md)), a rebuild runbook
+  recreates a host, and automated checks prove that backups land
+  ([ADR 0012](../0012-verifying-backups-actually-land/revision-000.md)). None says how often
+  any of them runs, which apps it covers in turn, or when a cloud copy is the source.
 - **Established practice.** NIST SP 800-34 asks for a yearly tabletop exercise for a
   low-impact system, a yearly functional exercise that includes a restore from
   backup for a moderate one, and a yearly full-scale exercise for a high-impact one;
@@ -121,9 +117,6 @@ decided here.
 
 ## Consequences
 
-- The coverage view gains a tier column, and `app_catalog` gains one optional key. The ages of drills are not in it.
-- An exercise doc under `docs/topics/disaster-recovery/` holds the procedures, the
-  tabletop scenarios and the rule for each tier. It names no system.
 - The host migration counts as the first cycle of host rebuilds.
 - Exercises cost time every month. That is the price of knowing the paths work.
 

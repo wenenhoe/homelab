@@ -17,10 +17,17 @@
   ansible.builtin.set_fact:
     compose_volume_full_name: "{{ compose_app_item.name }}_{{ compose_volume_item.name }}"
 
+# compose_known_volumes, when the caller has it, is the names of the volumes the host has, so
+# each volume costs no Docker call of its own (init.yaml). Without it the volume is looked up.
 - name: "Look for the volume ({{ compose_volume_full_name }})"
   community.docker.docker_volume_info:
     name: "{{ compose_volume_full_name }}"
   register: compose_volume_existing
+  when: compose_known_volumes is not defined
+
+- name: "Work out whether the volume exists ({{ compose_volume_full_name }})"
+  ansible.builtin.set_fact:
+    compose_volume_present: "{{ (compose_volume_full_name in compose_known_volumes) if compose_known_volumes is defined else compose_volume_existing.exists }}"
 
 - name: "Create the seed record directory for a new volume ({{ compose_volume_full_name }})"
   ansible.builtin.file:
@@ -29,7 +36,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: not compose_volume_existing.exists
+  when: not compose_volume_present
 
 - name: "Reset the seed record for a new volume ({{ compose_volume_full_name }})"
   ansible.builtin.copy:
@@ -38,12 +45,15 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0644"
-  when: not compose_volume_existing.exists
+  when: not compose_volume_present
 
-- name: "Ensure volume exists ({{ compose_volume_full_name }})"
+# Only a missing volume is created: docker_volume leaves an existing volume's labels
+# and the volume as they are, so running it for one costs a task and changes nothing.
+- name: "Create the volume ({{ compose_volume_full_name }})"
   community.docker.docker_volume:
     name: "{{ compose_volume_full_name }}"
     state: present
     labels:
       homelab.app: "{{ compose_app_item.name }}"
       homelab.volume: "{{ compose_volume_item.name }}"
+  when: not compose_volume_present

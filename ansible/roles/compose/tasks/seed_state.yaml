@@ -52,6 +52,7 @@
   tags:
     - infra
 
+# A record that was read is in a directory that exists, so only a volume with no record needs one.
 - name: "Create the seed record directory ({{ compose_app_item.name ~ '/' ~ compose_volume_item.name }})"
   ansible.builtin.file:
     path: "{{ compose_seed_dir }}"
@@ -59,5 +60,6 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
+  when: compose_seed_recorded == ''
   tags:
     - infra

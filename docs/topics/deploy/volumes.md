@@ -39,8 +39,10 @@ volumes:
 ## Volume creation (`ensure_volume.yaml`)
 
 For each declared volume, `roles/compose/tasks/ensure_volume.yaml` creates
-the volume on every deploy (`community.docker.docker_volume`,
-`state: present`), labelled `homelab.app`/`homelab.volume`. The labels let
+the volume when the host does not have it (`community.docker.docker_volume`),
+labelled `homelab.app`/`homelab.volume`. `init.yaml` lists the host's volumes
+once for the app, so a volume that exists costs no Docker call of its own. The
+labels let
 `cleanup.yaml` find and remove it later even after the `app_catalog` entry is
 gone; see [`cleanup.md`](cleanup.md). A new app starts with an empty volume.
 

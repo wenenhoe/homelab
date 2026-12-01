@@ -16,8 +16,16 @@
   loop_control:
     label: "{{ compose_app_item.name }}/{{ item }}"
 
+- name: List the volumes the host has ({{ compose_app_item.name }})
+  community.docker.docker_host_info:
+    volumes: true
+  register: compose_host_volumes
+  when: compose_app_item.volumes | default([]) | length > 0
+
 - name: Ensure volumes exist ({{ compose_app_item.name }})
   ansible.builtin.include_tasks: ensure_volume.yaml
+  vars:
+    compose_known_volumes: "{{ compose_host_volumes.volumes | map(attribute='Name') | list }}"
   loop: "{{ compose_app_item.volumes | default([]) }}"
   loop_control:
     loop_var: compose_volume_item

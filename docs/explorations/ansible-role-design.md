@@ -69,6 +69,32 @@ rebuilt role would gain.
   pulls. A kept instance with `converge` and `verify` would skip only the 45
   seconds around them; a faster role or a verify that reruns less is where the
   rest is.
+- A forced run of [`molecule-timings.yml`](../../.github/workflows/molecule-timings.yml)
+  timed 70 scenarios of 30 roles, 7,363 seconds in all, median 82 and every one
+  passing. The shortest take 40 to 55 seconds, which is the cost of an instance,
+  its preparation and one converge. Five scenarios take over 230 seconds each:
+  `compose` `seed_recovery` (405), `backup_agent` `default` (316), `bind9`
+  `secondary` (270), `compose` `restart_after` (251) and `openbao`
+  `data_chown` (234). `compose` alone is 1,507 seconds, a fifth of the total, and
+  its two legs took 392 and 463 seconds side by side, past the 5 minute target.
+- The heavy scenarios are heavy for different reasons. `seed_recovery` is a chain
+  of about nine stages in one 376-line `verify`, each running the role again, and
+  later stages set their own state up, so most could start from a fresh
+  converge. `backup_agent` `default` has a fixture of five apps, a real SeaweedFS
+  and cron-driven backups: in a cloud session its first converge took 162
+  seconds and the idempotence run 113, with `Ensure volumes exist` costing about
+  6 seconds for each app and `compose` tasks as a whole most of it. `bind9`
+  `secondary` needs two instances and two health waits of up to 150 seconds, so
+  its halves cannot run apart. `openbao` `data_chown` has only a 49-line
+  `verify` and is heavy in its converge, which starts OpenBao and runs
+  `step_ca_client`.
+- Splitting a scenario pays the fixed cost of about 50 seconds again for each
+  part. Splitting `seed_recovery` into three would bring each part to about 150
+  to 200 seconds and add about 100 seconds of work in all, which a side by side
+  leg absorbs. For `backup_agent` the scenario's own comment says the fixture is
+  too costly to repeat; its rendering, freshness and proxy-rule checks do not
+  need the S3 target and could move out, but how much of the 316 seconds they
+  hold is not measured.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first

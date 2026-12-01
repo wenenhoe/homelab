@@ -2,9 +2,8 @@ from pathlib import Path
 
 import pytest
 from _bodies import BREAKING_NOTES, body
+from _renovate_github import FakeGitHub
 from renovate_merge import collect, flags
-
-from conftest import FakeGitHub
 
 
 def test_collect_reads_updates_notes_and_level_of_each_pull_request(github: FakeGitHub, tmp_path: Path) -> None:

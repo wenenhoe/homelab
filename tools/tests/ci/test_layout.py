@@ -5,6 +5,7 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
+import ast
 import re
 import sys
 from pathlib import Path, PurePosixPath
@@ -21,6 +22,7 @@ MODULE_RUN = re.compile(r"python3? -m ((?:ci|doc_scripts)(?:\.\w+)+)")
 MODULE_RUNS = [(caller, module) for caller in CALLERS for module in MODULE_RUN.findall(caller.read_text())]
 DISTINCT_MODULE_RUNS = list(dict.fromkeys(MODULE_RUNS))
 TEST_FILES = [path for path in sorted((TOOLS / "tests").rglob("*.py")) if path.name != Path(__file__).name]
+ANSIBLE_TESTS = sorted((REPO_ROOT / "ansible/tests").rglob("*.py"))
 PACKAGES = sorted(init.parent.name for init in TOOLS.glob("*/__init__.py"))
 TOOLS_DIRECTORIES = sorted(path.name for path in TOOLS.iterdir() if path.is_dir() and path.name != "__pycache__")
 
@@ -29,9 +31,23 @@ def _relative(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
 
 
+def _imports_conftest(path: Path) -> bool:
+    """Whether the file imports a module named `conftest`, by `import conftest` or `from conftest import ...`."""
+    return any(
+        (isinstance(node, ast.Import) and any(alias.name == "conftest" for alias in node.names))
+        or (isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "conftest")
+        for node in ast.walk(ast.parse(path.read_text()))
+    )
+
+
 class TestLayout:
     def test_github_scripts_holds_no_python(self):
         assert sorted(p.name for p in (GITHUB / "scripts").rglob("*.py")) == []
+
+    def test_no_test_imports_a_conftest_by_name(self):
+        # `conftest` names whichever conftest.py pytest imported last, so such an import resolves to another file when a run is given other
+        # directories. A double that a test needs is a helper module of its own, as `_series_repo.py` is.
+        assert [_relative(path) for path in [*TEST_FILES, *ANSIBLE_TESTS] if _imports_conftest(path)] == []
 
     @pytest.mark.parametrize("path", TEST_FILES, ids=_relative)
     def test_no_test_reaches_into_dot_github_for_code(self, path):

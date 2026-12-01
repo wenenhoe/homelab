@@ -6,14 +6,14 @@
 # tools/tests/ci/scope/test_python_shards.py fails when a package is listed
 # twice or has no test files, and when the number of shards differs from the
 # shard list of the job in pr-checks.yml.
-# Balanced on the time each shard takes at the job's own `-n auto`, about 63
-# seconds on four cores, and not on serial times: the packages that wait overlap
-# in the workers, and the ones that scan the repository or drive a browser do
-# not, so equal serial times left one shard 20 seconds behind. Time a shard with
-# `uv run pytest -n auto --dist worksteal --shard N` and move a package when one
+# Balanced on the time each shard takes at the job's own `-n auto`, and not on
+# serial times: the packages that wait overlap in the workers, and the ones that
+# scan the repository or drive a browser do not, so equal serial times left one
+# shard 20 seconds behind. The first shard is the noisy one, as it holds the
+# browser. Read the two jobs' durations in CI, or time a shard with
+# `uv run pytest -n auto --dist worksteal --shard N`, and move a package when one
 # has fallen well behind.
 - - tools/tests/doc_site
-  - tools/tests/ci
   - ansible/tests
   - tools/tests/renovate_merge
 - - tools/tests/opnsense_seed
@@ -22,4 +22,5 @@
   - tools/tests/deliver_series
   - tools/tests/cd_agent
   - tools/tests/progress_log
+  - tools/tests/ci
   - tools/tests/doc_scripts

@@ -6,9 +6,8 @@ from pathlib import Path
 import pytest
 from _bodies import BREAKING_NOTES, body
 from _promote_repo import make_remote
+from _renovate_github import FakeGitHub
 from renovate_merge import __main__ as cli
-
-from conftest import FakeGitHub
 
 
 @pytest.fixture

@@ -128,6 +128,19 @@ rebuilt role would gain.
   command, which prints the same creation time, saved nothing in three runs each.
   What a no-change run of `compose` still sends to the host: about 20 tasks, three
   of them for each seeded volume's state, and the rest per app.
+- The per-app tasks of `compose` were read against a no-change run of one app
+  with one volume and a few configs, which took 25 seconds: 14 tasks reach the host
+  for about 21 seconds of it. They are one per concern (app directories, the
+  volume list, rendering each config, the compose file, the three reads of a
+  volume's seed state, the mounted-file label, the pull, `up`, the pending-restart
+  look), and none of them repeats another. What could go: the pull folded into
+  `up` through the module's `pull` option, about 2 seconds an app, at the price of
+  deciding by hand when `--tags infra` pulls; the three seed-state reads made one
+  task on the host, about 2 seconds a volume, which needs a module of our own; and
+  the staging-directory loop made one task per directory, which would save 2 tasks
+  of the 18 config and script items the catalog has. A change that removes much
+  more has to send the whole no-change check to the host in one task. How much that
+  is worth on a real host over SSH is not measured.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first
@@ -235,9 +248,10 @@ since they have nothing to migrate.
 The experiment shows a role about a tenth smaller like for like, the same time, and
 a contract that found nothing the old scenarios had not, so a rebuild's gain is
 small and not in iteration time. The time is in `compose`, in `verify` scenarios
-that run a role many times, and in a fixture's converge, none of which a new role
-changes. That leans toward trimming `compose` first, starting with the tasks it
-runs for each volume and the seed state it reads, then measuring again, and toward
-the standard and the test loop (`verify` reruns, `argument_specs`, a kept instance
-while working). A rebuild of everything at once would need a role where the fixture
-and the library are not the cost.
+that run a role many times, and in a fixture's converge. `compose` has been trimmed
+once, for about 8 seconds a run; its per-app tasks are one per concern, so a further
+gain needs a check that goes to the host in one task, which is a design and not a
+trim, and is worth measuring over SSH first. Meanwhile the standard and the test
+loop (`verify` reruns, `argument_specs`, a kept instance while working) cost
+little and are not blocked by it. A rebuild of everything at once would need a role
+where the fixture and the library are not the cost.

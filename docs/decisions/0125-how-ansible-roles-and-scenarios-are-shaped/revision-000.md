@@ -68,4 +68,4 @@ Renaming or prefixing inventory-wide variables. Declaring what a role sets for i
 
 ## Reconsideration triggers
 
-A role whose time is not in `compose`, its fixture or its reruns, so that a rewrite could change it. An SSH measurement that puts a deploy's time in `compose`'s tasks.
+A role whose time is not in `compose`, its fixture or its reruns, so that a rewrite could change it. An SSH measurement that puts a deploy's time in `compose`'s tasks. A change to a fact one role sets for another, or to the order of plays, that breaks a deploy no check caught: outputs and order are left unchecked here, and that breakage is the evidence for writing an exploration into a checkable form.

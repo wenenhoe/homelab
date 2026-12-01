@@ -43,7 +43,7 @@ def update(certificate, tmp_path):
                 **os.environ,
                 "GW_IP": "127.0.0.1",
                 "GW_PORT": str(api.port),
-                "POLL": "0.2",
+                "POLL": "0.1",
                 "UPDATE_TIMEOUT": "25",
                 "UP_TIMEOUT": "20",
                 **(env or {}),
@@ -85,14 +85,14 @@ def test_a_reboot_that_finished_before_the_job_was_seen_to_end_still_counts(upda
 
 
 def test_a_reboot_that_holds_requests_instead_of_refusing_them_is_still_seen(update):
-    status, output, _ = update("slowreboot", env={"DOWN_TIMEOUT": "10", "UP_PROBE_TIMEOUT": "1"})
+    status, output, _ = update("slowreboot", env={"DOWN_TIMEOUT": "3", "UP_PROBE_TIMEOUT": "1"})
 
     assert status == 0, output
     assert "CHECK the gateway went down for the reboot: PASS" in output
 
 
 def test_with_a_long_poll_timeout_a_held_request_hides_the_reboot(update):
-    status, output, _ = update("slowreboot", env={"DOWN_TIMEOUT": "4", "UP_PROBE_TIMEOUT": "60"})
+    status, output, _ = update("slowreboot", env={"DOWN_TIMEOUT": "2", "UP_PROBE_TIMEOUT": "60"})
 
     assert status != 0
     assert "CHECK the gateway went down for the reboot: FAIL" in output
@@ -151,7 +151,7 @@ def test_an_update_that_leaves_the_version_unchanged_fails(update):
 
 
 def test_a_key_refused_after_the_update_fails(update):
-    status, output, _ = update("keylost", env={"UP_TIMEOUT": "4"})
+    status, output, _ = update("keylost", env={"UP_TIMEOUT": "2"})
     assert status != 0
     assert "CHECK the API answers again after the update: FAIL" in output
 
@@ -163,7 +163,7 @@ def test_a_wrong_secret_accepted_after_the_update_fails(update):
 
 
 def test_an_update_job_that_never_ends_fails(update):
-    status, output, _ = update("stuck", env={"UPDATE_TIMEOUT": "4"})
+    status, output, _ = update("stuck", env={"UPDATE_TIMEOUT": "2"})
     assert status != 0
     assert "CHECK the update job finished: FAIL" in output
 
@@ -179,7 +179,7 @@ def console(certificate, tmp_path):
     def serve(fault):
         path = Path(tempfile.mkdtemp(prefix="sc")) / "s"
         pem = Path(certificate[0]).read_text()
-        made.append(FakeConsole(path, pem, seed_password="x", fault=fault))
+        made.append(FakeConsole(path, pem, seed_password="x", fault=fault, importer_wait=0.1))
         return str(path)
 
     yield serve
@@ -209,7 +209,7 @@ def test_a_console_that_says_nothing_after_the_reboot_fails(update, tmp_path):
     held = []
     threading.Thread(target=lambda: held.append(server.accept()), daemon=True).start()
 
-    status, output, _ = update(env={"SERIAL_SOCKET": path, "CONSOLE_WAIT": "3"})
+    status, output, _ = update(env={"SERIAL_SOCKET": path, "CONSOLE_WAIT": "1"})
 
     server.close()
     assert status != 0

@@ -334,14 +334,16 @@ class TestRealRepo:
         assert "ansible/roles/restore/tasks/main.yaml" in files
         assert not any("/molecule/" in path or "molecule_helpers" in path for path in files)
 
-    def test_removing_any_exception_makes_the_real_tree_fail(self, subtests):
+    def test_removing_any_exception_makes_its_task_fail(self, subtests):
+        # An exception is keyed by its file, so removing one changes only that file's result; the first test of this class covers the other files.
         for path, tasks in rules.EXCEPTIONS.items():
+            text = (rules.REPO_ROOT / path).read_text(encoding="utf-8")
             for name, settings in tasks.items():
                 for setting in settings:
                     with subtests.test(path=path, task=name, setting=setting):
                         trimmed = {p: {n: dict(s) for n, s in t.items()} for p, t in rules.EXCEPTIONS.items()}
                         del trimmed[path][name][setting]
-                        found = rules.check(rules.REPO_ROOT, trimmed)
+                        found = rules.check_text(path, text, trimmed, set())
                         assert [(v.path, v.task, v.rule) for v in found] == [(path, name, "exception")]
 
     def test_every_exception_names_a_reason(self):

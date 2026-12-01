@@ -23,6 +23,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class FakeApi:
+    # Seconds. The script only waits on the first two and the status delay, so they are short; an outage must outlast the script's polls, so
+    # each is several of them, and the held outage must also outlast the UP_PROBE_TIMEOUT of the test that holds a request in it.
+    JOB_SECONDS = 0.4  # the update job runs this long
+    REBOOT_LAG = 0.2  # after the job ends, the gateway announces a reboot, then goes down on the next request this much later
+    OUTAGE = 1.5  # a refused connection after the reboot
+    SILENT_OUTAGE = 2.0  # the outage the script's job polls see no status for
+    HELD_OUTAGE = 2.5  # a request made during it waits for the end
+    SLOW_STATUS = 2.0  # the firmware status answers this late
+
     def __init__(self, cert: str, key: str, creds: str, *, fault: str = "", want: str = "26.1.11", version: str = "26.1.6_2"):
         self.fault = fault
         self.calls: list[str] = []
@@ -68,7 +77,7 @@ class FakeApi:
                 state, fault, now = api.state, api.fault, time.monotonic()
                 with api.lock:
                     if state["reboot_at"] and now >= state["reboot_at"]:
-                        state.update(reboot_at=None, last_done="", down_until=now + (6.0 if fault == "slowreboot" else 1.5))
+                        state.update(reboot_at=None, last_done="", down_until=now + (api.HELD_OUTAGE if fault == "slowreboot" else api.OUTAGE))
                 if now < state["down_until"] and fault == "slowreboot":
                     time.sleep(state["down_until"] - now)
                     now = time.monotonic()
@@ -87,9 +96,9 @@ class FakeApi:
                             state["version"] = api.latest + "_10"
                         state["updated"] = True
                         if fault == "silentreboot":
-                            state.update(last_done="", down_until=now + 4.0)
+                            state.update(last_done="", down_until=now + api.SILENT_OUTAGE)
                         elif fault != "noreboot":
-                            state.update(last_done="reboot", reboot_at=now + 0.5)
+                            state.update(last_done="reboot", reboot_at=now + api.REBOOT_LAG)
                     return self.route(method, path, now)
 
             def route(self, method, path, now):
@@ -98,7 +107,7 @@ class FakeApi:
                     return self.reply({"name": "OPNsense", "versions": [state["version"]]})
                 if path == "core/firmware/status" and method == "POST":
                     if fault == "slowstatus":
-                        time.sleep(3.0)
+                        time.sleep(api.SLOW_STATUS)
                     if fault == "nomirror":
                         return self.reply({"status": "error", "status_msg": "Could not connect to the mirror."})
                     behind = not state["version"].startswith(api.latest)
@@ -112,7 +121,7 @@ class FakeApi:
                         }
                     )
                 if path == "core/firmware/update" and method == "POST":
-                    state.update(job_kind="stuck" if fault == "stuck" else "update", job_done=now + 1.0, last_done="")
+                    state.update(job_kind="stuck" if fault == "stuck" else "update", job_done=now + api.JOB_SECONDS, last_done="")
                     return self.reply({"status": "ok", "msg_uuid": "1"})
                 if path == "core/firmware/upgradestatus":
                     if state["last_done"] == "reboot":

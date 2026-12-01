@@ -95,9 +95,19 @@ rebuilt role would gain.
   scenario falls by about a third and the work in all rises by about half. Whether
   the three `compose` legs come in under the target is for the next forced
   timing run. For `backup_agent` the scenario's own comment says the fixture is
-  too costly to repeat; its rendering, freshness and proxy-rule checks do not
-  need the S3 target and could move out, but how much of the 316 seconds they
-  hold is not measured.
+  too costly to repeat, and it holds: in a cloud session its converge took 162
+  seconds and its idempotence run 113 of about 330, so the verify is the small part, and
+  the checks that look separable are not. The freshness check reads the backups the
+  cron-driven run uploaded, so it needs the S3 target; the rendering, volume-read and
+  start of the freshness checks took about 30 seconds together, and the proxy rules
+  were not run. A split would pay the 160 second
+  converge again for each part, so it is not worth doing. Its time is in the
+  fixture and in what `compose` does for each of its five apps.
+- `backup_agent` `default` cannot finish in a cloud session: the Docker socket
+  proxy's HAProxy binds `[::]:2375`, the session's kernel has no IPv6, so the
+  proxy restarts in a loop. The idempotence run then reports `Deploy backup-agent`
+  as changed, probably for that reason, and verify stops at its first exec into
+  the proxy.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first

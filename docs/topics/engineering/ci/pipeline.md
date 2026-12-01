@@ -108,7 +108,7 @@ The unit tests run as the legs of `python-unit-test-shards`, one per list in [`.
 - **Checked.** [`test_python_shards.py`](../../../../tools/tests/ci/scope/test_python_shards.py) fails when a package is listed twice or has no test files, when a shard has no package, and when the job's matrix is not one entry per shard of the table. A shard that collects nothing fails its job with pytest's "no tests collected" status.
 - **Balanced on the shard's own time.** Not on serial times: the packages that wait overlap in the workers, and the ones that scan the repository or drive a browser do not. Time a shard with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal --shard N`, and move a package when one runs well behind the other.
 - **Required as one check.** A matrix posts a name per entry, so `python-unit-tests` is a job of its own that needs the shards and runs [`matrix_gate`](gates.md) with no matrix job named: every job it needs must be `success`. A shard skipped because an upstream job failed therefore fails it. Both it and the shards are skipped when no file the tests read changed.
-- **Locally the suite runs whole.** `pytest ansible/tests/ tools/tests/ -n auto --dist worksteal` is unchanged, and so is the [series replay](../landing-a-series.md#replay). Each shard pays its own checkout and setup, about 12 seconds.
+- **Locally the suite runs whole.** `pytest ansible/tests/ tools/tests/ -n auto --dist worksteal` is unchanged, and so is the [series replay](../landing-a-series.md#replay). Each shard pays its own checkout and setup, about 10 seconds.
 
 ## Cache warming
 

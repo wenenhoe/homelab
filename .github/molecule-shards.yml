@@ -15,8 +15,9 @@ step_ca_cert:
   - [renewal_timing, signal_chown]
   - [default, probe_fails, san_drift, not_running]
 compose:
-  - [reset, scripts, build, mounted_files, restart_after]
-  - [volumes, cleanup, default, seed_recovery]
+  - [seed_recovery, restart_after, scripts]
+  - [seed_records, reset, volumes, build]
+  - [seed_reset_tags, mounted_files, cleanup, default]
 backup_agent:
   - [default]
   - [no_stop_apps, varying_cron]

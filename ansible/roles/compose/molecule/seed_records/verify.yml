@@ -1,0 +1,144 @@
+---
+# converge.yml deployed version 1. Each step below takes away what the host remembers of a
+# seed, or the volume it is about, and runs the role again, then reads the container, the
+# volume and the record. The files, tasks and group_vars are seed_recovery's.
+- name: Verify
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+  vars:
+    compose_recovery_reader_image: "{{ molecule_helpers_alpine_image }}"
+    compose_recovery_v1: "{{ playbook_dir }}/files/docker"
+    compose_recovery_v2: "{{ playbook_dir }}/files/docker_changed"
+  tasks:
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    # --- The first run, as converge.yml left it ----------------------------------------
+    - name: Read the app after the first run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the first run seeded, started the app on the content and left no restart pending
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.volume == ['version=v1', 'edited=staged', 'none']
+          - compose_recovery_now.record is match('^[0-9a-f]{64} ')
+          - not compose_recovery_now.pending
+
+    - name: Keep what the app looked like once settled
+      ansible.builtin.set_fact:
+        compose_recovery_settled: "{{ compose_recovery_now }}"
+
+    # --- No record of a seed (a host from before records existed) ----------------------
+    - name: Remove the host's records of what was seeded
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/seedapp/_seed"
+        state: absent
+
+    - name: Run with a volume that already holds the staged content
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run that found no record
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume was taken as it was, recorded, and the app left running
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'ok'
+          - compose_recovery_now.record == compose_recovery_settled.record
+          - compose_recovery_now.started == compose_recovery_settled.started
+          - compose_recovery_now.id == compose_recovery_settled.id
+          - not compose_recovery_now.pending
+
+    - name: Change a seeded file in the volume and remove the records again
+      community.docker.docker_container_exec:
+        container: seedapp-app-1
+        command: sh -c "echo version=tampered > /data/app.conf"
+      changed_when: true
+
+    - name: Remove the host's records of what was seeded, again
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/seedapp/_seed"
+        state: absent
+
+    - name: Run with a volume that differs from the staged content
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run that found a different volume
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume was seeded and the app restarted onto it
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'changed'
+          - compose_recovery_now.volume[0] == 'version=v1'
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.started != compose_recovery_settled.started
+          - not compose_recovery_now.pending
+
+    # --- A volume removed and created again -------------------------------------------
+    - name: Take the stack down and remove its volume
+      community.docker.docker_compose_v2:
+        project_src: "{{ compose_deploy_dir }}/seedapp"
+        state: absent
+
+    - name: Remove the volume
+      community.docker.docker_volume:
+        name: seedapp_data
+        state: absent
+
+    - name: Create an empty volume of the same name, outside the role
+      community.docker.docker_volume:
+        name: seedapp_data
+        labels:
+          homelab.app: seedapp
+          homelab.volume: data
+
+    - name: Run onto the empty volume
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after the run onto the new volume
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the new volume was seeded, and what the old one held is gone
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.volume == ['version=v1', 'edited=staged', 'none']
+          - compose_recovery_now.loaded == 'version=v1'
+          - not compose_recovery_now.pending
+
+    # ensure_volume.yaml resets the record before it creates a volume, since the volume's
+    # creation time has a resolution of a second and a volume created again at once would
+    # look like the old one.
+    - name: Ensure a volume that does not exist yet
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: ensure_volume.yaml
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+        compose_volume_item:
+          name: scratch
+
+    - name: Read the record kept for it
+      ansible.builtin.slurp:
+        src: "{{ compose_deploy_dir }}/seedapp/_seed/scratch/seeded"
+      register: compose_recovery_scratch_record
+
+    - name: Confirm the record says nothing was seeded
+      ansible.builtin.assert:
+        that: compose_recovery_scratch_record.content | b64decode | trim == 'absent'
+
+    - name: Remove that volume
+      community.docker.docker_volume:
+        name: seedapp_scratch
+        state: absent

@@ -1,0 +1,132 @@
+---
+# converge.yml deployed version 1. The volume is reset and the run after it has nothing to do;
+# then version 2 is staged and the role is reached through each tag selection, reading the
+# container, the volume and the record after each. The files, tasks, group_vars and tags_play.yml
+# are seed_recovery's.
+- name: Verify
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+  vars:
+    compose_recovery_reader_image: "{{ molecule_helpers_alpine_image }}"
+    compose_recovery_v1: "{{ playbook_dir }}/files/docker"
+    compose_recovery_v2: "{{ playbook_dir }}/files/docker_changed"
+  tasks:
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    # --- The first run, as converge.yml left it ----------------------------------------
+    - name: Read the app after the first run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the first run seeded, started the app on the content and left no restart pending
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.volume == ['version=v1', 'edited=staged', 'none']
+          - compose_recovery_now.record is match('^[0-9a-f]{64} ')
+          - not compose_recovery_now.pending
+
+    # --- reset_volume.yaml ------------------------------------------------------------
+    - name: Reset the volume
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: reset_volume.yaml
+      vars:
+        compose_app_item: "{{ resolved_apps | selectattr('name', 'equalto', 'seedapp') | first }}"
+        compose_volume_item:
+          name: data
+        compose_reset_volume_confirm: true
+
+    - name: Read the app after the reset
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the reset volume holds the seeded content, and no restart is owed for it
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.volume == ['version=v1', 'edited=staged', 'none']
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.record is match('^[0-9a-f]{64} ')
+          - not compose_recovery_now.pending
+    - name: Keep what the app looked like after the reset
+      ansible.builtin.set_fact:
+        compose_recovery_reset: "{{ compose_recovery_now }}"
+
+    - name: Run after the reset
+      ansible.builtin.include_tasks: tasks/run_main.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v1 }}"
+
+    - name: Read the app after that run
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the run after a reset has nothing to do
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_status == 'ok'
+          - compose_recovery_now.started == compose_recovery_reset.started
+          - compose_recovery_now.record == compose_recovery_reset.record
+
+    # --- Tag selections ----------------------------------------------------------------
+    - name: Seed version 2 and stop before the stack is deployed
+      ansible.builtin.include_tasks: tasks/stop_after_init.yml
+      vars:
+        compose_recovery_source: "{{ compose_recovery_v2 }}"
+
+    - name: Run with --tags images, as the compose_app role reaches the app
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - "{{ lookup('ansible.builtin.env', 'MOLECULE_INVENTORY_FILE') }}"
+          - "{{ playbook_dir }}/tags_play.yml"
+          - --tags
+          - images
+          - -e
+          - compose_source_dir={{ compose_recovery_v2 }}
+          - -e
+          - tags_play_flow=compose_app
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: Read the app after --tags images
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm --tags images neither restarted the app nor lost the restart it owes
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.volume[0] == 'version=v2'
+          - compose_recovery_now.loaded == 'version=v1'
+          - compose_recovery_now.started == compose_recovery_reset.started
+          - compose_recovery_now.pending
+
+    - name: Run with --tags infra, as caddy and bind9 reach the app
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - "{{ lookup('ansible.builtin.env', 'MOLECULE_INVENTORY_FILE') }}"
+          - "{{ playbook_dir }}/tags_play.yml"
+          - --tags
+          - infra
+          - -e
+          - compose_source_dir={{ compose_recovery_v2 }}
+          - -e
+          - tags_play_flow=self_managed
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: Read the app after --tags infra
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm --tags infra restarted the app onto version 2 and cleared what was owed
+      ansible.builtin.assert:
+        that:
+          - compose_recovery_now.loaded == 'version=v2'
+          - compose_recovery_now.started != compose_recovery_reset.started
+          - not compose_recovery_now.pending

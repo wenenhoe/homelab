@@ -7,7 +7,7 @@ short: Role and scenario design
 solution: "The roles are kept and trimmed where time is measured; new and changed roles declare inputs with argument_specs and write their contract first"
 summary: "Whether the roles are rebuilt, redesigned one at a time or only sped up, and what a new or changed role must declare and test."
 topic: deployment-platform
-status: working
+status: approved
 related: [ADR-0065, ADR-0087, ADR-0115, ADR-0124]
 ---
 

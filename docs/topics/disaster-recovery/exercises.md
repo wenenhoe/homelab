@@ -104,8 +104,9 @@ Delete every decrypted file afterwards.
 if it had happened, and write down what is missing or wrong. The scenarios are the loss of the
 development VM and the credentials file it holds, the loss of the storage host together with one cloud copy,
 a compromised app host (the adversary [`backup-threat-model.md`](backup-threat-model.md) assumes),
-and the loss of the workstation that holds the break-glass credentials. Each is walked once in
-two years.
+the loss of the workstation that holds the break-glass credentials, and the loss of both DNS servers
+at once ([`bind9.md`](../services/bind9.md#losing-a-server)). They are taken in turn, the one walked
+longest ago first.
 
 **Total loss.** In the isolated block, with no on-site copy, each from the cloud copies: the
 secrets-store bootstrap

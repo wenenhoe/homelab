@@ -1,0 +1,98 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy BIND9 as the lab's authoritative DNS server, primary or secondary
+    description:
+      - The primary renders every zone and a secondary takes them by signed transfer.
+      - >-
+        Also read from every host in the `app_hosts` group, and not declared here since a
+        spec checks only this host: each host's `dns_zones`, `host_fqdn`, `caddy_domain`
+        and `resolved_apps`.
+      - >-
+        Read from the inventory when a secondary is declared, and required then: `dns_transfer_key`
+        and `dns_secondary_address` on the primary, `dns_primary_address` on the secondary. A
+        spec cannot require an option only in that case.
+    options:
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: This host's apps, which must include one named `bind9`.
+      host_domain:
+        type: str
+        required: true
+        description: The zone that holds a record for each host the lab runs.
+      server_timezone:
+        type: str
+        required: true
+        description: The timezone of the container, read by `docker/bind9/compose.yaml.j2`.
+      dns_primary_address:
+        type: str
+        description: The address a secondary transfers its zones from.
+      dns_secondary_address:
+        type: str
+        description: The address the primary notifies of a change.
+      dns_transfer_key:
+        type: str
+        no_log: true
+        description: The secret of the transfer key, 64 hex characters that BIND reads as base64.
+      bind9_secondary:
+        type: bool
+        description: Whether this host is a secondary. Defaults to being in the `dns_secondary` group.
+      bind9_transfers_enabled:
+        type: bool
+        description: Whether transfers are allowed. Defaults to the group having a member.
+      bind9_transfer_key_name:
+        type: str
+        description: The name of the transfer key in `named.conf` on both servers.
+      bind9_manage_resolv_conf:
+        type: bool
+        description: >-
+          Whether `/etc/resolv.conf` is relinked to the upstream resolver. False only inside
+          a container, where it cannot be replaced.
+      bind9_docker_dns_servers:
+        type: list
+        elements: str
+        description: Upstream DNS servers merged into the `dns` key of `/etc/docker/daemon.json`.
+      bind9_volume_helper_image:
+        type: str
+        description: The image of the container that hands the records volume to the bind user.
+      bind9_host_addresses:
+        type: dict
+        description: >-
+          Host name to IPv4 address for every inventory host addressed by an address, which
+          the primary renders into the host zone. Computed by default.
+      bind9_ipv4_re:
+        type: str
+        description: The pattern a dotted-quad IPv4 address must match.
+      bind9_label_re:
+        type: str
+        description: The pattern one DNS label must match.
+
+  host_records:
+    short_description: Check the host zone's generated records before any zone file is written
+    description:
+      - >-
+        Run by `main` after it has flattened the zones and found the hosts addressed by an
+        address, and by the `invalid_host_records` scenario with those two values set.
+    options:
+      host_domain:
+        type: str
+        required: true
+        description: The zone the generated records belong in.
+      bind9_all_zones:
+        type: list
+        elements: dict
+        required: true
+        description: Every zone every app host declares, each with its `key` (the zone's name) and `value`.
+      bind9_host_addresses:
+        type: dict
+        required: true
+        description: Host name to IPv4 address, for the hosts that get a generated record.
+      bind9_label_re:
+        type: str
+        description: The pattern one DNS label must match.

@@ -25,6 +25,7 @@ A change to a role or its scenarios is slow to try, and what a role reads is not
 - Done on this basis: `seed_recovery` split in three, `compose` trimmed (a no-change `bind9` run 44 to 37 s), `bind9`'s `verify` reruns cut by about 70 s.
 - `argument_specs` is checked on the controller in about 0.02 seconds, per entry point (the `tasks_from` name), and names a missing, mistyped or out-of-choice input. It cannot check another host's variables or how two values relate. Tried on a demo role only.
 - `ansible-lint` already passes at `profile: production` with no skip list. Its opt-in rule `role-argument-spec` reports the 30 roles with no spec, as warnings when listed in `warn_list`, and `schema[role-arg-spec]` rejects a malformed spec.
+- `bind9` has a spec: 16 inputs for `main` and three for `host_records`, the entry point its refusal scenario calls. Its three scenarios pass with the check in place. What it could not hold: the values read from other hosts, which the spec describes in text; an option required only in one mode, since `required_if` is ignored in a role's spec, so a secondary's `dns_primary_address` and the transfer key stay unchecked; and a failure prints the whole spec, which runs long.
 - The static call graph is small: 14 role-to-role edges, with `compose` called from 12 places through nine entry points, and `systemd_reload`, `telegram_notify` and `gatus_push` the next most called.
 
 ## Decision
@@ -46,12 +47,6 @@ A new role lists its contract before its scenarios: bad input, a fresh run, a se
 - **Only speed up the test loop.** Cheap and already done where measured, but it leaves what a role reads unwritten, which is why scenarios rebuild the inventory.
 - **A format of our own for relationships between roles.** The call graph can be read from the code and `argument_specs` covers inputs; outputs and play order have no checkable form in Ansible, and one of our own would be code to keep for little.
 - **Leave both as they are.** Keeps both complaints.
-
-## Assumptions
-
-- **Claim:** a spec for an existing role lists its inventory inputs without needing cross-host ones.
-  **Breaks if wrong:** the specs cover little and assertions do the work.
-  **Checked by:** writing the spec of the next role changed, `bind9` likely.
 
 ## Consequences
 

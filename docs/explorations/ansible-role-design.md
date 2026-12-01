@@ -89,9 +89,12 @@ rebuilt role would gain.
   `verify` and is heavy in its converge, which starts OpenBao and runs
   `step_ca_client`.
 - Splitting a scenario pays the fixed cost of about 50 seconds again for each
-  part. Splitting `seed_recovery` into three would bring each part to about 150
-  to 200 seconds and add about 100 seconds of work in all, which a side by side
-  leg absorbs. For `backup_agent` the scenario's own comment says the fixture is
+  part. `seed_recovery` is now three scenarios sharing one fixture. In a cloud
+  session, which runs about a third slower than CI, they took 310, 261 and 248
+  seconds one at a time, about 820 where the one took roughly 550: the longest
+  scenario falls by about a third and the work in all rises by about half. Whether
+  the three `compose` legs come in under the target is for the next forced
+  timing run. For `backup_agent` the scenario's own comment says the fixture is
   too costly to repeat; its rendering, freshness and proxy-rule checks do not
   need the S3 target and could move out, but how much of the 316 seconds they
   hold is not measured.

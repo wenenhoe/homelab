@@ -1,0 +1,322 @@
+{
+ "week": "2026-W49",
+ "units": [
+  {
+   "cat": "planned",
+   "sha": "e99c2dc95796acbf509a2b20f45c79d599815bae",
+   "date": "2026-11-30T14:49:35+08:00",
+   "kind": "pr",
+   "pr": 1184,
+   "title": "record the trial and fix its Molecule advice",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d255c541e73bca807e0f820e26b4c061fd919d76",
+   "date": "2026-11-30T16:28:56+08:00",
+   "kind": "pr",
+   "pr": 1185,
+   "title": "record a delivery and ask for one at stop",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0123 r000 \u00b7 preparing a series for delivery",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0123 r001 \u00b7 preparing a series for delivery",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "97538e289bf66e96936102222f07e6a0a1689360",
+   "date": "2026-11-30T16:59:13+08:00",
+   "kind": "pr",
+   "pr": 1186,
+   "title": "name a series file for its first layer",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "aca9def5c5df89f9e0f6a4e2a0efe2f4ee6c076d",
+   "date": "2026-11-30T17:27:11+08:00",
+   "kind": "pr",
+   "pr": 1187,
+   "title": "split the series docs by who reads them",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "9f6d730e6822b31e5d8301a6fa587fa3cae1cdc6",
+   "date": "2026-11-30T17:31:45+08:00",
+   "kind": "pr",
+   "pr": 1188,
+   "title": "record cross-role molecule -j runs in a session",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d19167a003f49828798dd1baf79122fb45c2aa70",
+   "date": "2026-11-30T18:16:47+08:00",
+   "kind": "pr",
+   "pr": 1189,
+   "title": "add an on-demand -j trial on a runner",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "d4dee15462ff9d1cc9a38e17ee7fd21c39dd3a2f",
+   "date": "2026-11-30T19:31:37+08:00",
+   "kind": "pr",
+   "pr": 1190,
+   "title": "record rootless runtime spike results",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "fcb6e45d400bd1a27870a86c3d362edc87eb6ad1",
+   "date": "2026-11-30T19:39:24+08:00",
+   "kind": "pr",
+   "pr": 1191,
+   "title": "ask how ansible roles should be designed",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "a96e871d9f923a228add6e57b531098e8b9e5792",
+   "date": "2026-11-30T19:55:46+08:00",
+   "kind": "pr",
+   "pr": 1192,
+   "title": "record the runner results of the -j trial",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "061da25f54f0ba47a259538b5451faa09fa6507d",
+   "date": "2026-11-30T20:29:15+08:00",
+   "kind": "pr",
+   "pr": 1193,
+   "title": "run molecule legs with -j 4 and drop the trial",
+   "type": "feat",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": [
+    [
+     "adr",
+     "ADR 0124 r000 \u00b7 molecule leg core use",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "4316ea753f36a815a75c0ea7584037db8676e56d",
+   "date": "2026-11-30T20:48:08+08:00",
+   "kind": "pr",
+   "pr": 1194,
+   "title": "finish an interrupted seed and its restart next run",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a292bd0b4042ede6a676ec2eb56ca21b657af060",
+   "date": "2026-11-30T21:52:18+08:00",
+   "kind": "pr",
+   "pr": 1195,
+   "title": "seed caddy and bind9 volumes from the seed record",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "c9f9cb43d98f7dd8b9d9caa7d0fc57b3d339b339",
+   "date": "2026-11-30T22:03:03+08:00",
+   "kind": "pr",
+   "pr": 1196,
+   "title": "describe seeding in bind-mounted-config-files as it is",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "70db3e2e106c8a41951db0cd5ddc2f4842f55b48",
+   "date": "2026-11-30T23:36:27+08:00",
+   "kind": "pr",
+   "pr": 1197,
+   "title": "stop a hung -j scenario and print held output",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "32f7f6c76150ae4d89469262ca426fc3f3182265",
+   "date": "2026-12-01T01:21:33+08:00",
+   "kind": "pr",
+   "pr": 1198,
+   "title": "restart restart_after apps on the run after a stopped one",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "72daf8cc79a4da8b34765d406232a75ca2cc4ed1",
+   "date": "2026-12-01T01:37:13+08:00",
+   "kind": "pr",
+   "pr": 1199,
+   "title": "note the seed record stage 5 leaves behind",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "b75588b83991ff08bf13abe703d3de0d5ed00074",
+   "date": "2026-12-01T01:43:18+08:00",
+   "kind": "pr",
+   "pr": 1200,
+   "title": "record the status alert and the downtime limit",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "e936a6102b001fcbb3c21feff70180016dcf6ba9",
+   "date": "2026-12-01T01:59:35+08:00",
+   "kind": "pr",
+   "pr": 1201,
+   "title": "record and report each leg time at -j 4",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "4a2e72d4d87ccc14082a536f4904b5f4202e515f",
+   "date": "2026-12-01T02:26:39+08:00",
+   "kind": "pr",
+   "pr": 1202,
+   "title": "run the shell tests with bats --jobs",
+   "type": "perf",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "509a7c74003b77defb47854b1a9939ccd5b956de",
+   "date": "2026-12-01T03:01:06+08:00",
+   "kind": "pr",
+   "pr": 1203,
+   "title": "pack the shard table on estimated -j 4 times",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "223b65ca8f26a3224481f7d5c7e87ffd3eff9ea5",
+   "date": "2026-12-01T03:11:02+08:00",
+   "kind": "pr",
+   "pr": 1204,
+   "title": "run shell-tests when its workflow or its tests change",
+   "type": "fix",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b0fc2384e01cae15b25c758d857476aced2f671e",
+   "date": "2026-12-01T03:18:39+08:00",
+   "kind": "pr",
+   "pr": 1205,
+   "title": "run three roles in fewer legs",
+   "type": "perf",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "26edc6d000c2b99c81a0f5ebd938291396279382",
+   "date": "2026-12-01T11:53:53+08:00",
+   "kind": "pr",
+   "pr": 1215,
+   "title": "record where molecule scenario time goes",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "f8dbca74432432fe21586afe430cbf6ff1e3b5c4",
+   "date": "2026-12-01T12:57:36+08:00",
+   "kind": "pr",
+   "pr": 1216,
+   "title": "speed up the slowest Python unit tests",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "5727a4d7da9dab1e5cf54f60d37bfb8b26230629",
+   "date": "2026-12-01T13:18:14+08:00",
+   "kind": "pr",
+   "pr": 1217,
+   "title": "split the seed_recovery scenario into three",
+   "type": "perf",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  }
+ ]
+}

@@ -108,6 +108,13 @@ rebuilt role would gain.
   proxy restarts in a loop. The idempotence run then reports `Deploy backup-agent`
   as changed, probably for that reason, and verify stops at its first exec into
   the proxy.
+- Task by task, `bind9`'s `default` converge in a cloud session took 72 seconds
+  and `compose` held 45 of them; a run with nothing to change took 40, `compose`
+  30. Setting up its four volumes took about 20 seconds either way, 5 seconds
+  for each, and working out what was staged took 8. A task costs 1 to 1.5 seconds
+  in a Molecule instance and `ensure_volume.yaml` runs five or six for each
+  volume. A deploy on a real host pays a task's cost too, over SSH, for every
+  volume of every app; that is not measured.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first
@@ -133,8 +140,19 @@ independence the experiment asked for did not hold: the session had read the
 scenarios' task names and saw some of the old role's error text while running it,
 and one author wrote contract and role.
 
-- **Size.** The new role is 353 lines against 557, with 20 comment lines against
-  79. Its contract scenario is 491 lines; the old three scenarios are 1,037.
+- **Size.** The new role is 353 lines against 557, and 306 lines of code against
+  391 once comments and blanks are left out. That is the new role before it has
+  what the old one does and it lacks: the `infra` and `images` tags (about 19
+  tag blocks in the old role), IPv6 listening off, `allow-update { none; }` per
+  zone, `session-keyfile none`, staged files owned by `bind`, and the old SOA's
+  `ns1.<zone>` name and 3 hour refresh, which the new one changed to the host's
+  name and 1 hour by mistake. With those back it would be about 10% smaller. What
+  it did drop for good: a separate stat and read of `daemon.json`, a container run
+  to change the records volume's owner (a `file` task does it), three tasks of
+  candidate and live zone text compared with the serial stripped, and the key/value
+  shape of the zone list. Its comments are 20 lines against 79, and most of what
+  the old ones say, such as the port 53 order, it had to find out again. Its
+  contract scenario is 491 lines; the old three are 1,037.
 - **Speed.** The old scenarios took 332, 40 and 431 seconds against the new role's
   325, 38 and 435. The contract scenario took 503, 340 of them in `verify`, which
   runs the role 12 times. The role's own cost is `compose`'s, so a new role does
@@ -201,10 +219,12 @@ since they have nothing to migrate.
 
 ## Leaning
 
-The experiment shows a smaller role and the same time, and a contract that found
-nothing the old scenarios had not, so a rebuild's gain is in size and not in
-iteration time. The time is in `compose`, `verify` scenarios that run a role many
-times, and the converge of a fixture, which no new role changes. That leans toward
-the standard and the test loop: `verify` reruns, `argument_specs`, and a kept
-instance while working. A rebuild of everything at once would need a role where the
-fixture and the library are not the cost.
+The experiment shows a role about a tenth smaller like for like, the same time, and
+a contract that found nothing the old scenarios had not, so a rebuild's gain is
+small and not in iteration time. The time is in `compose`, in `verify` scenarios
+that run a role many times, and in a fixture's converge, none of which a new role
+changes. That leans toward trimming `compose` first, starting with the tasks it
+runs for each volume and the seed state it reads, then measuring again, and toward
+the standard and the test loop (`verify` reruns, `argument_specs`, a kept instance
+while working). A rebuild of everything at once would need a role where the fixture
+and the library are not the cost.

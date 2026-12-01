@@ -1,6 +1,7 @@
 ---
 # What the container and the volume hold now, read from Docker and the host and not from
-# a task's result. Sets compose_recovery_* facts.
+# a task's result. Needs compose_recovery_reader_image, the image of the container that reads the
+# volume. Sets compose_recovery_* facts.
 - name: Read the app container
   community.docker.docker_container_info:
     name: seedapp-app-1
@@ -19,7 +20,7 @@
 - name: Read the volume
   community.docker.docker_container:
     name: seedapp-volume-read
-    image: "{{ molecule_helpers_alpine_image }}"
+    image: "{{ compose_recovery_reader_image }}"
     volumes:
       - seedapp_data:/data:ro
     command:

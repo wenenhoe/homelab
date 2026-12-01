@@ -287,10 +287,12 @@
           {%- endfor -%}
           {{ zones }}
 
-# The same converge as before: the primary re-renders the host zone and
-# restarts, and the secondary's own configuration is unchanged.
+# The same converge as before, on the primary alone: it re-renders the host zone and
+# restarts, and the secondary is left running to be notified.
 - name: Converge again with the changed zone
   ansible.builtin.import_playbook: converge.yml
+  vars:
+    bind9_converge_hosts: dns
 
 - name: Verify the secondary picked the change up
   hosts: dns_secondary

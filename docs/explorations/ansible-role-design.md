@@ -124,6 +124,42 @@ rebuilt role would gain.
   [negative-path scenarios](../topics/testing/molecule-testing.md#writing-assertions)
   already require of their assertions.
 
+### The bind9 experiment
+
+`bind9` was rebuilt as a second role beside the first, with the contract written
+from `docs/topics/services/bind9.md` and a scenario of it before the role. The role
+reads the same inventory and calls the same `compose` entry points. The
+independence the experiment asked for did not hold: the session had read the
+scenarios' task names and saw some of the old role's error text while running it,
+and one author wrote contract and role.
+
+- **Size.** The new role is 353 lines against 557, with 20 comment lines against
+  79. Its contract scenario is 491 lines; the old three scenarios are 1,037.
+- **Speed.** The old scenarios took 332, 40 and 431 seconds against the new role's
+  325, 38 and 435. The contract scenario took 503, 340 of them in `verify`, which
+  runs the role 12 times. The role's own cost is `compose`'s, so a new role does
+  not change it. A kept instance with `converge` took about 75 seconds against
+  about 8 minutes for a full test, and the role took nine runs of either to settle.
+- **The contract caught no defect of the role.** It passed against both roles on
+  its first run, check mode included. What failed the first draft was the
+  converge (port 53 held by `systemd-resolved`, so its stub listener has to be
+  off before the stack starts) and the old
+  scenarios (a `bind` user missing on the host, and a case-sensitive comparison of
+  a generated host name with a static one).
+- **The old scenarios pin more than behavior.** Of the changes they needed, two
+  were behavior (the `bind` user the docs name as the key's owner, and names that
+  compare without case), and the rest were formats the docs do not state: the staged tree's layout (`zones/db.<zone>`), the setting
+  living in `/etc/systemd/resolved.conf`, the quoted key in `allow-transfer`, a
+  named `primaries "primary"` list, one message naming every refused host, and a
+  task entry point `host_records` that the `invalid_host_records` scenario calls
+  with the role's own variables. The last had to be adapted to the new role's
+  interface. A role designed again therefore has to be written against them, or
+  they are rewritten as behavior.
+- **A gap in both.** The docs say rendering and deploy are taggable apart
+  (`--tags infra`, `--tags images`). The new role does not do it and neither the
+  contract nor the old scenarios would show it.
+- **The files** are not in the repository.
+
 ### Still to check
 
 - Where the time of one change goes beyond one scenario's phases, which are
@@ -165,9 +201,10 @@ since they have nothing to migrate.
 
 ## Leaning
 
-First measure where an iteration's time goes and get a session running the
-scenarios of the role under experiment, then run the one-role experiment. A
-clear gain would lead to a standard and a migration, worst roles first.
-Otherwise the work is on the test loop, and the standard is applied to a role
-when it is next changed. A rebuild of everything at once would need the
-experiment to show that migrating step by step cannot reach the same design.
+The experiment shows a smaller role and the same time, and a contract that found
+nothing the old scenarios had not, so a rebuild's gain is in size and not in
+iteration time. The time is in `compose`, `verify` scenarios that run a role many
+times, and the converge of a fixture, which no new role changes. That leans toward
+the standard and the test loop: `verify` reruns, `argument_specs`, and a kept
+instance while working. A rebuild of everything at once would need a role where the
+fixture and the library are not the cost.

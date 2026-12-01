@@ -53,7 +53,7 @@ def drive(work, certificates, monkeypatch):
         argv = [
             "--socket", str(work / "s"), "--log", str(work / "console.log"), "--result", str(work / "result.json"),
             "--cert-out", str(work / "gateway-cert.pem"), "--boot-timeout", "5", "--step-timeout", "4", "--nudge-quiet", "0.5",
-            "--poll-interval", "0.01", "--login-settle", "0.3", *extra,
+            "--poll-interval", "0.01", "--login-settle", "0.3", "--prompt-timeout", "2", *extra,
         ]  # fmt: skip
         status = import_seed.main(argv)
         return status, json.loads((work / "result.json").read_text()), console

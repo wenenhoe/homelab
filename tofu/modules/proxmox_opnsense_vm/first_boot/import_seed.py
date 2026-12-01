@@ -114,7 +114,7 @@ class Console:
             self._pump(0.2)
 
 
-def reach_menu(con, user, password, timeout, quiet, label, settle=5.0):
+def reach_menu(con, user, password, timeout, quiet, label, settle=5.0, prompt_timeout=30.0):
     """Get to the console menu from wherever the console is.
 
     The console may be at a login prompt, at the menu, or inside a root shell. A
@@ -142,7 +142,7 @@ def reach_menu(con, user, password, timeout, quiet, label, settle=5.0):
     else:
         raise Timeout(f"step '{label}': still in a shell after six exits")
     con.send(f"{user}\r")
-    con.expect(r"Password:", 30, f"{label}: password prompt")
+    con.expect(r"Password:", prompt_timeout, f"{label}: password prompt")
     con.send(f"{password}\r")
     m = con.expect(r"Login incorrect|Enter an option:", 60, f"{label}: menu after login")
     if m.group(0).startswith("Login"):
@@ -206,7 +206,7 @@ def seed_and_read(con, a, password, res):
         if not res["restored"]:
             res["result"] = "seed did not land"
             return 3, res
-        reach_menu(con, "root", password, a.boot_timeout, a.nudge_quiet, "seeded system", a.login_settle)
+        reach_menu(con, "root", password, a.boot_timeout, a.nudge_quiet, "seeded system", a.login_settle, a.prompt_timeout)
         res["first_menu_s"] = round(con.elapsed(), 1)
         con.say("logged in with the seed's root password; the console menu is up")
         pem = read_certificate(con, st, a.poll_interval)
@@ -246,6 +246,7 @@ def main(argv=None):
     ap.add_argument("--step-timeout", type=float, default=60)
     ap.add_argument("--nudge-quiet", type=float, default=20, help="send a newline when the console has been silent this many seconds")
     ap.add_argument("--login-settle", type=float, default=5, help="seconds of silence after a login prompt before it is answered, in case the menu follows")
+    ap.add_argument("--prompt-timeout", type=float, default=30, help="how long to wait for the password prompt once the user name is typed")
     ap.add_argument("--poll-interval", type=float, default=3, help="seconds between looks for the certificate file")
     a = ap.parse_args(argv)
 

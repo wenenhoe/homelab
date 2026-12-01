@@ -283,12 +283,21 @@ jobs:
   # Plain controller-side Python, not an Ansible role — no molecule/
   # scenario applies (see docs/topics/testing/molecule-testing.md). Every provider HTTP
   # call and rclone invocation is mocked; nothing here needs network
-  # access or Galaxy collections.
-  python-unit-tests:
+  # access or Galaxy collections. The suite runs as the shards of
+  # .github/python-test-shards.yml, each on its own runner, and every test file
+  # is in exactly one shard (docs/topics/engineering/ci/pipeline.md#sharded-unit-tests).
+  # A matrix check name changes with the matrix, so python-unit-tests below is the
+  # required check and matrix-jobs-gate covers this job as well.
+  python-unit-test-shards:
     needs: [detect-changes, warm-uv-cache]
     if: needs.detect-changes.outputs.python_unit_tests == 'true'
+    name: python-unit-test-shards (${{ matrix.shard }})
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -301,7 +310,33 @@ jobs:
           locked: "true"
 
       - name: Run unit tests
-        run: uv run pytest ansible/tests/ tools/tests/ -v -n auto --dist worksteal
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: uv run pytest ansible/tests/ tools/tests/ -v -n auto --dist worksteal --shard "$SHARD"
+
+  # The required check for the unit tests, under the name the rulesets already
+  # hold. Skipped, like the shards, when no file the tests read changed. `always()`
+  # so a shard that failed, or one skipped because an upstream job failed, fails
+  # this job and is not read as "nothing changed".
+  python-unit-tests:
+    needs: [detect-changes, warm-uv-cache, python-unit-test-shards]
+    if: always() && needs.detect-changes.outputs.python_unit_tests == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      # Only tools/ci is needed, and only its stdlib — plain python3, no uv.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/ci
+          persist-credentials: false
+
+      # With no matrix job named, every job in `needs` must be `success`.
+      - name: Fail unless every shard passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -m ci.gates.matrix_gate
+        working-directory: tools
 
   # Regression coverage for the ansible_host resolution ordering —
   # see docs/topics/engineering/ci/gates.md#deploy-ordering-check for what it catches and why.
@@ -794,12 +829,12 @@ jobs:
     with:
       run-ansible: ${{ needs.detect-changes.outputs.trivy_ansible == 'true' }}
 
-  # Fixed-name required-check aggregator for the three matrix jobs above —
+  # Fixed-name required-check aggregator for the four matrix jobs above —
   # see docs/topics/engineering/ci/pipeline.md#requiring-checks-before-merge for why a matrix job
   # can't be marked required directly. if: always() so a skipped
   # upstream job doesn't skip this one too.
   matrix-jobs-gate:
-    needs: [detect-changes, warm-uv-cache, warm-galaxy-cache, molecule, molecule-coverage, compose-boot-test, dockerfile-build-check]
+    needs: [detect-changes, warm-uv-cache, warm-galaxy-cache, python-unit-test-shards, molecule, molecule-coverage, compose-boot-test, dockerfile-build-check]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -820,6 +855,6 @@ jobs:
       - name: Fail unless upstream jobs passed and matrix jobs did not fail
         env:
           NEEDS: ${{ toJSON(needs) }}
-          MATRIX_JOBS: molecule compose-boot-test dockerfile-build-check
+          MATRIX_JOBS: python-unit-test-shards molecule compose-boot-test dockerfile-build-check
         run: python3 -m ci.gates.matrix_gate
         working-directory: tools

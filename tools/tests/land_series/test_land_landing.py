@@ -12,13 +12,14 @@ from pathlib import Path
 
 import pytest
 from _series_repo import Author, Repo, git, series_file
-from conftest import FakeGitHub
 from land_series import __main__ as cli
 from land_series import land as land_module
 from land_series.kept import KeptError, keep, leftovers
 from land_series.land import LandError, fetch, land
 from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_series
 from land_series.replay import PULL_BASE, Check, ReplayError, replay
+
+from conftest import FakeGitHub
 
 DEFAULT_PUSH_CHECKS = cli.default_push_checks
 

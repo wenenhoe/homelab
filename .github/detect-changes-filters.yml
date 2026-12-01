@@ -69,6 +69,9 @@ python_unit_tests:
   - '.github/workflows/**'
   # The table test_molecule_shards.py checks against the scenarios on disk.
   - '.github/molecule-shards.yml'
+  # The shards of the unit tests themselves, and the repository-root conftest.py that applies them.
+  - '.github/python-test-shards.yml'
+  - 'conftest.py'
   - 'ansible/molecule-coverage/molecule_cov/**'
   # Sibling of molecule_cov/ above - test_callback_plugin.py
   # imports it directly via sys.path, same pattern.

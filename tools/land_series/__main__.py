@@ -49,7 +49,7 @@ def default_push_checks() -> list[Check]:
 
 
 def default_tip_checks() -> list[TipCheck]:
-    """The Python unit tests, as CI's `python-unit-tests` job runs them, once at each pull request's last commit and only when its filter is true."""
+    """The Python unit tests, whole where CI runs them as shards, once at each pull request's last commit and only when its filter is true."""
     gate = Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, "python_unit_tests"), cwd="tools")
     return [TipCheck(gate, Check(("uv", "run", "pytest", "ansible/tests/", "tools/tests/", "-n", "auto", "--dist", "worksteal")))]
 

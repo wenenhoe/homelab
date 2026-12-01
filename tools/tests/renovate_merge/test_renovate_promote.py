@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 from _bodies import BREAKING_NOTES, body
 from _promote_repo import Remote, make_remote
-from conftest import FakeGitHub
 from renovate_merge import promote
 from renovate_merge.promote import Batch, Entry, PromoteError
+
+from conftest import FakeGitHub
 
 MARKERS = ("promotion-checklist:start", "promotion-checklist:end")
 

@@ -52,7 +52,8 @@ Some jobs run modules on the runner's own `python3` and install nothing. Those m
 | `project-checks` | always | `check_doc_change` over the merge-base diff: the [project and record checks](../../documentation/project-checks.md#the-four-project-and-record-checks-as-one-command). | yes |
 | `ansible-lint` | `ansible/**` or the lint config changed | The push-stage hook, over the whole `ansible/` tree. | yes |
 | `uv-lock` | `pyproject.toml` or `uv.lock` changed | `uv sync --locked`: an unregenerated or broken lockfile fails. | yes |
-| `python-unit-tests` | `python_unit_tests` | `pytest ansible/tests/ tools/tests/` over all cores, with provider calls and `rclone` mocked. | yes |
+| `python-unit-test-shards` | `python_unit_tests` | One leg per [shard](#sharded-unit-tests): `pytest ansible/tests/ tools/tests/ --shard N` over all cores, with provider calls and `rclone` mocked. | via gate |
+| `python-unit-tests` | `python_unit_tests` | Fails unless every shard passed; the check name the rulesets hold for the unit tests. | yes |
 | `deploy-ordering-check` | `deploy_ordering` | The real `deploy.yaml` and `restore.yaml` against a CI inventory ([deploy ordering](gates.md#deploy-ordering-check)). | yes |
 | `molecule` | any role touched | One leg per role, or per [shard](#sharded-roles), running [`molecule-test-all.sh -j 4`](../../testing/molecule-testing.md#running-scenarios) and uploading coverage and timings. | via gate |
 | `molecule-coverage` | always | Merges the legs' coverage and holds each tested role to its [floor](gates.md#molecule-coverage-gate); does nothing when none was tested. | via gate |
@@ -98,6 +99,16 @@ A run takes as long as its slowest `molecule` leg. [`.github/molecule-shards.yml
 - **When to split.** The role's leg is the longest in a typical run, and its time is spread over scenarios; one dominant scenario cannot be split. Each leg also pays its own checkout and setup.
 
 A leg runs four scenarios at once ([ADR 0124 (Molecule leg core use)](../../../decisions/0124-molecule-leg-core-use/revision-000.md)), so it takes less than the sum of its scenarios' times, bounded below by its longest scenario. Shards are balanced on measured times, which a [scheduled run](../../testing/molecule-timings.md) keeps current and proposes changes from. [Coverage](gates.md#molecule-coverage-gate) still gates per role.
+
+## Sharded unit tests
+
+The unit tests run as the legs of `python-unit-test-shards`, one per list in [`.github/python-test-shards.yml`](../../../../.github/python-test-shards.yml), each on a runner with its own cores. The job takes as long as its slower shard. A shard is a partition and not a filter: every test file runs in exactly one shard, so the shards together run what the single job ran.
+
+- **A package is the unit.** That is a directory directly under `tools/tests`, `ansible/tests` as a whole, or `tools/tests` for the files directly in it. The `conftest.py` at the repository root applies `pytest --shard N` through [`ci.scope.python_shards`](../../../../tools/ci/scope/python_shards.py): a file runs in the shard that lists its package, or in the one its package name hashes to. A new package needs no entry and runs in some shard; the table only keeps them balanced.
+- **Checked.** [`test_python_shards.py`](../../../../tools/tests/ci/scope/test_python_shards.py) fails when a package is listed twice or has no test files, when a shard has no package, and when the job's matrix is not one entry per shard of the table. A shard that collects nothing fails its job with pytest's "no tests collected" status.
+- **Balanced on the shard's own time.** Not on serial times: the packages that wait overlap in the workers, and the ones that scan the repository or drive a browser do not. Time a shard with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal --shard N`, and move a package when one runs well behind the other.
+- **Required as one check.** A matrix posts a name per entry, so `python-unit-tests` is a job of its own that needs the shards and runs [`matrix_gate`](gates.md) with no matrix job named: every job it needs must be `success`. A shard skipped because an upstream job failed therefore fails it. Both it and the shards are skipped when no file the tests read changed.
+- **Locally the suite runs whole.** `pytest ansible/tests/ tools/tests/ -n auto --dist worksteal` is unchanged, and so is the [series replay](../landing-a-series.md#replay). Each shard pays its own checkout and setup, about 12 seconds.
 
 ## Cache warming
 
@@ -166,7 +177,7 @@ gh api "repos/wenenhoe/homelab/rulesets/$id" --jq '.rules[] | select(.type == "r
 
 | Not required | Why |
 | :--- | :--- |
-| `molecule`, `compose-boot-test`, `dockerfile-build-check` | A matrix posts one name per entry (`molecule (apt)`, `molecule (secrets-1)`), and the bare name only when skipped, so no name posts on every pull request. `matrix-jobs-gate` stands for them. |
+| `python-unit-test-shards`, `molecule`, `compose-boot-test`, `dockerfile-build-check` | A matrix posts one name per entry (`python-unit-test-shards (1)`, `molecule (secrets-1)`), and the bare name only when skipped, so no name posts on every pull request. `matrix-jobs-gate` stands for them, and `python-unit-tests` stands for the shards under the name the rulesets already hold. |
 | `warm-uv-cache`, `warm-galaxy-cache`, `detect-changes`, `molecule-coverage` | `matrix-jobs-gate` requires them to succeed. |
 | `trivy-scan / secret-scan` | A pull request never enables it, so it always reports `skipped`; gitleaks in `pre-commit-checks` is the secret scan that blocks. |
 

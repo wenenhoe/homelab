@@ -19,7 +19,7 @@ Each role gets `meta/argument_specs.yml` with a spec per entry point: the call g
 
 ## Decision
 
-[ADR 0125 (Role and scenario design)](../decisions/0125-how-ansible-roles-and-scenarios-are-shaped/revision-000.md). Its open assumption, that a spec for an existing role lists its inventory inputs without the cross-host ones, is settled there by writing the `bind9` spec before this project is confirmed.
+[ADR 0125 (Role and scenario design)](../decisions/0125-how-ansible-roles-and-scenarios-are-shaped/revision-000.md). Its assumption, that a spec for an existing role lists its inventory inputs without the cross-host ones, was settled there by writing the `bind9` spec, which this project does not repeat.
 
 ## Execution plan
 
@@ -27,7 +27,7 @@ Each role gets `meta/argument_specs.yml` with a spec per entry point: the call g
 | :-: | :--- | :--- | :--- |
 | 1 | The call-graph and shared-name tests, and specs for `compose`'s nine entry points | Not started | Both tests run in CI; `compose` has a spec for each entry point any role or playbook calls |
 | 2 | Specs for the roles the others call: `systemd_reload`, `telegram_notify`, `gatus_push`, `step_ca_cert`, `docker`, `host_hardening` | Not started | Each has a spec; the shared-name test passes with them |
-| 3 | Specs for the roles that read other hosts' data: `bind9`, `restore_discovery`, `cloud_sync`, `secrets`, `backup_agent` | Not started | Each has a spec, and the checks on other hosts' data remain assertions |
+| 3 | Specs for the roles that read other hosts' data: `restore_discovery`, `cloud_sync`, `secrets`, `backup_agent` | Not started | Each has a spec, and the checks on other hosts' data remain assertions |
 | 4 | Specs for the remaining roles | Not started | `ansible-lint` reports no `role-argument-spec` warning |
 | 5 | `role-argument-spec` becomes an error and the conventions say what a role declares | Not started | The rule is out of `warn_list`; `conventions.md` names the spec and the contract |
 

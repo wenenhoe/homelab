@@ -3,7 +3,7 @@ id: PROJ-ansible-role-inputs
 title: "Ansible role inputs"
 type: project
 status: not-started
-plan: draft
+plan: confirmed
 blocked: false
 summary: "Every role declares its inputs with argument_specs, checked by ansible-lint and by two tests of the call graph and the shared names."
 decision: ADR-0125/0
@@ -15,7 +15,7 @@ Declaring the inputs of 30 roles is one change per group of roles, since each sp
 
 ## Scope
 
-Each role gets `meta/argument_specs.yml` with a spec per entry point: the call graph is read from the code, the shared names are declared in each role that reads them, and `ansible-lint` stops warning about a role with no spec. Not in this project: renaming inventory variables, declaring what a role sets for its callers, or any change to a role's tasks.
+Each role gets `meta/argument_specs.yml` with a spec per entry point: the call graph is read from the code, the shared names are declared in each role that reads them, and `ansible-lint` stops warning about a role with no spec. Not in this project: renaming inventory variables, declaring what a role sets for its callers, or any change to a role's tasks beyond the one assertion stage 3 names.
 
 ## Decision
 
@@ -27,15 +27,16 @@ Each role gets `meta/argument_specs.yml` with a spec per entry point: the call g
 | :-: | :--- | :--- | :--- |
 | 1 | The call-graph and shared-name tests, and specs for `compose`'s nine entry points | Not started | Both tests run in CI; `compose` has a spec for each entry point any role or playbook calls |
 | 2 | Specs for the roles the others call: `systemd_reload`, `telegram_notify`, `gatus_push`, `step_ca_cert`, `docker`, `host_hardening` | Not started | Each has a spec; the shared-name test passes with them |
-| 3 | Specs for the roles that read other hosts' data: `restore_discovery`, `cloud_sync`, `secrets`, `backup_agent` | Not started | Each has a spec, and the checks on other hosts' data remain assertions |
+| 3 | Specs for the roles that read other hosts' data: `restore_discovery`, `cloud_sync`, `secrets`, `backup_agent`; and an assertion in `bind9` for the inputs only a secondary needs | Not started | Each has a spec, the checks on other hosts' data remain assertions, and a `bind9` secondary without `dns_primary_address` or the transfer key is refused by name |
 | 4 | Specs for the remaining roles | Not started | `ansible-lint` reports no `role-argument-spec` warning |
-| 5 | `role-argument-spec` becomes an error and the conventions say what a role declares | Not started | The rule is out of `warn_list`; `conventions.md` names the spec and the contract |
+| 5 | Scenarios that only see a missing or mistyped input refused are removed where a spec refuses it, or keep a reason | Not started | Each refusal scenario of the eight is removed, or the scenario says what a spec cannot refuse |
+| 6 | `role-argument-spec` becomes an error and the conventions say what a role declares | Not started | The rule is out of `warn_list`; `conventions.md` names the spec and the contract |
 
 ## Acceptance criteria
 
 - [ ] Every role with a call from another role or a playbook has a spec for each entry point named.
 - [ ] `ansible-lint` at `profile: production` passes with `role-argument-spec` as an error.
-- [ ] No scenario exists only to see a missing or mistyped input refused.
+- [ ] No scenario exists only to see a missing or mistyped input refused that a spec now refuses.
 
 ## Agent handoff
 
@@ -44,7 +45,7 @@ Keep this section: all work here is agent work, so no building project is exempt
 without being restated here.
 
 - **Allowed to change:** `allowed_paths` in the frontmatter once set; the specs, the two tests, the lint config and the conventions.
-- **Must not change:** a role's tasks, defaults or templates, and inventory variable names.
+- **Must not change:** a role's tasks, defaults or templates apart from the `bind9` assertion of stage 3, and inventory variable names.
 - **Relevant files and interfaces:** `ansible/roles/*/meta/`, `.config/.ansible-lint`, `docs/topics/engineering/conventions.md`.
 - **Required checks:** `pre-commit run --all-files`, and the scenarios of each role a spec was written for.
 

@@ -61,7 +61,7 @@ next delivery is `S0002`.
 | [`zizmor`](https://github.com/zizmorcore/zizmor-pre-commit) | workflows and composite actions: persisted credentials, injection, broad permissions. The audits that query GitHub need `ZIZMOR_GITHUB_TOKEN`, which CI sets | `.config/zizmor.yml` (disables `self-repository`, which asks for syntax `actionlint` rejects) |
 | [`markdownlint-cli2`](https://github.com/DavidAnson/markdownlint-cli2) | every `*.md` | `.config/.markdownlint.yaml` |
 | [`ruff`](https://github.com/astral-sh/ruff-pre-commit) | `*.py`, lint with fixes and format | `pyproject.toml` |
-| [`ansible-lint`](https://github.com/ansible/ansible-lint) (push) | `ansible/`; `docker/` is excluded | `.config/.ansible-lint`, `--project-dir ansible` |
+| [`ansible-lint`](https://github.com/ansible/ansible-lint) (push) | `ansible/`; `docker/` is excluded | `.config/.ansible-lint` (`profile: production`; a role with no `meta/argument_specs.yml` is a warning), `--project-dir ansible` |
 
 Tool configs live under `.config/` and each hook is passed its path. `hadolint` and `shellcheck` have no repository-wide ignore list: a finding worth accepting is justified on its own line.
 

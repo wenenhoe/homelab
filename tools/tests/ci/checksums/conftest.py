@@ -87,16 +87,22 @@ class RsaSigner:
         return hashlib.sha256(base64.b64decode(body)).hexdigest()
 
     def sign(self, manifest: bytes) -> bytes:
-        source = self.directory / "to-sign"
-        source.write_bytes(manifest)
-        raw = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(self.private), str(source)], check=True, capture_output=True).stdout
+        raw = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(self.private)], input=manifest, check=True, capture_output=True).stdout
         return base64.encodebytes(raw)
 
 
+@pytest.fixture(scope="session")
+def _rsa_signers() -> dict[str, RsaSigner]:
+    """The signers generated so far in this worker, by name: a 2048-bit key takes ~0.2s and no test changes one, so each name is generated once."""
+    return {}
+
+
 @pytest.fixture
-def make_rsa_signer(tmp_path_factory: pytest.TempPathFactory) -> Callable[..., RsaSigner]:
+def make_rsa_signer(tmp_path_factory: pytest.TempPathFactory, _rsa_signers: dict[str, RsaSigner]) -> Callable[..., RsaSigner]:
     def make(name: str = "rsa") -> RsaSigner:
-        return RsaSigner(tmp_path_factory.mktemp("r"), name)
+        if name not in _rsa_signers:
+            _rsa_signers[name] = RsaSigner(tmp_path_factory.mktemp("r"), name)
+        return _rsa_signers[name]
 
     return make
 

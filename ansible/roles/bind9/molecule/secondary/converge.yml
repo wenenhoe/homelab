@@ -49,7 +49,7 @@
 # the primary serving. A transfer that fails is not retried before the SOA
 # retry interval, 1H, unless the primary sends a NOTIFY.
 - name: Converge the primary, then the secondary
-  hosts: dns:dns_secondary
+  hosts: "{{ bind9_converge_hosts | default('dns:dns_secondary') }}"
   serial: 1
   become: true
   vars:

@@ -95,7 +95,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `telegram_topic_pins` | *(none)* | Runs only on the control node (`pin-telegram-topics.yaml`). |
 | `gatus_push` | *(none)* | Library role, covered through the roles that include it. |
 | `systemd_reload` | *(none)* | Library role, covered through the roles that include it. |
-| `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. A zone change whose seed fails is seeded and restarted onto by the next run, and a run with nothing to change restarts nothing. |
+| `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. A zone change whose seed fails is seeded and restarted onto by the next run. A run with nothing to change is the idempotence run, and `compose`'s `seed_recovery` covers one after a recovery. |
 | | `secondary` | Primary and secondary: keyed transfers only, matching serials, and a new record arrives without a restart. |
 | | `invalid_host_records` | Each bad host record is refused by the check that names it, and valid edge cases pass. |
 | `seaweedfs_bucket` | `default` | Creates a missing bucket; a plain delete leaves no version or delete marker, so a prune frees space. |

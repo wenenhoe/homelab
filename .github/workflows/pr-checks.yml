@@ -242,7 +242,7 @@ jobs:
   # Split from pre-commit-checks: ansible-lint is pinned to stages:
   # [pre-push], which --hook-stage pre-commit above doesn't run.
   ansible-lint:
-    needs: [detect-changes, warm-uv-cache, warm-pre-commit-cache]
+    needs: [detect-changes, warm-uv-cache, warm-galaxy-cache, warm-pre-commit-cache]
     if: needs.detect-changes.outputs.ansible_lint == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -255,6 +255,7 @@ jobs:
       - name: Setup uv
         uses: ./.github/actions/setup-uv-ansible
         with:
+          install-galaxy-collections: "true"
           install-precommit-hooks: "true"
 
       - name: Run push-stage hooks against all files
@@ -700,6 +701,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Cache OpenTofu providers
+        uses: ./.github/actions/cache-tofu-providers
+
       - name: Setup OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
@@ -778,6 +782,12 @@ jobs:
         uses: ./.github/actions/setup-uv-ansible
         with:
           locked: "true"
+
+      - name: Cache the pinned Bats clones
+        if: steps.suite.outputs.present == 'true'
+        uses: ./.github/actions/cache-bats-clones
+        with:
+          path: ${{ runner.temp }}/bats
 
       - name: Fetch the pinned Bats clones
         if: steps.suite.outputs.present == 'true'

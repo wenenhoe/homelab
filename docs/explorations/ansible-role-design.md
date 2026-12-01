@@ -141,6 +141,13 @@ rebuilt role would gain.
   of the 18 config and script items the catalog has. A change that removes much
   more has to send the whole no-change check to the host in one task. How much that
   is worth on a real host over SSH is not measured.
+- `verify` was trimmed for `bind9`: `default` no longer runs the role a third time
+  with nothing to change, which the idempotence run and `compose`'s `seed_recovery`
+  already cover, and `secondary` converges only the primary again, since the check is
+  that a change reaches the secondary by transfer. On a fresh instance each, `default`'s
+  `verify` fell from 133 to 95 seconds and `secondary`'s from 117 to 83. The full
+  sequence of `secondary` could not be run afterwards in the session, as the Ubuntu
+  archive answered 503, so its coverage floor and idempotence run are CI's to show.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first

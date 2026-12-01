@@ -61,6 +61,14 @@ rebuilt role would gain.
   could: pytest for logic moved into filters and modules, `argument_specs` for
   input checks, `molecule converge` and `verify` on a kept instance while
   working, and the full sequence before delivery.
+- One measured run of `bind9`'s `default` scenario in a cloud session took
+  about 290 seconds. Instance creation and teardown took about 20 seconds,
+  `prepare` 24, `converge` 67, `idempotence` 37 and `verify` 137, nearly half
+  of the run. `verify` runs the role again several times to check reruns, so
+  the time is the role's own converge repeated, and not the checks or image
+  pulls. A kept instance with `converge` and `verify` would skip only the 45
+  seconds around them; a faster role or a verify that reruns less is where the
+  rest is.
 - CI already runs a leg's scenarios side by side ([ADR 0124 (Molecule leg core use)](../decisions/0124-molecule-leg-core-use/revision-000.md)), and `molecule-test-all.sh -j` does it locally.
 
 ### Tests first
@@ -79,9 +87,10 @@ rebuilt role would gain.
 
 ### Still to check
 
-- Where the time of one change goes: instance creation, image pulls, converge,
-  the idempotence run, verify, CI, or the rounds between a session and the
-  maintainer.
+- Where the time of one change goes beyond one scenario's phases, which are
+  measured for `bind9` above: CI, and the rounds between a session and the
+  maintainer. The phases of `compose` and of a scenario that pulls images are
+  not measured.
 - Why the scenarios that fail in a cloud session do so.
 - Whether Molecule's [ansible-native
   configuration](https://docs.ansible.com/projects/molecule/ansible-native/)

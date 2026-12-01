@@ -2,11 +2,21 @@
 id: PROJ-ansible-role-inputs
 title: "Ansible role inputs"
 type: project
-status: not-started
+status: building
 plan: confirmed
 blocked: false
 summary: "Every role declares its inputs with argument_specs, checked by ansible-lint and by two tests of the call graph and the shared names."
 decision: ADR-0125/0
+allowed_paths:
+  - ansible/roles/*/meta/**
+  - ansible/roles/*/molecule/**
+  - ansible/roles/bind9/tasks/**
+  - ansible/tests/test_role_call_specs.py
+  - ansible/tests/test_role_spec_shared_names.py
+  - .config/.ansible-lint
+  - docs/topics/engineering/conventions.md
+  - docs/topics/engineering/pre-commit.md
+  - docs/topics/testing/molecule-testing.md
 ---
 
 # Ansible role inputs
@@ -25,7 +35,7 @@ Each role gets `meta/argument_specs.yml` with a spec per entry point: the call g
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The call-graph and shared-name tests, and specs for `compose`'s nine entry points | Not started | Both tests run in CI; `compose` has a spec for each entry point any role or playbook calls |
+| 1 | The call-graph and shared-name tests, and specs for `compose`'s nine entry points | In progress | Both tests run in CI; `compose` has a spec for each entry point any role or playbook calls |
 | 2 | Specs for the roles the others call: `systemd_reload`, `telegram_notify`, `gatus_push`, `step_ca_cert`, `docker`, `host_hardening` | Not started | Each has a spec; the shared-name test passes with them |
 | 3 | Specs for the roles that read other hosts' data: `restore_discovery`, `cloud_sync`, `secrets`, `backup_agent`; and an assertion in `bind9` for the inputs only a secondary needs | Not started | Each has a spec, the checks on other hosts' data remain assertions, and a `bind9` secondary without `dns_primary_address` or the transfer key is refused by name |
 | 4 | Specs for the remaining roles | Not started | `ansible-lint` reports no `role-argument-spec` warning |

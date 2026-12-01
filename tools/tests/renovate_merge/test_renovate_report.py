@@ -2,10 +2,9 @@ import json
 from datetime import UTC, datetime
 
 from _bodies import BREAKING_NOTES, PLAIN_NOTES, body
+from _renovate_github import FakeGitHub
 from renovate_merge import report
 from renovate_merge.collect import Pull, build
-
-from conftest import FakeGitHub
 
 NOW = datetime(2026, 11, 20, 9, 30, tzinfo=UTC)
 

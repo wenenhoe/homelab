@@ -115,6 +115,12 @@ and run with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal
   | `ssh_client` | `conftest.py`, `_ssh_objects.py` | a real `paramiko.SSHClient` with connect, exec and close stubbed, and builders for the exec streams |
   | `identity_domains_client` | `conftest.py`, `_oci_objects.py` | the OCI client the repo's factory builds, every service call stubbed, with SDK model builders. Its methods take `**kwargs`, so assert the call |
 
+- **Shared doubles.** A fake or a builder that a test file imports lives in a
+  helper module with a name of its own (`_series_repo.py`, `_responses.py`), and
+  the `conftest.py` beside it holds fixtures. A test never imports `conftest`:
+  that name is whichever `conftest.py` pytest imported last, so the import lands
+  on another file when a run is given other directories.
+  [`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on one.
 - **Paths in error messages.** `tmp_path` embeds the test's own name in
   the directory it returns. When the code under test quotes a path in
   an error, create the directory with `tmp_path_factory.mktemp("name")`,

@@ -92,7 +92,10 @@ and run with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal
   beside any other: it keeps its files under `tmp_path`, binds no fixed port,
   and leaves no state in the environment or the repo checkout for another to
   read. A test that cannot meet that is a bug in the test, not a reason to
-  run the suite serially.
+  run the suite serially. CI runs the packages as separate jobs
+  ([sharded unit tests](ci/pipeline.md#sharded-unit-tests)), so a test also
+  assumes nothing about what else ran in its process, and `--shard N` runs
+  one of them.
 - **Import roots.** Declared once in `[tool.pytest]` in `pyproject.toml`;
   a test file adds nothing to `sys.path`. A new source directory that
   tests import from is added there. `strict = true` in that table makes

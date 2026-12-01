@@ -2,9 +2,10 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import FakeGitHub
 from renovate_merge import merge as merging
 from renovate_merge.merge import MergeError, Reviewed, Summary
+
+from conftest import FakeGitHub
 
 SHA = "0000001" + "a" * 33
 

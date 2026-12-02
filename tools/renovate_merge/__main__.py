@@ -1,14 +1,18 @@
 """python3 -m renovate_merge summary [--repo DIR] [--base BRANCH] [--out DIR] [--notes-characters N] [--allow-main]
-python3 -m renovate_merge merge SUMMARY.json [PR ...] [--repo DIR] [--yes | --allow-main] [--require-check NAME ...] [--dry-run] [--keep-summary]
+python3 -m renovate_merge merge [SUMMARY.json] [PR ...] [--repo DIR] [--yes | --allow-main] [--require-check NAME ...] [--dry-run] [--keep-summary]
 python3 -m renovate_merge promote [--repo DIR] [--yes] [--dry-run]
+
+`--repo` defaults to the git root of the current directory, `--base` to `git config renovate-merge.base` and then `maintenance`, and `--allow-main`
+to `git config renovate-merge.allow-main` (the clone's own config only, since a file a pull request can change must not allow a merge into `main`).
 
 `summary` reads Renovate's open pull requests into BRANCH (default `maintenance`), prints their updates and release notes with
 the lines that look like breaking changes marked, and writes `summary.md` and `summary.json` to OUT (default: `renovate-merge/` in the
-git directory). `merge` merges the pull requests of a summary.json: those named, or with none named every one at level `none`, each only
+git directory). `merge` merges the pull requests of a summary.json (default: the one `summary` writes): those named, or with none
+named every one at level `none`, each only
 while its head is the commit the summary read and once the required checks have passed (the rulesets', or those `--require-check` names).
 After a run that is not a dry run, it deletes the summary files when none of the summary's pull requests is still open.
 It uses the maintainer's own `gh` login and
-refuses `main` as a branch unless `--allow-main` is given to both commands; with it `merge` asks for the branch name to be typed and
+refuses `main` as a branch unless `--allow-main` or its git config is set for both commands; with it `merge` asks for the branch name to be typed and
 refuses `--yes`. `promote` opens the pull request that promotes `maintenance` into `main`, with a table of what the batch
 holds, and stops there: the merge deploys, so it is made by hand.
 """
@@ -25,7 +29,7 @@ from pathlib import Path
 
 from land_series.run import CommandError, checked
 
-from renovate_merge import promote, report
+from renovate_merge import promote, report, settings
 from renovate_merge.collect import collect
 from renovate_merge.gh import GhError
 from renovate_merge.merge import PROTECTED_BRANCHES, MergeError, Outcome, Reviewed, Summary, load_summary, merge, select, still_open
@@ -53,6 +57,16 @@ def ask(chosen: Sequence[Reviewed], base: str) -> bool:
     for pull in chosen:
         print(f"  #{pull.number}  {pull.level:<8}  {pull.title}")
     return input(f"Type '{answer}' to merge them: ").strip() == answer
+
+
+def resolve(args: argparse.Namespace) -> None:
+    """Fill what the command line left out: the checkout from the current directory, the rest from the clone's git config."""
+    args.repo = args.repo or settings.repo_root()
+    args.explicit_allow_main = getattr(args, "allow_main", False)
+    if hasattr(args, "base"):
+        args.base = args.base or settings.base(args.repo) or DEFAULT_BASE
+    if hasattr(args, "allow_main"):
+        args.allow_main = args.allow_main or settings.allow_main(args.repo)
 
 
 def summarise(args: argparse.Namespace) -> int:
@@ -93,11 +107,30 @@ def remove_finished_summary(path: Path, summary: Summary, repo: Path) -> None:
     say(f"renovate_merge: removed {path}: none of its pull requests is open")
 
 
+def summary_and_pulls(arguments: Sequence[str], repo: Path) -> tuple[Path, list[int]]:
+    """The summary file and the pull request numbers of `merge`'s arguments.
+
+    A first argument that is a number is a pull request, and the summary is then the one `summary` writes by default.
+    """
+    if arguments and not arguments[0].isdecimal():
+        path, numbers = Path(arguments[0]), arguments[1:]
+    else:
+        path, numbers = default_out(repo) / SUMMARY_JSON, arguments
+    if not all(number.isdecimal() for number in numbers):
+        raise ValueError(f"not a pull request number: {', '.join(number for number in numbers if not number.isdecimal())}")
+    return path, [int(number) for number in numbers]
+
+
 def merging(args: argparse.Namespace) -> int:
-    if args.allow_main and args.yes:
+    explicit_main = args.explicit_allow_main
+    if explicit_main and args.yes:
         say("renovate_merge: --allow-main cannot be combined with --yes: a merge into main is confirmed by typing the branch name")
         return 1
+    args.summary, args.pulls = summary_and_pulls(args.arguments, args.repo)
     summary = load_summary(args.summary.read_text(encoding="utf-8"), args.allow_main)
+    if args.yes and summary.base in PROTECTED_BRANCHES:
+        say(f"renovate_merge: --yes cannot be used for {summary.base}: a merge into it is confirmed by typing the branch name")
+        return 1
     chosen = select(summary, args.pulls)
     confirm = (lambda _: True) if args.yes else (lambda pulls: ask(pulls, summary.base))
     outcomes = merge(args.repo, summary, chosen, confirm, dry_run=args.dry_run, progress=say, require=frozenset(args.require_check))
@@ -129,19 +162,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="renovate_merge", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     summary = commands.add_parser("summary", help="read the open pull requests and write the summary")
-    summary.add_argument("--repo", type=Path, default=Path())
-    summary.add_argument("--base", default=DEFAULT_BASE)
+    summary.add_argument("--repo", type=Path, default=None, help="the checkout; default: the git root of the current directory")
+    summary.add_argument("--base", default=None, help=f"the branch to read; default: git config {settings.SECTION}.{settings.BASE}, else {DEFAULT_BASE}")
     summary.add_argument("--out", type=Path, default=None)
-    summary.add_argument("--allow-main", action="store_true", help="read pull requests into main, for a repository where a merge there deploys nothing")
+    summary.add_argument(
+        "--allow-main",
+        action="store_true",
+        help="read pull requests into main, for a repository where a merge there deploys nothing; "
+        f"also set by git config {settings.SECTION}.{settings.ALLOW_MAIN}",
+    )
     summary.add_argument("--notes-characters", type=int, default=report.DEFAULT_NOTES_CHARACTERS, help="how much of each package's release notes to print")
     merging_parser = commands.add_parser("merge", help="merge the pull requests of a summary")
-    merging_parser.add_argument("summary", type=Path, help="the summary.json written by `summary`")
     merging_parser.add_argument(
-        "pulls", nargs="*", type=int, metavar="PR", help="pull request numbers to merge whatever their level; none means every one at level `none`"
+        "arguments",
+        nargs="*",
+        metavar="[SUMMARY.json] [PR ...]",
+        help="the summary.json written by `summary` (default: the one `summary` writes by default), then pull request numbers to merge whatever "
+        "their level; no numbers means every one at level `none`",
     )
-    merging_parser.add_argument("--repo", type=Path, default=Path())
+    merging_parser.add_argument("--repo", type=Path, default=None, help="the checkout; default: the git root of the current directory")
     merging_parser.add_argument("--yes", action="store_true", help="merge without asking")
-    merging_parser.add_argument("--allow-main", action="store_true", help="merge a summary of main, confirmed by typing main; not with --yes")
+    merging_parser.add_argument(
+        "--allow-main",
+        action="store_true",
+        help=f"merge a summary of main, confirmed by typing main; not with --yes; also set by git config {settings.SECTION}.{settings.ALLOW_MAIN}",
+    )
     merging_parser.add_argument(
         "--require-check",
         action="append",
@@ -152,12 +197,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     merging_parser.add_argument("--dry-run", action="store_true", help="report what each pull request would do and merge nothing")
     merging_parser.add_argument("--keep-summary", action="store_true", help="leave the summary files in place once none of its pull requests is open")
     promoting_parser = commands.add_parser("promote", help="open the pull request that promotes maintenance into main")
-    promoting_parser.add_argument("--repo", type=Path, default=Path())
+    promoting_parser.add_argument("--repo", type=Path, default=None, help="the checkout; default: the git root of the current directory")
     promoting_parser.add_argument("--yes", action="store_true", help="open it without asking")
     promoting_parser.add_argument("--dry-run", action="store_true", help="print the title and description and open nothing")
     args = parser.parse_args(argv)
     commands_run = {"summary": summarise, "merge": merging, "promote": promoting}
     try:
+        resolve(args)
         return commands_run[args.command](args)
     except (promote.PromoteError, MergeError, GhError, CommandError, subprocess.SubprocessError, OSError, ValueError) as error:
         print(f"renovate_merge: {error}", file=sys.stderr)

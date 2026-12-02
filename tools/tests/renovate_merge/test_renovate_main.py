@@ -335,3 +335,124 @@ def test_merge_removes_only_the_file_it_was_given_when_that_is_not_named_summary
 
     assert not renamed.exists()
     assert written.with_name("summary.md").is_file()
+
+
+def git_clone(path: Path, **config: str) -> Path:
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    for key, value in config.items():
+        subprocess.run(["git", "-C", str(path), "config", "--local", f"renovate-merge.{key}", value], check=True)
+    return path
+
+
+def test_the_checkout_defaults_to_the_git_root_of_the_current_directory(github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    github.add_pull()
+    clone = git_clone(tmp_path / "clone")
+    (clone / "tools").mkdir()
+    monkeypatch.chdir(clone / "tools")
+
+    assert cli.main(["summary"]) == 0
+
+    assert (clone / ".git" / "renovate-merge" / "summary.json").is_file()
+
+
+def test_outside_a_git_checkout_the_default_checkout_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+
+    assert cli.main(["summary"]) == 1
+
+    assert capsys.readouterr().err.startswith("renovate_merge:")
+
+
+def test_the_branch_defaults_to_the_one_in_the_clones_git_config(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull(base="develop")
+    github.add_pull()
+    clone = git_clone(tmp_path / "clone", base="develop")
+
+    assert cli.main(["summary", "--repo", str(clone)]) == 0
+
+    record = json.loads((clone / ".git" / "renovate-merge" / "summary.json").read_text())
+    assert (record["base"], [item["number"] for item in record["pulls"]]) == ("develop", [1])
+
+
+def test_the_branch_flag_overrides_the_git_config(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull(base="develop")
+    github.add_pull()
+    clone = git_clone(tmp_path / "clone", base="develop")
+
+    assert cli.main(["summary", "--repo", str(clone), "--base", "maintenance"]) == 0
+
+    record = json.loads((clone / ".git" / "renovate-merge" / "summary.json").read_text())
+    assert (record["base"], [item["number"] for item in record["pulls"]]) == ("maintenance", [2])
+
+
+def test_main_is_read_when_the_clones_git_config_allows_it(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull(base="main")
+    clone = git_clone(tmp_path / "clone", base="main", **{"allow-main": "true"})
+
+    assert cli.main(["summary", "--repo", str(clone)]) == 0
+
+    assert json.loads((clone / ".git" / "renovate-merge" / "summary.json").read_text())["base"] == "main"
+
+
+def test_main_is_refused_when_only_the_base_is_configured(github: FakeGitHub, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    github.add_pull(base="main")
+    clone = git_clone(tmp_path / "clone", base="main")
+
+    assert cli.main(["summary", "--repo", str(clone)]) == 1
+
+    assert "main is not read without --allow-main" in capsys.readouterr().err
+
+
+def test_a_git_config_value_that_is_not_a_boolean_does_not_allow_main(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull(base="main")
+    clone = git_clone(tmp_path / "clone", base="main", **{"allow-main": "sure"})
+
+    assert cli.main(["summary", "--repo", str(clone)]) == 1
+
+
+def test_a_merge_into_main_allowed_by_git_config_is_still_typed_and_never_yes(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github.add_pull(base="main")
+    clone = git_clone(tmp_path / "clone", base="main", **{"allow-main": "true"})
+    assert cli.main(["summary", "--repo", str(clone)]) == 0
+
+    assert cli.main(["merge", "--repo", str(clone), "--yes"]) == 1
+    assert "--yes cannot be used for main" in capsys.readouterr().err
+    assert github.merged() == []
+
+    monkeypatch.setattr("sys.stdin", Terminal("main\n"))
+    assert cli.main(["merge", "--repo", str(clone)]) == 0
+    assert github.merged() == [1]
+
+
+def test_merge_takes_the_default_summary_and_bare_pull_request_numbers(github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path) -> None:
+    clone = git_clone(tmp_path / "clone")
+    assert cli.main(["summary", "--repo", str(clone)]) == 0
+
+    assert cli.main(["merge", "2", "--repo", str(clone), "--yes"]) == 0
+
+    assert github.merged() == [2]
+
+
+def test_merge_with_no_arguments_takes_the_default_summary_and_merges_those_at_level_none(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path
+) -> None:
+    clone = git_clone(tmp_path / "clone")
+    assert cli.main(["summary", "--repo", str(clone)]) == 0
+
+    assert cli.main(["merge", "--repo", str(clone), "--yes"]) == 0
+
+    assert github.merged() == [1]
+
+
+def test_merge_refuses_an_argument_that_is_neither_a_summary_nor_a_number(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write_summary(github, tmp_path)
+
+    assert cli.main(["merge", str(path), "two", "--repo", str(tmp_path), "--yes"]) == 1
+
+    assert "not a pull request number: two" in capsys.readouterr().err
+    assert github.merged() == []

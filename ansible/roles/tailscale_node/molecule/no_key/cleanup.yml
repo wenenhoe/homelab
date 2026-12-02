@@ -1,0 +1,13 @@
+---
+# Removes the stub's state from the controller: nothing here is driver-managed,
+# so `destroy` never touches it. hosts: localhost for the reason
+# ../../../secrets/molecule/default/cleanup.yml gives.
+- name: Cleanup
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Remove the stub's state directory from the controller
+      ansible.builtin.file:
+        path: /tmp/tailscale-node-no-key/
+        state: absent

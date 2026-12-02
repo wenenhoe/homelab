@@ -3,27 +3,32 @@
 # `tailscale_node_authkey` is optional in it and the role asserts the key by name.
 - name: Converge
   hosts: all
-  become: true
+  gather_facts: false
+  # A refusal that stopped working must not let the role change the control node.
+  check_mode: true
   vars:
-    tailscale_node_cli: /usr/local/bin/tailscale-stub
+    # The stub is run from the checkout. Its state file is never read: the stub
+    # answers the status read as a logged-out node.
+    tailscale_node_cli: "{{ playbook_dir }}/../default/files/tailscale-stub.py"
+    tailscale_node_state_file: /tmp/tailscale-node-no-key/no-tailscaled.state
     tailscale_node_tag: "tag:molecule"
   tasks:
     # Failure is the expected outcome, so block/rescue: the rescue accepts only
-    # the key check's own message, not any failure.
+    # the key check's own message, not any failure. The check is the first
+    # assertion of the role's first task file, so it being the failed task shows
+    # that no install task ran.
     - name: "Run tailscale_node [block / rescue] (logged out, no key, failure is deliberate and expected)"
       block:
         - name: Include tailscale_node role
           ansible.builtin.include_role:
             name: tailscale_node
+
+        - name: Fail, since the role accepted a logged-out node with no key
+          ansible.builtin.fail:
+            msg: "ACCEPTED: tailscale_node ran with no join key"
       rescue:
         - name: Confirm the failure came from the join key check
           ansible.builtin.assert:
             that:
               - "'Require a join key for a logged-out node' in ansible_failed_task.name"
               - "'tailscale_node_authkey is empty' in ansible_failed_result.msg"
-
-        - name: Leave a marker that the expected failure happened
-          ansible.builtin.file:
-            path: /tmp/tailscale_node_no_key_marker
-            state: touch
-            mode: "0644"

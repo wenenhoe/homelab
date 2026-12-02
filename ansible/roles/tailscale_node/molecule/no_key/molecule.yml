@@ -1,16 +1,25 @@
 ---
-# The role refuses before it installs anything, so this needs no systemd and
-# no privileged mode, only the stub client.
+# The role refuses in its first task, after one read of the client's status, so
+# the play runs on the control node in check mode and no platform is created.
+# The stub client keeps its state under /tmp, where TAILSCALE_STUB_DIR points it.
 driver:
-  name: docker
+  name: default
+  options:
+    managed: false
 platforms:
-  - name: tailscale-node-no-key
-    image: geerlingguy/docker-ubuntu2604-ansible:latest
-    command: sleep infinity
-    pre_build_image: true
+  - name: localhost
 provisioner:
   name: ansible
+  env:
+    TAILSCALE_STUB_DIR: /tmp/tailscale-node-no-key
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
   playbooks:
+    cleanup: cleanup.yml
     prepare: prepare.yml
     converge: converge.yml
     verify: verify.yml
@@ -18,10 +27,10 @@ verifier:
   name: ansible
 scenario:
   test_sequence:
+    - cleanup
     - destroy
     - syntax
-    - create
     - prepare
     - converge
     - verify
-    - destroy
+    - cleanup

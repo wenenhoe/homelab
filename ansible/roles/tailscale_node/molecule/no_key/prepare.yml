@@ -1,8 +1,9 @@
 ---
 - name: Prepare
   hosts: all
-  become: true
+  gather_facts: false
   vars:
+    tailscale_node_stub_dir: /tmp/tailscale-node-no-key
     tailscale_node_stub_state:
       logged_in: false
       prefs:
@@ -21,20 +22,10 @@
         name: molecule_helpers
         tasks_from: reset_coverage_data.yaml
 
-    - name: Install the stub client
-      ansible.builtin.copy:
-        src: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/molecule/default/files/tailscale-stub.py"
-        dest: /usr/local/bin/tailscale-stub
-        owner: root
-        group: root
-        mode: "0755"
-
     - name: Create the stub's state directory
       ansible.builtin.file:
-        path: /var/lib/tailscale-stub
+        path: "{{ tailscale_node_stub_dir }}"
         state: directory
-        owner: root
-        group: root
         mode: "0755"
 
     # The preferences recorded for VM 202 in docs/topics/infra/network-infra.md,
@@ -42,7 +33,5 @@
     - name: Seed the stub's state
       ansible.builtin.copy:
         content: "{{ tailscale_node_stub_state | to_json }}"
-        dest: /var/lib/tailscale-stub/state.json
-        owner: root
-        group: root
+        dest: "{{ tailscale_node_stub_dir }}/state.json"
         mode: "0644"

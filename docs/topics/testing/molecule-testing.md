@@ -55,7 +55,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `docker` | `default` | Engine install; `no-new-privileges` and log rotation defaults reach a new container; a `daemon.json` key the role does not own survives. |
 | `host_hardening` | `default` | Platform assertion, and unattended security updates read back from the effective apt configuration. |
 | `cd_agent` | `default` | Fixture jobs run for real as their own users: what ran, job isolation, successor chains, timers, installed tools and the `sshd` restriction. |
-| | `invalid_input` | Each bad input is refused by the check that names it, before the host is touched. |
+| | `invalid_input` | The role hands its checks its own values: a bad address, admin user, job entry, job list and chain are each refused by the check that names it, and so is the controller's own machine, before the host is touched. The shapes themselves are tested in [`test_cd_agent_inputs.py`](../../../ansible/tests/test_cd_agent_inputs.py). |
 | `qemu_guest_agent` | `default` | Package install, and the shipped unit still has the udev-activated shape ([`qemu-guest-agent.md`](../infra/qemu-guest-agent.md)). |
 | `tailscale_node` | `default` | A logged-out node joins with a key and tag; the vendor apt source is replaced, forwarding is on and the key is left in no file. |
 | | `client_node` | A node that advertises nothing: the earlier forwarding drop-in is removed and only DNS and auto-update are set. |
@@ -97,7 +97,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `systemd_reload` | *(none)* | Library role, covered through the roles that include it. |
 | `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. A zone change whose seed fails is seeded and restarted onto by the next run. A run with nothing to change is the idempotence run, and `compose`'s `seed_recovery` covers one after a recovery. |
 | | `secondary` | Primary and secondary: keyed transfers only, matching serials, and a new record arrives without a restart. |
-| | `invalid_host_records` | Each bad host record is refused by the check that names it, and valid edge cases pass. |
+| | `invalid_host_records` | The role hands its checks its own values: a bad name, a name held twice and a missing host zone are each refused by the check that names it, and a valid host passes. Every case is tested in [`test_bind9_host_records.py`](../../../ansible/tests/test_bind9_host_records.py). |
 | `seaweedfs_bucket` | `default` | Creates a missing bucket; a plain delete leaves no version or delete marker, so a prune frees space. |
 | | `wrong_credentials` | Bad credentials fail at once instead of being retried. |
 | | `identity_scoping` | The production `s3-identity.json.j2`: each host reaches only its own prefix, and the cloud-sync reader cannot write. |
@@ -129,7 +129,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `restore_discovery` | `default` | Manifest and `rclone.conf` content and order from synthetic input. |
 | | `discovery_and_restore` | `restore_all.py` picks the newest object and falls over to a cloud target, with real S3 and GPG. |
 
-A `not_running` scenario has no platform. Its guard reads only the Docker daemon, so it runs on the control node (`driver: default` with `managed: false`, `ansible_connection: local`) in `check_mode`, against a container name no daemon holds, and takes seconds where a Docker-in-Docker platform takes close to a minute. `check_mode` is what stops a guard that stopped working from letting the role change the control node. `openbao_cli` cannot take another name, so it fails to refuse on a machine whose daemon runs a container named `openbao`.
+A scenario whose refusal reads only the Docker daemon or the role's own variables has no platform: the five `not_running` scenarios, `bind9`'s `invalid_host_records` and `cd_agent`'s `invalid_input`. It runs on the control node (`driver: default` with `managed: false`, `ansible_connection: local`), and takes seconds where a platform takes up to a minute. A `not_running` scenario names a container no daemon holds, and `invalid_input` is the machine the role must refuse, so both run in `check_mode`, which is what stops a guard that stopped working from letting the role change the control node. `openbao_cli` cannot take another name, so it fails to refuse on a machine whose daemon runs a container named `openbao`. Each keeps a `prepare` that resets the coverage data, and a `destroy` before it, since Molecule skips `prepare` for an instance it already holds as prepared. A scenario of this kind adds its name to the pattern in [`renovate.json5`](../../../.github/renovate.json5) that finds platform images, which would otherwise report it as no longer matching.
 
 Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller.
 

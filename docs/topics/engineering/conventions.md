@@ -87,7 +87,7 @@ A spec cannot say what the role then asserts: an input required in one mode only
 
 A spec is checked on the controller before the role's first task. A scenario therefore sets every required input of the entry point it calls, including one the role reads only after the guard the scenario tests.
 
-A refusal that only a missing or mistyped input causes is tested through the spec, not by a scenario. A scenario that refuses what a spec cannot says so in a comment before its first play. A new role lists its contract before its scenarios: bad input, a fresh run, a second run, a rerun after a partial failure, removal, a dependency that is down, check mode. Scenarios assert behavior, not file layout or message text.
+A refusal that only a missing or mistyped input causes is tested through the spec, not by a scenario. A scenario that refuses what a spec cannot says so in a comment before its first play. The shape of a value is checked by a filter that returns its problems (`cd_agent_input_errors`, `bind9_host_record_errors`), tested case by case under `ansible/tests/`; the scenario then proves only that the role hands the filter its own values, one case for each message. A new role lists its contract before its scenarios: bad input, a fresh run, a second run, a rerun after a partial failure, removal, a dependency that is down, check mode. Scenarios assert behavior, not file layout or message text.
 
 ## Python unit tests
 

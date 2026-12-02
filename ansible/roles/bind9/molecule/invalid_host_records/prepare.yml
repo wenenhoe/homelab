@@ -3,6 +3,7 @@
 # before each test run. See ansible/molecule-coverage/README.md.
 - name: Prepare
   hosts: all
+  gather_facts: false
   tasks:
     - name: Reset coverage data from any previous test run
       ansible.builtin.include_role:

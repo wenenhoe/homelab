@@ -1,15 +1,20 @@
 ---
-# Every case is refused by the host record checks, which read two variables
-# and touch nothing on the host: no systemd, no privileged mode, no Docker.
+# Every case is refused by the host record checks, which read two variables and
+# touch nothing, so the play runs on the control node and no platform is created.
 driver:
-  name: docker
+  name: default
+  options:
+    managed: false
 platforms:
-  - name: bind9-invalid-host-records-instance
-    image: geerlingguy/docker-ubuntu2604-ansible:latest
-    command: sleep infinity
-    pre_build_image: true
+  - name: localhost
 provisioner:
   name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
   playbooks:
     prepare: prepare.yml
     converge: converge.yml
@@ -20,7 +25,5 @@ scenario:
     - dependency
     - destroy
     - syntax
-    - create
     - prepare
     - converge
-    - destroy

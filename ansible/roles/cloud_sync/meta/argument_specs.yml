@@ -1,0 +1,58 @@
+---
+argument_specs:
+  main:
+    short_description: Relay the backup archives on SeaweedFS to the cloud targets, on a timer
+    description:
+      - >-
+        Runs on the `storage` host only. Renders the cloud configuration, the list of jobs and the
+        wrapper script, installs the failure alert and the Gatus heartbeat, and enables the timer.
+      - >-
+        Also read from every host in `backup_hosts`, and not declared here since a spec checks
+        only this host: each one's `backup_plan`, whose `cloud_targets` become one job each.
+    options:
+      backup_hosts:
+        type: list
+        elements: str
+        required: true
+        description: The hosts that back up an app, in inventory order. Computed by default from each host's `backup_plan`.
+      cloud_sync_targets:
+        type: dict
+        required: true
+        no_log: true
+        description: >-
+          Target name to its `bucket`, `endpoint`, `access_key` and `secret_key`, and as it
+          declares them its `region`, `max_age` and `max_transfer`.
+      cloud_sync_on_calendar:
+        type: str
+        required: true
+        description: The `OnCalendar=` of the timer.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      seaweedfs_s3_bucket:
+        type: str
+        required: true
+        description: The bucket the backups are in.
+      seaweedfs_s3_proto:
+        type: str
+        required: true
+        description: The scheme of the SeaweedFS S3 address.
+      seaweedfs_s3_endpoint:
+        type: str
+        required: true
+        description: The host name of the SeaweedFS S3 address.
+      seaweedfs_cloud_sync_reader_access_key:
+        type: str
+        required: true
+        no_log: true
+        description: The access key of the SeaweedFS identity that can only read.
+      seaweedfs_cloud_sync_reader_secret_key:
+        type: str
+        required: true
+        no_log: true
+        description: The secret key of the SeaweedFS identity that can only read.
+      telegram_topic_id_backups:
+        type: str
+        required: true
+        description: The topic the failure alert is posted in. An empty string posts to the chat's main stream.

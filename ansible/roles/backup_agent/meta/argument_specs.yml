@@ -1,0 +1,99 @@
+---
+argument_specs:
+  main:
+    short_description: Back up this host's apps' volumes to SeaweedFS on a schedule, and check they are fresh
+    description:
+      - >-
+        Runs on every managed host and does nothing on one whose `backup_plan` is empty. Renders one
+        schedule for each app in `backup_plan`, deploys the backup agent's stack, and installs the
+        freshness check with its failure alert and its Gatus heartbeat.
+      - >-
+        Required only on a host that has a backup plan, and so declared optional here since a spec
+        cannot require an option for some hosts: `seaweedfs_s3_access_key` and
+        `seaweedfs_s3_secret_key`, which the `storage` host does not hold.
+    options:
+      backup_plan:
+        type: list
+        elements: dict
+        required: true
+        description: >-
+          The apps this host backs up, each with its `name`, `volumes`, `retention_days`, `cron`,
+          `compression` and `stop_during_backup` already resolved.
+      backup_freshness_buffer_hours:
+        type: int
+        required: true
+        description: The hours added to an app's backup period before its newest archive counts as stale.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      project_root:
+        type: str
+        required: true
+        description: The root of this repository on the controller, where the GPG public key is read from.
+      server_timezone:
+        type: str
+        required: true
+        description: The timezone of the agent's container.
+      seaweedfs_s3_bucket:
+        type: str
+        required: true
+        description: The bucket the backups are written to.
+      seaweedfs_s3_proto:
+        type: str
+        required: true
+        description: The scheme of the SeaweedFS S3 address.
+      seaweedfs_s3_endpoint:
+        type: str
+        required: true
+        description: The host name of the SeaweedFS S3 address.
+      seaweedfs_s3_access_key:
+        type: str
+        no_log: true
+        description: The access key of this host's path-scoped SeaweedFS identity. Needed when the host has a backup plan.
+      seaweedfs_s3_secret_key:
+        type: str
+        no_log: true
+        description: The secret key of this host's path-scoped SeaweedFS identity. Needed when the host has a backup plan.
+      telegram_token:
+        type: str
+        required: true
+        no_log: true
+        description: The bot token, which goes into the agent's notification address.
+      telegram_chatid_backups:
+        type: str
+        required: true
+        description: The chat, and topic when there is one, the agent's notifications are sent to.
+      telegram_topic_id_backups:
+        type: str
+        required: true
+        description: The topic the freshness check's failure alert is posted in. An empty string posts to the chat's main stream.
+      heartbeat_push_urls:
+        type: dict
+        required: true
+        description: Job id to the URL its heartbeat is posted to, which must hold `backup-<this host>` on a host with a backup plan.
+      heartbeat_job_tokens:
+        type: dict
+        required: true
+        no_log: true
+        description: Job id to the bearer token it is posted with, which must hold `backup-<this host>` on a host with a backup plan.
+
+  build_schedules:
+    short_description: Work out one schedule for each app in the backup plan
+    description:
+      - >-
+        Run by `main`, and alone by a scenario that checks the derivation. Ends the host when its
+        `backup_plan` is empty. Registers `backup_agent_schedules`, each app's source, retention,
+        cron, compression and freshness threshold, derived from its own `cron`.
+    options:
+      backup_plan:
+        type: list
+        elements: dict
+        required: true
+        description: >-
+          The apps this host backs up, each with its `name`, `retention_days`, `cron`,
+          `compression` and `stop_during_backup` already resolved.
+      backup_freshness_buffer_hours:
+        type: int
+        required: true
+        description: The hours added to an app's backup period before its newest archive counts as stale.

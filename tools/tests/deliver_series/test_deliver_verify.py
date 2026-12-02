@@ -92,9 +92,12 @@ def test_a_hook_whose_need_is_missing_is_skipped_and_named(workspace: Workspace,
     assert run_full(workspace, plan_file, probes={**met(), DOCKER: lambda: "no daemon"}) == 0
 
     out, err = capsys.readouterr()
-    for hook in HOOKS[DOCKER]:
-        assert f"- hook `{hook}` skipped: a Docker daemon: no daemon" in out
-        assert f"skipping {hook}: a Docker daemon: no daemon" in err
+    names = ", ".join(f"`{hook}`" for hook in HOOKS[DOCKER])
+    assert out.count("a Docker daemon: no daemon") == 1
+    assert f"- hooks {names} skipped: a Docker daemon: no daemon" in out
+    assert err.count("skipping ") == 1
+    assert f"skipping {', '.join(HOOKS[DOCKER])}" in err
+    assert "no daemon" not in err
     skip = ",".join(HOOKS[DOCKER])
     assert all(f"SKIP={skip} " in line for line in pre_commit_calls(calls)[1:])
 

@@ -222,12 +222,19 @@ Every patch the maintainer applies has one form, whichever repository it is for.
 - **Dates.** `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE` come from `TZ=Etc/GMT-8 date +%Y-%m-%dT%H:%M:%S+0800`. A bare `date` prints UTC.
 - **Trailer.** The message ends with one `Co-Authored-By: <model name> <noreply@anthropic.com>` line, naming the model that wrote the work, and no other trailer, apart from one that a check reads: [`Plan-Confirmed:`](../../projects/README.md) as a project starts building, and [`Editorial-Fix:`](../../decisions/README.md#compacting-accepted-records). A session link does not go in a commit message or a pull request's text.
 
-Put together, with the subject and model name read first:
+A session makes the commit with [`deliver_series.commit`](writing-a-series.md#committing), which sets all of the above and refuses a message that breaks it:
 
 ```bash
 # paste alone; it waits for the subject, then the model name
 read -r -p 'subject: ' subject; read -r -p 'model name: ' model
 ```
+
+```bash
+cd tools
+python3 -m deliver_series.commit --model "$model" --all -m "$subject"
+```
+
+Where it cannot run, the same commit by hand, with the same two values:
 
 ```bash
 IFS='|' read -r name email <<<"$(git log --no-merges --format='%an|%ae' | grep -v '\[bot\]' | head -1)"

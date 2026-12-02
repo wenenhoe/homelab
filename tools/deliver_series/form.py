@@ -36,8 +36,8 @@ def _trailers(message: str) -> list[str]:
     return paragraphs[-1].splitlines() if len(paragraphs) > 1 else []
 
 
-def problems(commit: Commit, maintainer: Identity, slug: str) -> list[str]:
-    """What is wrong with the commit's form; empty when it has the form."""
+def problems(commit: Commit, maintainer: Identity, slug: str = "") -> list[str]:
+    """What is wrong with the commit's form; empty when it has the form. With no slug, as before a commit has a layer, the slug is not looked for."""
     found: list[str] = []
     if commit.author != maintainer:
         found.append(f"the author is {commit.author}, not the maintainer {maintainer}")
@@ -51,7 +51,7 @@ def problems(commit: Commit, maintainer: Identity, slug: str) -> list[str]:
         found.append(f"the subject is {len(subject)} characters; at most {TITLE_MAX}")
     if not TITLE_FORM.fullmatch(subject):
         found.append("the subject is not Conventional Commits with lowercase text after the colon")
-    if ID_IN_TEXT.search(subject) or re.search(rf"(?<![\w-]){re.escape(slug)}(?![\w-])", subject):
+    if ID_IN_TEXT.search(subject) or (slug and re.search(rf"(?<![\w-]){re.escape(slug)}(?![\w-])", subject)):
         found.append(f"the subject holds an id, a number or the slug {slug!r}")
     if SESSION_LINK.search(commit.message):
         found.append("the message holds a session link")

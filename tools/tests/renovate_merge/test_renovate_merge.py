@@ -272,3 +272,29 @@ class TestMerge:
             (moved, False, "its head moved from ddddddd to ccccccc since the summary was read; run `summary` again"),
         ]
         assert github.merged() == []
+
+
+def test_still_open_lists_the_summary_pull_requests_that_are_open_on_its_branch(github: FakeGitHub, tmp_path: Path) -> None:
+    for _ in range(3):
+        github.add_pull()
+    github.add_pull(base="develop")
+    state = github.state()
+    state["prs"][0]["state"] = "MERGED"
+    github.save(state)
+    summary = merging.load_summary(summary_text(item(1), item(2), item(3), item(4)))
+
+    assert merging.still_open(tmp_path, summary) == [2, 3]
+
+
+def test_still_open_counts_every_pull_request_as_open_when_the_listing_may_be_cut_short(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(merging, "OPEN_LIST_LIMIT", 2)
+    for _ in range(3):
+        github.add_pull()
+    state = github.state()
+    state["prs"][0]["state"] = "MERGED"
+    github.save(state)
+    summary = merging.load_summary(summary_text(item(1), item(2)))
+
+    assert merging.still_open(tmp_path, summary) == [1, 2]

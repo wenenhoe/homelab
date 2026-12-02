@@ -1,11 +1,12 @@
 """python3 -m renovate_merge summary [--repo DIR] [--base BRANCH] [--out DIR] [--notes-characters N] [--allow-main]
-python3 -m renovate_merge merge SUMMARY.json [PR ...] [--repo DIR] [--yes | --allow-main] [--require-check NAME ...] [--dry-run]
+python3 -m renovate_merge merge SUMMARY.json [PR ...] [--repo DIR] [--yes | --allow-main] [--require-check NAME ...] [--dry-run] [--keep-summary]
 python3 -m renovate_merge promote [--repo DIR] [--yes] [--dry-run]
 
 `summary` reads Renovate's open pull requests into BRANCH (default `maintenance`), prints their updates and release notes with
 the lines that look like breaking changes marked, and writes `summary.md` and `summary.json` to OUT (default: `renovate-merge/` in the
 git directory). `merge` merges the pull requests of a summary.json: those named, or with none named every one at level `none`, each only
 while its head is the commit the summary read and once the required checks have passed (the rulesets', or those `--require-check` names).
+After a run that is not a dry run, it deletes the summary files when none of the summary's pull requests is still open.
 It uses the maintainer's own `gh` login and
 refuses `main` as a branch unless `--allow-main` is given to both commands; with it `merge` asks for the branch name to be typed and
 refuses `--yes`. `promote` opens the pull request that promotes `maintenance` into `main`, with a table of what the batch
@@ -15,6 +16,7 @@ holds, and stops there: the merge deploys, so it is made by hand.
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -26,10 +28,12 @@ from land_series.run import CommandError, checked
 from renovate_merge import promote, report
 from renovate_merge.collect import collect
 from renovate_merge.gh import GhError
-from renovate_merge.merge import PROTECTED_BRANCHES, MergeError, Outcome, Reviewed, load_summary, merge, select
+from renovate_merge.merge import PROTECTED_BRANCHES, MergeError, Outcome, Reviewed, Summary, load_summary, merge, select, still_open
 
 DEFAULT_BASE = "maintenance"
 OUT_DIRECTORY = "renovate-merge"
+SUMMARY_MARKDOWN = "summary.md"
+SUMMARY_JSON = "summary.json"
 
 
 def say(message: str) -> None:
@@ -60,10 +64,10 @@ def summarise(args: argparse.Namespace) -> int:
     out = args.out or default_out(args.repo)
     out.mkdir(parents=True, exist_ok=True)
     text = report.markdown(pulls, args.base, now, args.notes_characters)
-    (out / "summary.md").write_text(text, encoding="utf-8")
-    (out / "summary.json").write_text(report.to_json(pulls, args.base, now), encoding="utf-8")
+    (out / SUMMARY_MARKDOWN).write_text(text, encoding="utf-8")
+    (out / SUMMARY_JSON).write_text(report.to_json(pulls, args.base, now), encoding="utf-8")
     print(text)
-    say(f"renovate_merge: wrote {out / 'summary.md'} and {out / 'summary.json'}")
+    say(f"renovate_merge: wrote {out / SUMMARY_MARKDOWN} and {out / SUMMARY_JSON}")
     return 0
 
 
@@ -71,6 +75,22 @@ def outcomes_status(outcomes: Sequence[Outcome]) -> int:
     for item in outcomes:
         print(f"#{item.number}  {'merged' if item.merged else 'not merged: ' + item.reason}  {item.url}")
     return 0 if all(item.merged for item in outcomes) else 1
+
+
+def remove_finished_summary(path: Path, summary: Summary, repo: Path) -> None:
+    """Delete the summary files once none of its pull requests is open. A summary that cannot be shown finished is kept."""
+    try:
+        waiting = still_open(repo, summary)
+    except (GhError, json.JSONDecodeError, KeyError, TypeError) as error:
+        say(f"renovate_merge: kept {path}: could not tell whether its pull requests are still open: {' '.join(str(error).split())}")
+        return
+    if waiting:
+        say(f"renovate_merge: kept {path}: {', '.join(f'#{number}' for number in waiting)} still open")
+        return
+    path.unlink(missing_ok=True)
+    if path.name == SUMMARY_JSON:
+        path.with_name(SUMMARY_MARKDOWN).unlink(missing_ok=True)
+    say(f"renovate_merge: removed {path}: none of its pull requests is open")
 
 
 def merging(args: argparse.Namespace) -> int:
@@ -82,6 +102,8 @@ def merging(args: argparse.Namespace) -> int:
     confirm = (lambda _: True) if args.yes else (lambda pulls: ask(pulls, summary.base))
     outcomes = merge(args.repo, summary, chosen, confirm, dry_run=args.dry_run, progress=say, require=frozenset(args.require_check))
     status = outcomes_status(outcomes)
+    if not args.dry_run and not args.keep_summary:
+        remove_finished_summary(args.summary, summary, args.repo)
     return 0 if args.dry_run else status
 
 
@@ -128,6 +150,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="wait for this check instead of reading the rulesets, which a private repository on a free plan does not serve; repeat for each",
     )
     merging_parser.add_argument("--dry-run", action="store_true", help="report what each pull request would do and merge nothing")
+    merging_parser.add_argument("--keep-summary", action="store_true", help="leave the summary files in place once none of its pull requests is open")
     promoting_parser = commands.add_parser("promote", help="open the pull request that promotes maintenance into main")
     promoting_parser.add_argument("--repo", type=Path, default=Path())
     promoting_parser.add_argument("--yes", action="store_true", help="open it without asking")

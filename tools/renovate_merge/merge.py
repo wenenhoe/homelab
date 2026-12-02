@@ -85,6 +85,22 @@ def select(summary: Summary, numbers: Sequence[int]) -> list[Reviewed]:
     return [summary.pulls[number] for number in sorted(set(numbers))]
 
 
+OPEN_LIST_LIMIT = 1000
+
+
+def still_open(repo: Path, summary: Summary, sleep: Callable[[float], None] = time.sleep) -> list[int]:
+    """The summary's pull requests that are open on its branch now, so a summary is finished only when this is empty.
+
+    A merged pull request and a closed one are both done. A listing as long as the limit may be cut short, so it counts every pull request as open.
+    """
+    listed = json.loads(
+        gh.read(repo, "pr", "list", "--state", "open", "--base", summary.base, "--limit", str(OPEN_LIST_LIMIT), "--json", "number", sleep=sleep)
+    )
+    if len(listed) >= OPEN_LIST_LIMIT:
+        return sorted(summary.pulls)
+    return sorted(set(summary.pulls) & {item["number"] for item in listed})
+
+
 class ChecksUnreadable(Exception):
     """`gh pr checks` printed something that is neither a list of checks nor the notice that none are reported yet."""
 

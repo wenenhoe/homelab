@@ -244,3 +244,94 @@ def test_merge_waits_for_the_checks_named_on_the_command_line(github: FakeGitHub
     assert cli.main(["merge", str(path), "--repo", str(tmp_path), "--yes", "--require-check", "lint", "--require-check", "tests"]) == 0
 
     assert github.merged() == [1]
+
+
+def test_merge_removes_the_summary_files_once_none_of_its_pull_requests_is_open(github: FakeGitHub, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    github.add_pull()
+    github.add_pull()
+    path = write_summary(github, tmp_path)
+
+    assert cli.main(["merge", str(path), "--repo", str(tmp_path), "--yes"]) == 0
+
+    assert not path.exists()
+    assert not path.with_name("summary.md").exists()
+    assert f"removed {path}" in capsys.readouterr().err
+
+
+def test_merge_keeps_the_summary_while_one_of_its_pull_requests_is_open(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write_summary(github, tmp_path)
+
+    assert cli.main(["merge", str(path), "2", "--repo", str(tmp_path), "--yes"]) == 0
+
+    assert path.is_file()
+    assert path.with_name("summary.md").is_file()
+    assert "#1 still open" in capsys.readouterr().err
+
+
+def test_merge_removes_the_summary_when_a_pull_request_was_closed_instead_of_merged(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull()
+    github.add_pull()
+    path = write_summary(github, tmp_path)
+    state = github.state()
+    state["prs"][1]["state"] = "CLOSED"
+    github.save(state)
+
+    assert cli.main(["merge", str(path), "--repo", str(tmp_path), "--yes"]) == 1
+
+    assert not path.exists()
+
+
+def test_merge_keeps_the_summary_when_the_open_pull_requests_cannot_be_read(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    github.add_pull()
+    path = write_summary(github, tmp_path)
+    monkeypatch.setattr(cli, "still_open", lambda *_: (_ for _ in ()).throw(cli.GhError("HTTP 502")))
+
+    assert cli.main(["merge", str(path), "--repo", str(tmp_path), "--yes"]) == 0
+
+    assert path.is_file()
+    assert "could not tell whether its pull requests are still open: HTTP 502" in capsys.readouterr().err
+
+
+def test_merge_dry_run_keeps_the_summary(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull()
+    path = write_summary(github, tmp_path)
+
+    assert cli.main(["merge", str(path), "--repo", str(tmp_path), "--dry-run"]) == 0
+
+    assert path.is_file()
+    assert path.with_name("summary.md").is_file()
+
+
+def test_merge_that_was_not_confirmed_keeps_the_summary(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull()
+    path = write_summary(github, tmp_path)
+
+    assert cli.main(["merge", str(path), "--repo", str(tmp_path)]) == 1
+
+    assert path.is_file()
+
+
+def test_merge_keep_summary_leaves_the_files(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull()
+    path = write_summary(github, tmp_path)
+
+    assert cli.main(["merge", str(path), "--repo", str(tmp_path), "--yes", "--keep-summary"]) == 0
+
+    assert path.is_file()
+    assert path.with_name("summary.md").is_file()
+
+
+def test_merge_removes_only_the_file_it_was_given_when_that_is_not_named_summary_json(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull()
+    written = write_summary(github, tmp_path)
+    renamed = written.with_name("batch.json")
+    written.rename(renamed)
+
+    assert cli.main(["merge", str(renamed), "--repo", str(tmp_path), "--yes"]) == 0
+
+    assert not renamed.exists()
+    assert written.with_name("summary.md").is_file()

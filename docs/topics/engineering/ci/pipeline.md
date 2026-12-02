@@ -173,7 +173,7 @@ Two repository settings go with it:
 
 ## Requiring checks before merge
 
-The `main` and `maintenance-and-develop` [rulesets](../branching.md#the-rulesets) require the same checks: every job marked `yes` under [Jobs](#jobs), and `trivy-scan / ansible-misconfig-scan`. A ruleset names a check by its job's name alone, or, for a job that calls a reusable workflow, as the calling job and the called one. [Adding a required check](../branching.md#adding-a-required-check) has the command.
+The `main` and `maintenance-and-develop` [rulesets](../branching.md#the-rulesets) require the same checks: every job marked `yes` under [Jobs](#jobs), and `trivy-scan / ansible-misconfig-scan`, which fails only when the scan cannot run and never on a finding ([report-only](../../security/policy/security-scanning.md#trivy-security-scans)). A ruleset names a check by its job's name alone, or, for a job that calls a reusable workflow, as the calling job and the called one. [Adding a required check](../branching.md#adding-a-required-check) has the command.
 
 To read what `main` requires now:
 

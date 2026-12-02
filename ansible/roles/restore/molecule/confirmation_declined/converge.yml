@@ -54,16 +54,6 @@
     # A perfectly valid archive — this scenario tests that the
     # confirmation gate blocks on its own, independent of the
     # vars/archive-existence gate (validation_failure covers that one).
-    - name: Clear any staging dir/archive left over from a previous run
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "{{ restore_staging_dir }}"
-        - "{{ restore_test_archive }}"
-      delegate_to: localhost
-      become: false
-
     - name: Create the staged volume directory the archive will contain
       ansible.builtin.file:
         path: "{{ restore_staging_dir }}/offsite-source/restore_confirm_target_data"
@@ -85,7 +75,9 @@
         # unarchive only extracts, and this project has no community.general dependency
         # (the only module that creates archives) declared in requirements.yml.
         cmd: "tar -czf {{ restore_test_archive }} -C {{ restore_staging_dir }} offsite-source"
-      changed_when: true
+        # Built once: the content never varies, so an archive left by an earlier
+        # run is as good as a new one, and rebuilding it would report changed.
+        creates: "{{ restore_test_archive }}"
       delegate_to: localhost
       become: false
 

@@ -2,7 +2,7 @@ name: wastebin
 
 services:
   wastebin:
-    image: ghcr.io/wenenhoe/wastebin:3.9.0@sha256:6f1b307ad1771f980e1ac3605de012e5eefd9ea99b50c0662c2b648d4c1a99bb
+    image: ghcr.io/wenenhoe/wastebin:3.9.0@sha256:8f749991bd060a7defe8b1529409642a91a6caf37164c20fba9d442b16b370c1
     container_name: wastebin
     volumes:
       - data:/data

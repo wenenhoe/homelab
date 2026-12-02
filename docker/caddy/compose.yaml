@@ -2,7 +2,7 @@ name: caddy
 
 services:
   caddy:
-    image: ghcr.io/wenenhoe/caddy-digitalocean:2.11.9@sha256:bc36a217e733288fb207129ed64e047149f87928381eb8b4d38a5936ad3c264d
+    image: ghcr.io/wenenhoe/caddy-digitalocean:2.11.9@sha256:fa5d8599740a25fce6114e8818777619eec6465f589005e884d82388898e5b48
     container_name: caddy
     volumes:
       - type: volume

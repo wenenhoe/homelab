@@ -21,13 +21,21 @@
 # async/poll bounds total wall-clock time instead, so a genuinely broken
 # run fails loudly rather than hanging the play forever.
 #
-# bootstrap.sh exits 0 even when the admin auth itself fails (a bad
-# admin password just leaves every GraphQL call erroring, printed but
-# not fatal — confirmed by reading bootstrap.sh: create_user/update_user
-# print `.errors[].message` and return, no `exit`) — so its exit code
-# can't be trusted as proof the account exists with the right password.
-# The bind check below, against the same /auth/simple/login endpoint
-# lldap's own login flow uses, is the real assertion.
+# bootstrap.sh fails (a jq parse error, nonzero) when the admin login
+# itself is refused, but it exits 0 when a later GraphQL call errors:
+# create_user/update_user print `.errors[].message` and return, no `exit`.
+# Its exit code therefore can't prove the account exists with the right
+# password and group.
+# The probe in probe.yaml (a bind against the same /auth/simple/login
+# endpoint lldap's own login flow uses, plus a group lookup) is the real
+# assertion.
+#
+# That probe also decides whether bootstrap.sh runs at all: it runs only
+# when the account does not already bind with the expected password inside
+# lldap_strict_readonly. Rendering and removing the config file is a change
+# on every run, so doing it unconditionally made the role report changed
+# forever; keying on lldap's actual state (not a hash this role stores)
+# also repairs an account that was deleted or edited since the last run.
 
 - name: Discover the running lldap container's image
   community.docker.docker_container_info:
@@ -42,21 +50,21 @@
       deploy (see deploy.yaml's Play ordering).
   when: not lldap_bootstrap_lldap_info.exists
 
-- name: Bootstrap and verify the observer account [block / always]
-  # Render/Remove below create-then-delete the same /tmp file on every
-  # single run (both this pass and any re-run) — permanently, by design,
-  # not a bug to chase changed_when:false around. molecule-idempotence-
-  # notest skips this whole block — not just those two tasks — during
-  # Molecule's idempotence action specifically: Run bootstrap.sh/Confirm
-  # bind both depend on that file existing, so skipping only Render
-  # would leave them bind-mounting a path Docker would silently turn
-  # into an empty directory instead of erroring, an even worse failure
-  # mode. Real production behavior (deploy.yaml) is untouched — this tag
-  # only affects Molecule's separate idempotence-checking invocation,
-  # not the role's actual first-run-per-deploy behavior, which still
-  # renders, uses, and removes the secret file every time as intended.
-  tags:
-    - molecule-idempotence-notest
+- name: Probe whether the observer account is already set up
+  ansible.builtin.include_tasks: probe.yaml
+
+# Kept apart from lldap_bootstrap_converged, which the second probe below
+# sets again: a `when` on a task that sets its own condition would skip the
+# tasks after it.
+- name: Record whether bootstrap.sh has to run
+  ansible.builtin.set_fact:
+    lldap_bootstrap_needed: "{{ not lldap_bootstrap_converged }}"
+
+# The render/run pair only fires when the probe found drift. The cleanup in
+# always: runs every time: each task is a no-op when its target is already
+# gone, and it removes what an async timeout or a dropped connection left
+# behind on an earlier run.
+- name: Bootstrap the observer account [block / always]
   block:
     # Built as a mapping and serialized with to_json, not a string template
     # with the password interpolated directly - a password containing a
@@ -74,6 +82,7 @@
             "groups": ["lldap_strict_readonly"]
           } | to_json }}
       no_log: true
+      when: lldap_bootstrap_needed
     - name: Run lldap's own bootstrap.sh against the observer config
       community.docker.docker_container:
         name: lldap-bootstrap-observer
@@ -115,104 +124,12 @@
       # entirely). False here rather than a heuristic that would
       # misreport "changed" on every idempotent re-run.
       changed_when: false
-
-    - name: Confirm the observer account actually binds with the expected password
-      community.docker.docker_container:
-        name: lldap-bootstrap-verify-bind
-        image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
-        # No entrypoint override: the image's own /entrypoint.sh already
-        # auto-prepends `curl` whenever argv[0] starts with "-" (read the
-        # actual script — github.com/curl/curl-docker's alpine
-        # entrypoint.sh), which every arg below does. Overriding it to
-        # `[]` (tried first) discards that wrapper entirely — Docker
-        # then tries to exec "-sf" itself as a binary, which doesn't
-        # exist, and curl never actually runs.
-        command:
-          - "-sf"
-          - "--request"
-          - "POST"
-          - "--url"
-          - "http://{{ lldap_bootstrap_container_name }}:17170/auth/simple/login"
-          - "--header"
-          - "Content-Type: application/json"
-          - "--data"
-          - "{{ {'username': 'observer', 'password': tinyauth_ldap_observer_password} | to_json }}"
-        networks:
-          - name: "{{ lldap_bootstrap_network_name }}"
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        read_only: true
-        detach: false
-        cleanup: true
-      register: lldap_bootstrap_bind_check
-      no_log: true
-      changed_when: false
-      # A 4xx/5xx from `curl -f` already fails the container (nonzero
-      # exit), which docker_container already turns into a task failure
-      # (see module.py: `if status != 0: self.results["failed"] = True`)
-      # — the explicit check below is for the inverse trap: a 200 whose
-      # body doesn't actually carry a token wouldn't trip `-f` at all.
-      failed_when: >-
-        lldap_bootstrap_bind_check is failed
-        or '"token"' not in (lldap_bootstrap_bind_check.container.Output | default(''))
-
-    # A successful bind only proves the password is right - it doesn't
-    # prove bootstrap.sh's group assignment actually landed (bootstrap.sh
-    # exits 0 even when its own GraphQL calls errored, see this file's
-    # header comment). Queried as admin (a GraphQL user lookup), not
-    # observer - Permission::Regular (what observer has without the
-    # group) can't run a real GraphQL query, only the REST login above -
-    # same approach and same query this role's own Molecule verify.yml
-    # already uses to check this independently.
-    - name: Confirm the observer account actually landed in lldap_strict_readonly
-      community.docker.docker_container:
-        name: lldap-bootstrap-verify-group
-        image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
-        entrypoint:
-          - /bin/sh
-          - -c
-        command:
-          - >-
-            set -e;
-            TOKEN=$(curl -sf --request POST
-            --url http://{{ lldap_bootstrap_container_name }}:17170/auth/simple/login
-            --header 'Content-Type: application/json'
-            --data "{\"username\":\"admin\",\"password\":\"$ADMIN_PW\"}"
-            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p');
-            curl -sf --request POST
-            --url http://{{ lldap_bootstrap_container_name }}:17170/api/graphql
-            --header "Authorization: Bearer $TOKEN"
-            --header 'Content-Type: application/json'
-            --data '{"query":"query{user(userId:\"observer\"){groups{displayName}}}"}'
-        env:
-          ADMIN_PW: "{{ lldap_ldap_user_pass }}"
-        networks:
-          - name: "{{ lldap_bootstrap_network_name }}"
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        read_only: true
-        detach: false
-        cleanup: true
-      register: lldap_bootstrap_group_check
-      no_log: true
-      changed_when: false
-      failed_when: >-
-        lldap_bootstrap_group_check is failed
-        or 'lldap_strict_readonly' not in (lldap_bootstrap_group_check.container.Output | default(''))
+      when: lldap_bootstrap_needed
   always:
     - name: Remove the rendered observer config from disk
       ansible.builtin.file:
         path: /tmp/lldap-bootstrap-observer.json
         state: absent
-      # Explicit here too rather than relying on the block-level tag
-      # above propagating into always: — not verified against a live
-      # Molecule run, so not assumed.
-      tags:
-        - molecule-idempotence-notest
 
     # cleanup: true on the two docker_container tasks above only removes
     # each container once that task's own run completes successfully —
@@ -224,19 +141,31 @@
       community.docker.docker_container:
         name: lldap-bootstrap-observer
         state: absent
-      tags:
-        - molecule-idempotence-notest
 
     - name: Remove the bind-check container if it's still around
       community.docker.docker_container:
         name: lldap-bootstrap-verify-bind
         state: absent
-      tags:
-        - molecule-idempotence-notest
 
     - name: Remove the group-check container if it's still around
       community.docker.docker_container:
         name: lldap-bootstrap-verify-group
         state: absent
-      tags:
-        - molecule-idempotence-notest
+
+# bootstrap.sh exits 0 on failures it only prints, so a second probe is what
+# proves the run worked.
+- name: Probe the observer account again after bootstrapping
+  ansible.builtin.include_tasks: probe.yaml
+  when: lldap_bootstrap_needed
+
+# Runs every time: it passes when the first probe already found the account
+# converged and when the second one did, and fails otherwise.
+- name: Assert the observer account binds and is in its group
+  ansible.builtin.assert:
+    that: lldap_bootstrap_converged
+    fail_msg: >-
+      The observer account
+      {{ 'binds' if lldap_bootstrap_bind_ok else 'does NOT bind' }} with the expected
+      password and is {{ 'in' if lldap_bootstrap_group_ok else 'NOT in' }}
+      lldap_strict_readonly.
+    quiet: true

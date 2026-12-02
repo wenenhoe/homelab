@@ -1,0 +1,50 @@
+---
+# Deletes the observer account from lldap behind the role's back, then runs
+# the role again: the probe must see the account is gone and bootstrap it
+# back. verify.yml, which runs next, then reads its groups, so it only passes
+# if the repair happened.
+- name: Side effect
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/curl.yml"
+  tasks:
+    - name: Delete the observer account directly in lldap
+      community.docker.docker_container:
+        name: lldap-bootstrap-delete-observer
+        image: "{{ molecule_helpers_curl_image }}"
+        entrypoint:
+          - /bin/sh
+          - -c
+        command:
+          - >-
+            set -e;
+            TOKEN=$(curl -sf --request POST
+            --url http://lldap-test:17170/auth/simple/login
+            --header 'Content-Type: application/json'
+            --data "{\"username\":\"admin\",\"password\":\"$ADMIN_PW\"}"
+            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p');
+            curl -sf --request POST
+            --url http://lldap-test:17170/api/graphql
+            --header "Authorization: Bearer $TOKEN"
+            --header 'Content-Type: application/json'
+            --data '{"query":"mutation{deleteUser(userId:\"observer\"){ok}}"}'
+        env:
+          ADMIN_PW: "{{ lldap_ldap_user_pass }}"
+        networks:
+          - name: caddy-proxy
+        detach: false
+        cleanup: true
+      register: lldap_bootstrap_delete_observer
+      no_log: true
+      changed_when: false
+      failed_when: >-
+        lldap_bootstrap_delete_observer is failed
+        or '"ok":true' not in (lldap_bootstrap_delete_observer.container.Output | default(''))
+
+    - name: Run the role again
+      ansible.builtin.include_role:
+        name: lldap_bootstrap
+      vars:
+        lldap_bootstrap_container_name: lldap-test
+        lldap_bootstrap_network_name: caddy-proxy

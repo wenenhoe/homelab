@@ -147,9 +147,8 @@ These scenarios have no `idempotence` step:
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |
 
-Two more are narrower than they look:
+One more is narrower than it looks:
 
-- `lldap_bootstrap`'s bootstrap block is tagged `molecule-idempotence-notest`, because it creates and removes the same `/tmp` file on every run. Idempotence therefore does not re-run it, and `bootstrap.sh`'s own idempotency is not checked live.
 - `cloud_sync`'s step covers only rendering. A oneshot sync reports changed each time it fires, so `verify.yml` triggers it separately; `side_effect.yml` then edits the notifier and push units by hand and checks that a converge puts them back.
 
 ## What a pass does not show

@@ -144,6 +144,16 @@ It runs with `DO_CLEANUP=false`, so it only ever touches the `observer` account.
 to re-run: `bootstrap.sh` updates the existing account in place instead
 of erroring.
 
+The role first checks lldap itself: if `observer` already binds with the
+expected password and is in `lldap_strict_readonly`, it runs nothing and
+reports no change. Otherwise it runs `bootstrap.sh`, then checks again and
+fails if the account still does not bind or is not in the group. Because it
+reads lldap's state rather than remembering what it last applied, an account
+that was deleted or edited by hand is put back on the next run. The check does
+not read the account's email, so a changed `lan_domain` alone does not
+trigger a run. The `default` scenario deletes the account between converges to
+show the repair.
+
 The role's three containers run with every capability dropped,
 `no-new-privileges` and a read-only root filesystem, and keep the network
 because they call lldap's API. The `bootstrap.sh` one also gets a `tmpfs` at

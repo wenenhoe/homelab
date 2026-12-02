@@ -9,7 +9,8 @@ to `git config renovate-merge.allow-main` (the clone's own config only, since a 
 the lines that look like breaking changes marked, and writes `summary.md` and `summary.json` to OUT (default: `renovate-merge/` in the
 git directory). `merge` merges the pull requests of a summary.json (default: the one `summary` writes): those named, or with none
 named every one at level `none`, each only
-while its head is the commit the summary read and once the required checks have passed (the rulesets', or those `--require-check` names).
+while its head is the commit the summary read and once the required checks have passed (those `--require-check` names, else those `.github/required-checks.yml`
+on `origin/BRANCH` says the pull request needs, else the rulesets').
 After a run that is not a dry run, it deletes the summary files when none of the summary's pull requests is still open.
 It uses the maintainer's own `gh` login and
 refuses `main` as a branch unless `--allow-main` or its git config is set for both commands; with it `merge` asks for the branch name to be typed and
@@ -192,7 +193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="NAME",
-        help="wait for this check instead of reading the rulesets, which a private repository on a free plan does not serve; repeat for each",
+        help="wait for this check instead of the manifest or the rulesets, which a private repository on a free plan does not serve; repeat for each",
     )
     merging_parser.add_argument("--dry-run", action="store_true", help="report what each pull request would do and merge nothing")
     merging_parser.add_argument("--keep-summary", action="store_true", help="leave the summary files in place once none of its pull requests is open")

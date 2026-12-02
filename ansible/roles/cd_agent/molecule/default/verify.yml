@@ -343,6 +343,8 @@
           - cd_agent_verify_successor_files.results[2].stat.isdir
           - cd_agent_verify_successor_probe.results[0].stdout == 'static'
           - cd_agent_verify_successor_probe.results[1].rc != 0
+          # The directory exists and is refused, not absent.
+          - cd_agent_verify_successor_probe.results[1].stderr is search('(?i)permission denied')
         fail_msg: >-
           fails rc {{ cd_agent_verify_fails.rc }};
           ran: {{ cd_agent_verify_chain.results | map(attribute='content') | map('b64decode') | list }};

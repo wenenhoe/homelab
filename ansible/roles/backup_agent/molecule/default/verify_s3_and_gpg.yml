@@ -182,6 +182,8 @@
   ansible.builtin.assert:
     that:
       - backup_agent_gpg_tar_check.rc != 0
+      # Not a tar that ran and failed for another reason, such as a missing archive.
+      - backup_agent_gpg_tar_check.stderr is search('(?i)not in gzip format|invalid (gzip )?magic')
     fail_msg: >-
       `tar -tzf` successfully listed the downloaded archive's contents
       ({{ backup_agent_gpg_tar_check.stdout }}), meaning it's a plain,
@@ -266,6 +268,8 @@
   ansible.builtin.assert:
     that:
       - backup_agent_gpg_control.rc != 0
+      # gpg ran and found no key, not a missing archive or binary.
+      - backup_agent_gpg_control.stderr is search('(?i)no secret key')
     fail_msg: An empty keyring decrypted the archive, so the decryption above proves nothing.
 
 - name: Remove the scratch volume

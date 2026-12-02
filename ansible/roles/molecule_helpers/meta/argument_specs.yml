@@ -1,0 +1,187 @@
+---
+argument_specs:
+  dind_storage_driver:
+    short_description: Put the nested Docker daemon on the fuse-overlayfs storage driver
+    description:
+      - Called by the Docker-in-Docker `prepare` playbook. Takes no inputs.
+    options: {}
+
+  install_docker_api_requests:
+    short_description: Install the Python library the Docker modules need on the host
+    description:
+      - Called by the Docker-in-Docker `prepare` playbook. Takes no inputs.
+    options: {}
+
+  reset_coverage_data:
+    short_description: Remove this scenario's coverage record, when coverage is collected
+    description:
+      - >-
+        Called by a scenario's `prepare` playbook. Reads `MOLECULE_COVERAGE_DIR`,
+        `MOLECULE_PROJECT_DIRECTORY` and `MOLECULE_SCENARIO_NAME` from the environment, and does
+        nothing when the first is empty.
+    options: {}
+
+  resolve_compose_apps:
+    short_description: Resolve the scenario's apps against its app catalog and create the stacks directory
+    description:
+      - Sets `resolved_apps` and runs `compose`'s `preinit`, whose own spec names `compose_deploy_dir`.
+    options:
+      compose_apps:
+        type: list
+        required: true
+        description: The apps the scenario deploys, each an entry the catalog resolves.
+      app_catalog:
+        type: dict
+        required: true
+        description: The catalog the apps are resolved against.
+
+  resolve_backup_plan:
+    short_description: Work out the scenario's backup plan from its resolved apps
+    description:
+      - Sets `backup_plan`. Run after `resolve_compose_apps`.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: The scenario's resolved apps.
+      backup_defaults:
+        type: dict
+        required: true
+        description: The backup settings an app that sets none of its own takes.
+
+  start_step_ca_test_target:
+    short_description: Start a throwaway step-ca on the control node's Docker daemon
+    description:
+      - >-
+        Used by the scenarios that need a real CA. Sets `molecule_helpers_step_ca_root_cert`, the
+        root certificate, for callers that need it.
+    options:
+      molecule_helpers_step_ca_network_name:
+        type: str
+        required: true
+        description: A user-defined Docker network, so consumers can reach the container by its name.
+      molecule_helpers_step_ca_password:
+        type: str
+        required: true
+        no_log: true
+        description: The CA's initial password, which callers reuse to issue certificates.
+      molecule_helpers_step_ca_container_name:
+        type: str
+        description: >-
+          The container's name and DNS name, unique on a daemon. `step-ca-test` unless set, and
+          `vars/helper_names.yml` derives one from the scenario.
+
+  start_openbao_test_target:
+    short_description: Start a throwaway OpenBao with kv-v2 and an AppRole on the control node's Docker daemon
+    description:
+      - >-
+        Used by the `secrets` scenarios. Initialises and unseals one instance, writes the AppRole's
+        role ID and secret ID to the paths given, and leaves the unseal key in the certificate
+        directory. A step-ca started by `start_step_ca_test_target` must already be running.
+    options:
+      molecule_helpers_openbao_network_name:
+        type: str
+        required: true
+        description: The Docker network step-ca and OpenBao share.
+      molecule_helpers_openbao_extra_san:
+        type: str
+        required: true
+        description: >-
+          The host name the caller requests, which must resolve to 127.0.0.1, such as a `localtest.me`
+          subdomain.
+      molecule_helpers_openbao_policy_hcl:
+        type: str
+        required: true
+        description: The policy applied to the AppRole.
+      molecule_helpers_openbao_approle_name:
+        type: str
+        required: true
+        description: The name of the AppRole.
+      molecule_helpers_openbao_step_ca_password:
+        type: str
+        required: true
+        no_log: true
+        description: The password the step-ca container was started with.
+      molecule_helpers_openbao_role_id_dest:
+        type: str
+        required: true
+        description: The file the AppRole's role ID is written to.
+      molecule_helpers_openbao_secret_id_dest:
+        type: str
+        required: true
+        no_log: true
+        description: The file the AppRole's secret ID is written to.
+      molecule_helpers_openbao_container_name:
+        type: str
+        description: >-
+          The container's name, DNS name and certificate address, unique on a daemon. `openbao-test`
+          unless set.
+      molecule_helpers_openbao_cert_dir:
+        type: str
+        description: >-
+          The host directory for the certificates. Under `/tmp`, named for the scenario, unless set.
+      molecule_helpers_openbao_data_dir:
+        type: str
+        description: The host directory for the data. Under `/tmp`, named for the scenario, unless set.
+      molecule_helpers_openbao_step_ca_container_name:
+        type: str
+        description: >-
+          The running step-ca container. Defaults to `molecule_helpers_step_ca_container_name`, else
+          `step-ca-test`.
+      molecule_helpers_openbao_host_port:
+        type: int
+        description: The port published on 127.0.0.1 only. 18200 unless set.
+
+  start_seaweedfs_test_target:
+    short_description: Start a throwaway SeaweedFS S3 target on the Docker daemon of the host
+    description:
+      - Used by the backup, cloud sync, restore and bucket scenarios. Sets `molecule_helpers_seaweedfs_ip`.
+    options:
+      molecule_helpers_seaweedfs_access_key:
+        type: str
+        required: true
+        no_log: true
+        description: The access key of the identity the target is configured with.
+      molecule_helpers_seaweedfs_secret_key:
+        type: str
+        required: true
+        no_log: true
+        description: The secret key of that identity.
+      molecule_helpers_seaweedfs_bucket:
+        type: str
+        required: true
+        description: The bucket the identity is scoped to.
+      molecule_helpers_seaweedfs_identity_json:
+        type: str
+        no_log: true
+        description: >-
+          A complete identity configuration, used instead of the single identity above, for a
+          scenario that tests the production identity template's scoping.
+      molecule_helpers_seaweedfs_network_name:
+        type: str
+        description: >-
+          A Docker network to attach to when the container is created. The default bridge unless set.
+
+  start_lldap_test_target:
+    short_description: Start a throwaway lldap with a self-signed certificate on a user-defined network
+    description:
+      - Used by the `tinyauth` and `lldap_bootstrap` scenarios. Sets `molecule_helpers_lldap_ip`.
+    options:
+      molecule_helpers_lldap_domain:
+        type: str
+        required: true
+        description: The certificate's name and the network alias the container answers to.
+      molecule_helpers_lldap_base_dn:
+        type: str
+        required: true
+        description: The directory's base DN, such as `dc=molecule,dc=test`.
+      molecule_helpers_lldap_admin_password:
+        type: str
+        required: true
+        no_log: true
+        description: The password of lldap's initial `admin` account.
+      molecule_helpers_lldap_network_name:
+        type: str
+        required: true
+        description: A user-defined Docker network, so the container resolves by name.

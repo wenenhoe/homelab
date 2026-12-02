@@ -14,7 +14,7 @@ platforms:
 provisioner:
   name: ansible
   playbooks:
-    prepare: prepare.yml
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
     converge: converge.yml
     verify: verify.yml
 verifier:

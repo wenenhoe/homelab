@@ -1,6 +1,7 @@
 ---
-# Nothing to prepare: this playbook only resets molecule-coverage's JSONL
-# before each test run. See ansible/molecule-coverage/README.md.
+# Prepare step for a scenario with nothing to prepare: it only resets the
+# coverage data a previous run appended (see reset_coverage_data.yaml). The
+# task runs on the control node, so no facts are gathered.
 - name: Prepare
   hosts: all
   gather_facts: false

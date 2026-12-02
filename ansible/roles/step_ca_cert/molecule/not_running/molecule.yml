@@ -18,7 +18,7 @@ provisioner:
           localhost:
             ansible_connection: local
   playbooks:
-    prepare: prepare.yml
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
     converge: converge.yml
 scenario:
   test_sequence:

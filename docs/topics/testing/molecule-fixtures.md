@@ -97,6 +97,7 @@ Scaffolding for scenarios, not a role under test:
 | File | Used for |
 | :--- | :--- |
 | `playbooks/prepare_dind.yml` | Shared `prepare` playbook for scenarios on the bare base image (below). |
+| `playbooks/reset_coverage.yml` | `prepare` for a scenario with nothing to prepare: it only resets the coverage data, on the control node, with no facts gathered. |
 | `playbooks/prepare_dind_prebuilt.yml` | Shared `prepare` playbook for scenarios on the pre-baked DinD image (below) — coverage reset only. |
 | `tasks/dind_storage_driver.yaml` | Forces the nested Docker daemon onto `fuse-overlayfs` via `/etc/docker/daemon.json`. |
 | `tasks/install_docker_api_requests.yaml` | Installs `python3-requests`, needed by `community.docker` modules that talk to the Docker API directly. |

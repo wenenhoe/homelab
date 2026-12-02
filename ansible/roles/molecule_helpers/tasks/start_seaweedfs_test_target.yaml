@@ -81,6 +81,10 @@
       {{ [{'name': molecule_helpers_seaweedfs_network_name}]
          if molecule_helpers_seaweedfs_network_name | default('')
          else omit }}
+  register: molecule_helpers_seaweedfs_run
+  until: molecule_helpers_seaweedfs_run is succeeded
+  retries: 3
+  delay: 5
 
 - name: Query seaweedfs-test's info to discover its IP
   community.docker.docker_container_info:

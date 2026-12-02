@@ -143,6 +143,10 @@
           - "{{ molecule_helpers_lldap_domain }}"
     state: started
     detach: true
+  register: molecule_helpers_lldap_run
+  until: molecule_helpers_lldap_run is succeeded
+  retries: 3
+  delay: 5
 
 - name: Query lldap-test's info to discover its IP
   community.docker.docker_container_info:

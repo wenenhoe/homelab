@@ -50,6 +50,10 @@
       - name: "{{ molecule_helpers_step_ca_network_name }}"
     state: started
     detach: true
+  register: molecule_helpers_step_ca_run
+  until: molecule_helpers_step_ca_run is succeeded
+  retries: 3
+  delay: 5
 
 - name: Wait for the step-ca container to report healthy
   community.docker.docker_container_info:

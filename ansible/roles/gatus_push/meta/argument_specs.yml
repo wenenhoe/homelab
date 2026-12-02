@@ -1,0 +1,30 @@
+---
+argument_specs:
+  install:
+    short_description: Render one systemd unit that pushes a heartbeat to Gatus
+    description:
+      - >-
+        Renders `gatus-push-<job>.service` and its curl configuration, and reloads nothing: the
+        caller reloads systemd with `systemd_reload` and `systemd_reload_gatus` set. Meant for
+        `OnSuccess=` only, so a failed run stays silent and Gatus sees the missing heartbeat.
+      - >-
+        Also required, and checked by an assertion because a spec cannot look inside a
+        dictionary: `gatus_push_job` must be a key of both `heartbeat_push_urls` and
+        `heartbeat_job_tokens`.
+    options:
+      gatus_push_job:
+        type: str
+        required: true
+        description: The id of a job in `heartbeat_jobs`.
+      gatus_push_description:
+        type: str
+        description: The text of the unit's `Description=`. Defaults to a text naming the job.
+      heartbeat_push_urls:
+        type: dict
+        required: true
+        description: Job id to the URL its heartbeat is posted to.
+      heartbeat_job_tokens:
+        type: dict
+        required: true
+        no_log: true
+        description: Job id to the bearer token it is posted with.

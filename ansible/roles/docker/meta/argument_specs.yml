@@ -1,0 +1,32 @@
+---
+argument_specs:
+  main:
+    short_description: Install Docker Engine from Docker's apt repository and merge the daemon defaults
+    description:
+      - >-
+        Installs the engine, the Compose plugin and its prerequisites, stops unless the signing
+        key it downloaded is the pinned one and no other, merges `docker_daemon_defaults` into
+        `/etc/docker/daemon.json`, and adds `docker_users` to the `docker` group.
+    options:
+      docker_apt_key_fingerprint:
+        type: str
+        description: The fingerprint of the key that signs Docker's apt repository. The role stops on any other key.
+      docker_daemon_defaults:
+        type: dict
+        description: The keys merged into `/etc/docker/daemon.json`, which `dockerd` must accept.
+      docker_users:
+        type: list
+        elements: str
+        description: The accounts added to the `docker` group. None are added when it is empty or unset.
+
+  daemon_config:
+    short_description: Merge the daemon defaults into `/etc/docker/daemon.json`
+    description:
+      - >-
+        Run by `main`, and by `ci_boot_test.yaml` on its own. Merges the keys instead of
+        overwriting the file, since `bind9` merges its own `dns` key into it, and restarts
+        Docker when the content changed.
+    options:
+      docker_daemon_defaults:
+        type: dict
+        description: The keys merged into `/etc/docker/daemon.json`, which `dockerd` must accept.

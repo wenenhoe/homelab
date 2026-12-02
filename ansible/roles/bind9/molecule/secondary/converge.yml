@@ -45,6 +45,37 @@
         ansible_host: tofu-named.internal.example.test
       changed_when: false
 
+# The assertion that stops a secondary without what it takes its zones with
+# comes before the role changes anything, so it can be run ahead of the
+# converge below on a host that has not run the role yet.
+- name: Refuse a secondary that lacks the address or the key
+  hosts: dns_secondary
+  become: true
+  vars:
+    ansible_user: root
+    compose_deploy_dir: /opt/stacks
+    compose_source_dir: "{{ playbook_dir }}/files/docker"
+    project_root: "{{ playbook_dir }}"
+    bind9_manage_resolv_conf: false
+  tasks:
+    - name: Run the role with each input blanked
+      ansible.builtin.include_tasks: tasks/refused_secondary.yml
+      vars:
+        bind9_refused_cases:
+          - name: no primary address
+            dns_primary_address: ""
+            expect: A bind9 secondary needs dns_primary_address, which {{ inventory_hostname }} does not have.
+          - name: no transfer key
+            dns_transfer_key: ""
+            expect: A bind9 secondary needs dns_transfer_key, which {{ inventory_hostname }} does not have.
+          - name: neither
+            dns_primary_address: ""
+            dns_transfer_key: ""
+            expect: A bind9 secondary needs dns_primary_address and dns_transfer_key, which {{ inventory_hostname }} does not have.
+      loop: "{{ bind9_refused_cases }}"
+      loop_control:
+        loop_var: bind9_refused_case
+
 # One host at a time, primary first, so the secondary's first transfer finds
 # the primary serving. A transfer that fails is not retried before the SOA
 # retry interval, 1H, unless the primary sends a NOTIFY.

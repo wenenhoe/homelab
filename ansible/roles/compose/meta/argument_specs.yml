@@ -1,0 +1,255 @@
+---
+argument_specs:
+  main:
+    short_description: Initialise and deploy one app, in that order
+    description:
+      - >-
+        Runs `init` then `deploy` for the app in `compose_app_item`, with the inputs of both.
+        `compose_app` calls it once for each app and `tinyauth` calls it for its own;
+        the roles that stage their own content between the two call `init` and `deploy` separately.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: >-
+          The app, one entry of `resolved_apps`: its `name`, and as it declares them its
+          `volumes`, `create_dirs`, `configs`, `scripts`, `build` and `restart_after`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_source_dir:
+        type: str
+        required: true
+        description: The controller's directory of the apps' compose files, `docker/` in this repository.
+      project_root:
+        type: str
+        required: true
+        description: The root of this repository on the controller, stripped from the path a task labels a file with.
+      compose_seed_image:
+        type: str
+        description: The image of the containers that copy staged content into a volume and compare a volume with it.
+
+  init:
+    short_description: Create one app's directories and volumes and stage its files
+    description:
+      - >-
+        Called by `main`, by `caddy`, `bind9` and `openbao` for their own app, and by
+        `bootstrap-security.yaml` and `ci_boot_test.yaml`. Creates the app's directories, creates each volume it
+        declares, deploys its compose files, stages its configs and scripts, and seeds a volume
+        whose staged content is not what it holds.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: >-
+          The app, one entry of `resolved_apps`: its `name`, and as it declares them its
+          `volumes`, `create_dirs`, `configs` and `scripts`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_source_dir:
+        type: str
+        required: true
+        description: The controller's directory of the apps' compose files, `docker/` in this repository.
+      project_root:
+        type: str
+        required: true
+        description: The root of this repository on the controller, stripped from the path a task labels a file with.
+      compose_seed_image:
+        type: str
+        description: The image of the containers that copy staged content into a volume and compare a volume with it.
+
+  deploy:
+    short_description: Pull, build and bring up one app's stack
+    description:
+      - >-
+        Called by `main` and by `caddy`, `bind9` and `openbao` for their own app. Labels the services that
+        mount files read-only from the stack directory, pulls or builds the images, brings the
+        stack up, carries out a restart a seed left pending, and restarts the apps that hold a
+        connection to this one. Appends the app's result to `compose_app_results`.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: >-
+          The app, one entry of `resolved_apps`: its `name`, and as it declares them its `build`
+          and `restart_after`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+
+  preinit:
+    short_description: Create the directory the stacks are deployed under
+    description:
+      - Called by `deploy.yaml` and `predeploy.yaml` on every host, and ahead of `init` in `ci_boot_test.yaml` and in scenarios.
+    options:
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+
+  seed_pending:
+    short_description: Seed one volume when its staged content is not what it holds
+    description:
+      - >-
+        Called by `init` for each volume it staged into, and by `caddy`, `bind9` and
+        `tinyauth_ca_trust` for the volume they stage themselves. Seeds a volume and leaves a
+        restart pending when what was last seeded into it is not its staged tree.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: The app, with its `name`.
+      compose_volume_item:
+        type: dict
+        required: true
+        description: The volume, with its `name`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_seed_image:
+        type: str
+        description: The image of the containers that copy staged content into a volume and compare a volume with it.
+
+  restart_pending:
+    short_description: Restart one app when a seed left a restart pending
+    description:
+      - >-
+        Called by `deploy` and by `tinyauth_ca_trust` after it seeds. Restarts the stack when a
+        restart is pending, records the restart the apps that hold a connection to it are owed,
+        and clears the mark.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: The app, with its `name` and, if it declares them, its `restart_after`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+
+  reset_volume:
+    short_description: Delete one volume and recreate it with only what Ansible seeds into it
+    description:
+      - >-
+        Called by `volume-reset.yaml`. Tears the app down, and any other stack that mounts the
+        volume, deletes the volume, recreates it, restores its seeded content and brings the
+        stacks back. Anything the app wrote to the volume is lost, so it refuses to run unless
+        `compose_reset_volume_confirm` is true.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: The app, one entry of `resolved_apps`, with its `name`.
+      compose_volume_item:
+        type: dict
+        required: true
+        description: The volume to reset, one entry of the app's `volumes`, with its `name`.
+      compose_reset_volume_confirm:
+        type: bool
+        description: Whether the operator confirmed the deletion. Anything but true is refused by an assertion.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_seed_image:
+        type: str
+        description: The image of the containers that copy staged content into a volume.
+
+  cleanup:
+    short_description: Bring down one orphaned stack and keep or remove its content
+    description:
+      - >-
+        Called by `cleanup.yaml` once for each stack deployed on the host and no longer in its
+        `compose_apps`. Brings the stack down, then removes its directory and its volumes or
+        keeps them. Reports and removes nothing while `compose_cleanup_dry_run` is true.
+    options:
+      compose_cleanup_stack:
+        type: str
+        required: true
+        description: The name of the orphaned stack.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_cleanup_dry_run:
+        type: bool
+        description: Whether to report what would be removed and remove nothing. True unless set.
+      compose_cleanup_remove_content:
+        type: bool
+        description: Whether to remove the directory and volumes of a stack with no override. False unless set.
+      compose_cleanup_app_overrides:
+        type: dict
+        description: Stack name to whether to remove that stack's directory and volumes, taking precedence over `compose_cleanup_remove_content`.
+
+  cleanup_stale_volumes:
+    short_description: Remove the volumes one deployed app no longer declares
+    description:
+      - >-
+        Called by `cleanup.yaml` once for each app deployed on the host. Finds the volumes
+        labelled for the app that its current `volumes` no longer lists, and removes them or
+        keeps them. Reports and removes nothing while `compose_cleanup_dry_run` is true.
+    options:
+      compose_stale_volume_app:
+        type: dict
+        required: true
+        description: The app, one entry of `resolved_apps`, with its `name` and its current `volumes`.
+      compose_cleanup_dry_run:
+        type: bool
+        description: Whether to report what would be removed and remove nothing. True unless set.
+      compose_cleanup_stale_volume_remove:
+        type: bool
+        description: Whether to remove the stale volumes. False unless set.
+
+  ensure_volume:
+    short_description: Create one volume of an app, labelled, with its seed record reset
+    description:
+      - >-
+        Included by `init` for each volume of an app and by `reset_volume`, and called by a
+        scenario that checks the seed record of a new volume. Creates the volume
+        `<app>_<volume>` when the host has none, and writes its seed record as absent first.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: The app, with its `name`.
+      compose_volume_item:
+        type: dict
+        required: true
+        description: The volume, with its `name`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_known_volumes:
+        type: list
+        elements: str
+        description: The names of the volumes the host has, which spares a lookup of this one. Absent, the volume is looked up.
+
+  seed_volume:
+    short_description: Copy one volume's staged tree into it and record the seed
+    description:
+      - >-
+        Included by `seed_pending` and `reset_volume`, and called by a scenario that seeds over
+        a file another user owns. Marks the restart pending, copies the whole staging tree over
+        the volume and records what was seeded.
+    options:
+      compose_app_item:
+        type: dict
+        required: true
+        description: The app, with its `name`.
+      compose_volume_item:
+        type: dict
+        required: true
+        description: The volume, with its `name`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_seed_image:
+        type: str
+        description: The image of the container that copies the staged content into the volume.

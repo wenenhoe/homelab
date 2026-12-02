@@ -40,6 +40,11 @@ concurrency:
 
 jobs:
   renovate:
+    # The app's private key is a secret of this environment, whose deployment
+    # branches are limited to main: a repository secret is available to every
+    # workflow, an environment's only to a job on an allowed branch. No required
+    # reviewer, which would hold every scheduled run.
+    environment: renovate
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:

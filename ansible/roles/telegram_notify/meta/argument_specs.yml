@@ -1,0 +1,42 @@
+---
+argument_specs:
+  install:
+    short_description: Render one systemd unit that sends a Telegram message
+    description:
+      - >-
+        Renders the unit, its credentials file and its curl configuration, and reloads nothing:
+        the caller reloads systemd (`systemd_reload`) from the results this role registers.
+        A trailing `@` in `telegram_notify_unit_name` makes a systemd template unit, and a
+        literal `%i` in the description or message is left for systemd to fill in.
+    options:
+      telegram_notify_unit_name:
+        type: str
+        required: true
+        description: The systemd unit name, without the `.service` suffix.
+      telegram_notify_description:
+        type: str
+        required: true
+        description: The text of the unit's `Description=`.
+      telegram_notify_message:
+        type: str
+        required: true
+        description: >-
+          The alert text, composed by the caller, including any host or domain it names. It is
+          not escaped, so it must not hold a `_`, `*`, backtick or `[` that Telegram would read
+          as Markdown.
+      telegram_notify_topic_id:
+        type: str
+        required: true
+        description: >-
+          The topic to post in, one of the `telegram_topic_id_*` variables. An empty string is
+          valid and posts to the chat's main stream.
+      telegram_token:
+        type: str
+        required: true
+        no_log: true
+        description: The bot token, written to the unit's curl configuration at mode 0600.
+      telegram_chat_id:
+        type: str
+        required: true
+        no_log: true
+        description: The chat to post in, written to the unit's environment file at mode 0600.

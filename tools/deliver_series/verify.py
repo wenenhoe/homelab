@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from land_series.__main__ import default_push_checks
+from land_series.replay import NOT_RUN
 from land_series.run import CommandError, checked
 
 from deliver_series.build import Layer
@@ -86,14 +87,25 @@ def _tail(text: str) -> str:
     return "\n".join(text.strip().splitlines()[-TAIL_LINES:])
 
 
-def replay(clone: Path, series: Path, base_ref: str, machine: Machine, tools: Path, log: Path, progress: Progress) -> None:
-    """`land_series --dry-run` on the clone. Its output goes to `log`, which a run that takes minutes can be followed in."""
+def not_run_jobs(log: str) -> list[tuple[str, str]]:
+    """The CI jobs the replay could not run on this machine, each with what it lacked, from the progress lines in its log; once per job and reason."""
+    found: dict[tuple[str, str], None] = {}
+    for line in log.splitlines():
+        if NOT_RUN in line:
+            name, _, reason = line.partition(NOT_RUN)[2].partition(": ")
+            found[(name, reason.strip())] = None
+    return list(found)
+
+
+def replay(clone: Path, series: Path, base_ref: str, machine: Machine, tools: Path, log: Path, progress: Progress) -> list[tuple[str, str]]:
+    """`land_series --dry-run` on the clone, which prints to `log` (follow it there); returns the CI jobs the replay could not run."""
     argv = [sys.executable, "-m", "land_series", str(series), "--repo", str(clone), "--base", base_ref, "--no-fetch", "--dry-run", "--accept-stops"]
     progress(f"replaying; follow it with `tail -f {log}`")
     with log.open("wb") as out:
         done = subprocess.run(argv, cwd=tools, env=machine.env(), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)
     if done.returncode != 0:
         raise VerifyError(f"the replay failed (exit {done.returncode}):\n{_tail(log.read_text(errors='replace'))}\nThe whole log is {log}.")
+    return not_run_jobs(log.read_text(errors="replace"))
 
 
 def apply_series(clone: Path, layers: list[Layer], repo: Path, base_ref: str, machine: Machine) -> dict[str, tuple[str, str]]:
@@ -128,11 +140,15 @@ def push_stage(clone: Path, spans: Mapping[str, tuple[str, str]], machine: Machi
                 raise VerifyError(f"pull request {number} fails the push stage:\n{_tail(done.stdout + done.stderr)}")
 
 
-def verify(repo: Path, layers: list[Layer], series: Path, base: str, machine: Machine, tools: Path, log: Path, progress: Progress, expected: str) -> None:
+def verify(
+    repo: Path, layers: list[Layer], series: Path, base: str, machine: Machine, tools: Path, log: Path, progress: Progress, expected: str
+) -> list[tuple[str, str]]:
+    """Replay and push-stage the series on a fresh clone; the CI jobs the replay could not run on this machine are returned."""
     base_ref = f"{HOMELAB.remote}/{base}"
     try:
         with fresh_clone(git(repo, "remote", "get-url", HOMELAB.remote), base_ref, expected, machine, progress) as clone:
-            replay(clone, series, base_ref, machine, tools, log, progress)
+            not_run = replay(clone, series, base_ref, machine, tools, log, progress)
             push_stage(clone, apply_series(clone, layers, repo, base_ref, machine), machine, progress)
+            return not_run
     except (RepoError, OSError) as error:
         raise VerifyError(str(error)) from error

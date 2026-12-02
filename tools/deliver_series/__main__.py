@@ -113,13 +113,13 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
     unchecked = write(layers, args.base, checkout, out, suffix=".unchecked")
     with tempfile.TemporaryDirectory(prefix="deliver-series-bin-") as shim_dir:
         machine = Machine(who, skips, make_shim(Path(shim_dir)))
-        verify(checkout, layers, unchecked, args.base, machine, TOOLS, unchecked.with_suffix("").with_suffix(".log"), progress, rev(checkout, ref))
+        not_run = verify(checkout, layers, unchecked, args.base, machine, TOOLS, unchecked.with_suffix("").with_suffix(".log"), progress, rev(checkout, ref))
     series = unchecked.rename(unchecked.with_suffix(""))
     try:
         marker.record(checkout, rev(checkout, "HEAD"))
     except (OSError, RepoError) as error:
         progress(f"the series is built, but its delivery was not recorded, so the stop hook may ask again: {error}")
-    return "\n\n".join([handover.render(series, layers, paths, skips), handover.commands()])
+    return "\n\n".join([handover.render(series, layers, paths, skips, not_run), handover.commands()])
 
 
 def main(argv: Sequence[str] | None = None, probes: Mapping[str, Probe] | None = None) -> int:

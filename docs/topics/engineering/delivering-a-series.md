@@ -49,7 +49,7 @@ A test fails when the pre-commit configuration holds a hook ending in `-docker` 
 
 ## The handover
 
-It prints the series file's path, the layers, the commits on the stop list with their files, the layers that touch a hook, CI or tooling path, and what was not checked: each skipped hook with its reason, and each changed Ansible role, since no Molecule scenario is run. It ends with the maintainer's replay and `--land` commands, which a test holds equal to those of [`landing-a-series.md`](landing-a-series.md#replay). Hooks that share a reason are named together, with the reason said once. Reply with it and attach the series file.
+It prints the series file's path, the layers, the commits on the stop list with their files, the layers that touch a hook, CI or tooling path, and what was not checked: each skipped hook with its reason, each [CI job the replay reported `not run`](landing-a-series.md#ci-jobs-in-the-replay) with what it lacked (read from the replay's log, once per job and reason), and each changed Ansible role, since no Molecule scenario is run. It ends with the maintainer's replay and `--land` commands, which a test holds equal to those of [`landing-a-series.md`](landing-a-series.md#replay). Hooks that share a reason are named together, with the reason said once. Reply with it and attach the series file.
 
 ## The commit and hooks helpers
 

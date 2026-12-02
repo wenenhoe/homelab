@@ -1,0 +1,37 @@
+---
+# One run of the role on the secondary with an input blanked, which must stop on
+# the assertion that names it and change nothing. A bare `rescue:` could not
+# tell that from an unrelated failure, so the failed task and its message are
+# checked (see restore/molecule/validation_failure).
+# The inventory's values, taken before a variable of the same name is set below
+# and hides them.
+- name: Keep the inventory's values of the two inputs
+  ansible.builtin.set_fact:
+    bind9_saved_inputs:
+      primary_address: "{{ dns_primary_address }}"
+      transfer_key: "{{ dns_transfer_key }}"
+  no_log: true
+
+- name: "Run the role on the secondary with {{ bind9_refused_case.name }}"
+  block:
+    - name: Run the bind9 role
+      ansible.builtin.include_role:
+        name: bind9
+      vars:
+        dns_primary_address: "{{ bind9_refused_case.dns_primary_address | default(bind9_saved_inputs.primary_address) }}"  # noqa: var-naming[no-role-prefix]
+        dns_transfer_key: "{{ bind9_refused_case.dns_transfer_key | default(bind9_saved_inputs.transfer_key) }}"  # noqa: var-naming[no-role-prefix]
+
+    - name: Fail, since the role accepted a secondary that must be refused
+      ansible.builtin.fail:
+        msg: "ACCEPTED: the role ran with {{ bind9_refused_case.name }}"
+  rescue:
+    - name: Confirm it was refused by the assertion, and for the reason this case is about
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task.name == 'Refuse a secondary that lacks the address or the key it takes its zones with'
+          - ansible_failed_result.msg == bind9_refused_case.expect
+        fail_msg: >-
+          With {{ bind9_refused_case.name }} the role failed, but not as the case
+          expects. Wanted "{{ bind9_refused_case.expect }}" from the assertion, got
+          "{{ ansible_failed_result.msg | default('(no msg)') }}" from
+          "{{ ansible_failed_task.name | default('unknown') }}".

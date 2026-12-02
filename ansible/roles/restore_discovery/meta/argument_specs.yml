@@ -1,0 +1,52 @@
+---
+argument_specs:
+  main:
+    short_description: Render the batch-restore manifest and a read-only rclone configuration on the controller
+    description:
+      - >-
+        Runs on the controller only and touches no host. Builds `manifest.json`, which names for
+        each backed-up app its host, its SeaweedFS path, its volumes and its cloud fallback
+        targets, and `rclone.conf` with read-only credentials, for `restore_all.py`.
+      - >-
+        Also read from other hosts, and not declared here since a spec checks only this host: each
+        managed host's `backup_plan` and `server_timezone`, and the `storage` host's
+        `cloud_sync_targets`, whose bucket, endpoint and region go into the configuration. The
+        role stops when one app name is backed up on two hosts, or when nothing is backed up.
+    options:
+      restore_discovery_excluded_apps:
+        type: list
+        elements: str
+        description: Apps that are backed up and are never part of a batch restore. Empty unless set.
+      restore_discovery_dir:
+        type: str
+        description: Where the manifest and the configuration are written. Defaults to `ansible/files/restore` under `project_root`.
+      restore_discovery_cloud_read_credentials:
+        type: dict
+        no_log: true
+        description: >-
+          Cloud target name to its read-only `access_key` and `secret_key`, one entry for each
+          target in the `storage` host's `cloud_sync_targets`. Defaults to the generated secrets.
+      project_root:
+        type: str
+        description: The root of this repository on the controller, which the default of `restore_discovery_dir` is under.
+      server_timezone:
+        type: str
+        required: true
+        description: The timezone given to a host that sets none of its own.
+      seaweedfs_s3_bucket:
+        type: str
+        required: true
+        description: The bucket the backups are in.
+      seaweedfs_s3_proto:
+        type: str
+        required: true
+        description: The scheme of the SeaweedFS S3 address.
+      seaweedfs_s3_endpoint:
+        type: str
+        required: true
+        description: The host name of the SeaweedFS S3 address.
+      secrets_generated:
+        type: dict
+        required: true
+        no_log: true
+        description: The generated secrets, keyed by catalog key, which `bootstrap-secrets.yaml` publishes ahead of this role.

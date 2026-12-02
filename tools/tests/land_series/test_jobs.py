@@ -43,7 +43,6 @@ def context(root: Path, machine: Machine, **changes) -> Context:
         "env": {},
         "which": lambda _: None,
         "chrome": root / "no-chrome",
-        "collections": lambda _: None,
         "capture": lambda argv, cwd: "",
     }
     return Context(root, "base-sha", **{**fields, **changes})
@@ -177,37 +176,6 @@ def test_the_apt_keys_are_checked_even_when_the_checksums_fail(root: Path) -> No
     code = jobs.release_checksums(context(root, machine, env={"GH_TOKEN": "t"}))
 
     assert (code, len(machine.started)) == (1, 2)
-
-
-def test_the_ordering_check_is_unavailable_without_the_collections(root: Path) -> None:
-    machine = Machine()
-
-    with pytest.raises(Unavailable, match=r"collections the playbooks use are missing: not installed: community\.docker"):
-        jobs.deploy_ordering(context(root, machine, collections=lambda ansible: "not installed: community.docker"))
-
-    assert machine.started == []
-
-
-def test_the_ordering_check_seeds_the_fixtures_then_runs_both_playbooks_in_order(root: Path) -> None:
-    machine = Machine()
-    asked: list[Path] = []
-
-    code = jobs.deploy_ordering(context(root, machine, collections=lambda ansible: asked.append(ansible)))
-
-    py = sys.executable
-    assert (code, asked) == (0, [root / "ansible"])
-    assert machine.words() == [
-        f"{py} -m ci.fixtures.preseed_manual_secrets",
-        f"{py} -m ci.fixtures.file_cache_catalog {jobs.CATALOG_OVERRIDE}",
-        f"{py} -m ci.gates.deploy_ordering deploy",
-        f"{py} -m ci.gates.deploy_ordering restore",
-    ]
-
-
-def test_the_ordering_check_stops_at_the_first_step_that_fails(root: Path) -> None:
-    machine = Machine({"deploy_ordering deploy": 2})
-
-    assert (jobs.deploy_ordering(context(root, machine)), len(machine.started)) == (2, 3)
 
 
 def test_an_unavailable_job_prints_why_and_exits_with_the_status_the_replay_reads(root: Path, capsys: pytest.CaptureFixture[str]) -> None:

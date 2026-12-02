@@ -61,7 +61,7 @@ The replay applies the series on a scratch worktree of `origin/main` (fetched fi
 
 ### CI jobs in the replay
 
-After the unit tests, the same once-per-pull-request step runs four CI jobs whose failures were found only by CI, each when its `.github/detect-changes-filters.yml` filter is true for the pull request, which [`ci.scope.filter_scope`](../../../tools/ci/scope/filter_scope.py) decides as it does for the unit tests: `shell-tests` (`shell_tests`), `doc-site` (`doc_site`), `release-checksums` (`release_checksums`) and `deploy-ordering-check` (`deploy_ordering`). [`land_series.jobs`](../../../tools/land_series/jobs.py) holds their commands, the same as the workflow's.
+After the unit tests, the same once-per-pull-request step runs three CI jobs whose failures were found only by CI, each when its `.github/detect-changes-filters.yml` filter is true for the pull request, which [`ci.scope.filter_scope`](../../../tools/ci/scope/filter_scope.py) decides as it does for the unit tests: `shell-tests` (`shell_tests`), `doc-site` (`doc_site`) and `release-checksums` (`release_checksums`). `deploy-ordering-check` is left to CI: it runs the real playbooks under `sudo` against a CI host, which a workstation cannot stand in for. [`land_series.jobs`](../../../tools/land_series/jobs.py) holds their commands, the same as the workflow's.
 
 A job needs things a machine may lack, so each one checks for them first. One that finds a need missing prints `unavailable: <what>` and exits 75; the replay then says `not run: <job>: <what>` in its progress lines and goes on, and does not count the job as passed. A failure of the job itself stops the replay at the pull request's last commit, as a failed unit test does.
 
@@ -70,9 +70,8 @@ A job needs things a machine may lack, so each one checks for them first. One th
 | `shell-tests` | git and GitHub, for the pinned Bats clones, kept in `~/.cache/homelab/bats` | the clones cannot be fetched |
 | `doc-site` | Google Chrome, which the layout check starts | none is installed |
 | `release-checksums` | the maintainer's GitHub login, for `gh attestation verify` | in a hosted session, or with neither `GH_TOKEN` nor `gh auth token` |
-| `deploy-ordering-check` | the Ansible collections `ansible/requirements.yml` names | one is not installed |
 
-The token is handed to the checks through their environment and never their arguments. `deploy-ordering-check` writes the secrets it seeds into the replay's scratch worktree, not the clone.
+The token is handed to the checks through their environment and never their arguments.
 
 ### The stop list
 

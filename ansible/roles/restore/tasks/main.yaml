@@ -19,20 +19,16 @@
 
 - name: Compute this restore's directory/path facts
   ansible.builtin.set_fact:
-    restore_deploy_dir: "{{ compose_deploy_dir }}/{{ restore_app | default('') }}"
-    restore_remote_archive: "/tmp/{{ restore_app | default('restore') }}-restore-archive"
+    restore_deploy_dir: "{{ compose_deploy_dir }}/{{ restore_app }}"
+    restore_remote_archive: "/tmp/{{ restore_app }}-restore-archive"
 
-- name: Fail fast if required vars are missing
+- name: Fail fast if there is no volume to restore
   ansible.builtin.assert:
     that:
-      - restore_app is defined
-      - restore_archive_local_path is defined
-      - restore_volumes is defined
       - restore_volumes | length > 0
     fail_msg: >-
-      Missing required vars. See the usage comment at the top of
-      playbooks/restore.yaml for restore_app / restore_archive_local_path
-      / restore_volumes examples.
+      restore_volumes is empty. See the usage comment at the top of
+      playbooks/restore.yaml for a restore_volumes example.
   delegate_to: localhost
   become: false
 

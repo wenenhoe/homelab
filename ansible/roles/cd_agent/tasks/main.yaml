@@ -29,15 +29,6 @@
 # credential directory by the AppRoles work), failure alerts and heartbeats,
 # and removing a job that is dropped from cd_agent_jobs.
 
-- name: Check the required variables are set
-  ansible.builtin.assert:
-    that:
-      - cd_agent_runner_source_dir is defined
-      - cd_agent_operator_address is defined
-      - cd_agent_admin_users is defined
-      - cd_agent_jobs is defined
-    fail_msg: "cd_agent needs cd_agent_runner_source_dir, cd_agent_operator_address, cd_agent_admin_users and cd_agent_jobs."
-
 # Both values are written into sshd's configuration, so only a literal IPv4
 # address and plain user names are accepted: a pattern such as `*` would open
 # the Match block this role exists to close.

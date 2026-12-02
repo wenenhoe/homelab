@@ -8,7 +8,6 @@
 - name: Require the zones the gateway forwards
   ansible.builtin.assert:
     that:
-      - opnsense_gateway_forward_domains is defined
       - opnsense_gateway_forward_domains is sequence
       - opnsense_gateway_forward_domains is not string
       - opnsense_gateway_forward_domains | length > 0

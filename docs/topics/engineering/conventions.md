@@ -71,6 +71,24 @@ same scheme) rather than one topic per app — see
 [`telegram-notifications.md`](../monitoring/telegram-notifications.md) for the
 concern → topic mapping itself.
 
+## Role inputs and scenarios
+
+A role declares what it reads in `meta/argument_specs.yml`, one spec for each entry point that a role, a playbook or a scenario calls: the `tasks_from` file without its extension, `main` when there is none ([ADR 0125 (Role and scenario design)](../../decisions/0125-how-ansible-roles-and-scenarios-are-shaped/revision-000.md)). Ansible checks a spec at its entry point and nothing at one the file does not name, so [`test_role_call_specs.py`](../../../ansible/tests/test_role_call_specs.py) reads every `include_role`, `import_role`, play `roles:` entry and role dependency and fails on a call at an entry point with no spec. `ansible-lint` fails a role with no spec file and checks the format of each one ([`pre-commit.md`](pre-commit.md)).
+
+A spec declares:
+
+- **The inputs** the entry point reads, with their types: the role's defaults, each inventory variable it reads by its global name (`compose_deploy_dir`, `host_domain`), and each fact another role of the play sets that it reads. A name the entry point cannot run without is `required`. A name with a default is optional, and its default is in the description, since a spec does not apply one.
+- **`no_log: true`** on a secret, so a failed check does not print its value.
+- **Other hosts' data** (`hostvars[...]`, another host's `backup_plan`) in the description, not as an option, since a spec checks only the host it runs on.
+
+A spec cannot share a fragment with another, so a name several roles read is declared in each, and [`test_role_spec_shared_names.py`](../../../ansible/tests/test_role_spec_shared_names.py) fails when two declare it with different types.
+
+A spec cannot say what the role then asserts: an input required in one mode only (`bind9`'s secondary needs `dns_primary_address`), the shape of a value (an address, a user name, the fields inside a dictionary), or a list that is not empty. `required_if` and the other cross-option keys are ignored in a role spec, so none is written.
+
+A spec is checked on the controller before the role's first task. A scenario therefore sets every required input of the entry point it calls, including one the role reads only after the guard the scenario tests.
+
+A refusal that only a missing or mistyped input causes is tested through the spec, not by a scenario. A scenario that refuses what a spec cannot says so in a comment before its first play. A new role lists its contract before its scenarios: bad input, a fresh run, a second run, a rerun after a partial failure, removal, a dependency that is down, check mode. Scenarios assert behavior, not file layout or message text.
+
 ## Python unit tests
 
 Tests under `ansible/tests/` and `tools/tests/` are written pytest-native

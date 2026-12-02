@@ -516,6 +516,35 @@ class TestRenovateRefs:
         assert refs == []
         assert "units/x.service: no longer matches" in problems[0]
 
+    SCENARIO_MANAGER = """{
+      customType: "regex",
+      description: "a scenario's platform image",
+      managerFilePatterns: ["/^ansible\\\\/roles\\\\/[^/]+\\\\/molecule\\\\/[^/]+\\\\/molecule\\\\.ya?ml$/"],
+      matchStrings: ["image:\\\\s*(?<depName>geerlingguy/box):(?<currentValue>[^@\\\\s]+)"],
+      datasourceTemplate: "docker",
+    },"""
+
+    def test_a_scenario_that_names_no_platform_image_is_not_a_problem(self, root):
+        renovate(root, self.SCENARIO_MANAGER)
+        write(root, "ansible/roles/r/molecule/local/molecule.yml", "driver:\n  name: default\nplatforms:\n  - name: localhost\n")
+        write(root, "ansible/roles/r/molecule/box/molecule.yml", "platforms:\n  - name: a\n    image: geerlingguy/box:1\n")
+        refs, problems = rm.renovate_refs(root)
+        assert [(r.text, r.source) for r in refs] == [("geerlingguy/box:1", "ansible/roles/r/molecule/box/molecule.yml")]
+        assert problems == []
+
+    def test_a_scenario_whose_platform_image_the_manager_cannot_read_is_a_problem(self, root):
+        renovate(root, self.SCENARIO_MANAGER)
+        write(root, "ansible/roles/r/molecule/box/molecule.yml", 'platforms:\n  - name: a\n    image: "{{ box_image }}"\n')
+        write(root, "ansible/roles/r/molecule/other/molecule.yml", "platforms:\n  - name: a\n    image: other/box:1\n")
+        refs, problems = rm.renovate_refs(root)
+        assert refs == []
+        assert [p.split(":")[0] for p in problems] == ["ansible/roles/r/molecule/box/molecule.yml", "ansible/roles/r/molecule/other/molecule.yml"]
+
+    def test_a_file_outside_the_scenario_configs_with_no_image_line_is_still_a_problem(self, root):
+        renovate(root, self.MANAGER)
+        write(root, "units/x.service", "ExecStart=true\n")
+        assert "units/x.service: no longer matches" in rm.renovate_refs(root)[1][0]
+
     def test_a_pattern_that_is_not_a_slash_regex_is_an_error(self, root):
         renovate(root, '{ customType: "regex", managerFilePatterns: ["**/x"], matchStrings: ["a"], datasourceTemplate: "docker", depNameTemplate: "a" },')
         with pytest.raises(rm.RemoteError, match="only /regex/"):

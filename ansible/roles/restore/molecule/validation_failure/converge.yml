@@ -1,123 +1,46 @@
 ---
-# What is refused is an archive path with no file and an archive that is neither gzip nor tar. A
-# spec checks that `restore_archive_local_path` is a string, not what is at the path, so only the
-# role can refuse both.
+# Each case is the restore role run with one thing wrong; it must fail on the task that names that
+# thing, before anything is copied or stopped. A bare `rescue:` could not tell the expected failure
+# from an unrelated one. A spec checks that `restore_archive_local_path` is a string, not what is at
+# the path, so only the role can refuse a missing archive or one that is neither gzip nor tar.
+#
+# The stack directory does not exist, so a check that stopped working would fail at the stop task,
+# which names a different task than the one expected here.
 - name: Converge
   hosts: all
-  become: true
+  gather_facts: false
   vars:
-    ansible_user: root
-    compose_deploy_dir: /opt/stacks
-    compose_source_dir: "{{ playbook_dir }}/files/docker"
-    project_root: "{{ playbook_dir }}"
-    app_catalog:
-      restore_val_target:
-        volumes:
-          - name: data
-    compose_apps:
-      - name: restore_val_target
-    restore_before_marker: /tmp/restore-molecule-validation-failure-before-started-at
+    compose_deploy_dir: /nonexistent/restore-molecule-stacks
+    restore_case_app: restore_val_target
+    restore_case_unsupported: /tmp/restore-molecule-validation-failure-unsupported.tar.zst
+    restore_cases:
+      - name: no volumes to restore
+        task: Fail fast if there is no volume to restore
+        expect: restore_volumes is empty
+        volumes: []
+        archive: /tmp/restore-molecule-validation-failure-DOES-NOT-EXIST.tar.gz
+      - name: an archive path with no file
+        task: Fail if the archive path doesn't exist
+        expect: not found on the controller
+        volumes: [restore_val_target_data]
+        archive: /tmp/restore-molecule-validation-failure-DOES-NOT-EXIST.tar.gz
+      # Neither gzip's 1f8b magic nor a tar's "ustar" at offset 257: the shape a compression: zst
+      # backup would hand the role.
+      - name: an archive that is neither gzip nor tar
+        task: Fail if the archive is neither a gzip nor an uncompressed tar
+        expect: is not a gzip-compressed or uncompressed tar
+        volumes: [restore_val_target_data]
+        archive: /tmp/restore-molecule-validation-failure-unsupported.tar.zst
   tasks:
-    - name: Resolve compose_apps against the app catalog
-      ansible.builtin.include_role:
-        name: molecule_helpers
-        tasks_from: resolve_compose_apps.yaml
-
-    - name: Deploy the synthetic "source" app so its volume/container exists
-      ansible.builtin.include_role:
-        name: compose_app
-
-    - name: Discover restore_val_target's container id (no fixed container_name anymore — see molecule_helpers/fixtures/generic_alpine_app_with_volume)
-      community.docker.docker_host_info:
-        containers: true
-        containers_filters:
-          label: "com.docker.compose.project=restore_val_target"
-      register: restore_val_target_lookup
-      failed_when: restore_val_target_lookup.containers | length != 1
-
-    - name: Seed content that must SURVIVE this run untouched
-      community.docker.docker_container_exec:
-        container: "{{ restore_val_target_lookup.containers[0].Id }}"
-        command: "sh -c 'echo original-content-must-survive > /data/canary.txt'"
-      changed_when: false
-
-    - name: Capture restore_val_target's StartedAt — must be UNCHANGED after this run
-      community.docker.docker_container_info:
-        name: "{{ restore_val_target_lookup.containers[0].Id }}"
-      register: restore_val_before_info
-
-    - name: Persist the BEFORE StartedAt for verify.yml to compare against
-      ansible.builtin.copy:
-        dest: "{{ restore_before_marker }}"
-        content: "{{ restore_val_before_info.container.State.StartedAt }}"
-        mode: "0644"
-
-    # No archive is ever created for this scenario — restore_archive_local_path
-    # deliberately points at a path that has never existed, exercising the
-    # "Fail if the archive path doesn't exist" validation task.
-    - name: "Run restore role [block / rescue] (missing archive path is deliberate, failure is expected)"
-      block:
-        - name: Run the restore role
-          ansible.builtin.include_role:
-            name: restore
-          vars:
-            restore_app: restore_val_target
-            restore_archive_local_path: /tmp/restore-molecule-validation-failure-DOES-NOT-EXIST.tar.gz
-            restore_volumes:
-              - restore_val_target_data
-            restore_confirm: true
-      rescue:
-        - name: Confirm this failed for the reason this scenario is actually testing, not something else
-          ansible.builtin.assert:
-            that:
-              - "'not found on the controller' in (ansible_failed_result.msg | default(''))"
-            fail_msg: >-
-              The restore role failed, but NOT because the archive path
-              was missing — it failed for an unrelated reason:
-              {{ ansible_failed_result.msg | default('(no msg captured)') }}.
-              A block/rescue that only checks "did it fail" would wrongly
-              report this as validation working. See the `become: false`
-              comment in roles/restore/tasks/main.yaml for a real example
-              of exactly this failure mode.
-
-        - name: Leave a marker proving the validation actually caught the missing archive
-          ansible.builtin.copy:
-            dest: /tmp/restore_validation_failure_halt_marker
-            content: "validation failure caught as expected\n"
-            mode: "0644"
-
-    # Neither gzip's 1f8b magic nor a tar's "ustar" at offset 257: the
-    # shape a compression: zst backup would hand the role.
     - name: Write a file that is neither a gzip nor a tar archive
       ansible.builtin.copy:
-        dest: /tmp/restore-molecule-validation-failure-unsupported.tar.zst
+        dest: "{{ restore_case_unsupported }}"
         content: "\x28\xb5\x2f\xfd not-a-tar-archive\n"
         mode: "0644"
-      delegate_to: localhost
-      become: false
 
-    - name: "Run restore role [block / rescue] (unsupported archive is deliberate, failure is expected)"
-      block:
-        - name: Run the restore role
-          ansible.builtin.include_role:
-            name: restore
-          vars:
-            restore_app: restore_val_target
-            restore_archive_local_path: /tmp/restore-molecule-validation-failure-unsupported.tar.zst
-            restore_volumes:
-              - restore_val_target_data
-            restore_confirm: true
-      rescue:
-        - name: Confirm this failed because the archive format is unsupported
-          ansible.builtin.assert:
-            that:
-              - "'is not a gzip-compressed or uncompressed tar' in (ansible_failed_result.msg | default(''))"
-            fail_msg: >-
-              The restore role failed, but NOT because the archive format
-              was rejected: {{ ansible_failed_result.msg | default('(no msg captured)') }}.
-
-        - name: Leave a marker proving the unsupported archive was refused
-          ansible.builtin.copy:
-            dest: /tmp/restore_validation_failure_unsupported_marker
-            content: "unsupported archive refused as expected\n"
-            mode: "0644"
+    - name: Run the role once per bad input, expecting each to be refused
+      ansible.builtin.include_tasks: tasks/case.yml
+      loop: "{{ restore_cases }}"
+      loop_control:
+        loop_var: restore_case
+        label: "{{ restore_case.name }}"

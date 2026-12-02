@@ -1,74 +1,30 @@
 ---
+# Everything about the run is valid except that the operator declined: the archive exists and is a
+# gzip, so the checks before the confirmation pass and only the gate can stop it. `restore_confirm:
+# false` is the explicit "declined" signal; leaving it unset would ask on a terminal and wait for
+# input that never comes (see the confirmation-gate comment in roles/restore/tasks/main.yaml).
+#
+# The stack directory does not exist, so a check that stopped working would fail at the stop task,
+# which names a different task than the one expected here.
 - name: Converge
   hosts: all
-  become: true
+  gather_facts: false
   vars:
-    ansible_user: root
-    compose_deploy_dir: /opt/stacks
-    compose_source_dir: "{{ playbook_dir }}/files/docker"
-    project_root: "{{ playbook_dir }}"
-    app_catalog:
-      restore_confirm_target:
-        volumes:
-          - name: data
-    compose_apps:
-      - name: restore_confirm_target
+    compose_deploy_dir: /nonexistent/restore-molecule-stacks
     restore_staging_dir: /tmp/restore-molecule-confirmation-declined-staging
     restore_test_archive: /tmp/restore-molecule-confirmation-declined-archive.tar.gz
-    restore_before_marker: /tmp/restore-molecule-confirmation-declined-before-started-at
   tasks:
-    - name: Resolve compose_apps against the app catalog
-      ansible.builtin.include_role:
-        name: molecule_helpers
-        tasks_from: resolve_compose_apps.yaml
-
-    - name: Deploy the synthetic "source" app so its volume/container exists
-      ansible.builtin.include_role:
-        name: compose_app
-
-    - name: Discover restore_confirm_target's container id (no fixed container_name anymore — see molecule_helpers/fixtures/generic_alpine_app_with_volume)
-      community.docker.docker_host_info:
-        containers: true
-        containers_filters:
-          label: "com.docker.compose.project=restore_confirm_target"
-      register: restore_confirm_target_lookup
-      failed_when: restore_confirm_target_lookup.containers | length != 1
-
-    - name: Seed content that must SURVIVE this run untouched
-      community.docker.docker_container_exec:
-        container: "{{ restore_confirm_target_lookup.containers[0].Id }}"
-        command: "sh -c 'echo original-content-must-survive > /data/canary.txt'"
-      changed_when: false
-
-    - name: Capture restore_confirm_target's StartedAt — must be UNCHANGED after this run
-      community.docker.docker_container_info:
-        name: "{{ restore_confirm_target_lookup.containers[0].Id }}"
-      register: restore_confirm_before_info
-
-    - name: Persist the BEFORE StartedAt for verify.yml to compare against
-      ansible.builtin.copy:
-        dest: "{{ restore_before_marker }}"
-        content: "{{ restore_confirm_before_info.container.State.StartedAt }}"
-        mode: "0644"
-
-    # A perfectly valid archive — this scenario tests that the
-    # confirmation gate blocks on its own, independent of the
-    # vars/archive-existence gate (validation_failure covers that one).
     - name: Create the staged volume directory the archive will contain
       ansible.builtin.file:
         path: "{{ restore_staging_dir }}/offsite-source/restore_confirm_target_data"
         state: directory
         mode: "0755"
-      delegate_to: localhost
-      become: false
 
-    - name: Write canary content that must NEVER make it into the real volume
+    - name: Write content that must never be restored
       ansible.builtin.copy:
         dest: "{{ restore_staging_dir }}/offsite-source/restore_confirm_target_data/canary.txt"
         content: "should-never-be-applied-confirmation-was-declined\n"
         mode: "0644"
-      delegate_to: localhost
-      become: false
 
     - name: Build the plain .tar.gz
       ansible.builtin.command: # noqa: command-instead-of-module — creating a tar.gz, not extracting one;
@@ -78,15 +34,7 @@
         # Built once: the content never varies, so an archive left by an earlier
         # run is as good as a new one, and rebuilding it would report changed.
         creates: "{{ restore_test_archive }}"
-      delegate_to: localhost
-      become: false
 
-    # restore_confirm: false is the deliberate "declined" signal — see the
-    # confirmation-gate comment in roles/restore/tasks/main.yaml. Doesn't
-    # rely on Molecule's own subprocess lacking a tty: a plain
-    # interactive terminal DOES give it one, in which case a real pause
-    # would hang waiting for input that never comes — so it's pinned
-    # explicitly instead.
     - name: "Run restore role [block / rescue] (confirmation is deliberately withheld, failure is expected)"
       block:
         - name: Run the restore role
@@ -98,20 +46,17 @@
             restore_volumes:
               - restore_confirm_target_data
             restore_confirm: false
+
+        - name: Fail, since the role accepted it
+          ansible.builtin.fail:
+            msg: "ACCEPTED: the role ran to the end with the confirmation declined"
       rescue:
-        - name: Confirm this failed for the reason this scenario is actually testing, not something else
+        - name: Confirm it was refused by the confirmation gate, not for another reason
           ansible.builtin.assert:
             that:
+              - ansible_failed_task.name == 'Abort if not confirmed'
               - "'Restore aborted — confirmation not given.' in (ansible_failed_result.msg | default(''))"
             fail_msg: >-
-              The restore role failed, but NOT because confirmation was
-              withheld — it failed for an unrelated reason:
-              {{ ansible_failed_result.msg | default('(no msg captured)') }}.
-              A block/rescue that only checks "did it fail" would wrongly
-              report this as the confirmation gate working.
-
-        - name: Leave a marker proving the confirmation gate actually blocked the run
-          ansible.builtin.copy:
-            dest: /tmp/restore_confirmation_declined_halt_marker
-            content: "confirmation gate blocked the run as expected\n"
-            mode: "0644"
+              The restore role failed, but not on the confirmation gate: task
+              "{{ ansible_failed_task.name | default('unknown') }}":
+              {{ ansible_failed_result.msg | default('(no msg captured)') }}

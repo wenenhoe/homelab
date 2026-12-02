@@ -1,46 +1,33 @@
 ---
-# The direct, automated regression test for the safety property this
-# whole extraction exists to preserve: a validation failure must
-# genuinely block the destructive steps, not just "usually" — see the
-# SAFETY-CRITICAL comment at the top of roles/restore/tasks/main.yaml.
-#
-# Exercises two of the validation checks: the "archive path doesn't exist
-# on the controller" branch and the "archive is neither gzip nor tar"
-# branch. All of them share the identical delegate_to: localhost blocking
-# mechanism, so this scenario is sufficient to prove the mechanism works.
+# The direct, automated regression test for the safety property the restore role exists to
+# preserve: a validation failure must stop the role before the stack is stopped (see the
+# SAFETY-CRITICAL comment at the top of roles/restore/tasks/main.yaml). Every check is a task
+# delegated to localhost, so the play runs on the control node and no platform is created.
 driver:
-  name: docker
+  name: default
+  options:
+    managed: false
 platforms:
-  - name: restore-validation-failure-instance
-    image: ghcr.io/wenenhoe/molecule-dind:latest@sha256:87a2552c20d2b0a42d6c7d12496d7fac6b4d48181f0b33d2a0c930da1d960e85
-    privileged: true
-    cgroupns_mode: host
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    tmpfs:
-      - /run
-      - /tmp
-    command: /lib/systemd/systemd
-    pre_build_image: true
+  - name: localhost
 provisioner:
   name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
   playbooks:
-    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
     converge: converge.yml
-    verify: verify.yml
 verifier:
   name: ansible
 scenario:
-  # Unlike default/multi_volume: this scenario never gets past validation,
-  # so nothing destructive/non-idempotent ever runs — idempotence is safe
-  # to keep here.
+  # Nothing is created but the one file a case reads, so a second converge changes nothing.
   test_sequence:
     - dependency
     - destroy
     - syntax
-    - create
     - prepare
     - converge
     - idempotence
-    - verify
-    - destroy

@@ -78,9 +78,18 @@
           %commit
       changed_when: false
 
+    # Skipped once the key exists: a second generated key would make a
+    # converge change something, and the first one is all the scenario needs.
+    - name: Check whether the test GPG key already exists
+      ansible.builtin.command: gpg --batch --list-keys molecule-test
+      register: restore_discovery_test_key_check
+      changed_when: false
+      failed_when: false
+
     - name: Import it  # noqa: command-instead-of-module — no ansible.builtin module generates GPG keys
       ansible.builtin.command: gpg --batch --gen-key /tmp/gpg-genkey-params
       changed_when: true
+      when: restore_discovery_test_key_check.rc != 0
 
     - name: Export the public key for encrypting test fixtures
       ansible.builtin.command: gpg --batch --yes --armor --export molecule-test
@@ -168,9 +177,11 @@
         - { plain: happy-marker.txt, encrypted: "alpha-kms-2026-03-01T04-00-00.tar.gz.gpg" }
         - { plain: older-marker.txt, encrypted: "beta-lldap-2026-01-01T00-00-00.tar.gz.gpg" }
         - { plain: newer-marker.txt, encrypted: "beta-lldap-2026-06-15T12-00-00.tar.gz.gpg" }
+      args:
+        # gpg -o --yes would rewrite the file on every run.
+        creates: "{{ restore_test_fixtures_dir }}/{{ item.encrypted }}"
       loop_control:
         label: "{{ item.encrypted }}"
-      changed_when: true
 
     - name: Start a persistent aws-cli utility container, sharing the fixtures dir
       community.docker.docker_container:
@@ -193,7 +204,10 @@
         command: "aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333 s3 mb s3://{{ item }}"
       register: restore_discovery_test_bucket_create
       changed_when: false
-      failed_when: restore_discovery_test_bucket_create.rc != 0
+      # A bucket left by an earlier converge is what a second one finds.
+      failed_when: >-
+        restore_discovery_test_bucket_create.rc != 0
+        and 'BucketAlready' not in restore_discovery_test_bucket_create.stderr
       loop:
         - "{{ molecule_primary_bucket }}"
         - "{{ molecule_fallback_bucket }}"
@@ -371,7 +385,3 @@
 
           run("happy", "{{ restore_test_root }}/happy", "kms", "/tmp/scratch-happy")
           run("fallback", "{{ restore_test_root }}/fallback", "lldap", "/tmp/scratch-fallback")
-
-    - name: Run it
-      ansible.builtin.command: python3 /tmp/discovery_test.py
-      changed_when: true

@@ -3,6 +3,12 @@
   hosts: all
   become: true
   tasks:
+    # Here, not in converge.yml: running the driver is the test itself, and a
+    # converge that ran it would report changed every time.
+    - name: Run the discovery driver that converge.yml wrote
+      ansible.builtin.command: python3 /tmp/discovery_test.py
+      changed_when: false
+
     - name: Read back the happy-path result
       ansible.builtin.slurp:
         path: /tmp/happy-result.json

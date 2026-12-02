@@ -143,7 +143,6 @@ These scenarios have no `idempotence` step:
 | :--- | :--- |
 | Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
-| Its setup makes new data every run | `restore/confirmation_declined`, `restore_discovery/discovery_and_restore` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |
 

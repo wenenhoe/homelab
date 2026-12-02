@@ -31,10 +31,6 @@ provisioner:
 verifier:
   name: ansible
 scenario:
-  # No idempotence: this scenario's converge step generates a fresh GPG
-  # keypair and uploads fresh timestamped objects every run — by design
-  # not idempotent, same reasoning restore/molecule/default's own
-  # scenario documents for the restore role itself.
   test_sequence:
     - dependency
     - cleanup
@@ -43,6 +39,7 @@ scenario:
     - create
     - prepare
     - converge
+    - idempotence
     - verify
     - cleanup
     - destroy

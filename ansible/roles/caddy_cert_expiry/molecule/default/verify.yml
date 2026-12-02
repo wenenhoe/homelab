@@ -148,6 +148,8 @@
         that:
           - caddy_cert_expiry_verify_gatus_state.status.LoadState == 'loaded'
           - caddy_cert_expiry_verify_gatus_state.status.ActiveState in ['inactive', 'failed']
+          # A unit that never started is 'inactive' too, so a start time shows it ran.
+          - caddy_cert_expiry_verify_gatus_state.status.ExecMainStartTimestamp | length > 0
         fail_msg: >-
           The Gatus pusher unit didn't load/run cleanly:
           LoadState={{ caddy_cert_expiry_verify_gatus_state.status.LoadState | default('?') }}
@@ -231,6 +233,8 @@
         that:
           - caddy_cert_expiry_verify_notify_state.status.LoadState == 'loaded'
           - caddy_cert_expiry_verify_notify_state.status.ActiveState in ['inactive', 'failed']
+          # A unit that never started is 'inactive' too, so a start time shows it ran.
+          - caddy_cert_expiry_verify_notify_state.status.ExecMainStartTimestamp | length > 0
         fail_msg: >-
           telegram-notify-cert-expiry.service didn't load/run cleanly:
           LoadState={{ caddy_cert_expiry_verify_notify_state.status.LoadState | default('?') }}

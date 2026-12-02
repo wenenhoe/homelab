@@ -229,6 +229,8 @@
         that:
           - step_ca_cert_verify_notify_state.status.LoadState == 'loaded'
           - step_ca_cert_verify_notify_state.status.ActiveState in ['inactive', 'failed']
+          # A unit that never started is 'inactive' too, so a start time shows it ran.
+          - step_ca_cert_verify_notify_state.status.ExecMainStartTimestamp | length > 0
         fail_msg: >-
           telegram-notify@lldap.service didn't load/run cleanly:
           LoadState={{ step_ca_cert_verify_notify_state.status.LoadState | default('?') }}

@@ -110,6 +110,8 @@
       ansible.builtin.assert:
         that:
           - restore_uncompressed_gzip_probe.rc != 0
+          # tar ran and rejected the format, not a missing archive.
+          - restore_uncompressed_gzip_probe.stderr is search('(?i)not in gzip format')
         fail_msg: The archive is gzip-compressed, so this scenario would not exercise an uncompressed tar.
       delegate_to: localhost
       become: false

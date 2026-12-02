@@ -35,12 +35,8 @@ verifier:
 scenario:
   # Unlike validation_failure, this scenario needs a REAL archive to
   # exist — the archive-existence check runs before the confirmation
-  # gate, so a missing archive would fail there instead. Building that
-  # archive (converge.yml's Clear/Create/Write/Build tasks) unconditionally
-  # deletes and rebuilds it every run, so those setup tasks report
-  # changed on every converge regardless of the role's own idempotence —
-  # hence no `idempotence` step here, unlike validation_failure (which
-  # never creates a file and stays genuinely idempotent).
+  # gate, so a missing archive would fail there instead. converge.yml
+  # builds it once, so a second converge changes nothing.
   test_sequence:
     - dependency
     - destroy
@@ -48,5 +44,6 @@ scenario:
     - create
     - prepare
     - converge
+    - idempotence
     - verify
     - destroy

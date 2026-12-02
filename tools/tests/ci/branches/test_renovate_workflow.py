@@ -59,6 +59,20 @@ class TestRealignFirst:
             assert steps[_index(steps, "actions/checkout")]["with"]["persist-credentials"] is False
 
 
+class TestKeyIsGated:
+    def test_the_job_runs_in_the_environment_that_holds_the_key(self):
+        assert yaml.safe_load(WORKFLOW.read_text())["jobs"]["renovate"]["environment"] == "renovate"
+
+    def test_it_is_the_only_job_that_reads_the_key(self):
+        jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+        assert [name for name, job in jobs.items() if "RENOVATE_APP_PRIVATE_KEY" in json.dumps(job)] == ["renovate"]
+
+    def test_the_documented_setting_is_the_environment_secret(self):
+        text = (ROOT / "docs/topics/engineering/ci/renovate.md").read_text()
+        assert "secret of the `renovate` environment" in text
+        assert "gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate" in text
+
+
 class TestAppToken:
     @pytest.fixture
     def mint(self, steps) -> dict:

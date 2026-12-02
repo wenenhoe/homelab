@@ -60,7 +60,25 @@ Renovate authenticates as its own **GitHub App**, installed on this repository a
 | Setting | Holds |
 | :--- | :--- |
 | `RENOVATE_APP_CLIENT_ID` (Actions variable) | The app's Client ID, from its settings page. It is not a secret. |
-| `RENOVATE_APP_PRIVATE_KEY` (Actions secret) | The whole `.pem` of a private key generated for the app. |
+| `RENOVATE_APP_PRIVATE_KEY` (secret of the `renovate` environment) | The whole `.pem` of a private key generated for the app. |
+
+The key is a secret of the `renovate` environment, not a repository secret, and the job names the environment (`environment: renovate`). A repository secret is available to every workflow, so the key, which does not expire, would not be tied to a branch. An environment's secrets are released only to a job running from a branch its deployment branch policy allows, and this one allows `main` alone. The scheduled run starts from `main`, so it is unaffected; a manual run started from another branch is refused. The environment has no required reviewer, since one would hold every scheduled run.
+
+The environment is a setting, and none of it is in the repository. To create it, or to check it:
+
+```bash
+gh api --method PUT repos/wenenhoe/homelab/environments/renovate -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true' --jq '.name'
+```
+
+```bash
+gh api --method POST repos/wenenhoe/homelab/environments/renovate/deployment-branch-policies -f name=main -f type=branch --jq '.name'
+```
+
+```bash
+gh api repos/wenenhoe/homelab/environments/renovate --jq '{name, deployment_branch_policy}'
+```
+
+A repository secret of the same name must not exist: the job reads the environment's value first, but the repository one stays available to every other workflow.
 
 The app's repository permissions, and what each is for. The workflow asks for exactly these, so a token holds nothing the app was not installed with:
 
@@ -79,10 +97,10 @@ What the app may do on each branch is the rulesets' business, not the token's: i
 To rotate the key:
 
 1. Generate a second private key in the app's settings and download the `.pem`.
-2. Replace the secret, from the downloaded file:
+2. Replace the secret of the environment, from the downloaded file:
 
    ```bash
-   read -r -p 'path to the new .pem: ' pem && gh secret set RENOVATE_APP_PRIVATE_KEY < "$pem"
+   read -r -p 'path to the new .pem: ' pem && gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate --repo wenenhoe/homelab < "$pem"
    ```
 
 3. Run the workflow once and watch it:

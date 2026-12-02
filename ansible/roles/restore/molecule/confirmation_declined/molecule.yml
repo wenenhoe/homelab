@@ -1,49 +1,33 @@
 ---
-# Exercises the SECOND, independent safety gate — the human confirmation
-# pause — distinct from validation_failure's vars/archive-existence gate.
-# Both must independently block the destructive steps; this proves the
-# confirmation gate does, with everything else about the run valid.
-#
-# converge.yml passes restore_confirm: false — the explicit "declined"
-# signal — rather than relying on Molecule's ansible-playbook subprocess
-# lacking a tty. It doesn't reliably: a plain interactive terminal gives
-# its children a real one, in which case a real pause would hang here
-# forever. See the confirmation-gate comment in
-# roles/restore/tasks/main.yaml for the full story.
+# Exercises the second, independent safety gate, the human confirmation pause, apart from
+# validation_failure's archive checks: both must block the destructive steps on their own. The gate
+# is a task on the play's own host that decides from `restore_confirm`, so the play runs on the
+# control node and no platform is created.
 driver:
-  name: docker
+  name: default
+  options:
+    managed: false
 platforms:
-  - name: restore-confirmation-declined-instance
-    image: ghcr.io/wenenhoe/molecule-dind:latest@sha256:87a2552c20d2b0a42d6c7d12496d7fac6b4d48181f0b33d2a0c930da1d960e85
-    privileged: true
-    cgroupns_mode: host
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-    tmpfs:
-      - /run
-      - /tmp
-    command: /lib/systemd/systemd
-    pre_build_image: true
+  - name: localhost
 provisioner:
   name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
   playbooks:
-    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
     converge: converge.yml
-    verify: verify.yml
 verifier:
   name: ansible
 scenario:
-  # Unlike validation_failure, this scenario needs a REAL archive to
-  # exist — the archive-existence check runs before the confirmation
-  # gate, so a missing archive would fail there instead. converge.yml
-  # builds it once, so a second converge changes nothing.
+  # The archive is built once, so a second converge changes nothing.
   test_sequence:
     - dependency
     - destroy
     - syntax
-    - create
     - prepare
     - converge
     - idempotence
-    - verify
-    - destroy

@@ -1,0 +1,26 @@
+---
+- name: "Run the role with {{ restore_case.name }}"
+  block:
+    - name: Include restore role
+      ansible.builtin.include_role:
+        name: restore
+      vars:
+        restore_app: "{{ restore_case_app }}"
+        restore_archive_local_path: "{{ restore_case.archive }}"
+        restore_volumes: "{{ restore_case.volumes }}"
+        restore_confirm: true
+
+    - name: Fail, since the role accepted it
+      ansible.builtin.fail:
+        msg: "ACCEPTED: the role ran to the end with {{ restore_case.name }}"
+  rescue:
+    - name: Confirm it was refused by the check this case is about
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task.name == restore_case.task
+          - restore_case.expect in (ansible_failed_result.msg | default(''))
+        fail_msg: >-
+          With {{ restore_case.name }} the role failed, but not on the check for it.
+          Wanted task "{{ restore_case.task }}" saying "{{ restore_case.expect }}", got task
+          "{{ ansible_failed_task.name | default('unknown') }}":
+          {{ ansible_failed_result.msg | default('(no msg captured)') }}

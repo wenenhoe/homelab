@@ -29,6 +29,12 @@ places:
 **Report-only**: both jobs set `exit-code: '0'` — findings surface in
 the Security tab but never block a PR.
 
+`trivy-scan / ansible-misconfig-scan` is still a required check
+([`pipeline.md`](../../engineering/ci/pipeline.md#requiring-checks-before-merge)), so a scan that
+cannot run blocks the merge: no playbook to scan, Trivy itself failing, or the SARIF upload failing.
+A finding never does. The job is skipped, and so passes, on a pull request that changes nothing under
+`ansible/`.
+
 ## Secret scanning on pull requests
 
 The `gitleaks` pre-commit hook scans only what is staged, so it runs at

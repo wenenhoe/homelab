@@ -142,3 +142,44 @@
       community.docker.docker_volume:
         name: seedapp_scratch
         state: absent
+
+    # --- A record that cannot be read ---------------------------------------------------
+    # Only a record that is missing means "never seeded". One that is there and cannot be
+    # read must stop the run, not seed the volume over what the app changed in it.
+    - name: Change a seeded file in the volume
+      community.docker.docker_container_exec:
+        container: seedapp-app-1
+        command: sh -c "echo version=tampered > /data/app.conf"
+      changed_when: true
+
+    - name: Replace the record of the last seed with a directory, which slurp cannot read
+      ansible.builtin.shell:
+        cmd: rm -f seeded && mkdir seeded
+        chdir: "{{ compose_deploy_dir }}/seedapp/_seed/data"
+      changed_when: true
+
+    - name: Run with the unreadable record [block / rescue] (failure is deliberate and expected)
+      block:
+        - name: Initialise and deploy the app
+          ansible.builtin.include_tasks: tasks/run_main.yml
+          vars:
+            compose_recovery_source: "{{ compose_recovery_v1 }}"
+        - name: Fail, since the run went on past a record it could not read
+          ansible.builtin.fail:
+            msg: "ACCEPTED: the run went on with an unreadable seed record"
+      rescue:
+        - name: Confirm the failure came from reading the record
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('Read the last recorded seed')
+            fail_msg: >-
+              Expected the read of the seed record to fail; got task
+              "{{ ansible_failed_task.name | default('unknown') }}":
+              {{ ansible_failed_result.msg | default('(no msg)') }}
+
+    - name: Read the app after the run that could not read the record
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume was left as the app had it
+      ansible.builtin.assert:
+        that: compose_recovery_now.volume[0] == 'version=tampered'

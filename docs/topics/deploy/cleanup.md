@@ -8,7 +8,7 @@ For each host, "orphaned" means: present on disk under `compose_deploy_dir` **or
 
 1. `compose_cleanup_wanted_apps` — the host's current `compose_apps`, reduced to just their `.name`s.
 2. `compose_cleanup_found_dirs` — every directory directly under `compose_deploy_dir` (`ansible.builtin.find`).
-3. `compose_cleanup_compose_ls` — every running Compose project (`docker compose ls --format json`).
+3. `compose_cleanup_compose_ls` — every running Compose project (`docker compose ls --format json`). If the command fails the play fails, since a host whose running projects were not read would report "nothing to clean up".
 4. `compose_cleanup_orphaned_stacks` — the union of (2) and (3), minus (1) and `compose_cleanup_exclude`, deduplicated and sorted.
 
 `compose_cleanup_exclude` (a `vars:` default on `cleanup.yaml`'s own Play 1, not a role default — see its own comment there) covers directories that are never going to be a `compose_apps` entry at all: `backup_agent` and `cloud_sync` are separate roles, included directly from `deploy.yaml`, not through the app catalog, so without this they'd be misidentified as orphaned on every single run. `openbao-backup` is on the list for a different reason: it is a hand-placed directory on `security` (the snapshot-push script and its credentials, see [`backup-restore.md`](../security/openbao/backup-restore.md)), not a stack at all.

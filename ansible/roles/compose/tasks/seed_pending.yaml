@@ -47,7 +47,10 @@
     state: started
   register: compose_seed_comparison
   # A difference is the container's exit status, which is not a failure here.
-  failed_when: false
+  # A comparison that never ran (the Docker API refused, the image would not
+  # pull) leaves no exit status and would read as a difference, so it stops the
+  # run instead of seeding the volume.
+  failed_when: compose_seed_comparison.status is not defined
   changed_when: false
   when: compose_seed_recorded == ''
   tags:

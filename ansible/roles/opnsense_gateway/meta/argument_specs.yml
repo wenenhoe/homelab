@@ -1,0 +1,141 @@
+---
+argument_specs:
+  main:
+    short_description: Check the gateway, then write its firewall policy, DHCP scopes and DNS forwards
+    description:
+      - >-
+        Runs on the operator host and talks to the gateway's API only. Checks the certificate and
+        credentials files, the pinned collection and the gateway's release before it writes
+        anything, then applies the policy, the DHCP scopes and the Unbound forwards.
+      - >-
+        Also read from the controller's environment and not declared here: `HOME`, for the default of
+        `opnsense_gateway_credentials_file`. The three switches are checked by assertions as well,
+        because a spec reads the string `false` that `-e name=false` passes as a boolean.
+    options:
+      opnsense_gateway_ca_file:
+        type: str
+        required: true
+        description: >-
+          The gateway's certificate as `first_boot.sh` read it off the console, the only CA the play
+          trusts.
+      opnsense_gateway_operator_hosts:
+        type: list
+        elements: str
+        required: true
+        description: >-
+          The IPv4 addresses the operator's work runs from, which the guard rule admits to the gateway's
+          management ports. An assertion refuses an empty list and a string.
+      opnsense_gateway_forward_domains:
+        type: list
+        elements: str
+        required: true
+        description: >-
+          The internal zones the gateway forwards, the host zone and the lan zone, which derive from a
+          secret the play does not read. An assertion refuses an empty list and a string.
+      opnsense_gateway_release:
+        type: str
+        description: >-
+          The OPNsense release the play is pinned to, which is also the version of the `oxlorg.opnsense`
+          collection. The play stops when the gateway or the installed collection runs another.
+      opnsense_gateway_collection_commit:
+        type: str
+        description: >-
+          The commit of the `oxlorg.opnsense` collection that `ansible/requirements.yml` names too.
+      opnsense_gateway_management_name:
+        type: str
+        description: >-
+          The name the gateway's certificate carries and the play connects by. The operator host must resolve it.
+      opnsense_gateway_api_port:
+        type: int
+        description: >-
+          The port of the gateway's API.
+      opnsense_gateway_api_url:
+        type: str
+        description: >-
+          The address of the gateway's API, built from the management name and the port.
+      opnsense_gateway_credentials_file:
+        type: str
+        description: >-
+          The file holding `opnsense_api_key` and `opnsense_api_secret`. It must exist and be mode 0600.
+      opnsense_gateway_zones:
+        type: list
+        elements: dict
+        description: >-
+          The zones the seed creates, each with its `name`, `vlan`, `interface`, `internet`, `dhcp` and
+          `gateway_dns`, and as it declares them `scratch_wan`.
+      opnsense_gateway_scratch_wan:
+        type: bool
+        description: >-
+          Whether the play writes the zone that serves a scratch gateway its WAN. An assertion refuses a
+          string, since `-e name=false` passes one.
+      opnsense_gateway_operator_not_listed_ok:
+        type: bool
+        description: >-
+          Whether the play may continue when the address it reaches the gateway from is not in
+          `opnsense_gateway_operator_hosts`. An assertion refuses a string.
+      opnsense_gateway_cd_agent_management:
+        type: bool
+        description: >-
+          Whether the CD agent is admitted to the gateway's API. Turned off again, the play removes the
+          rule. An assertion refuses a string.
+      opnsense_gateway_cd_agent_hosts:
+        type: list
+        elements: str
+        description: >-
+          The addresses of the CD agent.
+      opnsense_gateway_cd_agent_zone:
+        type: str
+        description: >-
+          The zone the CD agent's admission is written in.
+      opnsense_gateway_zone_services:
+        type: list
+        elements: dict
+        description: >-
+          What every zone may ask of the gateway itself, each with its `name`, `protocol` and `port` or
+          `icmp_type`, and `dns` for the services a zone with `gateway_dns` false is not given.
+      opnsense_gateway_hosts:
+        type: dict
+        description: >-
+          Alias name to the address of each host the flows name.
+      opnsense_gateway_flows:
+        type: list
+        elements: dict
+        description: >-
+          The flows between zones, each a pass rule on its source zones' interfaces, with `name`, `zones`,
+          `source`, `destination`, `protocol` and `port`, and as it declares them `enabled` and
+          `scratch_wan`.
+      opnsense_gateway_scratch_gateway:
+        type: dict
+        description: >-
+          The scratch gateway's WAN, with its `name`, `zone`, `address` and `mac`.
+      opnsense_gateway_private_networks:
+        type: list
+        elements: str
+        description: >-
+          The ranges the Internet rules keep out.
+      opnsense_gateway_rule_names:
+        type: dict
+        description: >-
+          Printf formats for the name of each rule the play writes, by which a rule is matched and removed.
+      opnsense_gateway_sequences:
+        type: dict
+        description: >-
+          Where each family of rules sits among a zone interface's rules, lowest first.
+      opnsense_gateway_dhcp_pool:
+        type: dict
+        description: >-
+          The first and last host number Kea hands out in each zone that has a scope.
+      opnsense_gateway_dhcp_reservations:
+        type: list
+        elements: dict
+        description: >-
+          The hosts that keep an address, each with `name`, `zone`, `address` and `mac`.
+      opnsense_gateway_forward_servers:
+        type: list
+        elements: str
+        description: >-
+          The servers Unbound forwards each internal zone to.
+      opnsense_gateway_forward_port:
+        type: int
+        description: >-
+          The port of those servers.

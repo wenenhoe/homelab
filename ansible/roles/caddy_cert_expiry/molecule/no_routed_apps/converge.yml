@@ -1,9 +1,10 @@
 ---
 - name: Converge
   hosts: all
-  become: true
+  gather_facts: false
+  # A guard that stopped working must not let the role change the control node.
+  check_mode: true
   vars:
-    ansible_user: root
     compose_deploy_dir: /opt/stacks
     caddy_domain: apps.localhost
     # The role's argument spec requires it before any task runs; the guard
@@ -12,29 +13,31 @@
     app_catalog:
       caddy: {}
       beszel-agent: {}
-    # Deliberately no app with a routes: key at all - that's the whole
-    # point of this scenario, unlike default's. The guard this tests is
-    # the first two tasks in caddy_cert_expiry/tasks/main.yaml, before
-    # anything Docker/Caddy-related runs, so no real Caddy target is
-    # needed here either.
+    # Deliberately no app with a routes: key at all. The guard is the first
+    # two tasks in caddy_cert_expiry/tasks/main.yaml, before anything
+    # Docker or Caddy related runs.
     compose_apps:
       - name: caddy
       - name: beszel-agent
   tasks:
+    # Not molecule_helpers' resolve_compose_apps.yaml, which also creates the
+    # stacks directory, a change this play must not make on the control node.
     - name: Resolve compose_apps against the app catalog
-      ansible.builtin.include_role:
-        name: molecule_helpers
-        tasks_from: resolve_compose_apps.yaml
+      ansible.builtin.set_fact:
+        resolved_apps: "{{ compose_apps | resolve_apps(app_catalog) }}" # noqa: var-naming[no-role-prefix]
 
     - name: "Run caddy_cert_expiry [block / rescue] (no routed app on this host, failure is deliberate and expected)"
       block:
         - name: Run caddy_cert_expiry against a host with no Caddy-routed app
           ansible.builtin.include_role:
             name: caddy_cert_expiry
+
+        - name: Fail, since the guard let the role run on
+          ansible.builtin.fail:
+            msg: "ACCEPTED: caddy_cert_expiry ran with no routed app"
       rescue:
-        # A bare rescue accepts ANY failure inside the block as "the
-        # guard worked" - assert on the exact task and reason before
-        # trusting the "expected" label.
+        # A bare rescue would also accept a Docker error. The guard is the
+        # second task, so it being the failed task shows no later task ran.
         - name: Confirm the failure came from the "no routed app" guard itself
           ansible.builtin.assert:
             that:
@@ -46,9 +49,3 @@
               host has no Caddy-routed app to check against" task to
               fail; got task "{{ ansible_failed_task.name | default('unknown') }}"
               with message: {{ ansible_failed_result.msg | default('(no msg)') }}
-
-        - name: Leave a marker proving the guard actually caught the missing routed app
-          ansible.builtin.copy:
-            dest: /tmp/caddy_cert_expiry_no_routed_apps_halt_marker
-            content: "missing routed app caught as expected\n"
-            mode: "0644"

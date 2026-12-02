@@ -1,0 +1,12 @@
+---
+argument_specs:
+  main:
+    short_description: Initialise and deploy tinyauth
+    description:
+      - Runs `compose`'s `main` for the app named `tinyauth` in the host's apps, which must be there.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: This host's apps, which must include one named `tinyauth`.

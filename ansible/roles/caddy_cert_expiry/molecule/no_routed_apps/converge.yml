@@ -6,6 +6,9 @@
     ansible_user: root
     compose_deploy_dir: /opt/stacks
     caddy_domain: apps.localhost
+    # The role's argument spec requires it before any task runs; the guard
+    # this scenario tests stops the role before it is used.
+    telegram_topic_id_certs: ""
     app_catalog:
       caddy: {}
       beszel-agent: {}

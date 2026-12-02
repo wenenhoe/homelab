@@ -1,0 +1,15 @@
+---
+argument_specs:
+  main:
+    short_description: Upgrade the host's packages and reboot it when that is needed and allowed
+    description:
+      - >-
+          Stops on a host that is not Debian-based. Reboots when an upgrade left a reboot pending, unless
+          `patch_reboot_allowed` is false, which it reports instead.
+    options:
+      apt_upgrade_type:
+        type: str
+        description: The kind of upgrade the `apt` module runs, `safe`, `full` or `dist`. `safe` unless set.
+      patch_reboot_allowed:
+        type: bool
+        description: Whether the host may be rebooted by this role. True unless set.

@@ -1,0 +1,47 @@
+---
+argument_specs:
+  main:
+    short_description: Prepare and deploy OpenBao's stack and hand its data volume to the openbao user
+    description:
+      - >-
+        Does nothing to the stack when `openbao` is not one of the host's apps. Otherwise initialises
+        its directories and volumes, changes the owner of the data volume to the image's `openbao`
+        user when it is not, and deploys the stack. The certificate comes from `cert`, after
+        step-ca is up.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: This host's apps, which include `openbao` where this role has a stack to deploy.
+      openbao_image:
+        type: str
+        description: >-
+          The image of the OpenBao container, which also reads the user ID of `openbao` and changes the
+          volume's owner.
+      openbao_data_volume_name:
+        type: str
+        description: The name of the volume OpenBao keeps its data in.
+
+  cert:
+    short_description: Issue OpenBao's certificate from step-ca, and install its renewal
+    description:
+      - >-
+        Run by `deploy.yaml`, and by `bootstrap-security.yaml` with `openbao_cert_issue_only` set,
+        which issues the certificate and installs nothing else. Runs `step_ca_cert`, whose own spec
+        names what it takes.
+    options:
+      openbao_cert_issue_only:
+        type: bool
+        description: Whether to issue the certificate only, with no renewal timer. False unless set.
+      openbao_image:
+        type: str
+        description: The image that hands the issued certificate to the `openbao` user.
+
+  wait:
+    short_description: Wait until OpenBao answers
+    description:
+      - >-
+          Polls `bao status` inside the `openbao` container for up to 100 seconds and stops when it never
+          answers. Sealed counts as answering.
+    options: {}

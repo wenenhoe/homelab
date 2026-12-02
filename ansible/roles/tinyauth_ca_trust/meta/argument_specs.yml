@@ -1,0 +1,24 @@
+---
+argument_specs:
+  main:
+    short_description: Give tinyauth a CA bundle that trusts step-ca, and restart it when that changed
+    description:
+      - >-
+        Stops unless tinyauth is running. Stages the host's system bundle with step-ca's root
+        certificate appended, seeds it into tinyauth's data volume and restarts tinyauth when the
+        volume changed. Run after `step_ca_client`.
+    options:
+      tinyauth_ca_trust_container_name:
+        type: str
+        description: The name of tinyauth's container, which must be running. `tinyauth` unless set.
+      tinyauth_ca_trust_system_bundle_path:
+        type: str
+        description: The host's system CA bundle. The Debian and Ubuntu path unless set.
+      step_ca_client_root_cert_path:
+        type: str
+        required: true
+        description: The path on the host of step-ca's root certificate, which `step_ca_client` installs.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.

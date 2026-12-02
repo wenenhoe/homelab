@@ -1,0 +1,10 @@
+---
+argument_specs:
+  main:
+    short_description: Apply the firmware updates `fwupd` offers and reboot when one needs it
+    description:
+      - Reboots when an update needs it, unless `patch_reboot_allowed` is false.
+    options:
+      patch_reboot_allowed:
+        type: bool
+        description: Whether the host may be rebooted by this role. True unless set.

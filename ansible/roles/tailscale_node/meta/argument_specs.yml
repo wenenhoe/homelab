@@ -1,0 +1,43 @@
+---
+argument_specs:
+  main:
+    short_description: Install Tailscale, join the node to the tailnet and converge its preferences
+    description:
+      - >-
+        Installs the client from Tailscale's apt repository, stopping unless the signing key it
+        downloaded is the pinned one and no other. Joins a logged-out node with a one-time key,
+        persists IP forwarding when the node advertises routes, and sets the node's advertised
+        routes, DNS and auto-update preferences to the values below.
+      - >-
+        A logged-out node needs `tailscale_node_authkey` and `tailscale_node_tag`, which a spec
+        cannot require only in that case, so an assertion in the role refuses it by name.
+    options:
+      tailscale_node_cli:
+        type: str
+        description: The Tailscale client every task runs. Molecule points it at a stub.
+      tailscale_node_state_file:
+        type: str
+        description: Where `tailscaled` keeps its login, read when the client cannot reach its daemon.
+      tailscale_node_advertise_routes:
+        type: list
+        elements: str
+        description: >-
+          The CIDRs the node advertises, in the canonical form the node reports them. Empty advertises
+          nothing.
+      tailscale_node_accept_dns:
+        type: bool
+        description: Whether the node accepts the tailnet's DNS settings.
+      tailscale_node_tag:
+        type: str
+        description: The tag a logged-out node joins with. Required then.
+      tailscale_node_authkey:
+        type: str
+        no_log: true
+        description: >-
+          The single-use, pre-authorized join key, supplied by the play at run time. Required for a
+          logged-out node.
+      tailscale_node_apt_key_fingerprint:
+        type: str
+        description: >-
+          The fingerprint of the key that signs Tailscale's apt repository. The role stops on any other
+          key.

@@ -1,0 +1,38 @@
+#6 11.09 debconf: falling back to frontend: Noninteractive
+#6 CANCELED
+
+#9 [fetch 4/4] RUN curl -fsSLo coderabbit-linux-x64.zip       "https://cli.coderabbit.ai/releases/0.9.5/coderabbit-linux-x64.zip"     && printf '%s  coderabbit-linux-x64.zip\n' "d886901a5bffd9d7359bcd10e92e27fa1e55e8a7f8da2b1dfcd425a7f89edc4b" > SHA256SUMS     && sha256sum -c SHA256SUMS     && unzip -q coderabbit-linux-x64.zip coderabbit
+#9 0.612 coderabbit-linux-x64.zip: FAILED
+#9 0.612 sha256sum: WARNING: 1 computed checksum did NOT match
+#9 ERROR: process "/bin/sh -c curl -fsSLo coderabbit-linux-x64.zip       \"https://cli.coderabbit.ai/releases/${CODERABBIT_VERSION}/coderabbit-linux-x64.zip\"     && printf '%s  coderabbit-linux-x64.zip\\n' \"${CODERABBIT_SHA256}\" > SHA256SUMS     && sha256sum -c SHA256SUMS     && unzip -q coderabbit-linux-x64.zip coderabbit" did not complete successfully: exit code: 1
+------
+ > [fetch 4/4] RUN curl -fsSLo coderabbit-linux-x64.zip       "https://cli.coderabbit.ai/releases/0.9.5/coderabbit-linux-x64.zip"     && printf '%s  coderabbit-linux-x64.zip\n' "d886901a5bffd9d7359bcd10e92e27fa1e55e8a7f8da2b1dfcd425a7f89edc4b" > SHA256SUMS     && sha256sum -c SHA256SUMS     && unzip -q coderabbit-linux-x64.zip coderabbit:
+0.612 coderabbit-linux-x64.zip: FAILED
+0.612 sha256sum: WARNING: 1 computed checksum did NOT match
+------
+Dockerfile:17
+--------------------
+  16 |     # unzip runs only once the hash matches.
+  17 | >>> RUN curl -fsSLo coderabbit-linux-x64.zip \
+  18 | >>>       "https://cli.coderabbit.ai/releases/${CODERABBIT_VERSION}/coderabbit-linux-x64.zip" \
+  19 | >>>     && printf '%s  coderabbit-linux-x64.zip\n' "${CODERABBIT_SHA256}" > SHA256SUMS \
+  20 | >>>     && sha256sum -c SHA256SUMS \
+  21 | >>>     && unzip -q coderabbit-linux-x64.zip coderabbit
+  22 |
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c curl -fsSLo coderabbit-linux-x64.zip       \"https://cli.coderabbit.ai/releases/${CODERABBIT_VERSION}/coderabbit-linux-x64.zip\"     && printf '%s  coderabbit-linux-x64.zip\\n' \"${CODERABBIT_SHA256}\" > SHA256SUMS     && sha256sum -c SHA256SUMS     && unzip -q coderabbit-linux-x64.zip coderabbit" did not complete successfully: exit code: 1
+##[error]Process completed with exit code 1.
+git version 2.56.0
+Temporarily overriding HOME='/home/runner/work/_temp/f1c1a812-ec1f-4c17-ba4e-c7728794ff96' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

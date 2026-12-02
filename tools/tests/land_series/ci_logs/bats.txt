@@ -1,0 +1,26 @@
+shell-tests	Run the shell tests	2026-11-20T08:56:30.4448891Z ok 166 a failed apply is retried, and three failures stop the run with the way to clean up
+shell-tests	Run the shell tests	2026-11-20T08:56:30.9248281Z ok 167 no credential reaches a command line
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5427966Z not ok 168 the update runs on the node with the pinned version, and a failed check stops the run before the tunnel
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5434938Z # (from function `__assert_stream' in file /home/runner/work/_temp/bats/bats-assert/src/assert_output.bash, line 244,
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5436423Z #  from function `assert_output' in file /home/runner/work/_temp/bats/bats-assert/src/assert_output.bash, line 125,
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5437988Z #  in test file tools/tests/shell/scratch_gateway.bats, line 229)
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5462969Z #   `assert_output 0' failed
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5469499Z #
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5470923Z # -- output differs --
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5471236Z # expected : 0
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5471493Z # actual   : 5
+shell-tests	Run the shell tests	2026-11-20T08:56:31.5472397Z # 5
+shell-tests	Run the shell tests	2026-11-20T08:56:32.0037778Z ok 169 the update's logs are copied back from the node before down removes them
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4794948Z not ok 170 an update that ends with a status and no failed check stops the run and says so, after the logs are copied
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4801916Z # (from function `__assert_stream' in file /home/runner/work/_temp/bats/bats-assert/src/assert_output.bash, line 244,
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4803379Z #  from function `assert_output' in file /home/runner/work/_temp/bats/bats-assert/src/assert_output.bash, line 125,
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4805195Z #  in test file tools/tests/shell/scratch_gateway.bats, line 245)
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4829640Z #   `assert_output 0' failed
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4836953Z #
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4837938Z # -- output differs --
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4838845Z # expected : 0
+shell-tests	Run the shell tests	2026-11-20T08:56:32.4839094Z # actual   : 5
+shell-tests	Run the shell tests	2026-11-20T08:57:01.0000000Z ##[error]Process completed with exit code 1.
+shell-tests	Post Checkout	2026-11-20T08:57:02.1000000Z Post job cleanup.
+shell-tests	Post Checkout	2026-11-20T08:57:02.2000000Z [command]/usr/bin/git version
+shell-tests	Post Checkout	2026-11-20T08:57:02.3000000Z Cleaning up orphan processes

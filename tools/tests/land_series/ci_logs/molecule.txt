@@ -1,0 +1,34 @@
+secondary > create: Executed: Successful
+secondary > prepare: Executed: Successful
+secondary > converge: Executed: Successful
+secondary > idempotence: Executed: Successful
+secondary > verify: Executed: Failed (Ansible return code was 2, command was: ansible-playbook --inventory /home/runner/.ansible/tmp/molecule.5gYl.secondary/inventory --skip-tags molecule-notest,notest /home/runner/work/homelab/homelab/ansible/roles/bind9/molecule/secondary/verify.yml)
+secondary > cleanup: Executed: Missing playbook (Remove from test_sequence to suppress)
+secondary > destroy: Executed: Successful
+
+SCENARIO RECAP
+secondary                 : actions=10  successful=7  disabled=0  skipped=0  missing=1  failed=1
+
+
+| Role | Scenario | Seconds | Result |
+| :--- | :--- | ---: | :--- |
+| bind9 | default | 114 | passed |
+| bind9 | secondary | 138 | FAILED |
+
+FAILED: bind9
+##[error]Process completed with exit code 1.
+##[group]Run mkdir -p ansible/molecule-coverage/.data
+git version 2.55.0
+Temporarily overriding HOME='/home/runner/work/_temp/499ee080-cd12-4a6f-bc01-c90eceb3af7d' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

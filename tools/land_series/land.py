@@ -12,12 +12,14 @@ the pre-push hooks run first, on the commit in a scratch worktree, since a hook 
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from land_series.ci_log import excerpt
 from land_series.kept import KeptError, branch_of, forget, is_ready, kept_tip, rebase
 from land_series.live import Display, check_lines, hidden
 from land_series.manifest import RESERVED_SLUGS, Layer, Pull, group_pulls
@@ -48,6 +50,9 @@ TRANSIENT_MARKERS = (
 )
 PASSING_BUCKETS = frozenset({"pass", "skipping"})
 FAILING_BUCKETS = frozenset({"fail", "cancel"})
+# The check that reports the matrix jobs' verdict; its own log says only that one of them failed, so the logs of the jobs it names come first.
+DERIVED_CHECKS = frozenset({"matrix-jobs-gate"})
+MAX_FAILED_LOGS = 3
 
 Review = Callable[[Pull, str], bool]
 
@@ -221,15 +226,15 @@ def required_checks(repo: Path, branch: str, sleep: Callable[[float], None]) -> 
     return names
 
 
-def _reported(repo: Path, url: str) -> dict[str, set[str]]:
-    """Each check name the pull request has so far, with the buckets it is in. `gh` exits 8 while checks are pending, so the exit code is not read."""
-    result = _gh(repo, "pr", "checks", url, "--json", "name,bucket")
+def _checks(repo: Path, url: str) -> list[dict[str, str]]:
+    """Every check the pull request has so far, each with its `name`, `bucket` and `link`; `gh` exits 8 while checks are pending, so the code is not read."""
+    result = _gh(repo, "pr", "checks", url, "--json", "name,bucket,link")
     try:
-        return _buckets(json.loads(result.stdout))
+        return json.loads(result.stdout)
     except json.JSONDecodeError:
         output = result.output
         if "checks reported" in output:
-            return {}
+            return []
         raise CommandFailed(result.argv, result.returncode, output) from None
 
 
@@ -238,6 +243,38 @@ def _buckets(checks: Sequence[dict[str, str]]) -> dict[str, set[str]]:
     for check in checks:
         buckets.setdefault(check["name"], set()).add(check["bucket"])
     return buckets
+
+
+def _failed_logs(repo: Path, checks: Sequence[dict[str, str]], sleep: Callable[[float], None]) -> str:
+    """What the failed checks printed, so the cause is on the terminal and not behind the pull request's address.
+
+    The jobs that failed come first and the check that only reports them last; at most `MAX_FAILED_LOGS` are read. A log that cannot be
+    read (GitHub keeps them for a limited time, and a job still running has none) is said so, with the address to open instead.
+    """
+    failed = [check for check in checks if check["bucket"] in FAILING_BUCKETS]
+    failed.sort(key=lambda check: check["name"] in DERIVED_CHECKS)
+    sections = []
+    for check in failed[:MAX_FAILED_LOGS]:
+        link = check.get("link", "")
+        sections.append(f"{check['name']}  {link}".rstrip() + "\n" + _log_lines(repo, link, sleep))
+    if len(failed) > MAX_FAILED_LOGS:
+        sections.append(f"and {len(failed) - MAX_FAILED_LOGS} more failed checks, listed above")
+    return "\n\n".join(sections)
+
+
+def _log_lines(repo: Path, link: str, sleep: Callable[[float], None]) -> str:
+    job = re.search(r"/job/(\d+)", link)
+    if not job:
+        return "  no log: the check has no job to read it from"
+    try:
+        log = _retrying(
+            lambda: checked(["gh", "api", f"repos/{{owner}}/{{repo}}/actions/jobs/{job.group(1)}/logs"], cwd=repo, timeout=GH_TIMEOUT_SECONDS).text, sleep
+        )
+    except CommandError as error:
+        reason = error.output if isinstance(error, CommandFailed) else str(error)
+        return f"  no log: {' '.join(reason.split())[:200]}"
+    lines = excerpt(log)
+    return "\n".join(f"  | {line}" for line in lines) if lines else "  no log: it holds nothing to show"
 
 
 def _wait_for_checks(repo: Path, url: str, required: frozenset[str], sleep: Callable[[float], None], display: Display, label: str) -> None:
@@ -253,18 +290,18 @@ def _wait_for_checks(repo: Path, url: str, required: frozenset[str], sleep: Call
             if poll:
                 sleep(CHECKS_INTERVAL_SECONDS)
             try:
-                reported = _reported(repo, url)
+                checks = _checks(repo, url)
             except CommandError as error:
                 dropped += 1
                 if not _transient(error) or dropped >= READ_ATTEMPTS:
                     raise LandError(f"reading the checks on {url} failed: {error}") from error
                 continue
             dropped = 0
+            reported = _buckets(checks)
             failed = [name for name in names if reported.get(name, set()) & FAILING_BUCKETS]
             if failed:
-                raise LandError(
-                    f"the required checks on {url} did not pass:\n" + "\n".join(f"{name}  {min(reported[name] & FAILING_BUCKETS)}" for name in failed)
-                )
+                listed = "\n".join(f"{name}  {min(reported[name] & FAILING_BUCKETS)}" for name in failed)
+                raise LandError(f"the required checks on {url} did not pass:\n{listed}\n\n{_failed_logs(repo, checks, sleep)}".rstrip())
             waiting = [name for name in names if not reported.get(name) or not reported[name] <= PASSING_BUCKETS]
             if not waiting:
                 return

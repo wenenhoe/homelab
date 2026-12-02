@@ -2,6 +2,10 @@
 # Each case is the role run with one thing wrong; it must fail on the check
 # that names that thing. A bare `rescue:` could not tell the expected
 # failure from an unrelated one (see restore/molecule/validation_failure).
+# A spec checks that each input has its type: a string, a list of strings, a list of
+# dictionaries. It does not check that an address is one IPv4 address, that a user name is a plain
+# one, that a list is not empty, or what the fields inside a job are. Each case is a well-typed
+# input the role's own checks refuse.
 - name: Converge
   hosts: all
   become: true

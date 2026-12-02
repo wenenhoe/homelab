@@ -1,4 +1,7 @@
 ---
+# What is refused is an archive path with no file and an archive that is neither gzip nor tar. A
+# spec checks that `restore_archive_local_path` is a string, not what is at the path, so only the
+# role can refuse both.
 - name: Converge
   hosts: all
   become: true

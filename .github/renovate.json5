@@ -256,10 +256,12 @@
       autoReplaceStringTemplate: 'molecule_helpers_step_cli_image: "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
       datasourceTemplate: "docker",
     },
+    // Renovate matches with RE2, which has no lookahead: the directory-name group is every
+    // name except `not_running`, written as prefixes of it. `ci.gates.renovate_config` checks it.
     {
       customType: "regex",
-      description: "the platform image a scenario's molecule.yml names: molecule-dind, or the geerlingguy base the other scenarios follow on purpose",
-      managerFilePatterns: ["/^ansible/roles/[^/]+/molecule/[^/]+/molecule\\.ya?ml$/"],
+      description: "the platform image a scenario's molecule.yml names: molecule-dind, or the geerlingguy base the other scenarios follow on purpose; a `not_running` scenario has no platform",
+      managerFilePatterns: ["/^ansible/roles/[^/]+/molecule/(?:[^n/][^/]*|n(?:[^o/][^/]*)?|no(?:[^t/][^/]*)?|not(?:[^_/][^/]*)?|not_(?:[^r/][^/]*)?|not_r(?:[^u/][^/]*)?|not_ru(?:[^n/][^/]*)?|not_run(?:[^n/][^/]*)?|not_runn(?:[^i/][^/]*)?|not_runni(?:[^n/][^/]*)?|not_runnin(?:[^g/][^/]*)?|not_running[^/]+)/molecule\\.ya?ml$/"],
       matchStrings: ["image:\\s*(?<depName>ghcr\\.io/wenenhoe/molecule-dind|geerlingguy/docker-ubuntu2604-ansible):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
       autoReplaceStringTemplate: "image: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
       datasourceTemplate: "docker",

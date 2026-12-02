@@ -10,7 +10,6 @@
   vars: &openbao_cert_vars
     step_ca_cert_app_name: openbao
     step_ca_cert_common_name: openbao
-    step_ca_cert_container_cert_dir: /openbao/certs
     step_ca_cert_renew_action: signal
     step_ca_cert_chown_image: "{{ openbao_image }}"
     step_ca_cert_chown_user: openbao

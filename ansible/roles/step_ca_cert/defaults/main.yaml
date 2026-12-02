@@ -22,10 +22,6 @@ step_ca_cert_step_ca_url: "https://step-ca:9000"
 # in this repo needs exactly those two SANs, so there's no separate
 # knob for a SAN list.
 
-# Where THIS app's own container mounts its certs volume - varies by
-# app (e.g. lldap: /data/certs, openbao: /openbao/certs).
-step_ca_cert_container_cert_dir: "/data/certs"
-
 # restart | signal — see docs/topics/services/step-ca.md's "Cert renewal action" section.
 # restart is correct for any app with no in-place TLS reload and no
 # state a restart would disturb. signal sends SIGHUP instead, for an

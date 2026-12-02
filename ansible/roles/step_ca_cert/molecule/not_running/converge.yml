@@ -4,6 +4,14 @@
   become: true
   vars:
     ansible_user: root
+    # The role's argument spec requires these before any task runs. The guard
+    # this scenario tests stops the role before any of them is used.
+    caddy_domain: home.example
+    compose_deploy_dir: /opt/stacks
+    step_ca_provisioner_name: admin
+    step_ca_provisioner_password: unused
+    step_ca_client_root_cert_path: /etc/step-ca/root_ca.crt
+    telegram_topic_id_certs: ""
   tasks:
     # Deliberately no container started at all — that's the whole point
     # of this scenario. The guard this tests is the very first task in

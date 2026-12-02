@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Apply the host hardening baseline
+    description:
+      - >-
+        Takes no inputs: it reads only the host's facts, and stops on a host that is not
+        Debian-based. The areas it includes pass their own settings.
+    options: {}

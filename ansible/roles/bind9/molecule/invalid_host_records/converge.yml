@@ -4,6 +4,9 @@
 # failure from an unrelated one (see restore/molecule/validation_failure). A
 # case with no `expect` is valid and must pass, so a check that refused
 # everything would fail here too.
+# A spec checks that `bind9_host_addresses` is a dictionary and that the zones are a list, not what
+# the host names in them are, so a name that is not one DNS label is refused only by the role's
+# own checks. Each case is a well-typed value those checks refuse.
 - name: Converge
   hosts: all
   vars:

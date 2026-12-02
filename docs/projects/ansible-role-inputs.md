@@ -39,7 +39,7 @@ Each role gets `meta/argument_specs.yml` with a spec per entry point: the call g
 | 2 | Specs for the roles the others call: `systemd_reload`, `telegram_notify`, `gatus_push`, `step_ca_cert`, `docker`, `host_hardening` | Done | Each has a spec; the shared-name test passes with them |
 | 3 | Specs for the roles that read other hosts' data: `restore_discovery`, `cloud_sync`, `secrets`, `backup_agent`; and an assertion in `bind9` for the inputs only a secondary needs | Done | Each has a spec, the checks on other hosts' data remain assertions, and a `bind9` secondary without `dns_primary_address` or the transfer key is refused by name |
 | 4 | Specs for the remaining roles | Done | `ansible-lint` reports no `role-argument-spec` warning |
-| 5 | Scenarios that only see a missing or mistyped input refused are removed where a spec refuses it, or keep a reason | Not started | Each refusal scenario of the eight is removed, or the scenario says what a spec cannot refuse |
+| 5 | Scenarios that only see a missing or mistyped input refused are removed where a spec refuses it, or keep a reason | Done | Each refusal scenario of the eight is removed, or the scenario says what a spec cannot refuse |
 | 6 | `role-argument-spec` becomes an error and the conventions say what a role declares | Not started | The rule is out of `warn_list`; `conventions.md` names the spec and the contract |
 
 ## Acceptance criteria

@@ -1,4 +1,6 @@
 ---
+# A join key is required only for a node that is logged out, which a spec cannot say, so
+# `tailscale_node_authkey` is optional in it and the role asserts the key by name.
 - name: Converge
   hosts: all
   become: true

@@ -61,21 +61,33 @@ gateway-vm 2 feat(gateway): declare the production gateway
 gateway-docs 1
 ```
 
-## Running it
+## Committing
 
-From `tools/` in the checkout, with the branch on the tip of the base:
+Each commit has [the commit form](conventions.md#commits): the maintainer's name as author, the session's as committer, dates at +0800 and a model trailer. Make it with the helper, which sets all of that, refuses a message that a delivery would refuse before anything is committed, and commits what is staged (`--all` stages everything first), with no hook run:
 
 ```bash
-# paste alone; it waits for the plan file's path
-read -r -p 'plan file: ' plan
+# paste alone; it waits for the subject, the model name and a paragraph of the body
+read -r -p 'subject: ' subject; read -r -p 'model name: ' model; read -r -p 'body: ' body
 ```
 
-A replay can run longer than the 10 minutes a foreground command is given, so run it in the background, with what it prints in a log file. Pass `--patches-read` only after reading the patches of the commits on the stop list:
+```bash
+cd tools
+python3 -m deliver_series.commit --model "$model" --all -m "$subject" -m "$body"
+```
+
+Run the hooks before delivering with `python3 -m deliver_series.hooks`. It runs `pre-commit` over every file the checkout changes from `origin/main`, again if a hook rewrote a file, with the hooks this machine cannot run skipped, by [the probes a delivery makes](delivering-a-series.md#what-it-skips), so a session with a Docker daemon runs the hooks that need one and one without it skips them. Both run only where `CLAUDE_CODE_REMOTE` is `true`.
+
+## Running it
+
+From `tools/` in the checkout, with the branch on the tip of the base. The checkout is the one the current directory is in, so `--repo` is only for another.
+
+A series of one layer needs no plan file: with none, every commit above the base is one layer, its slug the branch's name (`--slug` names another, which a branch like `claude/…` needs) and its title `--title`, which a layer of several commits needs. A series of several layers is given a plan file ([below](#the-plan)).
+
+A replay can run longer than the 10 minutes a foreground command is given, so run it in the background, with what it prints in a log file. Pass `--patches-read` only after reading the patches of the commits on the stop list. Add `"$plan"` first for a plan file:
 
 ```bash
-out=$(mktemp -d)
-log="$out.log"
-(uv run python -m deliver_series "$plan" --repo .. --out "$out" --patches-read; echo "exit $?") > "$log" 2>&1 &
+log=$(mktemp)
+(uv run python -m deliver_series --title "feat(gateway): declare the production gateway" --patches-read; echo "exit $?") > "$log" 2>&1 &
 run=$!
 ```
 
@@ -91,6 +103,7 @@ The options:
 | :--- | :--- |
 | `--patches-read` | The patches of the commits on [the stop list](#the-stop-list) were read, so they may be replayed. Without it a series with such a commit is refused, naming the commits and their files |
 | `--build-only` | Write the series file and stop: nothing is replayed, no hook is skipped and no handover is printed |
+| `--slug SLUG`, `--title TITLE` | With no plan file, the one layer's slug (the branch's name otherwise) and title. They are refused beside a plan file |
 | `--out DIR` | The directory for the series file and its log, a new one otherwise. One inside the checkout is refused, since the file would be an untracked change |
 | `--base BRANCH` | The branch the series lands on, `main` otherwise; it puts `# base: BRANCH` in the manifest |
 | `--after FILE` | A series file not merged yet, which numbering follows (repeatable) |

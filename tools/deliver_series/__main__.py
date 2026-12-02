@@ -1,8 +1,10 @@
-"""python3 -m deliver_series PLAN [--repo DIR] [--out DIR] [--base BRANCH] [--after SERIES]... [--patches-read | --build-only]
+"""python3 -m deliver_series [PLAN] [--slug SLUG] [--title TITLE] [--repo DIR] [--out DIR] [--base BRANCH] [--after SERIES]... [--patches-read | --build-only]
 
 Check the commits above `origin/<base>`, write the series file `land_series` reads, replay it on a fresh clone of the base, run the push
 stage of each pull request, and print what to hand the maintainer. PLAN is a file, or `-` for standard input,
 with one line per layer, in order: `<slug> <number of commits> [<title>]`. A layer of one commit may leave out its title.
+With no PLAN the series is one layer of every commit above the base, its slug the name of the branch (`--slug` names another) and its
+title `--title`, which a layer of several commits needs. The checkout is the one the current directory is in unless `--repo` names another.
 
 A commit on the stop list is replayed only with --patches-read, which says its patch was read. Hooks whose need the machine lacks are skipped
 and named. --build-only stops after the series file is written, with nothing replayed.
@@ -26,7 +28,7 @@ from pathlib import Path
 from deliver_series import handover, marker
 from deliver_series.build import BuildError, assign, check_form, write
 from deliver_series.needs import Probe, skipped
-from deliver_series.plan import PlanError, check_numbers, numbering_after, parse_plan
+from deliver_series.plan import PlanError, check_numbers, default_plan, numbering_after, parse_plan
 from deliver_series.probes import real
 from deliver_series.repo import RepoError, changed_paths, commits_on_top, fetch_base, maintainer, require_clean, require_on_tip, rev, toplevel
 from deliver_series.repository import HOMELAB
@@ -64,8 +66,10 @@ def progress(message: str) -> None:
 def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> str:
     """Build, check and replay the series; return what to print. `probes` stand in for the machine's own."""
     parser = argparse.ArgumentParser(prog="deliver_series", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("plan", help="the plan file, or - for standard input")
-    parser.add_argument("--repo", type=Path, default=Path(), help="the checkout (default: the current directory)")
+    parser.add_argument("plan", nargs="?", help="the plan file, or - for standard input; with none, one layer of every commit above the base")
+    parser.add_argument("--slug", help="with no plan, the layer's branch slug (default: the name of the current branch)")
+    parser.add_argument("--title", help="with no plan, the layer's title, which a layer of several commits needs")
+    parser.add_argument("--repo", type=Path, default=Path(), help="the checkout (default: the one the current directory is in)")
     parser.add_argument("--out", type=Path, help="the directory for the series file (default: a new one)")
     parser.add_argument("--base", default=HOMELAB.default_base, help=f"the branch the series lands on (default: {HOMELAB.default_base})")
     stops = parser.add_mutually_exclusive_group()
@@ -75,10 +79,13 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
     args = parser.parse_args(argv)
 
     require_remote_session()
-    plan_text = sys.stdin.read() if args.plan == "-" else Path(args.plan).read_text()
-    layers_planned = parse_plan(plan_text)
-    first, taken = numbering_after(args.after)
-    check_numbers(first, layers_planned, taken)
+    if args.plan is not None and (args.slug or args.title):
+        parser.error("--slug and --title stand in for a plan, so they are not taken with one")
+    if args.plan is not None:
+        plan_text = sys.stdin.read() if args.plan == "-" else Path(args.plan).read_text()
+        layers_planned = parse_plan(plan_text)
+        first, taken = numbering_after(args.after)
+        check_numbers(first, layers_planned, taken)
     checkout = toplevel(args.repo)
     out = output_directory(args.out, checkout)
 
@@ -86,6 +93,10 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
     ref = fetch_base(checkout, args.base)
     require_on_tip(checkout, ref)
     commits = commits_on_top(checkout, ref)
+    if args.plan is None:
+        layers_planned = default_plan(checkout, len(commits), args.slug, args.title)
+        first, taken = numbering_after(args.after)
+        check_numbers(first, layers_planned, taken)
     layers = assign(layers_planned, commits, first)
     who = maintainer(checkout, ref)
     check_form(layers, who)
@@ -97,8 +108,8 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
         named = "; ".join(f"{layer_id} ({', '.join(files)})" for layer_id, _, files in stops_found)
         raise Refused(f"these commits are on the stop list: {named}. Read their patches, then run again with --patches-read")
     skips = skipped(probes or real(checkout / HOMELAB.ansible_dir))
-    for hook, reason in skips.items():
-        progress(f"skipping {hook}: {reason}")
+    if skips:
+        progress(f"skipping {', '.join(skips)}; the handover says why")
     unchecked = write(layers, args.base, checkout, out, suffix=".unchecked")
     with tempfile.TemporaryDirectory(prefix="deliver-series-bin-") as shim_dir:
         machine = Machine(who, skips, make_shim(Path(shim_dir)))

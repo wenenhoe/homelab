@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from land_series.manifest import RESERVED_SLUGS, SLUG, TITLE_FORM, TITLE_MAX, SeriesError, parse_series
+from land_series.run import run
 
 MAX_NUMBER = 9999
 MAX_COMMITS = 26  # a layer's commits take the letters a to z
@@ -84,3 +85,20 @@ def check_numbers(first: int, layers: list[PlannedLayer], taken: set[str]) -> No
         raise PlanError(f"{len(layers)} layers from {first:04d} run past {MAX_NUMBER:04d}")
     if reused := sorted(layer.slug for layer in layers if layer.slug in taken):
         raise PlanError(f"the slug {reused[0]!r} is already used by a series file named as not merged; a slug is not reused")
+
+
+def default_plan(checkout: Path, count: int, slug: str | None, title: str | None) -> list[PlannedLayer]:
+    """The plan for a series given no plan file: one layer of every commit above the base, named for the branch unless `slug` says otherwise."""
+    if count == 0:
+        raise PlanError("there are no commits above the base to deliver")
+    if slug is None:
+        found = run(["git", "-C", str(checkout), "branch", "--show-current"])
+        slug = found.text if found.returncode == 0 else ""
+        if not slug:
+            raise PlanError("the checkout is on no branch, so the layer has no slug to take from it; give one with --slug")
+        if not SLUG.fullmatch(slug):
+            raise PlanError(f"the branch name {slug!r} is not a slug (lowercase words joined by hyphens); give one with --slug")
+    try:
+        return parse_plan(f"{slug} {count} {title}" if title else f"{slug} {count}")
+    except PlanError as error:
+        raise PlanError(str(error).replace("plan line 1", "the layer") + ("; give --title" if title is None and count > 1 else "")) from error

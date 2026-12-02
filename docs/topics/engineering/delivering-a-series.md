@@ -34,7 +34,7 @@ What it checks of a commit: the author is the maintainer, who is the newest auth
 
 ## What it skips
 
-A hook is skipped only when the probe of what it needs finds that missing, and the skip is named with the reason in the progress lines and in the handover. A hook whose need is met runs, and a failure of it fails the delivery. A `SKIP` already in the environment is ignored.
+A hook is skipped only when the probe of what it needs finds that missing, and the skip is named in one progress line, and in the handover with its reason, said once for the hooks that share it. A hook whose need is met runs, and a failure of it fails the delivery. A `SKIP` already in the environment is ignored.
 
 | Need | Probe | Hooks skipped without it |
 | :--- | :--- | :--- |
@@ -49,7 +49,11 @@ A test fails when the pre-commit configuration holds a hook ending in `-docker` 
 
 ## The handover
 
-It prints the series file's path, the layers, the commits on the stop list with their files, the layers that touch a hook, CI or tooling path, and what was not checked: each skipped hook with its reason, and each changed Ansible role, since no Molecule scenario is run. It ends with the maintainer's replay and `--land` commands, which a test holds equal to those of [`landing-a-series.md`](landing-a-series.md#replay). Reply with it and attach the series file.
+It prints the series file's path, the layers, the commits on the stop list with their files, the layers that touch a hook, CI or tooling path, and what was not checked: each skipped hook with its reason, and each changed Ansible role, since no Molecule scenario is run. It ends with the maintainer's replay and `--land` commands, which a test holds equal to those of [`landing-a-series.md`](landing-a-series.md#replay). Hooks that share a reason are named together, with the reason said once. Reply with it and attach the series file.
+
+## The commit and hooks helpers
+
+[`deliver_series.commit`](../../../tools/deliver_series/commit.py) makes a commit in the commit form and [`deliver_series.hooks`](../../../tools/deliver_series/hooks.py) runs the hooks before a delivery does; [`writing-a-series.md`](writing-a-series.md#committing) gives their commands. The commit helper takes the author from `origin/<base>` as the delivery does, stamps both dates now at +0800, adds `Co-Authored-By: <--model> <noreply@anthropic.com>`, and runs the delivery's own check of the form on the message first, so a subject over 72 characters or a session link is refused where it is typed and not at delivery. It makes no slug check, since a commit has no layer yet, and runs no hook. The hook helper skips what [the probes](#what-it-skips) find missing on this machine, whichever kind of session it is, and ignores a `SKIP` already set.
 
 ## The record and the stop hook
 

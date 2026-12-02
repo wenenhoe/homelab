@@ -42,6 +42,18 @@ def unverified_roles(layers: Sequence[Layer], paths: Mapping[str, list[str]]) ->
     return sorted({found.group(1) for layer in layers for path in _layer_files(layer, paths) if (found := ROLE.match(path))})
 
 
+def skipped_by_reason(skips: Mapping[str, str]) -> dict[str, list[str]]:
+    """The skipped hooks grouped under their reason, so a need that several hooks share is said once."""
+    grouped: dict[str, list[str]] = {}
+    for hook, reason in skips.items():
+        grouped.setdefault(reason, []).append(hook)
+    return grouped
+
+
+def _hooks(names: Sequence[str]) -> str:
+    return ("hooks " if len(names) > 1 else "hook ") + ", ".join(f"`{name}`" for name in names)
+
+
 def render(series: Path, layers: Sequence[Layer], paths: Mapping[str, list[str]], skips: Mapping[str, str]) -> str:
     lines = [f"Series file: {series}", "", "Layers:"]
     for layer in layers:
@@ -54,7 +66,7 @@ def render(series: Path, layers: Sequence[Layer], paths: Mapping[str, list[str]]
         lines += ["", "Touching a hook, CI or tooling path:"]
         lines += [f"- {name}: {', '.join(files)}" for name, files in touching.items()]
     lines += ["", "Not checked:"]
-    lines += [f"- hook `{hook}` skipped: {reason}" for hook, reason in skips.items()]
+    lines += [f"- {_hooks(names)} skipped: {reason}" for reason, names in skipped_by_reason(skips).items()]
     lines += [f"- Molecule for the role `{role}` was not run" for role in unverified_roles(layers, paths)]
     if not skips and not unverified_roles(layers, paths):
         lines.append("- nothing skipped; no Molecule scenario is run by a delivery")

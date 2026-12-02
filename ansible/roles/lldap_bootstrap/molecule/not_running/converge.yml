@@ -4,6 +4,11 @@
   become: true
   vars:
     ansible_user: root
+    # The role's argument spec requires these before any task runs; the guard
+    # this scenario tests stops the role before any of them is used.
+    lan_domain: molecule.test
+    lldap_ldap_user_pass: unused
+    tinyauth_ldap_observer_password: unused
   tasks:
     # Deliberately no lldap target started at all — that's the whole
     # point of this scenario, unlike default's.

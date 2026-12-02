@@ -1,0 +1,30 @@
+---
+argument_specs:
+  main:
+    short_description: Create lldap's read-only observer account and check that it binds and is in its group
+    description:
+      - >-
+        Stops unless lldap is running. Runs lldap's own bootstrap script for the `observer` user
+        with the password tinyauth binds with, then logs in as that user and reads its groups.
+        The rendered configuration is removed afterwards, whatever the result.
+    options:
+      lldap_bootstrap_container_name:
+        type: str
+        description: The name of lldap's container, which must be running. `lldap` unless set.
+      lldap_bootstrap_network_name:
+        type: str
+        description: The Docker network the helper containers join to reach lldap. `caddy-proxy` unless set.
+      lan_domain:
+        type: str
+        required: true
+        description: The domain of the observer account's address.
+      tinyauth_ldap_observer_password:
+        type: str
+        required: true
+        no_log: true
+        description: The observer account's password.
+      lldap_ldap_user_pass:
+        type: str
+        required: true
+        no_log: true
+        description: The password of lldap's `admin` account.

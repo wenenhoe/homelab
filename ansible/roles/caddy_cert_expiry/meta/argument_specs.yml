@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Check on a timer that the certificate Caddy serves is not near expiry
+    description:
+      - >-
+        Runs on a host that has a routed app, and stops on one that has none. Renders a script that
+        makes a live TLS handshake with the first routed host name, installs its failure alert and
+        its Gatus heartbeat, and enables the timer.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: This host's apps. The first with `routes` gives the host name to check.
+      caddy_domain:
+        type: str
+        required: true
+        description: The domain the checked host name is under.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      caddy_cert_expiry_threshold_days:
+        type: int
+        description: The days before expiry at which the check fails.
+      telegram_topic_id_certs:
+        type: str
+        required: true
+        description: >-
+          The topic the failure alert is posted in. An empty string posts to the chat's main stream.

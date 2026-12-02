@@ -1,0 +1,42 @@
+---
+argument_specs:
+  main:
+    short_description: Render and validate Caddy's configuration, then deploy it as the host's reverse proxy
+    description:
+      - >-
+        Runs on a host that routes apps. Stages the Caddyfile from every routed app on the host,
+        validates it with the image the compose file runs, seeds it into the volume and deploys
+        Caddy. Does nothing to the stack when `caddy` is not one of the host's apps.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: >-
+          This host's apps. Those with `routes` are proxied, and one named `tinyauth` also gets the
+          forward-auth address, which it uses as its `upstream`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      caddy_domain:
+        type: str
+        required: true
+        description: The domain the wildcard certificate and every route's host name are under.
+      lan_domain:
+        type: str
+        required: true
+        description: The domain of the forward-auth address.
+      tinyauth_host:
+        type: str
+        required: true
+        description: The host name of the forward-auth address, under `lan_domain`.
+      letsencrypt_email:
+        type: str
+        no_log: true
+        description: The ACME account's address. Read unless `caddy_local_certs` is true.
+      caddy_local_certs:
+        type: bool
+        description: >-
+          Whether Caddy issues its own internal certificates instead of using the DNS-01 issuer.
+          For testing only, where there is no real DNS. False unless set.

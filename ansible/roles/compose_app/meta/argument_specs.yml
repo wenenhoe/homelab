@@ -1,0 +1,23 @@
+---
+argument_specs:
+  main:
+    short_description: Initialise and deploy every app on the host that the host does not deploy itself
+    description:
+      - >-
+        Runs `compose`'s `main` for each of the host's apps in turn, except those in
+        `compose_self_managed_apps`, which `bind9`, `caddy` and `openbao` deploy in their own
+        roles. By default one app failing does not stop the rest; the play fails at the end naming
+        those that did.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: This host's apps, each with its `name` and what `compose` reads of it.
+      compose_self_managed_apps:
+        type: list
+        elements: str
+        description: The apps a role of their own deploys. `bind9`, `caddy` and `openbao` unless set.
+      compose_app_continue_on_error:
+        type: bool
+        description: Whether the rest of the apps are still attempted after one fails. True unless set.

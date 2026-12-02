@@ -53,6 +53,8 @@ A pull request that is left, for any reason, is reported with the reason and the
 
 `--dry-run` reads each pull request as it stands, prints whether it would merge, still has checks to pass or failed, and merges and asks nothing.
 
+When the run is over, `merge` deletes the summary it was given, and the `summary.md` beside it when the file is named `summary.json`, once none of the summary's pull requests is open: each is merged or closed. It reads the open pull requests into the summary's branch once to know. A summary with a pull request still open is kept, so one merged by number leaves the rest to be merged from the same summary, and so is one whose open pull requests cannot be read. A dry run and a run that was not confirmed delete nothing, and `--keep-summary` leaves the files whatever the state. The next `summary` writes them again.
+
 ## A repository whose `main` deploys nothing
 
 In this repository a merge to `main` is a deploy, which is why `main` is refused as a base. The tool also serves a repository where Renovate's pull requests target `main` and nothing deploys from it. There `--allow-main` is given to both commands:

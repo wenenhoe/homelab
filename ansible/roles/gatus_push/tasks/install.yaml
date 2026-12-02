@@ -8,8 +8,8 @@
 # heartbeat. Does not reload systemd or notify a handler; the caller reloads
 # with systemd_reload (systemd_reload_gatus: true), as for telegram_notify.
 #
-# Required var (no defaults/main.yaml — a missing one should fail loudly
-# here, not render a broken unit):
+# Required var (no defaults/main.yaml; meta/argument_specs.yml refuses a
+# missing one before the first task, so no broken unit is rendered):
 #   gatus_push_job  an id in heartbeat_jobs (group_vars/all/main.yaml)
 # Optional var:
 #   gatus_push_description  [Unit] Description= text
@@ -17,12 +17,11 @@
 - name: Fail loudly if the job is not one Gatus has an endpoint and a token for
   ansible.builtin.assert:
     that:
-      - gatus_push_job is defined
       - gatus_push_job in heartbeat_push_urls
       - gatus_push_job in heartbeat_job_tokens
     fail_msg: >-
       gatus_push's install.yaml needs gatus_push_job set to an id in
-      heartbeat_jobs, got {{ gatus_push_job | default('nothing') }} - see
+      heartbeat_jobs, got {{ gatus_push_job }} - see
       ansible/roles/gatus_push/tasks/install.yaml.
 
 - name: Ensure curl is present (this unit's ExecStart needs it)

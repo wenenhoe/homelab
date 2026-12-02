@@ -18,7 +18,6 @@
 - name: Require the addresses the guard rule admits
   ansible.builtin.assert:
     that:
-      - opnsense_gateway_operator_hosts is defined
       - opnsense_gateway_operator_hosts is sequence
       - opnsense_gateway_operator_hosts is not string
       - opnsense_gateway_operator_hosts | length > 0

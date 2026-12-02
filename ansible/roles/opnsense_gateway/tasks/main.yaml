@@ -23,7 +23,6 @@
 - name: Require the gateway's certificate, as read from its console
   ansible.builtin.assert:
     that:
-      - opnsense_gateway_ca_file is defined
       - opnsense_gateway_ca_file | length > 0
     quiet: true
     fail_msg: >-

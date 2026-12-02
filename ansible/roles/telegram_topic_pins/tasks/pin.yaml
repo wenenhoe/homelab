@@ -25,17 +25,6 @@
 #   telegram_topic_pins_topic_id raw telegram_topic_id_* value for this topic
 #   telegram_topic_pins_text     the header message text (legacy Markdown)
 
-- name: Fail loudly if a required telegram_topic_pins_* var is missing
-  ansible.builtin.assert:
-    that:
-      - telegram_topic_pins_key is defined
-      - telegram_topic_pins_topic_id is defined
-      - telegram_topic_pins_text is defined
-    fail_msg: >-
-      pin.yaml needs telegram_topic_pins_key, _topic_id, and _text all
-      set by the including playbook - see
-      ansible/playbooks/pin-telegram-topics.yaml.
-
 - name: "Skip - no topic ID configured yet for {{ telegram_topic_pins_key }}"
   ansible.builtin.debug:
     msg: >-

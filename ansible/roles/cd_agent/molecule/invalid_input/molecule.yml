@@ -1,15 +1,21 @@
 ---
-# Every case is rejected by the role's first tasks, before anything touches
-# the host: no systemd, no privileged mode.
+# Every case is refused by the role's first tasks, and the play is in check mode,
+# so it runs on the control node and no platform is created. The controller is
+# the machine the role must refuse, so the last case needs nothing set up.
 driver:
-  name: docker
+  name: default
+  options:
+    managed: false
 platforms:
-  - name: cd-agent-invalid-input-instance
-    image: geerlingguy/docker-ubuntu2604-ansible:latest
-    command: sleep infinity
-    pre_build_image: true
+  - name: localhost
 provisioner:
   name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
   playbooks:
     prepare: prepare.yml
     converge: converge.yml
@@ -20,7 +26,5 @@ scenario:
     - dependency
     - destroy
     - syntax
-    - create
     - prepare
     - converge
-    - destroy

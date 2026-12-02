@@ -2,8 +2,8 @@
 # Covers what seed_pending.yaml does when the host's memory of a seed is gone or is about a
 # volume that no longer exists: a volume with no record is taken as it is when it matches the
 # staged content and seeded when it does not, and a volume created again is seeded even when it
-# is created at once after the old one. A record that is there but cannot be read stops the run and
-# leaves the volume alone.
+# is created at once after the old one. A record that is there but cannot be read, and a comparison
+# that cannot start, stop the run and leave the volume alone.
 driver:
   name: docker
 platforms:

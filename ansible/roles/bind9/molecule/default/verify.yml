@@ -284,3 +284,39 @@
           - bind9_recovery_volume_done.container.Output | trim == '1'
           - bind9_recovery_done.container.State.StartedAt != bind9_recovery_before.container.State.StartedAt
           - not bind9_recovery_owed_done.stat.exists
+
+    # --- A live zone file that cannot be read --------------------------------------------
+    # Only a zone file that is missing means "no zone yet". One that is there and cannot
+    # be read must stop the run, not be rewritten over.
+    - name: Replace the staged first zone file with a directory, which slurp cannot read
+      ansible.builtin.shell:
+        cmd: rm -f db.svc.lan.example.test && mkdir db.svc.lan.example.test
+        chdir: /opt/stacks/bind9/_staging/config/zones
+      changed_when: true
+
+    - name: Run the bind9 role with the unreadable zone file [block / rescue] (failure is deliberate and expected)
+      block:
+        - name: Run the bind9 role
+          ansible.builtin.include_role:
+            name: bind9
+        - name: Fail, since the run went on past a zone file it could not read
+          ansible.builtin.fail:
+            msg: "ACCEPTED: the run went on with an unreadable zone file"
+      rescue:
+        - name: Confirm the failure came from reading the live zone file
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('Read back whatever zone file is currently live')
+            fail_msg: >-
+              Expected the read of the live zone file to fail; got task
+              "{{ ansible_failed_task.name | default('unknown') }}":
+              {{ ansible_failed_result.msg | default('(no msg)') }}
+
+    - name: Look at the zone file after the run that could not read it
+      ansible.builtin.stat:
+        path: /opt/stacks/bind9/_staging/config/zones/db.svc.lan.example.test
+      register: bind9_unreadable_zone
+
+    - name: Confirm the run left it alone
+      ansible.builtin.assert:
+        that: bind9_unreadable_zone.stat.isdir

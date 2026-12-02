@@ -183,3 +183,39 @@
     - name: Confirm the volume was left as the app had it
       ansible.builtin.assert:
         that: compose_recovery_now.volume[0] == 'version=tampered'
+
+    # --- A comparison that cannot run ------------------------------------------------------
+    # With no record, the volume is compared with the staged tree in a container. One that
+    # never started leaves no exit status, which must stop the run, not read as "differs"
+    # and seed the volume over what the app changed in it.
+    - name: Remove the host's records of what was seeded, once more
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/seedapp/_seed"
+        state: absent
+
+    - name: Run with a comparison image that does not exist [block / rescue] (failure is deliberate and expected)
+      block:
+        - name: Initialise and deploy the app
+          ansible.builtin.include_tasks: tasks/run_main.yml
+          vars:
+            compose_recovery_source: "{{ compose_recovery_v1 }}"
+            compose_seed_image: seed-comparison-missing.invalid/alpine:0
+        - name: Fail, since the run went on past a comparison that never ran
+          ansible.builtin.fail:
+            msg: "ACCEPTED: the run went on with a comparison that never ran"
+      rescue:
+        - name: Confirm the failure came from the comparison
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('Compare the volume with the staged tree')
+            fail_msg: >-
+              Expected the comparison to fail; got task
+              "{{ ansible_failed_task.name | default('unknown') }}":
+              {{ ansible_failed_result.msg | default('(no msg)') }}
+
+    - name: Read the app after the run whose comparison could not start
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the volume was left as the app had it
+      ansible.builtin.assert:
+        that: compose_recovery_now.volume[0] == 'version=tampered'

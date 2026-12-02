@@ -1,0 +1,75 @@
+---
+argument_specs:
+  main:
+    short_description: Provision the CD agent host and the jobs it runs
+    description:
+      - >-
+        Run from the operator host against the CD agent host, which it refuses to be run on. Installs
+        the runner and its toolchain, creates one user and one timer for each job, restricts SSH to
+        the operator and the admin users, and applies the host hardening baseline.
+      - >-
+        The role checks each job's fields and chains with assertions, since a spec cannot look inside
+        the job definitions. The fields are in `docs/topics/deploy/cd-agent-host.md`.
+    options:
+      cd_agent_runner_source_dir:
+        type: str
+        required: true
+        description: The directory on the controller the runner's files are copied from.
+      cd_agent_operator_address:
+        type: str
+        required: true
+        description: The one IPv4 address SSH is allowed from, besides the admin users.
+      cd_agent_admin_users:
+        type: list
+        elements: str
+        required: true
+        description: The accounts allowed to log in over SSH, none of them named `cd-agent-*`. Not empty.
+      cd_agent_jobs:
+        type: list
+        elements: dict
+        required: true
+        description: >-
+          The jobs, each with its `name` and `command`, and as it declares them `cwd`, `timeout`,
+          `poll_interval` or `on_calendar`, `on_change`, `heartbeat` and `successors`. Not empty, with
+          unique names.
+      heartbeat_push_urls:
+        type: dict
+        description: Job id to the URL its heartbeat is posted to. A job's `heartbeat` must be a key of it.
+      cd_agent_repo_url:
+        type: str
+        description: The repository the jobs check out.
+      cd_agent_opt_dir:
+        type: str
+        description: Where the runner and the toolchain are installed.
+      cd_agent_lib_dir:
+        type: str
+        description: Where the runner's Python package is installed.
+      cd_agent_etc_dir:
+        type: str
+        description: The agent's configuration directory.
+      cd_agent_credentials_root:
+        type: str
+        description: The directory each job's credentials are under.
+      cd_agent_state_root:
+        type: str
+        description: The directory each job keeps its state under.
+      cd_agent_default_timeout:
+        type: str
+        description: The time a job may run when it declares none, as a duration systemd reads.
+      cd_agent_controller_machine_id:
+        type: str
+        description: >-
+          The machine ID of the machine Ansible runs on, which this role refuses to provision. Read from
+          `/etc/machine-id`.
+      cd_agent_uv_version:
+        type: str
+        description: The version of `uv` the jobs run with.
+      cd_agent_uv_sha256:
+        type: str
+        description: The checksum of that `uv` release.
+      cd_agent_rclone_version:
+        type: str
+        description: The version of `rclone` the jobs run with.
+      cd_agent_rclone_sha256:
+        type: str
+        description: The checksum of that `rclone` release.

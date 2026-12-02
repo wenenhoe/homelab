@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Create the backup bucket in SeaweedFS when it does not exist
+    description:
+      - >-
+          Installs the S3 client libraries and creates the bucket with SeaweedFS's admin identity,
+          retrying while the gateway starts.
+    options:
+      seaweedfs_s3_bucket:
+        type: str
+        required: true
+        description: The name of the bucket.
+      seaweedfs_s3_proto:
+        type: str
+        required: true
+        description: The scheme of the SeaweedFS S3 address.
+      seaweedfs_s3_endpoint:
+        type: str
+        required: true
+        description: The host name of the SeaweedFS S3 address.
+      seaweedfs_admin_access_key:
+        type: str
+        required: true
+        no_log: true
+        description: The access key of the SeaweedFS admin identity.
+      seaweedfs_admin_secret_key:
+        type: str
+        required: true
+        no_log: true
+        description: The secret key of the SeaweedFS admin identity.

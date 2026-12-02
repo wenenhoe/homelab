@@ -1,0 +1,30 @@
+---
+argument_specs:
+  main:
+    short_description: Install the `bao` command-line client at the version of the running server
+    description:
+      - >-
+        Stops unless the `openbao` container is running. Installs the release package when the host's
+        `bao` is missing or differs from the server, removes the standalone-server files the package
+        adds and masks its unit, then checks the client reaches OpenBao over TLS.
+    options:
+      openbao_cli_version:
+        type: str
+        description: The release to install, which must be the version the server runs.
+      openbao_cli_deb_name:
+        type: str
+        description: The file name of the release package.
+      openbao_cli_deb_url:
+        type: str
+        description: Where the release package is downloaded from.
+      openbao_cli_deb_sha256:
+        type: str
+        description: The checksum of the release package, which the download is checked against.
+      caddy_domain:
+        type: str
+        required: true
+        description: The domain `openbao.` is under, which the certificate's name is checked against.
+      step_ca_client_root_cert_path:
+        type: str
+        required: true
+        description: The path on the host of step-ca's root certificate, which `step_ca_client` installs.

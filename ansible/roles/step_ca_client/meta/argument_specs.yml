@@ -1,0 +1,16 @@
+---
+argument_specs:
+  main:
+    short_description: Cache step-ca's root certificate on the host
+    description:
+      - >-
+        Stops unless the step-ca container is running. Reads its root certificate and writes it to
+        `step_ca_client_root_cert_path`, which `step_ca_cert`, `tinyauth_ca_trust` and `openbao_cli`
+        read after this role. The path is set as a fact so those roles see it.
+    options:
+      step_ca_client_root_cert_path:
+        type: str
+        description: Where the root certificate is written on the host.
+      step_ca_client_container_name:
+        type: str
+        description: The name of the step-ca container, which must be running.

@@ -1,0 +1,39 @@
+---
+argument_specs:
+  pin:
+    short_description: Post and pin one topic's header message, once
+    description:
+      - >-
+        Run by `pin-telegram-topics.yaml` once for each concern. Does nothing when the concern has no
+        topic ID. Otherwise posts the header, records its message ID on the controller under
+        `ansible/files/telegram-pins`, and pins it, each only if it has not been done.
+    options:
+      telegram_topic_pins_key:
+        type: str
+        required: true
+        description: The concern, which names the record file.
+      telegram_topic_pins_topic_id:
+        type: str
+        required: true
+        description: The topic ID of the concern. An empty string skips it.
+      telegram_topic_pins_text:
+        type: str
+        required: true
+        description: The header message, in Telegram's legacy Markdown.
+      telegram_topic_pins_api_base:
+        type: str
+        description: The address of Telegram's Bot API.
+      project_root:
+        type: str
+        required: true
+        description: The root of this repository on the controller, where the records are kept.
+      telegram_token:
+        type: str
+        required: true
+        no_log: true
+        description: The bot token.
+      telegram_chat_id:
+        type: str
+        required: true
+        no_log: true
+        description: The chat the topics are in.

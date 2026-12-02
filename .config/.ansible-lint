@@ -20,10 +20,7 @@ kinds:
     - tasks: "ansible/roles/backup_agent/molecule/default/verify_*.yml"
 # The strictest built-in profile; the tree passes it with nothing skipped.
 profile: production
-# Opt-in, so it is enabled by name. A role with no meta/argument_specs.yml is a
-# warning until every role has one, which ADR 0125 then makes an error by
-# removing the warn_list entry. The rule also checks each spec's format.
+# Opt-in, so it is enabled by name. A role with no meta/argument_specs.yml is an
+# error, and the rule also checks each spec's format.
 enable_list:
-    - role-argument-spec
-warn_list:
     - role-argument-spec

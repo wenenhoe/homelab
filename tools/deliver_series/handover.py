@@ -54,7 +54,7 @@ def _hooks(names: Sequence[str]) -> str:
     return ("hooks " if len(names) > 1 else "hook ") + ", ".join(f"`{name}`" for name in names)
 
 
-def render(series: Path, layers: Sequence[Layer], paths: Mapping[str, list[str]], skips: Mapping[str, str]) -> str:
+def render(series: Path, layers: Sequence[Layer], paths: Mapping[str, list[str]], skips: Mapping[str, str], not_run: Sequence[tuple[str, str]] = ()) -> str:
     lines = [f"Series file: {series}", "", "Layers:"]
     for layer in layers:
         title = layer.plan.title or layer.commits[0].subject
@@ -67,8 +67,9 @@ def render(series: Path, layers: Sequence[Layer], paths: Mapping[str, list[str]]
         lines += [f"- {name}: {', '.join(files)}" for name, files in touching.items()]
     lines += ["", "Not checked:"]
     lines += [f"- {_hooks(names)} skipped: {reason}" for reason, names in skipped_by_reason(skips).items()]
+    lines += [f"- the CI job `{name}` was not run: {reason}" for name, reason in not_run]
     lines += [f"- Molecule for the role `{role}` was not run" for role in unverified_roles(layers, paths)]
-    if not skips and not unverified_roles(layers, paths):
+    if not skips and not not_run and not unverified_roles(layers, paths):
         lines.append("- nothing skipped; no Molecule scenario is run by a delivery")
     return "\n".join(lines)
 

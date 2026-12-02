@@ -484,8 +484,8 @@ GATE = "import pathlib\nprint('python_unit_tests=' + pathlib.Path('gate.txt').re
 RUN = "import os, pathlib\nopen(os.environ['LAND_LOG'], 'a').write(pathlib.Path('a.txt').read_text().strip() + chr(10))\n"
 
 
-def tip_check(run_script: str = RUN, gate_script: str = GATE) -> TipCheck:
-    return TipCheck(Check((sys.executable, "-c", gate_script)), Check((sys.executable, "-c", run_script)))
+def tip_check(run_script: str = RUN, gate_script: str = GATE, name: str = "") -> TipCheck:
+    return TipCheck(Check((sys.executable, "-c", gate_script)), Check((sys.executable, "-c", run_script)), name)
 
 
 def test_a_tip_check_runs_once_per_pull_request_on_its_last_commit(repo: Repo, author: Author, log: Path) -> None:
@@ -523,6 +523,31 @@ def test_a_failing_tip_check_stops_the_replay_on_the_commit_and_quotes_its_outpu
     assert len(repo.worktrees()) == 1
 
 
+def test_a_tip_check_that_this_machine_cannot_run_is_reported_as_not_run_and_the_replay_goes_on(repo: Repo, author: Author, log: Path) -> None:
+    layers = layers_of(
+        ("0001a", author.patch("docs: write a", {"a.txt": "one\n", "gate.txt": "true\n"})),
+        ("0002a", author.patch("docs: write b", {"a.txt": "two\n"})),
+    )
+    cannot = tip_check("import sys\nprint('looking')\nprint('unavailable: Google Chrome is not installed')\nsys.exit(75)\n", name="doc-site")
+    said: list[str] = []
+
+    results = replay(repo.path, layers, [], Confirmations(False), base="main", progress=said.append, tip_checks=[cannot])
+
+    assert [result.applied for result in results] == [True, True]
+    assert "commit 0001a: not run: doc-site: Google Chrome is not installed" in said
+
+
+def test_a_tip_check_with_no_reason_for_being_unavailable_says_so(repo: Repo, author: Author, log: Path) -> None:
+    layers = layers_of(("0001a", author.patch("docs: write a", {"a.txt": "one\n", "gate.txt": "true\n"})))
+    said: list[str] = []
+
+    replay(
+        repo.path, layers, [], Confirmations(False), base="main", progress=said.append, tip_checks=[tip_check("import sys\nsys.exit(75)\n", name="doc-site")]
+    )
+
+    assert "commit 0001a: not run: doc-site: it did not say what" in said
+
+
 @pytest.mark.parametrize("gate_script", ["import sys\nsys.exit(1)\n", "print('unrelated')\n"], ids=["exits non-zero", "prints no verdict"])
 def test_a_gate_that_cannot_decide_stops_the_replay_instead_of_skipping_the_tests(repo: Repo, author: Author, log: Path, gate_script: str) -> None:
     layers = layers_of(("0001a", author.patch("docs: write a", {"a.txt": "one\n"})))
@@ -550,7 +575,7 @@ def test_the_gate_sees_the_range_from_the_pull_requests_base_to_its_last_commit(
 
 
 def test_the_default_tip_check_runs_the_unit_tests_as_ci_does_when_the_filter_is_true() -> None:
-    (tip,) = cli.default_tip_checks()
+    tip = cli.default_tip_checks()[0]
 
     assert tip.gate.argv[-3:] == ("--base", PULL_BASE, "python_unit_tests")
     assert tip.gate.cwd == "tools"
@@ -568,4 +593,4 @@ def test_a_command_line_check_replaces_the_default_tip_checks(repo: Repo, author
     cli.main([str(series), "--repo", str(repo.path), "--no-fetch", "--dry-run"])
 
     assert seen[0] == []
-    assert len(seen[1]) == 1
+    assert seen[1][0].name == "python-unit-tests"

@@ -54,10 +54,30 @@ def default_push_checks() -> list[Check]:
     return [Check(("env", f"CHECK_DOC_CHANGE_BASE={PULL_BASE}", "pre-commit", "run", "--hook-stage", "pre-push", "--from-ref", PULL_BASE, "--to-ref", "HEAD"))]
 
 
+# The CI jobs `land_series.jobs` runs, each with the filter of `.github/detect-changes-filters.yml` that starts it.
+JOB_FILTERS = {
+    "shell-tests": "shell_tests",
+    "doc-site": "doc_site",
+    "release-checksums": "release_checksums",
+    "deploy-ordering-check": "deploy_ordering",
+}
+
+
+def tip_check(job: str, command: Sequence[str], filter_name: str) -> TipCheck:
+    gate = Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, filter_name), cwd="tools")
+    return TipCheck(gate, Check(tuple(command), cwd="tools"), job)
+
+
 def default_tip_checks() -> list[TipCheck]:
-    """The Python unit tests, whole where CI runs them as shards, once at each pull request's last commit and only when its filter is true."""
-    gate = Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, "python_unit_tests"), cwd="tools")
-    return [TipCheck(gate, Check(("uv", "run", "pytest", "ansible/tests/", "tools/tests/", "-n", "auto", "--dist", "worksteal")))]
+    """What CI runs once per pull request and only when its filter is true: the Python unit tests, whole where CI runs them as shards,
+    then the jobs of `land_series.jobs`, each reporting itself not run when this machine lacks what it needs."""
+    unit_tests = TipCheck(
+        Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, "python_unit_tests"), cwd="tools"),
+        Check(("uv", "run", "pytest", "ansible/tests/", "tools/tests/", "-n", "auto", "--dist", "worksteal")),
+        "python-unit-tests",
+    )
+    jobs = [tip_check(job, ("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), name) for job, name in JOB_FILTERS.items()]
+    return [unit_tests, *jobs]
 
 
 def remote_branch(name: str) -> str:

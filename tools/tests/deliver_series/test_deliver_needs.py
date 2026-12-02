@@ -12,6 +12,7 @@ import yaml
 from deliver_series import probes
 from deliver_series.needs import skipped
 from deliver_series.repository import HOMELAB
+from land_series import ansible_needs
 
 CONFIG = Path(__file__).resolve().parents[3] / ".config" / ".pre-commit-config.yaml"
 DOCKER, GO, GITHUB, ANSIBLE = (need.name for need in HOMELAB.needs)
@@ -139,13 +140,13 @@ def listing(*names: str) -> str:
 
 
 def test_a_collection_pinned_by_url_has_no_name_to_require() -> None:
-    assert probes.required_collections(REQUIREMENTS) == ["community.docker", "ansible.posix"]
+    assert ansible_needs.required_collections(REQUIREMENTS) == ["community.docker", "ansible.posix"]
 
 
 def test_collections_are_read_from_every_path_of_the_listing() -> None:
     both = json.dumps({"/a": {"community.docker": {}}, "/b": {"ansible.posix": {}}})
 
-    assert probes.installed_collections(both) == {"community.docker", "ansible.posix"}
+    assert ansible_needs.installed_collections(both) == {"community.docker", "ansible.posix"}
 
 
 @pytest.fixture
@@ -158,29 +159,29 @@ def ansible_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_collections_are_met_when_every_named_one_is_installed(bin_dir: Path, ansible_dir: Path) -> None:
     program(bin_dir, "uv", f"echo '{listing('community.docker', 'ansible.posix', 'other.thing')}'")
 
-    assert probes.ansible_collections(ansible_dir) is None
+    assert ansible_needs.ansible_collections(ansible_dir) is None
 
 
 def test_the_collections_not_installed_are_named(bin_dir: Path, ansible_dir: Path) -> None:
     program(bin_dir, "uv", f"echo '{listing('community.docker')}'")
 
-    assert probes.ansible_collections(ansible_dir) == "not installed: ansible.posix"
+    assert ansible_needs.ansible_collections(ansible_dir) == "not installed: ansible.posix"
 
 
 def test_collections_are_missing_when_the_listing_fails(bin_dir: Path, ansible_dir: Path) -> None:
     program(bin_dir, "uv", "echo 'no such command' >&2; exit 2")
 
-    assert probes.ansible_collections(ansible_dir) == "`ansible-galaxy collection list` failed: no such command"
+    assert ansible_needs.ansible_collections(ansible_dir) == "`ansible-galaxy collection list` failed: no such command"
 
 
 def test_collections_are_missing_when_the_listing_is_not_json(bin_dir: Path, ansible_dir: Path) -> None:
     program(bin_dir, "uv", "echo 'not json'")
 
-    assert "the list of collections cannot be read" in str(probes.ansible_collections(ansible_dir))
+    assert "the list of collections cannot be read" in str(ansible_needs.ansible_collections(ansible_dir))
 
 
 def test_collections_are_missing_when_uv_is_not_installed(bin_dir: Path, ansible_dir: Path) -> None:
-    assert "`uv` is not installed" in str(probes.ansible_collections(ansible_dir))
+    assert "`uv` is not installed" in str(ansible_needs.ansible_collections(ansible_dir))
 
 
 def test_the_real_probes_answer_every_need(tmp_path: Path) -> None:

@@ -42,6 +42,10 @@ NO_HOOKS = ("-c", "core.hooksPath=/dev/null")
 # In a check's argv, the commit the worktree is at before the current pull request's first commit: the tip of the pull request
 # before it, or the base for the first one applied. That is the state CI's base holds once the pull requests before it have merged.
 PULL_BASE = "{pull_base}"
+# What a tip check exits with when this machine lacks something the job needs (a browser, a credential, the network), with `unavailable: <what>`
+# as the last line it prints. The replay reports the job as not run and goes on, since a failure of it would be a failure of the change.
+UNAVAILABLE = 75
+NOT_RUN = "not run: "
 
 Confirm = Callable[[Sequence[Stop]], bool]
 
@@ -68,11 +72,12 @@ class TipCheck:
     """A check that runs once, at the last commit of a pull request, and only when CI would run the job behind it.
 
     `gate` prints `<filter>=true|false` as detect-changes does, for the range from `PULL_BASE` to the pull request's last commit;
-    `run` is the job's own command and runs only when the gate says true.
+    `run` is the job's own command and runs only when the gate says true. `name` is the job's name in progress lines.
     """
 
     gate: Check
     run: Check
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -195,12 +200,18 @@ def _gate_is_true(tree: Path, gate: Check, layer: Layer) -> bool:
 
 def run_check(tree: Path, check: Check, display: Display, label: str) -> str | None:
     """The tail of the output when the check fails, else None. The last lines it prints are shown on the display while it runs and erased when it ends."""
+    code, tail = run_with_status(tree, check, display, label)
+    return None if code == 0 else tail
+
+
+def run_with_status(tree: Path, check: Check, display: Display, label: str) -> tuple[int, str]:
+    """The exit status and the last lines of the output of a check; a program that cannot be started has status 127."""
     try:
         process = subprocess.Popen(
             check.argv, cwd=tree / check.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", stdin=subprocess.DEVNULL
         )
     except OSError as error:
-        return f"cannot run it: {error}"
+        return 127, f"cannot run it: {error}"
     tail: deque[str] = deque(maxlen=OUTPUT_TAIL_LINES)
     with process:
         try:
@@ -210,9 +221,7 @@ def run_check(tree: Path, check: Check, display: Display, label: str) -> str | N
                 display([label, *(f"  {shown}" for shown in list(tail)[-LIVE_OUTPUT_LINES:])])
         finally:
             display([])
-    if process.returncode == 0:
-        return None
-    return "\n".join(tail).strip()
+    return process.returncode, "\n".join(tail).strip()
 
 
 Progress = Callable[[str], None]
@@ -230,15 +239,26 @@ def preflight(repo: Path) -> list[str]:
     return problems
 
 
+def unavailable_reason(output: str) -> str:
+    """What the last `unavailable:` line of a job's output says is missing."""
+    for line in reversed(output.splitlines()):
+        if line.startswith("unavailable:"):
+            return line.removeprefix("unavailable:").strip()
+    return "it did not say what"
+
+
 def _run_tip_check(tree: Path, tip: TipCheck, layer: Layer, pull_base: str, progress: Progress, display: Display) -> None:
     gate, check = tip.gate.at(pull_base), tip.run.at(pull_base)
+    name = tip.name or str(check)
     if not _gate_is_true(tree, gate, layer):
         progress(f"commit {layer.id}: `{check}` skipped, CI would not run it for this pull request")
         return
     progress(f"commit {layer.id}: running `{check}` on the pull request's last commit")
-    failure = run_check(tree, check, display, f"commit {layer.id}: `{check}`")
-    if failure is not None:
-        raise ReplayError(f"commit {layer.id} fails `{check}`:\n{failure}")
+    code, output = run_with_status(tree, check, display, f"commit {layer.id}: `{check}`")
+    if code == UNAVAILABLE:
+        progress(f"commit {layer.id}: {NOT_RUN}{name}: {unavailable_reason(output)}")
+    elif code != 0:
+        raise ReplayError(f"commit {layer.id} fails `{check}`:\n{output}")
 
 
 def replay(

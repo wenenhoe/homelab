@@ -22,7 +22,7 @@ Nothing is listed by hand. It collects references from:
   mermaid-cli image the [diagram render check](../../documentation/doc-checks.md#mermaid-render-check)
   runs, a constant in `tools/doc_scripts/check_mermaid.py`. A manager that no longer
   matches any file, or a file that no longer matches its manager, fails the
-  run: the pin moved, and this check would otherwise stop seeing it silently.
+  run: the pin moved, and this check would otherwise stop seeing it silently. A Molecule scenario config with no `image:` line is the exception, since a scenario that runs on the control node names no platform.
 
 A reference pinned as `name:tag@sha256:...` is asked for by its digest, which
 is what a host pulls. A registry that has deleted the digest fails the run

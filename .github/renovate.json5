@@ -256,14 +256,10 @@
       autoReplaceStringTemplate: 'molecule_helpers_step_cli_image: "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
       datasourceTemplate: "docker",
     },
-    // Renovate matches with RE2, which has no lookahead: the directory-name group is every name except
-    // `invalid_host_records`, `invalid_input` and `not_running`, the scenarios that run on the control node and
-    // name no platform, written as a trie of their prefixes. A new such scenario adds its name to the trie.
-    // `ci.gates.renovate_config` checks that the pattern is valid.
     {
       customType: "regex",
-      description: "the platform image a scenario's molecule.yml names: molecule-dind, or the geerlingguy base the other scenarios follow on purpose; a scenario that runs on the control node has no platform",
-      managerFilePatterns: ["/^ansible/roles/[^/]+/molecule/(?:[^in/][^/]*|i[^n/][^/]*|i|in[^v/][^/]*|in|inv[^a/][^/]*|inv|inva[^l/][^/]*|inva|inval[^i/][^/]*|inval|invali[^d/][^/]*|invali|invalid[^_/][^/]*|invalid|invalid_[^hi/][^/]*|invalid_|invalid_h[^o/][^/]*|invalid_h|invalid_ho[^s/][^/]*|invalid_ho|invalid_hos[^t/][^/]*|invalid_hos|invalid_host[^_/][^/]*|invalid_host|invalid_host_[^r/][^/]*|invalid_host_|invalid_host_r[^e/][^/]*|invalid_host_r|invalid_host_re[^c/][^/]*|invalid_host_re|invalid_host_rec[^o/][^/]*|invalid_host_rec|invalid_host_reco[^r/][^/]*|invalid_host_reco|invalid_host_recor[^d/][^/]*|invalid_host_recor|invalid_host_record[^s/][^/]*|invalid_host_record|invalid_host_records[^/]+|invalid_i[^n/][^/]*|invalid_i|invalid_in[^p/][^/]*|invalid_in|invalid_inp[^u/][^/]*|invalid_inp|invalid_inpu[^t/][^/]*|invalid_inpu|invalid_input[^/]+|n[^o/][^/]*|n|no[^t/][^/]*|no|not[^_/][^/]*|not|not_[^r/][^/]*|not_|not_r[^u/][^/]*|not_r|not_ru[^n/][^/]*|not_ru|not_run[^n/][^/]*|not_run|not_runn[^i/][^/]*|not_runn|not_runni[^n/][^/]*|not_runni|not_runnin[^g/][^/]*|not_runnin|not_running[^/]+)/molecule\\.ya?ml$/"],
+      description: "the platform image a scenario's molecule.yml names: molecule-dind, or the geerlingguy base the other scenarios follow on purpose",
+      managerFilePatterns: ["/^ansible/roles/[^/]+/molecule/[^/]+/molecule\\.ya?ml$/"],
       matchStrings: ["image:\\s*(?<depName>ghcr\\.io/wenenhoe/molecule-dind|geerlingguy/docker-ubuntu2604-ansible):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
       autoReplaceStringTemplate: "image: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
       datasourceTemplate: "docker",

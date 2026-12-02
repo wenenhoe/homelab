@@ -22,6 +22,8 @@ Where references come from (nothing is listed by hand):
   `currentDigest` group carries the pinned digest into the reference. If one
   of those managers no longer matches any file or any text, the pin moved out
   from under it and this check can't see it, so that is reported as a failure.
+  A Molecule scenario config with no `image:` line at all is the exception: a
+  scenario that runs on the control node names no platform, so there is no pin.
 
 Skipped, and listed in the output: a reference with a template or variable in
 it, `scratch`, a build stage, and a `:local` tag (built on the host, never
@@ -76,6 +78,7 @@ MANIFEST_TYPES = ", ".join(
 )
 
 _IMAGE_LINE = re.compile(r"""^\s*(?:-\s+)?image:\s*["']?([^\s"'#]+)""", re.MULTILINE)
+_SCENARIO_CONFIG = re.compile(r"^ansible/roles/[^/]+/molecule/[^/]+/molecule\.ya?ml$")
 _FROM = re.compile(r"^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?\s*$", re.IGNORECASE)
 _COPY_FROM = re.compile(r"^\s*COPY\s+(?:--\S+\s+)*--from=(\S+)", re.IGNORECASE)
 _CHALLENGE_PARAM = re.compile(r'(\w+)="([^"]*)"')
@@ -227,6 +230,8 @@ def renovate_refs(root: Path) -> tuple[list[Ref], list[str]]:
                     digest = groups.get("currentDigest")
                     refs.append(Ref(f"{name}:{value}@{digest}" if digest else f"{name}:{value}", rel))
                     found += 1
+            if not found and _SCENARIO_CONFIG.match(rel) and not _IMAGE_LINE.search(text):
+                continue
             if not found:
                 problems.append(f"{rel}: no longer matches the Renovate manager that tracks it ({label})")
     return refs, problems

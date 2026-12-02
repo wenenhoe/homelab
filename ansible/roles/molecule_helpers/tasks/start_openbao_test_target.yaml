@@ -212,7 +212,7 @@
     # actual error instead of a driver placeholder.
     log_driver: json-file
   register: molecule_helpers_openbao_cert_issue
-  until: molecule_helpers_openbao_cert_issue.status == 0
+  until: (molecule_helpers_openbao_cert_issue.status | default(1)) == 0
   retries: 5
   delay: 10
   changed_when: true
@@ -244,6 +244,10 @@
       - "{{ molecule_helpers_openbao_cert_dir }}/privkey.pem"
     detach: false
     cleanup: true
+  register: molecule_helpers_openbao_chmod
+  until: molecule_helpers_openbao_chmod is succeeded
+  retries: 3
+  delay: 5
   changed_when: true
   when: not molecule_helpers_openbao_existing_cert.stat.exists
 
@@ -303,6 +307,10 @@
       BAO_SKIP_VERIFY: "true"
     state: started
     detach: true
+  register: molecule_helpers_openbao_run
+  until: molecule_helpers_openbao_run is succeeded
+  retries: 3
+  delay: 5
 
 # Same exit-code-aware wait as spike-openbao-runtime-assumptions.sh's
 # own fix: `bao status` exits non-zero for both sealed (2) and
@@ -377,7 +385,12 @@
       community.docker.docker_container_exec:
         container: "{{ molecule_helpers_openbao_container_name }}"
         command: "bao operator unseal -address=https://127.0.0.1:8200 {{ molecule_helpers_openbao_unseal_key }}"
+      register: molecule_helpers_openbao_unseal
+      until: (molecule_helpers_openbao_unseal.rc | default(1)) == 0
+      retries: 5
+      delay: 2
       changed_when: true
+      failed_when: (molecule_helpers_openbao_unseal.rc | default(1)) != 0
       no_log: true
 
     # Kept for a scenario that restores a snapshot of this instance
@@ -403,6 +416,11 @@
     # always exit_json()s), unlike ansible.builtin.command's default
     # — every task below sets failed_when explicitly to keep that
     # behavior.
+    #
+    # Every call below retries until it succeeds: a node can refuse writes
+    # for a moment after the unseal, while it takes over as the active node.
+    # Each is safe to repeat: a call that did not succeed changed nothing, and
+    # one that did ends the retries.
     - name: Enable the kv-v2 secrets engine at secret/
       community.docker.docker_container_exec:
         container: "{{ molecule_helpers_openbao_container_name }}"
@@ -417,7 +435,10 @@
           BAO_TOKEN: "{{ molecule_helpers_openbao_root_token }}"
       register: molecule_helpers_openbao_kv_enable
       changed_when: true
-      failed_when: molecule_helpers_openbao_kv_enable.rc != 0
+      until: (molecule_helpers_openbao_kv_enable.rc | default(1)) == 0
+      retries: 10
+      delay: 2
+      failed_when: (molecule_helpers_openbao_kv_enable.rc | default(1)) != 0
       no_log: true
 
     - name: Enable the approle auth method
@@ -433,7 +454,10 @@
           BAO_TOKEN: "{{ molecule_helpers_openbao_root_token }}"
       register: molecule_helpers_openbao_approle_enable
       changed_when: true
-      failed_when: molecule_helpers_openbao_approle_enable.rc != 0
+      until: (molecule_helpers_openbao_approle_enable.rc | default(1)) == 0
+      retries: 10
+      delay: 2
+      failed_when: (molecule_helpers_openbao_approle_enable.rc | default(1)) != 0
       no_log: true
 
     - name: Write the caller-supplied policy file (readable inside the container via the already-mounted certs dir)
@@ -456,7 +480,10 @@
           BAO_TOKEN: "{{ molecule_helpers_openbao_root_token }}"
       register: molecule_helpers_openbao_policy_write
       changed_when: true
-      failed_when: molecule_helpers_openbao_policy_write.rc != 0
+      until: (molecule_helpers_openbao_policy_write.rc | default(1)) == 0
+      retries: 10
+      delay: 2
+      failed_when: (molecule_helpers_openbao_policy_write.rc | default(1)) != 0
       no_log: true
 
     - name: Create the AppRole role
@@ -474,7 +501,10 @@
           BAO_TOKEN: "{{ molecule_helpers_openbao_root_token }}"
       register: molecule_helpers_openbao_role_create
       changed_when: true
-      failed_when: molecule_helpers_openbao_role_create.rc != 0
+      until: (molecule_helpers_openbao_role_create.rc | default(1)) == 0
+      retries: 10
+      delay: 2
+      failed_when: (molecule_helpers_openbao_role_create.rc | default(1)) != 0
       no_log: true
 
     # docker_container_exec's own strip_empty_ends default (true) trims
@@ -499,7 +529,10 @@
           BAO_TOKEN: "{{ molecule_helpers_openbao_root_token }}"
       register: molecule_helpers_openbao_role_id_read
       changed_when: false
-      failed_when: molecule_helpers_openbao_role_id_read.rc != 0
+      until: (molecule_helpers_openbao_role_id_read.rc | default(1)) == 0
+      retries: 10
+      delay: 2
+      failed_when: (molecule_helpers_openbao_role_id_read.rc | default(1)) != 0
       no_log: true
 
     - name: Mint a secret_id for the AppRole
@@ -516,7 +549,10 @@
           BAO_TOKEN: "{{ molecule_helpers_openbao_root_token }}"
       register: molecule_helpers_openbao_secret_id_read
       changed_when: true
-      failed_when: molecule_helpers_openbao_secret_id_read.rc != 0
+      until: (molecule_helpers_openbao_secret_id_read.rc | default(1)) == 0
+      retries: 10
+      delay: 2
+      failed_when: (molecule_helpers_openbao_secret_id_read.rc | default(1)) != 0
       no_log: true
 
     - name: Write role_id/secret_id to the caller's file cache (same paths ensure_secret.yaml reads)

@@ -183,7 +183,11 @@
   loop_control:
     label: "{{ item.key }}"
   register: bind9_zone_live
-  failed_when: false # missing file is expected on first run, not an error
+  # A missing file is expected on first run. Any other failure stops the run
+  # instead of reading as "no zone file yet" and rewriting the zone.
+  failed_when: >-
+    (bind9_zone_live.failed | default(false))
+    and 'file not found' not in (bind9_zone_live.msg | default('') | lower)
   no_log: true
   tags:
     - infra

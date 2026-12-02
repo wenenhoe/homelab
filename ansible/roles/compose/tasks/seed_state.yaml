@@ -36,8 +36,12 @@
   ansible.builtin.slurp:
     src: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}/_seed/{{ compose_volume_item.name }}/seeded"
   register: compose_seed_record
-  # A missing file is the expected state of a volume nothing has seeded yet.
-  failed_when: false
+  # A missing file is the expected state of a volume nothing has seeded yet. Any
+  # other failure (a record that is unreadable) would read as "never seeded" and
+  # seed the volume over whatever the app changed in it, so it stops the run.
+  failed_when: >-
+    (compose_seed_record.failed | default(false))
+    and 'file not found' not in (compose_seed_record.msg | default('') | lower)
   tags:
     - infra
 

@@ -5,6 +5,13 @@
   vars:
     ansible_user: root
     caddy_domain: home.example
+    # The role's argument spec requires these before any task runs. The guard
+    # this scenario tests stops the role before any of them is used.
+    compose_deploy_dir: /opt/stacks
+    step_ca_provisioner_name: admin
+    step_ca_provisioner_password: unused
+    step_ca_client_root_cert_path: /etc/step-ca/root_ca.crt
+    telegram_topic_id_certs: ""
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/step_cli.yml"

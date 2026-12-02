@@ -1,0 +1,26 @@
+---
+argument_specs:
+  main:
+    short_description: Define the `Reload systemd` handler for the including play
+    description:
+      - >-
+        Runs no tasks. A handler is known to a play only once its role has loaded, so a role
+        that writes systemd units includes this one, with no `tasks_from`, before its first
+        `notify: Reload systemd`.
+    options: {}
+
+  reload:
+    short_description: Reload systemd after a notifier unit changed and flush the handlers
+    description:
+      - >-
+        Run once the caller has installed its notifier units and its own units, just before it
+        enables the timer. Reads the results `telegram_notify` registered, and the results
+        `gatus_push` registered when `systemd_reload_gatus` is true, so the roles that
+        install them run first in the same play.
+    options:
+      systemd_reload_gatus:
+        type: bool
+        description: >-
+          Whether the caller also installed a `gatus_push` unit. Its results persist as host
+          variables from whichever role set them last, so they are read only when this is true.
+          False unless set.

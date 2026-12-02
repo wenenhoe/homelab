@@ -1,0 +1,171 @@
+---
+argument_specs:
+  main:
+    short_description: Issue an app's first certificate from step-ca and install its renewal timers
+    description:
+      - >-
+        Runs `issue`, then installs the renewal and liveness units, their failure alert and
+        their Gatus push, and enables the timers. Run after `step_ca_client` and after the
+        app's own stack is deployed, in the same play.
+      - >-
+        The inputs of `issue`, plus those of the renewal units. The alert and the push units
+        have specs of their own, which take `telegram_token`, `telegram_chat_id`,
+        `heartbeat_push_urls` and `heartbeat_job_tokens` from the inventory.
+    options:
+      step_ca_cert_app_name:
+        type: str
+        required: true
+        description: >-
+          The app's name. It is the systemd instance of the renewal units, the directory under
+          `compose_deploy_dir` and, by default, the name of the container and of the `<app>_certs` volume.
+      step_ca_cert_common_name:
+        type: str
+        required: true
+        description: >-
+          The certificate's common name and its bare-name SAN. The other SAN is that name under
+          `caddy_domain`; there is no setting for more.
+      step_ca_cert_certs_volume_name:
+        type: str
+        description: The volume the certificate is in. Defaults to `<app>_certs`.
+      step_ca_cert_step_cli_image:
+        type: str
+        description: The image of the container that reads the certificate.
+      step_ca_cert_container_name:
+        type: str
+        description: The name of the app's container, which must be running. Defaults to the app's name.
+      step_ca_cert_network_name:
+        type: str
+        description: The Docker network the issuing container joins to reach the CA.
+      step_ca_cert_step_ca_url:
+        type: str
+        description: The address of the CA, as seen from a container on that network.
+      step_ca_cert_chown_image:
+        type: str
+        description: The image that hands the issued certificate to the app's user. Blank skips the step.
+      step_ca_cert_chown_user:
+        type: str
+        description: The user, and group, the certificate is handed to. Blank with a blank image.
+      step_ca_provisioner_name:
+        type: str
+        required: true
+        description: The name of the CA's provisioner.
+      step_ca_provisioner_password:
+        type: str
+        required: true
+        no_log: true
+        description: The provisioner's password, used for the first issuance only.
+      step_ca_client_root_cert_path:
+        type: str
+        required: true
+        description: The path on the host of the CA's root certificate, which `step_ca_client` installs.
+      caddy_domain:
+        type: str
+        required: true
+        description: The domain the certificate's second SAN is under.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      step_ca_cert_renew_action:
+        type: str
+        choices: [restart, signal]
+        description: How the app picks up a renewed certificate. `restart` restarts the container and `signal` sends it SIGHUP.
+      step_ca_cert_renew_restarts_after:
+        type: list
+        elements: str
+        description: >-
+          The compose apps restarted after the app's own renewal restart, for a client that holds a connection
+          to it. Unused when the action is `signal`.
+      step_ca_cert_telegram_topic_id:
+        type: str
+        description: The topic the renewal-failure alert is posted in. Defaults to `telegram_topic_id_certs`.
+      telegram_topic_id_certs:
+        type: str
+        description: The topic of the certificate alerts, which `step_ca_cert_telegram_topic_id` defaults to.
+      step_ca_cert_heartbeat_margin:
+        type: str
+        description: >-
+          How near to expiry a certificate must be for the daily liveness push to stay silent, as a duration
+          `step` reads. It must stay under a third of the certificate's life and over two daily intervals.
+
+  issue:
+    short_description: Issue an app's first certificate from step-ca, and nothing else
+    description:
+      - >-
+        Run by `main`, and alone by `openbao`'s certificate tasks on a host whose OpenBao is not
+        trusted yet. Does nothing when the volume holds a certificate, and stops when that
+        certificate's names differ from the ones requested. Needs the app's stack deployed.
+    options:
+      step_ca_cert_app_name:
+        type: str
+        required: true
+        description: >-
+          The app's name. It is the systemd instance of the renewal units, the directory under
+          `compose_deploy_dir` and, by default, the name of the container and of the `<app>_certs` volume.
+      step_ca_cert_common_name:
+        type: str
+        required: true
+        description: >-
+          The certificate's common name and its bare-name SAN. The other SAN is that name under
+          `caddy_domain`; there is no setting for more.
+      step_ca_cert_certs_volume_name:
+        type: str
+        description: The volume the certificate is in. Defaults to `<app>_certs`.
+      step_ca_cert_step_cli_image:
+        type: str
+        description: The image of the container that reads the certificate.
+      step_ca_cert_container_name:
+        type: str
+        description: The name of the app's container, which must be running. Defaults to the app's name.
+      step_ca_cert_network_name:
+        type: str
+        description: The Docker network the issuing container joins to reach the CA.
+      step_ca_cert_step_ca_url:
+        type: str
+        description: The address of the CA, as seen from a container on that network.
+      step_ca_cert_chown_image:
+        type: str
+        description: The image that hands the issued certificate to the app's user. Blank skips the step.
+      step_ca_cert_chown_user:
+        type: str
+        description: The user, and group, the certificate is handed to. Blank with a blank image.
+      step_ca_provisioner_name:
+        type: str
+        required: true
+        description: The name of the CA's provisioner.
+      step_ca_provisioner_password:
+        type: str
+        required: true
+        no_log: true
+        description: The provisioner's password, used for the first issuance only.
+      step_ca_client_root_cert_path:
+        type: str
+        required: true
+        description: The path on the host of the CA's root certificate, which `step_ca_client` installs.
+      caddy_domain:
+        type: str
+        required: true
+        description: The domain the certificate's second SAN is under.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+
+  inspect:
+    short_description: Read the certificate in an app's certificate volume
+    description:
+      - >-
+        Run by `issue`, and by `bootstrap-security.yaml` before it removes a placeholder
+        certificate. Registers `step_ca_cert_inspect_result`: status 0 with step's JSON when a
+        certificate is there, any other status when there is none.
+    options:
+      step_ca_cert_app_name:
+        type: str
+        required: true
+        description: The app whose certificate volume is read.
+      step_ca_cert_certs_volume_name:
+        type: str
+        description: The volume the certificate is in. Defaults to `<app>_certs`.
+      step_ca_cert_step_cli_image:
+        type: str
+        description: The image of the container that reads the certificate.

@@ -9,7 +9,9 @@ check is pending on the first call, then passes) or `skipping` (the first requir
 separated (default `build`); FAKE_GH_API=fail makes the rules call fail. `pr checks` prints JSON and exits 8 while anything is pending, as `gh` does.
 FAKE_GH_AUTH=out makes `auth status` report that nobody is logged in. FAKE_GH_FLAKY=`<call>,<n>` fails the first n calls named `<call>` (`api`, or the
 first two words, as in `pr checks`) the way a dropped connection does, and FAKE_GH_HANG=`<call>` makes that call sleep past any timeout.
-FAKE_GH_MERGE=refuse makes `pr merge` refuse as a ruleset with a required check not yet reported does.
+FAKE_GH_MERGE=refuse makes `pr merge` refuse as a ruleset with a required check not yet reported does. `pr checks` gives every check a link to a job,
+and FAKE_GH_EXTRA_FAIL=`<name>` adds a failed check that is not required, with the job 900. A job's log is read with `api .../actions/jobs/<id>/logs`: it prints
+the file FAKE_GH_LOG names, or fails as GitHub does for a log it no longer keeps when FAKE_GH_LOGS=gone.
 """
 
 import json
@@ -89,6 +91,14 @@ def main(args: list[str]) -> int:
         for field in ("title", "body"):
             if f"--{field}" in args:
                 pr[field] = option(args, f"--{field}")
+    elif args[:1] == ["api"] and "/actions/jobs/" in args[1]:
+        assert args[1].startswith("repos/{owner}/{repo}/actions/jobs/") and args[1].endswith("/logs"), args
+        if os.environ.get("FAKE_GH_LOGS") == "gone":
+            print("gh: HTTP 410: Server Error (https://api.github.com/repos/o/r/actions/jobs/1/logs)", file=sys.stderr)
+            save(state)
+            return 1
+        with open(os.environ["FAKE_GH_LOG"]) as handle:
+            sys.stdout.write(handle.read())
     elif args[:1] == ["api"]:
         assert args[1].startswith("repos/{owner}/{repo}/rules/branches/"), args
         if os.environ.get("FAKE_GH_API") == "fail":
@@ -105,12 +115,12 @@ def main(args: list[str]) -> int:
         calls = state["checks_calls"]
         mode = os.environ.get("FAKE_GH_CHECKS", "pass")
         names = [name for name in os.environ.get("FAKE_GH_REQUIRED", "build").split(",") if name]
-        assert option(args, "--json") == "name,bucket", args
+        assert option(args, "--json") == "name,bucket,link", args
         if mode == "late" and calls == 1:
             print("no required checks reported on the 'x' branch", file=sys.stderr)
             save(state)
             return 1
-        reported = [{"name": name, "bucket": "pass"} for name in names]
+        reported = [{"name": name, "bucket": "pass", "link": f"https://example.test/actions/runs/1/job/{100 + index}"} for index, name in enumerate(names)]
         if mode == "fail" or (mode == "fail-second" and len(state["prs"]) >= 2):
             reported[0]["bucket"] = "fail"
         elif mode == "pending" and calls == 1:
@@ -119,6 +129,9 @@ def main(args: list[str]) -> int:
             reported[0]["bucket"] = "skipping"
         elif mode == "never" or (mode == "partial" and calls == 1):
             reported = reported[:1]
+        extra = os.environ.get("FAKE_GH_EXTRA_FAIL")
+        if extra:
+            reported.append({"name": extra, "bucket": "fail", "link": "https://example.test/actions/runs/1/job/900"})
         print(json.dumps(reported))
         save(state)
         return 8 if any(check["bucket"] == "pending" for check in reported) else 1 if mode.startswith("fail") else 0

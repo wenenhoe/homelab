@@ -9,6 +9,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from _series_github import FakeGitHub
@@ -452,6 +453,67 @@ def test_checks_that_fail_stop_before_the_review_and_name_the_pull_request(
     assert reviews.asked == []
     assert raised.value.landed == []
     assert github.merges_on_main() == []
+
+
+def failing_checks_land(github: FakeGitHub, repo: Repo, author: Author) -> LandError:
+    """Land one pull request whose checks fail, and return the error that stops it."""
+    layers = layers_of(("0001a", "write-one", author.patch("docs: write one", {"a.txt": "one\n"})))
+    kept(repo, layers)
+    with pytest.raises(LandError) as raised:
+        land(repo.path, layers, Reviews(True), sleep=lambda _: None)
+    return raised.value
+
+
+def test_a_failed_check_is_followed_by_what_its_job_printed(github: FakeGitHub, repo: Repo, author: Author, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_GH_CHECKS", "fail")
+
+    message = str(failing_checks_land(github, repo, author))
+
+    assert "build  https://example.test/actions/runs/1/job/100\n" in message
+    assert "  | docs/explorations/README.md: outside the allowed_paths of PROJ-integration-records" in message
+    assert not any(marker in message for marker in ("Post job cleanup", "[command]", "##["))
+
+
+def test_the_job_behind_a_failed_gate_is_shown_before_the_gate(github: FakeGitHub, repo: Repo, author: Author, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_GH_CHECKS", "fail")
+    monkeypatch.setenv("FAKE_GH_REQUIRED", "matrix-jobs-gate")
+    monkeypatch.setenv("FAKE_GH_EXTRA_FAIL", "molecule (bind9)")
+
+    message = str(failing_checks_land(github, repo, author))
+
+    assert message.index("molecule (bind9)  https://example.test/actions/runs/1/job/900") < message.index(
+        "matrix-jobs-gate  https://example.test/actions/runs/1/job/100"
+    )
+
+
+def test_a_log_that_cannot_be_read_is_said_so_and_the_failure_still_stops_the_run(
+    github: FakeGitHub, repo: Repo, author: Author, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_GH_CHECKS", "fail")
+    monkeypatch.setenv("FAKE_GH_LOGS", "gone")
+
+    message = str(failing_checks_land(github, repo, author))
+
+    assert "build  https://example.test/actions/runs/1/job/100\n  no log: gh: HTTP 410" in message
+    assert github.merges_on_main() == []
+
+
+def test_a_check_with_no_job_to_read_has_no_log(repo: Repo) -> None:
+    shown = land_module._failed_logs(repo.path, [{"name": "trivy", "bucket": "fail", "link": "https://example.test/security"}], lambda _: None)
+
+    assert shown == "trivy  https://example.test/security\n  no log: the check has no job to read it from"
+
+
+def test_only_the_first_failed_checks_are_read_and_the_rest_are_counted(repo: Repo) -> None:
+    checks = [{"name": f"job {n}", "bucket": "fail", "link": f"https://example.test/job/{n}"} for n in range(5)] + [
+        {"name": "matrix-jobs-gate", "bucket": "fail", "link": "https://example.test/job/99"},
+        {"name": "fine", "bucket": "pass", "link": "https://example.test/job/100"},
+    ]
+    with patch.object(land_module, "_log_lines", autospec=True, return_value="  | why") as read:
+        shown = land_module._failed_logs(repo.path, checks, lambda _: None)
+
+    assert [call.args[1] for call in read.call_args_list] == [f"https://example.test/job/{n}" for n in range(3)]
+    assert shown.endswith("and 3 more failed checks, listed above")
 
 
 def test_checks_that_have_not_started_are_waited_for(github: FakeGitHub, repo: Repo, author: Author, monkeypatch: pytest.MonkeyPatch) -> None:

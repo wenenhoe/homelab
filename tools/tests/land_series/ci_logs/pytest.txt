@@ -1,0 +1,32 @@
+tools/tests/opnsense_seed/test_patch_config.py::TestBuildSeed::test_adds_an_api_user_whose_key_is_the_credential_and_whose_secret_is_its_hash
+[gw3] [ 99%] PASSED tools/tests/opnsense_seed/test_patch_config.py::TestBuildSeed::test_adds_an_api_user_whose_key_is_the_credential_and_whose_secret_is_its_hash
+tools/tests/opnsense_seed/test_import_seed.py::TestFailures::test_a_refused_password_is_reported_and_not_retried
+[gw3] [ 99%] PASSED tools/tests/opnsense_seed/test_import_seed.py::TestFailures::test_a_refused_password_is_reported_and_not_retried
+tools/tests/opnsense_seed/test_import_seed.py::TestFailures::test_a_wrong_password_on_stdin_is_refused
+[gw3] [ 99%] PASSED tools/tests/opnsense_seed/test_import_seed.py::TestFailures::test_a_wrong_password_on_stdin_is_refused
+tools/tests/opnsense_seed/test_import_seed.py::TestFailures::test_a_certificate_that_never_appears_is_an_error_and_writes_no_file
+[gw2] [ 99%] PASSED tools/tests/opnsense_seed/test_update_gateway.py::test_an_update_that_leaves_the_version_unchanged_fails
+tools/tests/opnsense_seed/test_update_gateway.py::test_a_key_refused_after_the_update_fails
+[gw3] [ 99%] PASSED tools/tests/opnsense_seed/test_import_seed.py::TestFailures::test_a_certificate_that_never_appears_is_an_error_and_writes_no_file
+2026-11-30T10:00:00.0000000Z ...
+    if iscoroutinefunction(function) or isasyncgenfunction(function):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tools/tests/ci/test_layout.py::TestLayout::test_every_package_under_tools_triggers_the_unit_tests[review_criteria] - AssertionError: assert 'tools/review_criteria/**' in ['ansible/scripts/*.py', 'tools/cloud_credentials/**', 'tools/openbao_utils/**', 'tools/cd_agent/**', 'tools/tofu_inventory/**', 'tools/rebuild_check/**', ...]
+= 1 failed, 5826 passed, 6 skipped, 1 warning, 1575 subtests passed in 67.34s (0:01:07) =
+##[error]Process completed with exit code 1.
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/5fe691de-bf38-4924-9bda-e3738f99caa8' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

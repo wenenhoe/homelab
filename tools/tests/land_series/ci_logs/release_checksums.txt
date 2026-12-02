@@ -1,0 +1,25 @@
+gpg: Total number processed: 1
+gpg:               imported: 1
+gpg: Signature made Mon Oct 26 19:47:13 2026 UTC
+gpg:                using RSA key E617DCD4065C2AFC0B2CF7A7BA8BC08C0F691F94
+gpg: Good signature from "OpenBao <openbao@lists.lfedge.org>" [unknown]
+gpg: WARNING: This key is not certified with a trusted signature!
+gpg:          There is no indication that the signature belongs to the owner.
+Primary key fingerprint: 66D1 5FDD 8728 7219 C8E1  5478 D200 CD70 2853 E6D0
+     Subkey fingerprint: E617 DCD4 065C 2AFC 0B2C  F7A7 BA8B C08C 0F69 1F94
+##[error]coderabbit-cli (tools/coderabbit-review/Dockerfile): the pin is d886901a5bffd9d7359bcd10e92e27fa1e55e8a7f8da2b1dfcd425a7f89edc4b but the manifest lists 53f5d822019e6f7316ffcc2604199d94c2a39ad5216030804e3f12f1e4711818 for coderabbit-linux-x64.zip
+4 pins: 3 passed, 1 failed (uv [attested], rclone [signed], openbao-cli [signed], coderabbit-cli [listed] FAILED)
+git version 2.56.0
+Temporarily overriding HOME='/home/runner/work/_temp/9d398ebb-1486-4a8c-aa3c-549a1e50cfaa' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

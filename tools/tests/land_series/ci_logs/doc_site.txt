@@ -1,0 +1,24 @@
+  UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+  UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+##[endgroup]
+error: /decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000/ at 360px: div.with-toc holds 331px of content in a 328px box
+error: /decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000/ at 360px: article.doc holds 331px of content in a 328px box
+error: /decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000/ at 360px: p holds 331px of content in a 328px box
+error: /decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000/ at 360px: with the menu open, div.with-toc holds 331px of content in a 328px box
+error: /decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000/ at 360px: with the menu open, article.doc holds 331px of content in a 328px box
+error: /decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000/ at 360px: with the menu open, p holds 331px of content in a 328px box
+##[error]Process completed with exit code 1.
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/b64d9c73-6f32-4251-9b8d-011ce2589dea' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

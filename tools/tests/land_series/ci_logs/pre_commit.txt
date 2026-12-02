@@ -1,0 +1,50 @@
+check yaml...............................................................Passed
+fix end of files.........................................................Passed
+trim trailing whitespace.................................................Passed
+yamllint.................................................................Passed
+ruff check...............................................................Failed
+- hook id: ruff-check
+- exit code: 1
+
+E501 Line too long (164 > 160)
+   --> tools/tests/land_series/test_land_landing.py:155:161
+    |
+153 | …
+154 | …
+155 | …ook-stage", "pre-push", "--from-ref", PULL_BASE, "--to-ref", "HEAD")
+    |                                                                  ^^^^
+
+Found 1 error.
+
+ruff format..............................................................Failed
+- hook id: ruff-format
+- files were modified by this hook
+
+1 file reformatted, 780 files left unchanged
+
+DCLint via Docker........................................................Passed
+Lint Dockerfiles.........................................................Passed
+shellcheck...............................................................Passed
+Lint GitHub Actions workflow files.......................................Passed
+zizmor...................................................................Passed
+generate-doc-indexes.....................................................Passed
+2026-12-01T09:00:00.0000000Z ...
++    )
+
+
+ def test_a_checked_out_branch_is_not_rebuilt_and_nothing_else_is_changed(github: FakeGitHub, repo: Repo, author: Author) -> None:
+##[error]Process completed with exit code 1.
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/09d1e46b-9937-4132-aede-1b2d23e4dad4' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

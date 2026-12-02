@@ -1,0 +1,29 @@
+##[end-action id=__self.__run_4;outcome=skipped;conclusion=skipped;duration_ms=0]
+##[start-action display=Save Ansible Galaxy collections cache;id=__self.__actions_cache_2]
+##[end-action id=__self.__actions_cache_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+##[group]Run uv run python -m doc_scripts.check_doc_change --base "30c14d44bba1205a55757ec11f06d07d183eac39" --head "9f5271afecc3589c9af936e7ac06abfa28ef5815"
+^[[36;1muv run python -m doc_scripts.check_doc_change --base "30c14d44bba1205a55757ec11f06d07d183eac39" --head "9f5271afecc3589c9af936e7ac06abfa28ef5815"^[[0m
+shell: /usr/bin/bash -e {0}
+env:
+  UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+  UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+##[endgroup]
+
+2 file(s) outside the project's allowed_paths.
+
+Failed: check_project_scope.
+##[error]docs/explorations/README.md: outside the allowed_paths of PROJ-integration-records (docs/projects/integration-records.md) as they stand on the base branch — widen them in their own change first, or drop this file from the change
+git version 2.56.0
+Temporarily overriding HOME='/home/runner/work/_temp/63c33d5f-a754-4500-a9db-b791e434521d' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/homelab/homelab
+Removing SSH command configuration
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Removing HTTP extra header
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Removing includeIf entries pointing to credentials config files
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes

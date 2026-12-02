@@ -47,4 +47,5 @@ def github(repo: Repo, tmp_path_factory: pytest.TempPathFactory, monkeypatch: py
     monkeypatch.setenv("FAKE_GH_STATE", str(state_file))
     monkeypatch.setenv("FAKE_GH_REMOTE", str(remote))
     monkeypatch.setenv("FAKE_GH_CHECKS", "pass")
+    monkeypatch.setenv("FAKE_GH_LOG", str(Path(__file__).parent / "ci_logs" / "project_scope.txt"))
     return FakeGitHub(remote, state_file)

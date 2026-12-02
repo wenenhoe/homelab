@@ -59,7 +59,6 @@ JOB_FILTERS = {
     "shell-tests": "shell_tests",
     "doc-site": "doc_site",
     "release-checksums": "release_checksums",
-    "deploy-ordering-check": "deploy_ordering",
 }
 
 

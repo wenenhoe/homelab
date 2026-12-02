@@ -1,11 +1,10 @@
-"""The commands of four CI jobs, run on a checkout, or a line saying what this machine lacks to run them.
+"""The commands of three CI jobs, run on a checkout, or a line saying what this machine lacks to run them.
 
 The replay runs these once at a pull request's last commit, when CI would start the job (`TipCheck`), so a failure CI would find shows
 before a push. A job that needs what the machine does not have (a browser, a credential, the network) prints `unavailable: <what>` and
 exits with `UNAVAILABLE`, which the replay reports as not run and the delivery's handover lists; it never counts as a pass.
 
-Usage (from tools/): python -m land_series.jobs {shell-tests,doc-site,release-checksums,deploy-ordering-check} [--base REV]
-Run it in a scratch worktree: `deploy-ordering-check` writes the secrets it seeds into the checkout.
+Usage (from tools/): python -m land_series.jobs {shell-tests,doc-site,release-checksums} [--base REV]
 """
 
 from __future__ import annotations
@@ -20,14 +19,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from land_series.ansible_needs import ansible_collections
 from land_series.replay import UNAVAILABLE
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHROME_COMMANDS = ("google-chrome", "google-chrome-stable", "chrome")
 CHROME_PATH = Path("/opt/google/chrome/chrome")
-# The file the CI ordering inventory reads its catalog override from; the job's own command line names the same path.
-CATALOG_OVERRIDE = "/tmp/ci-secret-catalog-no-vault.json"  # noqa: S108 -- the path `ci.gates.deploy_ordering` passes as `-e @...`
 
 # Runs `argv` in `cwd` with the output going straight to ours, and returns the exit status; `env` replaces the environment when given.
 Runner = Callable[[Sequence[str], Path, Mapping[str, str] | None], int]
@@ -59,7 +55,6 @@ class Context:
     env: Mapping[str, str] = field(default_factory=lambda: os.environ)
     which: Callable[[str], str | None] = shutil.which
     chrome: Path = CHROME_PATH
-    collections: Callable[[Path], str | None] = ansible_collections
 
     @property
     def tools(self) -> Path:
@@ -119,27 +114,10 @@ def release_checksums(ctx: Context) -> int:
     return first_failure(ctx.run(ctx.module("ci.checksums.verify"), ctx.tools, env), ctx.run(ctx.module("ci.checksums.aptkeys"), ctx.tools, env))
 
 
-def deploy_ordering(ctx: Context) -> int:
-    """`deploy.yaml` and `restore.yaml` against the CI ordering inventory, after the fixtures the job seeds first."""
-    if (missing := ctx.collections(ctx.root / "ansible")) is not None:
-        raise Unavailable(f"the Ansible collections the playbooks use are missing: {missing}")
-    steps = [
-        ctx.module("ci.fixtures.preseed_manual_secrets"),
-        ctx.module("ci.fixtures.file_cache_catalog", CATALOG_OVERRIDE),
-        ctx.module("ci.gates.deploy_ordering", "deploy"),
-        ctx.module("ci.gates.deploy_ordering", "restore"),
-    ]
-    for step in steps:
-        if code := ctx.run(step, ctx.tools, None):
-            return code
-    return 0
-
-
 JOBS: dict[str, Callable[[Context], int]] = {
     "shell-tests": shell_tests,
     "doc-site": doc_site,
     "release-checksums": release_checksums,
-    "deploy-ordering-check": deploy_ordering,
 }
 
 

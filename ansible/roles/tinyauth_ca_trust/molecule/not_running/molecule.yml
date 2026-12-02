@@ -18,9 +18,12 @@ provisioner:
           localhost:
             ansible_connection: local
   playbooks:
+    prepare: prepare.yml
     converge: converge.yml
 scenario:
   test_sequence:
     - dependency
+    - destroy
     - syntax
+    - prepare
     - converge

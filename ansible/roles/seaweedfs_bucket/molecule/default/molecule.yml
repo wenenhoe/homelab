@@ -7,7 +7,7 @@ driver:
   name: docker
 platforms:
   - name: seaweedfs-bucket-instance
-    image: ghcr.io/wenenhoe/molecule-dind:latest@sha256:3019b41970da7152988f640e46768641d709d62b1e517b04a2ceab71252092de
+    image: ghcr.io/wenenhoe/molecule-dind:latest@sha256:87a2552c20d2b0a42d6c7d12496d7fac6b4d48181f0b33d2a0c930da1d960e85
     privileged: true
     cgroupns_mode: host
     volumes:

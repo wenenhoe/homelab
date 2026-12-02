@@ -16,6 +16,7 @@ from pathlib import Path
 from land_series.land import CHECKS_INTERVAL_SECONDS, CHECKS_MAX_POLLS, FAILING_BUCKETS, PASSING_BUCKETS, LandError, required_checks
 from land_series.run import CommandError, run
 
+from renovate_merge import checks as manifest_checks
 from renovate_merge import gh
 from renovate_merge.flags import LEVEL_NONE
 
@@ -165,7 +166,7 @@ def _merge_one(repo: Path, pull: Reviewed, base: str, required: frozenset[str], 
         failed, waiting = _check_state(_reported(repo, pull.number), required)
         verdict = f"required checks failed: {', '.join(failed)}" if failed else f"checks still to pass: {', '.join(waiting)}" if waiting else "ready to merge"
         return Outcome(pull.number, pull.url, False, f"dry run: {verdict}")
-    progress(f"{label}: waiting for the required checks")
+    progress(f"{label}: waiting for the required checks: {', '.join(sorted(required))}")
     reason = wait_for_checks(repo, pull.number, required, sleep)
     if reason:
         return Outcome(pull.number, pull.url, False, reason)
@@ -186,22 +187,28 @@ def merge(
 ) -> list[Outcome]:
     """Merge `chosen` in number order once `confirm` agrees to the list. A pull request that cannot be merged is reported and the rest go on.
 
-    `dry_run` reads each from GitHub as it stands and merges nothing, waits for nothing and asks nothing. `require` names the checks to wait
-    for in place of the ones the rulesets require, for a repository whose plan does not serve its rulesets.
+    `dry_run` reads each from GitHub as it stands and merges nothing, waits for nothing and asks nothing. The checks to wait for are, in order of
+    precedence: `require`, those the repository's manifest says this pull request needs, and the ones the rulesets require.
     """
     if not chosen:
         raise MergeError("no pull request to merge: none is at level `none`; name the ones you have read")
+    fixed: frozenset[str] | None = require or None
+    manifest = None
     try:
         gh.read(repo, "auth", "status", "--hostname", "github.com", sleep=sleep)
-        required = require or required_checks(repo, summary.base, sleep)
-    except (gh.GhError, LandError) as error:
-        hint = "" if require else "; name the checks to wait for with --require-check"
+        if fixed is None:
+            manifest = manifest_checks.load(repo, summary.base, progress)
+            if manifest is None:
+                fixed = required_checks(repo, summary.base, sleep)
+    except (gh.GhError, LandError, manifest_checks.ManifestError) as error:
+        hint = "" if require else f"; name the checks to wait for with --require-check, or list them in {manifest_checks.MANIFEST} on {summary.base}"
         raise MergeError(f"{error}{hint}") from error
     if not dry_run and not confirm(chosen):
         raise MergeError("not confirmed; nothing was merged")
     outcomes: list[Outcome] = []
     for pull in chosen:
         try:
+            required = fixed if fixed is not None else manifest_checks.required_for(manifest or (), manifest_checks.changed_files(repo, pull.number, sleep))
             outcomes.append(_merge_one(repo, pull, summary.base, required, dry_run, sleep, progress))
         except (gh.GhError, ChecksUnreadable, CommandError, json.JSONDecodeError, KeyError) as error:
             outcomes.append(Outcome(pull.number, pull.url, False, f"GitHub said: {' '.join(str(error).split())}"))

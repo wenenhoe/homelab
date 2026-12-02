@@ -56,7 +56,7 @@ The summary prints to stdout as Markdown, most severe first, and is written with
 
 `merge` reads a `summary.json` and merges the pull requests named after it, in number order, or with none named every one at level `none`. A pull request at any other level is merged only when its number is given: naming it is the statement that its notes were read.
 
-It first checks that `gh` is logged in and reads, once, the checks the rulesets require on the branch, and asks once for the whole list (`--yes` skips the question; with no terminal and no `--yes` it merges nothing). Then for each pull request it:
+It first checks that `gh` is logged in and reads, once, the checks the rulesets require on the branch (or [the manifest](#checks-the-rulesets-do-not-serve), per pull request), and asks once for the whole list (`--yes` skips the question; with no terminal and no `--yes` it merges nothing). Then for each pull request it:
 
 1. Reads its state from GitHub and leaves it alone unless it is still open on the summary's branch and its **head is the commit the summary read**. Renovate force-pushes a branch when it updates it, so a head that has moved carries notes nobody read; run `summary` again.
 2. Waits until every required check has passed, polling every 20 seconds for up to about 90 minutes. A required check not reported yet is waited for, a skipped one counts as passed, and one that failed or was cancelled leaves the pull request open.
@@ -83,18 +83,26 @@ The permission is not read from `summary.json`: a summary that names `main` is r
 
 ### Checks the rulesets do not serve
 
-`merge` reads the required checks from the branch rulesets. GitHub does not serve them for a private repository on a free plan (the call fails with HTTP 403), and classic branch protection is limited the same way, so there is nothing to read and GitHub requires nothing. `--require-check NAME`, repeated for each check, names the ones to wait for instead and skips the read:
+`merge` reads the required checks from the branch rulesets. GitHub does not serve them for a private repository on a free plan (the call fails with HTTP 403), and classic branch protection is limited the same way, so there is nothing to read and GitHub requires nothing. Two things name the checks to wait for instead. The first that applies is used:
 
-```bash
-# paste alone; it waits for the summary file, the checkout and two check names (workflow/job)
-read -r -p 'summary file: ' summary; read -r -p 'checkout: ' repo; read -r -p 'first check: ' check_one; read -r -p 'second check: ' check_two
+1. `--require-check NAME`, repeated for each check, names them on the command line and skips everything else.
+2. A manifest, `.github/required-checks.yml` on the base branch, which `merge` finds without a flag.
+
+The manifest lists each check by the name `gh pr checks <number>` prints. A check with no `paths` is needed on every pull request. A check with `paths` is needed only when the pull request changes a file matching one of them, which is how a workflow with an `on.pull_request.paths` filter behaves: on any other pull request it posts no check at all, and a fixed list would wait for it until the time limit.
+
+```yaml
+checks:
+  - name: validate
+  - name: mermaid-check
+    paths: ["**/*.md", "tools/doc_checks/**", ".github/workflows/mermaid-check.yml"]
 ```
 
-```bash
-uv run python -m renovate_merge merge "$summary" --repo "$repo" --allow-main --dry-run --require-check "$check_one" --require-check "$check_two"
-```
+- **Where it is read from.** `origin/<base>`, fetched first, never the working tree or the pull request, so a pull request cannot change what it is held to. When the fetch fails the copy already held is read, and a line says so. A base with no manifest uses the rulesets, and a base with neither merges nothing and says how to name the checks.
+- **How paths match.** As `PurePosixPath.full_match` does, which agrees with GitHub's filter for `*` (not across a directory), `**`, `?` and `[]`. A pattern starting with `!` is refused, since GitHub reads it differently. The files are the pull request's changed files, a renamed one under both names.
+- **What is refused.** A manifest that is not YAML, has a key other than `checks`, lists no check, names one twice, or gives a check an unusable `paths` stops the run before anything is merged.
+- **What it does not do.** It does not read the workflows. Whoever owns the repository keeps the manifest true, ideally with a generated file and a check for drift.
 
-The names are the ones `gh pr checks <number>` prints. The wait is the same: a named check not reported yet is waited for, a skipped one counts as passed, and one that failed or was cancelled leaves the pull request open. A name no check ever reports is waited for until the time limit, so run `--dry-run` first: it says `checks still to pass` for a name that does not match. GitHub enforces nothing in such a repository, so the named checks are the only gate besides the head commit the summary read.
+The wait is the same either way: a check not reported yet is waited for, a skipped one counts as passed, and one that failed or was cancelled leaves the pull request open. A name no check ever reports is waited for until the time limit, so run `--dry-run` first: it says `checks still to pass` for a name that does not match. GitHub enforces nothing in such a repository, so the named checks are the only gate besides the head commit the summary read.
 
 ## Promoting
 

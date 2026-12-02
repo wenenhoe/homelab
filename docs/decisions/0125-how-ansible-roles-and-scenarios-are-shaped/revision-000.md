@@ -7,7 +7,7 @@ short: Role and scenario design
 solution: "The roles are kept and trimmed where time is measured; new and changed roles declare inputs with argument_specs and write their contract first"
 summary: "Whether the roles are rebuilt, redesigned one at a time or only sped up, and what a new or changed role must declare and test."
 topic: deployment-platform
-status: approved
+status: accepted
 related: [ADR-0065, ADR-0087, ADR-0115, ADR-0124]
 ---
 
@@ -19,14 +19,13 @@ A change to a role or its scenarios is slow to try, and what a role reads is not
 
 ## Context
 
-- The 30 roles declare no inputs and eight never assert on one. Scenarios set 180 top-level variables in 19 inventory files, with 90 `no-role-prefix` suppressions, to rebuild what roles read; eight scenarios only see a bad input refused.
+- The roles declared no inputs and eight never asserted on one. Scenarios set 180 top-level variables in 19 inventory files, with 90 `no-role-prefix` suppressions, to rebuild what roles read; eight scenarios only saw a bad input refused.
 - `bind9` written again from a contract, scenarios first, came out about 10% smaller like for like, took the same time, and its contract found nothing the old scenarios had not. Those scenarios pin formats the docs never state.
-- A task that reaches a host costs 0.8 to 1.5 seconds in a Molecule instance whatever its module, and `compose` is 60 to 75% of a `bind9` run. The slow scenarios were chains of reruns (`seed_recovery`, 405 s) or a heavy fixture (`backup_agent`, 316 s). What a deploy's tasks cost over SSH is not measured.
-- Done on this basis: `seed_recovery` split in three, `compose` trimmed (a no-change `bind9` run 44 to 37 s), `bind9`'s `verify` reruns cut by about 70 s.
-- `argument_specs` is checked on the controller in about 0.02 seconds, per entry point (the `tasks_from` name), and names a missing, mistyped or out-of-choice input. It cannot check another host's variables or how two values relate. Tried on a demo role only.
-- `ansible-lint` already passes at `profile: production` with no skip list. Its opt-in rule `role-argument-spec` reports the 30 roles with no spec, as warnings when listed in `warn_list`, and `schema[role-arg-spec]` rejects a malformed spec.
-- `bind9` has a spec: 16 inputs for `main` and three for `host_records`, the entry point its refusal scenario calls. Its three scenarios pass with the check in place. What it could not hold: the values read from other hosts, which the spec describes in text; an option required only in one mode, since `required_if` is ignored in a role's spec, so a secondary's `dns_primary_address` and the transfer key stay unchecked; and a failure prints the whole spec, which runs long.
-- The static call graph is small: 14 role-to-role edges, with `compose` called from 12 places through nine entry points, and `systemd_reload`, `telegram_notify` and `gatus_push` the next most called.
+- A task that reaches a host costs 0.8 to 1.5 seconds in a Molecule instance whatever its module, and `compose` is 60 to 75% of a `bind9` run. The slow scenarios were chains of reruns or a heavy fixture. What a deploy's tasks cost over SSH is not measured.
+- `argument_specs` is checked on the controller in about 0.02 seconds, per entry point (the `tasks_from` name), and names a missing, mistyped or out-of-choice input. It cannot check another host's variables or how two values relate.
+- A spec for `bind9` showed what it cannot hold: the values read from other hosts, which the description carries; an option required only in one mode, since `required_if` is ignored in a role's spec; and a failure prints the whole spec, which runs long.
+- `ansible-lint` already passes at `profile: production` with no skip list. Its opt-in rule `role-argument-spec` reports a role with no spec, and `schema[role-arg-spec]` rejects a malformed one.
+- The static call graph is small: 14 role-to-role edges, with `compose` called through nine entry points.
 
 ## Decision
 
@@ -50,7 +49,7 @@ A new role lists its contract before its scenarios: bad input, a fresh run, a se
 
 ## Consequences
 
-The conventions do not yet say this. Every role gains a `meta/` file to keep right, and a name read by many roles is declared in each. Over SSH a task may cost less than in an instance, so how far trimming `compose` further pays on a real deploy is open.
+Every role gains a `meta/` file to keep right, and a name read by many roles is declared in each. Over SSH a task may cost less than in an instance, so how far trimming `compose` further pays on a real deploy is open.
 
 ## Invariants
 

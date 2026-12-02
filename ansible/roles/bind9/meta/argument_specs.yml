@@ -11,7 +11,8 @@ argument_specs:
       - >-
         Read from the inventory when a secondary is declared, and required then: `dns_transfer_key`
         and `dns_secondary_address` on the primary, `dns_primary_address` on the secondary. A
-        spec cannot require an option only in that case.
+        spec cannot require an option only in that case, so a secondary without
+        `dns_primary_address` or `dns_transfer_key` is refused by an assertion that names it.
     options:
       compose_deploy_dir:
         type: str

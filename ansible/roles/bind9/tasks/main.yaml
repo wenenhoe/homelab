@@ -27,6 +27,24 @@
   tags:
     - always
 
+# A spec cannot require an option only for one mode, so the inputs only a
+# secondary reads are asserted here, by name, before anything is changed.
+- name: Refuse a secondary that lacks the address or the key it takes its zones with
+  ansible.builtin.assert:
+    that:
+      - dns_primary_address | default('') | length > 0
+      - dns_transfer_key | default('') | length > 0
+    fail_msg: "A bind9 secondary needs {{ bind9_missing_inputs | join(' and ') }}, which {{ inventory_hostname }} does not have."
+    quiet: true
+  vars:
+    bind9_missing_inputs: >-
+      {{ {'dns_primary_address': dns_primary_address | default(''),
+          'dns_transfer_key': dns_transfer_key | default('')}
+         | dict2items | selectattr('value', 'equalto', '') | map(attribute='key') | list }}
+  when: bind9_secondary | bool
+  tags:
+    - always
+
 - name: Ensure bind group exists
   ansible.builtin.group:
     name: bind

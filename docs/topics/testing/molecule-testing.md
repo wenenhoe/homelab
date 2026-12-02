@@ -129,6 +129,8 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `restore_discovery` | `default` | Manifest and `rclone.conf` content and order from synthetic input. |
 | | `discovery_and_restore` | `restore_all.py` picks the newest object and falls over to a cloud target, with real S3 and GPG. |
 
+A `not_running` scenario has no platform. Its guard reads only the Docker daemon, so it runs on the control node (`driver: default` with `managed: false`, `ansible_connection: local`) in `check_mode`, against a container name no daemon holds, and takes seconds where a Docker-in-Docker platform takes close to a minute. `check_mode` is what stops a guard that stopped working from letting the role change the control node. `openbao_cli` cannot take another name, so it fails to refuse on a machine whose daemon runs a container named `openbao`.
+
 Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller.
 
 The scaffolding the scenarios share, in `molecule_helpers`, and how its Docker-in-Docker containers work are in [`molecule-fixtures.md`](molecule-fixtures.md).
@@ -139,7 +141,7 @@ These scenarios have no `idempotence` step:
 
 | Why | Scenarios |
 | :--- | :--- |
-| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}` |
+| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | Its setup makes new data every run | `restore/confirmation_declined`, `restore_discovery/discovery_and_restore` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |

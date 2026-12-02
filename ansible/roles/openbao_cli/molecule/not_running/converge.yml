@@ -1,9 +1,10 @@
 ---
 - name: Converge
   hosts: all
-  become: true
+  gather_facts: false
+  # A guard that stopped working must not let the role change the control node.
+  check_mode: true
   vars:
-    ansible_user: root
     # The role's argument spec requires these before any task runs; the guard
     # this scenario tests stops the role before either is used.
     caddy_domain: apps.localhost
@@ -17,10 +18,13 @@
         - name: Run openbao_cli on a host with no openbao container
           ansible.builtin.include_role:
             name: openbao_cli
+        - name: Fail, since the guard let the role run on
+          ansible.builtin.fail:
+            msg: "ACCEPTED: openbao_cli ran with no target container"
       rescue:
-        # A bare rescue: accepts any failure as "the guard worked", so a Docker
-        # hiccup in another task would pass as happily. Assert the exact task
-        # and reason first.
+        # A bare rescue would also accept a Docker error. The guard is the
+        # role's first task, so it being the failed task shows no later task
+        # ran.
         - name: Confirm the failure came from the "not running" guard itself
           ansible.builtin.assert:
             that:
@@ -32,9 +36,3 @@
               to fail naming "openbao"; got task
               "{{ ansible_failed_task.name | default('unknown') }}" with message:
               {{ ansible_failed_result.msg | default('(no msg)') }}
-
-        - name: Leave a marker proving the guard caught the missing container
-          ansible.builtin.copy:
-            dest: /tmp/openbao_cli_not_running_halt_marker
-            content: "missing openbao container caught as expected\n"
-            mode: "0644"

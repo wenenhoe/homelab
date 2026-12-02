@@ -1,9 +1,10 @@
 ---
 - name: Converge
   hosts: all
-  become: true
+  gather_facts: false
+  # A guard that stopped working must not let the role change the control node.
+  check_mode: true
   vars:
-    ansible_user: root
     # The role's argument spec requires these before any task runs; the guard
     # this scenario tests stops the role before any of them is used.
     lan_domain: molecule.test
@@ -18,31 +19,23 @@
           ansible.builtin.include_role:
             name: lldap_bootstrap
           vars:
-            lldap_bootstrap_container_name: lldap-test
+            lldap_bootstrap_container_name: lldap-bootstrap-not-running-absent
             lldap_bootstrap_network_name: caddy-proxy
+        - name: Fail, since the guard let the role run on
+          ansible.builtin.fail:
+            msg: "ACCEPTED: lldap_bootstrap ran with no target container"
       rescue:
-        # A bare rescue: accepts ANY failure inside the block as "the
-        # guard worked" - a Docker hiccup or an unrelated task erroring
-        # out would leave the same halt marker behind and pass just as
-        # happily as the real guard catching the missing container.
-        # ansible_failed_task/ansible_failed_result are only populated
-        # inside a rescue block - assert on both the exact task that
-        # failed and the exact reason before trusting the "expected"
-        # label at all.
+        # A bare rescue would also accept a Docker error. The guard is the
+        # role's first task, so it being the failed task shows no later task
+        # ran.
         - name: Confirm the failure came from the "no running lldap" guard itself
           ansible.builtin.assert:
             that:
               - ansible_failed_task.name == "Fail loudly if lldap isn't running yet"
-              - "'No running \"lldap-test\" container found' in ansible_failed_result.msg"
+              - "'No running \"lldap-bootstrap-not-running-absent\" container found' in ansible_failed_result.msg"
             fail_msg: >-
               lldap_bootstrap failed, but not for the reason this scenario exists to
               test. Expected the "Fail loudly if lldap isn't running yet" task to
-              fail naming "lldap-test"; got task
+              fail naming "lldap-bootstrap-not-running-absent"; got task
               "{{ ansible_failed_task.name | default('unknown') }}" with message:
               {{ ansible_failed_result.msg | default('(no msg)') }}
-
-        - name: Leave a marker proving the guard actually caught the missing container
-          ansible.builtin.copy:
-            dest: /tmp/lldap_bootstrap_not_running_halt_marker
-            content: "missing lldap target caught as expected\n"
-            mode: "0644"

@@ -713,7 +713,8 @@ def test_the_command_line_keeps_then_lands_a_series_and_prints_each_pull_request
     capsys.readouterr()
     assert run(series, repo, "--land", "--yes") == 0
 
-    assert capsys.readouterr().out.splitlines() == ["0001  merged  https://example.test/pull/1", f"deleted {series}"]
+    sha = git(repo.path, "log", "-1", "--format=%H", "origin/main^2")
+    assert capsys.readouterr().out.splitlines() == ["0001  merged  https://example.test/pull/1", f"  {sha}  docs: write one", f"deleted {series}"]
     assert github.file_on_main("a.txt") == "one"
     assert not series.exists()
 

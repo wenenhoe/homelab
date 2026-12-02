@@ -5,18 +5,15 @@ How a series of patches reaches `main` as pull requests with [`tools/land_series
 Run it from `tools/` in a clone of the repository, with `gh` logged in as a user who can bypass the `main-review` ruleset ([`branching.md`](branching.md#the-rulesets)):
 
 ```bash
-# paste alone; it waits for the series file's path, absolute or from tools/
-read -r -p 'series file: ' series
-```
-
-```bash
 cd tools
-uv run python -m land_series "$series" --repo ..            # replay, check, keep branches
+uv run python -m land_series          # replay, check, keep branches
 ```
 
 ```bash
-uv run python -m land_series "$series" --repo .. --land     # push, open, wait, confirm, merge, delete the file
+uv run python -m land_series --land   # push, open, wait, confirm, merge, delete the file
 ```
+
+With no file named, the tool takes the series file in the directory the clone is set to download them to ([once per clone](#settings-a-clone-keeps)); with several there, it lists them and asks which to land, by number or `all`. With no `--repo`, it works in the clone the current directory is in.
 
 ```mermaid
 flowchart TD
@@ -80,6 +77,16 @@ Otherwise the replay keeps each pull request as the local branch `series/<slug>`
 
 A branch kept by an earlier run is replaced when its record still matches; one that has changed, or that is checked out, makes the run stop before it changes anything. Switch to another branch first.
 
+## Settings a clone keeps
+
+Set once in the clone, read from its own git config only (`--local`), and overridden by a flag:
+
+```bash
+git config --local land-series.dir ~/Downloads
+```
+
+`land-series.dir` is the directory the series files are downloaded to, with a leading `~` expanded. `--dir DIR` overrides it, and naming a file on the command line, with or without a `~`, bypasses it. With no terminal to ask on, a directory that holds several series files is an error that names them.
+
 ## Landing
 
 `--land` replays nothing. Before it fetches or pushes anything it runs `gh auth status`, so a `gh` that is missing or logged out stops the run with that said, not at the first pull request. For each pull request in turn it:
@@ -104,7 +111,7 @@ Every `git` and `gh` call goes through one runner (`tools/land_series/run.py`) t
 
 ## Progress and results
 
-Progress goes to stderr: what the tool is doing to which pull request, and the pull request's address once it exists. On a terminal, a live block under it shows the last lines the running check printed (the replay) or the required checks that have not passed yet (the wait for CI), and is erased when that step ends, so each leaves one line behind. A failed check prints its output in full as before. Nothing is drawn when stderr is not a terminal or `TERM` is `dumb`; a pipe or a log file gets the progress lines alone. The run ends with one line per pull request, `<number>  merged|left open  <url>`. A kept branch that is checked out cannot be deleted; the tool says so, and you switch away and run `git branch -D` yourself.
+Progress goes to stderr: what the tool is doing to which pull request, and the pull request's address once it exists. On a terminal, a live block under it shows the last lines the running check printed (the replay) or the required checks that have not passed yet (the wait for CI), and is erased when that step ends, so each leaves one line behind. A failed check prints its output in full as before. Nothing is drawn when stderr is not a terminal or `TERM` is `dumb`; a pipe or a log file gets the progress lines alone. The run ends with one line per pull request, `<number>  merged|left open  <url>`, and under a merged one each of its commits, `<full SHA>  <subject>`, which is what a later record of the change cites. A kept branch that is checked out cannot be deleted; the tool says so, and you switch away and run `git branch -D` yourself.
 
 ## Advice on a review
 

@@ -64,7 +64,6 @@ def render(series: Path, layers: Sequence[Layer], paths: Mapping[str, list[str]]
 def commands() -> str:
     """The maintainer's replay and `--land` commands, each in a block of its own."""
     blocks = [
-        ["# paste alone; it waits for the series file's path, absolute or from tools/", HOMELAB.series_prompt],
         ["cd tools", HOMELAB.replay_command],
         [HOMELAB.land_command],
     ]

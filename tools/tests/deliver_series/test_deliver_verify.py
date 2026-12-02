@@ -64,7 +64,7 @@ def test_a_series_is_replayed_and_handed_over(workspace: Workspace, plan_file: P
     out = capsys.readouterr().out
     assert f"Series file: {workspace.out / '0001-gateway-vm.series'}" in out
     assert "- 0001 gateway-vm: " + TITLE + " (2 commits)" in out
-    assert 'uv run python -m land_series "$series" --repo .. --land' in out
+    assert "uv run python -m land_series --land" in out
     assert sorted(path.name for path in workspace.out.iterdir()) == ["0001-gateway-vm.log", "0001-gateway-vm.series"]
     made = pre_commit_calls(calls)
     assert made[0].startswith("pre-commit install |")

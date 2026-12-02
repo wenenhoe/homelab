@@ -58,6 +58,7 @@ class Landed:
     url: str
     merged: bool
     kept_branch: str | None = None  # set when the merged pull request's local branch could not be deleted, because it is checked out
+    commits: tuple[tuple[str, str], ...] = ()  # (full SHA, subject) of each commit the merge brought in, oldest first; a merge keeps them as built
 
 
 class LandError(Exception):
@@ -313,6 +314,12 @@ def land(
     return results
 
 
+def _commits(repo: Path, first: str, tip: str) -> tuple[tuple[str, str], ...]:
+    """The pull request's commits, each with its full SHA, which is what a later record of the fix cites."""
+    text = checked(["git", "-C", str(repo), "log", "--reverse", "--format=%H%x09%s", f"{first}^..{tip}"]).text
+    return tuple((sha, subject) for sha, _, subject in (line.partition("\t") for line in text.splitlines()))
+
+
 def _land_each(
     repo: Path,
     layers: Sequence[Layer],
@@ -357,6 +364,7 @@ def _land_each(
         if not review(pull, url):
             results.append(Landed(pull, url, merged=False))
             break
+        commits = _commits(repo, first, tip)
         progress(f"{label}: merging")
         try:
             checked(["gh", "pr", "merge", url, "--admin", "--merge", "--delete-branch", "--match-head-commit", tip], cwd=repo, timeout=GH_TIMEOUT_SECONDS)
@@ -364,5 +372,5 @@ def _land_each(
             results.append(Landed(pull, url, merged=False))
             raise LandError(f"GitHub refused to merge {url}: {' '.join(error.output.split())}") from error
         deleted = forget(repo, pull)
-        results.append(Landed(pull, url, merged=True, kept_branch=None if deleted else branch_of(pull)))
+        results.append(Landed(pull, url, merged=True, kept_branch=None if deleted else branch_of(pull), commits=commits))
         fetch(repo, base, sleep)

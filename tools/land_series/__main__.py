@@ -1,10 +1,14 @@
-"""python3 -m land_series FILE... [--repo DIR] [--base REF] [--no-fetch] [--check COMMAND]... [--dry-run [--accept-stops] | --land [--yes] [--keep]]
+"""python3 -m land_series [FILE...] [--dir DIR] [--repo DIR] [--base REF] [--no-fetch] [--check COMMAND]...
+[--dry-run [--accept-stops] | --land [--yes] [--keep]]
 
 Replay the series in FILE... (several files make one series) on a scratch worktree of the base branch and run the
-checks after every commit, then keep a local branch per pull request for review (`--dry-run` keeps none). Commits that change code the replay
+checks after every commit, then keep a local branch per pull request for review (`--dry-run` keeps none). With no FILE the
+series are those in `--dir`, or in the directory `git config --local land-series.dir` names; several there are asked about.
+`--repo` is the clone the current directory is in when not given. Commits that change code the replay
 runs are listed together before any check, and asked about once; `--accept-stops` answers for a dry run. `--land` pushes the
 kept branches, opens a pull request for each, waits for its checks and merges it once the maintainer confirms (`--yes`
-confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them).
+confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), and each
+merged commit is listed with its full SHA.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
 (the base for the first), and `pre-commit run --all-files`, which is what committing runs; at each pull request's last commit the Python
 unit tests run as well, when CI's `python_unit_tests` filter is true for the pull request. `--land` runs the pre-push hooks on each commit
@@ -25,9 +29,11 @@ from land_series.kept import KeptError, branch_of, keep, leftovers
 from land_series.land import Landed, LandError, fetch, land
 from land_series.live import LiveBlock
 from land_series.manifest import Pull, SeriesError, order_layers, parse_base, parse_series
+from land_series.pick import choose
 from land_series.replay import PULL_BASE, Check, ReplayError, TipCheck, replay
 from land_series.review import accept, ask
 from land_series.run import CommandError
+from land_series.settings import repo_root
 
 DEFAULT_BASE = "origin/main"
 REMOTE = "origin"
@@ -99,8 +105,9 @@ def say(message: str) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="land_series", description=__doc__)
-    parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--repo", type=Path, default=Path())
+    parser.add_argument("files", nargs="*", type=Path)
+    parser.add_argument("--dir", type=Path, help="where the series files are when none is named; the clone's `land-series.dir` setting otherwise")
+    parser.add_argument("--repo", type=Path, help="the clone to work in; the one the current directory is in when not given")
     parser.add_argument(
         "--base",
         help="the branch to land on, overriding the series file's `# base:` line: a name like develop for origin/develop; origin/main when neither says",
@@ -120,8 +127,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--land lands the branches a replay kept, so it cannot be combined with --dry-run")
     if args.accept_stops and not args.dry_run:
         parser.error("--accept-stops runs the series' code without asking, so it is only taken with --dry-run")
+    if args.files and args.dir:
+        parser.error("--dir picks the series files when none is named, so it is not taken with files")
+    if args.repo is None:
+        args.repo = repo_root()
+        if args.repo is None:
+            parser.error("not in a git checkout; run from inside one or name it with --repo")
     try:
-        files = [(path, path.read_bytes()) for path in args.files]
+        paths = [path.expanduser() for path in args.files] or choose(args.repo, args.dir)
+        files = [(path, path.read_bytes()) for path in paths]
         args.base = remote_branch(args.base or base_of(files) or DEFAULT_BASE)
         layers = order_layers([layer for path, data in files for layer in parse_series(data, path.name)])
         if not args.no_fetch:
@@ -167,6 +181,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 def report(landed: Sequence[Landed]) -> int:
     for item in landed:
         print(f"{item.pull.number}  {'merged' if item.merged else 'left open'}  {item.url}")
+        for sha, subject in item.commits if item.merged else ():
+            print(f"  {sha}  {subject}")
         if item.kept_branch:
             print(f"  {item.kept_branch} is checked out here, so it was kept; switch to another branch, then `git branch -D {item.kept_branch}`")
     if landed and not landed[-1].merged:

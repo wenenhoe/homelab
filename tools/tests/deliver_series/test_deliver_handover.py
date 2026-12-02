@@ -89,6 +89,6 @@ def normalised(block: str) -> str:
 
 
 def test_the_commands_are_the_ones_landing_a_series_gives() -> None:
-    blocks = re.findall(r"```bash\n(.*?)```", LANDING.read_text(), flags=re.DOTALL)[:3]
+    blocks = re.findall(r"```bash\n(.*?)```", LANDING.read_text(), flags=re.DOTALL)[:2]
 
     assert [normalised(block) for block in blocks] == [normalised(block) for block in re.findall(r"```bash\n(.*?)```", handover.commands(), flags=re.DOTALL)]

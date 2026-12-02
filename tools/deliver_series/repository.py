@@ -38,7 +38,6 @@ class Repository:
     # The Python the doc tools need, which `pre-commit` is run with when none is installed.
     python: str
     ansible_dir: str
-    series_prompt: str
     replay_command: str
 
     @property
@@ -65,6 +64,5 @@ HOMELAB = Repository(
     python="3.14",
     ansible_dir="ansible",
     # `landing-a-series.md` gives these two commands; a test holds them equal to its blocks.
-    series_prompt="read -r -p 'series file: ' series",
-    replay_command='uv run python -m land_series "$series" --repo ..',
+    replay_command="uv run python -m land_series",
 )

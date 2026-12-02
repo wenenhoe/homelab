@@ -1,0 +1,101 @@
+---
+# Reads the observer account's state out of lldap without changing it, and
+# sets lldap_bootstrap_bind_ok, lldap_bootstrap_group_ok and
+# lldap_bootstrap_converged (both true). A probe that fails to run is "not
+# converged", never an error here: main.yaml decides what a failure means.
+#
+# A successful bind only proves the password is right - it doesn't prove
+# bootstrap.sh's group assignment actually landed, so the group is read
+# separately. It is queried as admin (a GraphQL user lookup), not observer:
+# Permission::Regular (what observer has without the group) can't run a real
+# GraphQL query, only the REST login.
+
+- name: Probe whether the observer account binds with the expected password
+  community.docker.docker_container:
+    name: lldap-bootstrap-verify-bind
+    image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+    # No entrypoint override: the image's own /entrypoint.sh already
+    # auto-prepends `curl` whenever argv[0] starts with "-" (read the
+    # actual script — github.com/curl/curl-docker's alpine
+    # entrypoint.sh), which every arg below does. Overriding it to
+    # `[]` (tried first) discards that wrapper entirely — Docker
+    # then tries to exec "-sf" itself as a binary, which doesn't
+    # exist, and curl never actually runs.
+    command:
+      - "-sf"
+      - "--request"
+      - "POST"
+      - "--url"
+      - "http://{{ lldap_bootstrap_container_name }}:17170/auth/simple/login"
+      - "--header"
+      - "Content-Type: application/json"
+      - "--data"
+      - "{{ {'username': 'observer', 'password': tinyauth_ldap_observer_password} | to_json }}"
+    networks:
+      - name: "{{ lldap_bootstrap_network_name }}"
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    read_only: true
+    detach: false
+    cleanup: true
+  register: lldap_bootstrap_bind_probe
+  no_log: true
+  changed_when: false
+  # A 4xx/5xx from `curl -f`, or lldap not answering yet, fails the container;
+  # that is the answer "not converged", not an error of the probe.
+  failed_when: false
+
+- name: Probe whether the observer account is in lldap_strict_readonly
+  community.docker.docker_container:
+    name: lldap-bootstrap-verify-group
+    image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - >-
+        set -e;
+        TOKEN=$(curl -sf --request POST
+        --url http://{{ lldap_bootstrap_container_name }}:17170/auth/simple/login
+        --header 'Content-Type: application/json'
+        --data "{\"username\":\"admin\",\"password\":\"$ADMIN_PW\"}"
+        | sed -n 's/.*"token":"\([^"]*\)".*/\1/p');
+        curl -sf --request POST
+        --url http://{{ lldap_bootstrap_container_name }}:17170/api/graphql
+        --header "Authorization: Bearer $TOKEN"
+        --header 'Content-Type: application/json'
+        --data '{"query":"query{user(userId:\"observer\"){groups{displayName}}}"}'
+    env:
+      ADMIN_PW: "{{ lldap_ldap_user_pass }}"
+    networks:
+      - name: "{{ lldap_bootstrap_network_name }}"
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    read_only: true
+    detach: false
+    cleanup: true
+  register: lldap_bootstrap_group_probe
+  no_log: true
+  changed_when: false
+  failed_when: false
+
+# failed_when: false hides the container's exit status from `is failed`, so
+# `status` is read directly. A 200 whose body carries no token (or no group)
+# isn't caught by `curl -f`, so the output is checked as well.
+- name: Record what the probes found
+  ansible.builtin.set_fact:
+    lldap_bootstrap_bind_ok: >-
+      {{ (lldap_bootstrap_bind_probe.status | default(1)) == 0
+         and '"token"' in (lldap_bootstrap_bind_probe.container.Output | default('')) }}
+    lldap_bootstrap_group_ok: >-
+      {{ (lldap_bootstrap_group_probe.status | default(1)) == 0
+         and 'lldap_strict_readonly' in (lldap_bootstrap_group_probe.container.Output | default('')) }}
+  no_log: true
+
+- name: Record whether the observer account is converged
+  ansible.builtin.set_fact:
+    lldap_bootstrap_converged: "{{ lldap_bootstrap_bind_ok and lldap_bootstrap_group_ok }}"

@@ -4,9 +4,11 @@ argument_specs:
     short_description: Create lldap's read-only observer account and check that it binds and is in its group
     description:
       - >-
-        Stops unless lldap is running. Runs lldap's own bootstrap script for the `observer` user
-        with the password tinyauth binds with, then logs in as that user and reads its groups.
-        The rendered configuration is removed afterwards, whatever the result.
+        Stops unless lldap is running. Checks whether the `observer` user already binds with the
+        password tinyauth binds with and is in `lldap_strict_readonly`; if so, changes nothing.
+        Otherwise runs lldap's own bootstrap script for the user, checks again, and fails if it still
+        does not bind or is not in the group. The rendered configuration is removed afterwards,
+        whatever the result.
     options:
       lldap_bootstrap_container_name:
         type: str

@@ -22,7 +22,7 @@ Ask in this order and stop at the first yes:
 | Is refused only because an input is missing, mistyped or out of choice | The role's [`argument_specs`](../engineering/conventions.md#role-inputs), with no test of its own | 0.02 s, on the controller |
 | Refuses or computes from the control node, the Docker daemon or the role's own variables | [A scenario on the control node](#scenarios-on-the-control-node) | About 5 s |
 | Changes a host, a container, a unit or a file the role owns | [A scenario on a platform](#scenarios-on-a-platform) | Up to a minute to start, then about a second a task |
-| Is a playbook's own task | No standard yet: playbooks are read as YAML, run in a CI gate, or imported by one scenario, and some have no test | |
+| Is a playbook's own task | [A role](#playbooks), tested by its scenarios; a one-off action that stays in the playbook is [listed with its tier or its reason for none](#playbooks) | As the layer it lands on |
 
 Test a behavior once, at the lowest layer that shows it. A scenario does not repeat the cases of a filter; it proves the role hands the filter its own values, one case for each message. A scenario that asserts what a filter already computes (`varying_cron` pins the thresholds `cron_period_hours` gives) is the exception that needs a reason: here, that the role adds its own buffer to the filter's result.
 
@@ -78,6 +78,22 @@ A scenario needs no platform when every task reads only the control node, the Do
 - **The failed task proves the refusal came first.** A marker file or a verify playbook that checks nothing ran after it adds nothing.
 - **It drops its idempotence step** when every run is a refusal, and is listed in the [exceptions](molecule-testing.md#idempotence-exceptions).
 
+## Playbooks
+
+The role is the unit for behaviour and the playbook is the unit for ordering ([ADR 0126 (Playbook testing)](../../decisions/0126-how-a-playbooks-behaviour-is-tested/revision-000.md)). A playbook holds its hosts, order, tags and guards, which a [static test](#static-tests) or a CI gate covers. A task with behaviour of its own (a daemon, a changed host or container, idempotence, a rerun after a partial failure) is in a role, whatever number of plays call that role.
+
+A playbook may keep its own tasks only for a short one-off operator action with no idempotence story. It is tested by a [scenario on the control node](#scenarios-on-the-control-node) that imports it, or it has a reason for none.
+
+[`playbook_tiers.toml`](../../../ansible/tests/playbook_tiers.toml) lists every file in `ansible/playbooks/` with the layer that tests its own tasks, and the `check-playbook-tiers` hook ([rules](../engineering/ci/gates.md#playbook-tier-rules)) fails a playbook that is missing from it. A new playbook is added to it in the change that adds the playbook.
+
+| Tier | Meaning |
+| :--- | :--- |
+| `roles-only` | Every task is in a role, so the role's scenarios are its tests. |
+| `static` | A pytest module under `ansible/tests/` reads it. |
+| `control-node`, `platform` | A scenario imports it, on the control node or a platform. |
+| `gate` | A CI job runs it. |
+| `none` | Nothing tests its own tasks, and the entry says why. |
+
 ## What stays untested, and says so
 
 A role with no scenario (`fwupd`, `opnsense_gateway`, `telegram_topic_pins`, the library roles) is named in the [matrix](molecule-testing.md#scenario-matrix) with its reason: it needs hardware or a gateway API, runs only on the control node, or is covered through the roles that include it. A limit on what a pass shows (a stub client, a stand-in for a cloud) is in [What a pass does not show](molecule-testing.md#what-a-pass-does-not-show). A new such case is added to those tables in the same change.
@@ -90,4 +106,5 @@ A role with no scenario (`fwupd`, `opnsense_gateway`, `telegram_topic_pins`, the
 | An invariant across roles, playbooks or inventory | `ansible/tests/test_<subject>.py`, beside the ones above |
 | A module under a role's `library/` or `module_utils/` | `ansible/tests/test_<module>.py`, with the doubles in [ADR 0070](../../decisions/0070-what-a-unit-tests-doubles-are-bound-to/revision-000.md) |
 | A role's behavior | `ansible/roles/<role>/molecule/<scenario>/` |
+| Which layer tests a playbook | `ansible/tests/playbook_tiers.toml` |
 | What several scenarios share | `ansible/roles/molecule_helpers/`, never a copy ([`molecule-fixtures.md`](molecule-fixtures.md)) |

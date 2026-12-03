@@ -1,0 +1,78 @@
+# Every file in ansible/playbooks/ and the layer that tests its own tasks
+# (docs/topics/testing/ansible-tests.md#playbooks), checked by
+# tools/ci/gates/playbook_tiers.py.
+#
+# tier: roles-only   every task is in a role, so the role's scenarios are its tests
+#       static       a pytest module under ansible/tests/ reads it
+#       control-node a Molecule scenario on the control node imports it
+#       platform     a Molecule scenario on a platform imports it
+#       gate         a CI job runs it
+#       none         nothing tests its own tasks; `reason` says why
+# tests: the files that hold the test, required for every tier except roles-only
+# reason: required for `none`
+
+["bootstrap-secrets.yaml"]
+tier = "gate"
+tests = ["tools/ci/gates/deploy_ordering.py"]
+
+["bootstrap-security.yaml"]
+tier = "static"
+tests = ["ansible/tests/test_bootstrap_security.py"]
+
+["cd-agent.yaml"]
+tier = "roles-only"
+
+["ci_boot_test.yaml"]
+tier = "gate"
+tests = [".github/workflows/_compose-boot-test.yml"]
+
+["cleanup.yaml"]
+tier = "none"
+reason = "its own tasks have no test"
+
+["deploy.yaml"]
+tier = "gate"
+tests = ["tools/ci/gates/deploy_ordering.py"]
+
+["maintenance.yaml"]
+tier = "static"
+tests = ["ansible/tests/test_maintenance_reboot.py"]
+
+["network-infra.yaml"]
+tier = "roles-only"
+
+["opnsense.yaml"]
+tier = "roles-only"
+
+["pin-telegram-topics.yaml"]
+tier = "roles-only"
+
+["predeploy.yaml"]
+tier = "static"
+tests = ["ansible/tests/test_bootstrap_security.py"]
+
+["reset-network.yaml"]
+tier = "none"
+reason = "its own tasks have no test"
+
+["restore-discovery-setup.yaml"]
+tier = "roles-only"
+
+["restore-minecraft-world.yaml"]
+tier = "static"
+tests = ["ansible/tests/test_restore_all.py"]
+
+["restore.yaml"]
+tier = "roles-only"
+
+["rotate-secret.yaml"]
+tier = "control-node"
+tests = ["ansible/roles/secrets/molecule/rotate_secret/converge.yml"]
+
+["volume-file-rm.yaml"]
+tier = "static"
+tests = ["ansible/tests/test_volume_playbooks.py"]
+
+["volume-reset.yaml"]
+tier = "static"
+tests = ["ansible/tests/test_volume_playbooks.py"]

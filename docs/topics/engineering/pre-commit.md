@@ -78,4 +78,5 @@ Tool configs live under `.config/` and each hook is passed its path. `hadolint` 
 | `check-secret-catalog`, `check-app-catalog` | the [secret](ci/gates.md#secret-catalog-rules) and [app](ci/gates.md#app-catalog-rules) catalog rules |
 | `check-compose-hardening`, `check-docker-container-hardening` | [compose](ci/gates.md#compose-hardening-rules) and [`docker_container`](ci/gates.md#docker_container-rules) hardening |
 | `check-flow-list` | the [flow list rules](ci/gates.md#flow-list-rules) |
+| `check-playbook-tiers` | every playbook is [listed with the layer that tests it](ci/gates.md#playbook-tier-rules) |
 | `check-image-pins`, `check-image-digests`, `check-molecule-image-vars` | [image reference checks](ci/gates.md#checks-on-image-references) |

@@ -1,0 +1,131 @@
+---
+# The fixture the role under test needs: a real SeaweedFS S3 target standing in
+# for the source and both destinations, three buckets and the archives the
+# relay copies. It is built here, not in converge.yml, so the idempotence and
+# side_effect runs repeat only the role under test.
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+- name: Prepare the fixture
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/aws_cli.yml"
+  tasks:
+    # A custom identity config, not the real production
+    # s3-identity.json.j2 (unlike seaweedfs_bucket's identity_scoping
+    # scenario, which specifically tests that file) — this scenario
+    # needs identities for the FAKE destination buckets standing in for
+    # R2/B2/OCI, which production's own identity file has no concept of
+    # at all (real R2/B2/OCI credentials aren't SeaweedFS identities).
+    - name: Start a real SeaweedFS S3 target standing in for source + both destinations
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: start_seaweedfs_test_target.yaml
+      vars:
+        molecule_helpers_seaweedfs_identity_json: |
+          {
+            "identities": [
+              {
+                "name": "reader",
+                "credentials": [{"accessKey": "{{ seaweedfs_cloud_sync_reader_access_key }}", "secretKey": "{{ seaweedfs_cloud_sync_reader_secret_key }}"}],
+                "actions": ["Read:{{ molecule_source_bucket }}", "List:{{ molecule_source_bucket }}"]
+              },
+              {
+                "name": "dest-a-writer",
+                "credentials": [{"accessKey": "{{ cloud_sync_targets.target_a.access_key }}", "secretKey": "{{ cloud_sync_targets.target_a.secret_key }}"}],
+                "actions": ["Write:{{ molecule_dest_a_bucket }}", "Read:{{ molecule_dest_a_bucket }}", "List:{{ molecule_dest_a_bucket }}"]
+              },
+              {
+                "name": "dest-b-writer",
+                "credentials": [{"accessKey": "{{ cloud_sync_targets.target_b.access_key }}", "secretKey": "{{ cloud_sync_targets.target_b.secret_key }}"}],
+                "actions": ["Write:{{ molecule_dest_b_bucket }}", "Read:{{ molecule_dest_b_bucket }}", "List:{{ molecule_dest_b_bucket }}"]
+              },
+              {
+                "name": "test-admin",
+                "credentials": [{"accessKey": "{{ seaweedfs_admin_access_key }}", "secretKey": "{{ seaweedfs_admin_secret_key }}"}],
+                "actions": [
+                  "Admin:{{ molecule_source_bucket }}", "Write:{{ molecule_source_bucket }}",
+                  "Read:{{ molecule_source_bucket }}", "List:{{ molecule_source_bucket }}",
+                  "Admin:{{ molecule_dest_a_bucket }}", "Read:{{ molecule_dest_a_bucket }}", "List:{{ molecule_dest_a_bucket }}",
+                  "Admin:{{ molecule_dest_b_bucket }}", "Read:{{ molecule_dest_b_bucket }}", "List:{{ molecule_dest_b_bucket }}"
+                ]
+              }
+            ]
+          }
+        # Unused when identity_json is supplied — still required by the
+        # helper's own interface. See its header comment.
+        molecule_helpers_seaweedfs_access_key: unused
+        molecule_helpers_seaweedfs_secret_key: unused
+        molecule_helpers_seaweedfs_bucket: "{{ molecule_source_bucket }}"
+
+    # molecule_helpers_seaweedfs_ip is exposed by the shared task above —
+    # aliased to this role's own naming convention right away, matching
+    # seaweedfs_bucket/identity_scoping's identical pattern, since
+    # var-naming requires a cloud_sync_ prefix within this role but the
+    # shared helper's own return-value name isn't ours to rename.
+    - name: Alias the discovered IP under this scenario's own name
+      ansible.builtin.set_fact:
+        cloud_sync_test_ip: "{{ molecule_helpers_seaweedfs_ip }}"
+
+    - name: Start an aws-cli utility container for test-fixture setup
+      community.docker.docker_container:
+        name: cloud-sync-test-admin-cli
+        image: "{{ molecule_helpers_aws_cli_image }}"
+        entrypoint: ["sleep"]
+        command: ["infinity"]
+        env:
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
+          AWS_DEFAULT_REGION: us-east-1
+        state: started
+        detach: true
+
+    # community.docker.docker_container_exec, not
+    # community.docker.docker_container with detach:false: the latter
+    # hard-crashes the whole play on ANY nonzero exit from the containerized
+    # command (see seaweedfs_bucket/tasks/main.yaml's own header comment).
+    # changed_when: false throughout: these are fixture-setup steps, not the
+    # role under test.
+    - name: Create the three test buckets
+      community.docker.docker_container_exec:
+        container: cloud-sync-test-admin-cli
+        command: "aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333 s3 mb s3://{{ item }}"
+      register: cloud_sync_bucket_create
+      changed_when: false
+      failed_when: cloud_sync_bucket_create.rc != 0
+      loop:
+        - "{{ molecule_source_bucket }}"
+        - "{{ molecule_dest_a_bucket }}"
+        - "{{ molecule_dest_b_bucket }}"
+
+    # Both objects rclone.copy is expected to find and relay — matching
+    # the real <host>-<app>/<filename> path convention backup_agent's
+    # own schedule.env.j2 produces. Content doesn't matter, only that
+    # something real exists to copy.
+    - name: Seed test archives into the source bucket
+      community.docker.docker_container_exec:
+        container: cloud-sync-test-admin-cli
+        command: "aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333 s3 cp /etc/hostname s3://{{ molecule_source_bucket }}/{{ item }}/archive.tar.gz.gpg"
+      register: cloud_sync_seed_archive
+      changed_when: false
+      failed_when: cloud_sync_seed_archive.rc != 0
+      loop:
+        - alpha-host-happy_app_default_targets
+        - beta-host-happy_app_override_targets
+
+    # Archives record their age in the object's mtime metadata, which is what
+    # rclone reads before it falls back to the upload time. 1700000000 is far
+    # older than target_a's ceiling. The aws CLI is the only way to backdate
+    # an object: an upload always gets the current time.
+    - name: Seed an archive older than target_a's age ceiling
+      community.docker.docker_container_exec:
+        container: cloud-sync-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333
+          s3 cp /etc/hostname
+          s3://{{ molecule_source_bucket }}/alpha-host-happy_app_default_targets/stale-archive.tar.gz.gpg
+          --metadata mtime=1700000000
+      register: cloud_sync_seed_stale_archive
+      changed_when: false
+      failed_when: cloud_sync_seed_stale_archive.rc != 0

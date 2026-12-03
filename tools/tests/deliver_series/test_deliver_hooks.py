@@ -88,3 +88,46 @@ def test_a_tree_with_no_change_has_nothing_to_check(workspace: Workspace, calls:
 
     assert not calls.exists()
     assert "nothing to check" in capsys.readouterr().err
+
+
+class TestMain:
+    @pytest.fixture(autouse=True)
+    def in_a_session(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        variable, value = HOMELAB.session_variable
+        monkeypatch.setenv(variable, value)
+
+    def test_outside_a_session_it_refuses_and_runs_nothing(
+        self, workspace: Workspace, calls: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.setenv(HOMELAB.session_variable[0], "false")
+        (workspace.work / "new.txt").write_text("x\n")
+
+        assert hooks.main(["--repo", str(workspace.work)]) == 1
+
+        assert f"runs only where {HOMELAB.session_variable[0]} is `true`" in capsys.readouterr().err
+        assert not calls.exists()
+
+    def test_the_checkout_named_by_repo_is_the_one_whose_changes_are_checked(self, workspace: Workspace, calls: Path) -> None:
+        (workspace.work / "new.txt").write_text("x\n")
+
+        assert hooks.main(["--repo", str(workspace.work)]) == 0
+
+        assert calls.read_text().splitlines()[0].endswith("run --files new.txt")
+
+    def test_what_follows_the_dashes_goes_to_pre_commit_and_not_to_the_parser(self, workspace: Workspace, calls: Path) -> None:
+        assert hooks.main(["--repo", str(workspace.work), "--", "run", "--all-files"]) == 0
+
+        assert calls.read_text().strip().endswith("run --all-files")
+
+    def test_a_status_from_pre_commit_is_the_exit_status(self, workspace: Workspace, calls: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        (workspace.work / "new.txt").write_text("x\n")
+        monkeypatch.setenv("FAKE_REWRITE", os.devnull)
+
+        assert hooks.main(["--repo", str(workspace.work)]) == 1
+
+    def test_a_base_that_does_not_exist_is_reported_and_exits_one(self, workspace: Workspace, calls: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert hooks.main(["--repo", str(workspace.work), "--base", "no-such-branch"]) == 1
+
+        err = capsys.readouterr().err
+        assert err.startswith("deliver_series.hooks: ")
+        assert not calls.exists()

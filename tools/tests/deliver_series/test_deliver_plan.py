@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from deliver_series.plan import PlanError, PlannedLayer, check_numbers, numbering_after, parse_plan
+from _delivery_repo import Workspace, git
+from deliver_series.plan import MAX_COMMITS, MAX_NUMBER, PlanError, PlannedLayer, check_numbers, default_plan, numbering_after, parse_plan
+from land_series.manifest import TITLE_MAX
 
 TITLE = "feat(tofu): declare the production gateway"
 
@@ -69,3 +71,74 @@ def test_a_slug_of_a_series_not_merged_is_not_reused() -> None:
 def test_the_numbers_stop_at_four_digits() -> None:
     with pytest.raises(PlanError, match="run past 9999"):
         check_numbers(9999, [PlannedLayer("a-b", 1, None), PlannedLayer("c-d", 1, None)], set())
+
+
+def test_a_title_of_exactly_the_longest_subject_is_accepted_and_one_more_is_not() -> None:
+    prefix = "feat(x): "
+    longest = prefix + "a" * (TITLE_MAX - len(prefix))
+
+    assert parse_plan(f"a-b 2 {longest}\n")[0].title == longest
+    with pytest.raises(PlanError, match=f"{TITLE_MAX + 1} characters"):
+        parse_plan(f"a-b 2 {longest}a\n")
+
+
+def test_a_layer_may_hold_every_letter_and_not_one_more() -> None:
+    assert parse_plan(f"a-b {MAX_COMMITS} feat(x): y\n")[0].count == MAX_COMMITS
+    with pytest.raises(PlanError, match="not a number of commits"):
+        parse_plan(f"a-b {MAX_COMMITS + 1} feat(x): y\n")
+
+
+def test_a_refused_line_is_named_by_its_position_in_the_plan() -> None:
+    with pytest.raises(PlanError, match=r"plan line 3"):
+        parse_plan("a-b 1\nc-d 1\ne-f 0\n")
+
+
+def test_layers_may_end_exactly_on_the_last_number() -> None:
+    check_numbers(MAX_NUMBER - 1, [PlannedLayer("a-b", 1, None), PlannedLayer("c-d", 1, None)], set())
+
+    with pytest.raises(PlanError, match="run past"):
+        check_numbers(MAX_NUMBER - 1, [PlannedLayer(f"s-{n}", 1, None) for n in range(3)], set())
+
+
+class TestDefaultPlan:
+    def test_one_layer_of_every_commit_is_named_for_the_branch(self, workspace: Workspace) -> None:
+        git(workspace.work, "switch", "-q", "-c", "gateway-vm")
+
+        assert default_plan(workspace.work, 3, None, "feat(x): y") == [PlannedLayer("gateway-vm", 3, "feat(x): y")]
+
+    def test_a_given_slug_replaces_the_branch_name(self, workspace: Workspace) -> None:
+        git(workspace.work, "switch", "-q", "-c", "Not_A_Slug")
+
+        assert default_plan(workspace.work, 1, "gateway-vm", None) == [PlannedLayer("gateway-vm", 1, None)]
+
+    def test_no_commits_is_refused(self, workspace: Workspace) -> None:
+        with pytest.raises(PlanError, match="no commits above the base"):
+            default_plan(workspace.work, 0, "a-b", None)
+
+    def test_a_detached_head_has_no_slug_to_take(self, workspace: Workspace) -> None:
+        git(workspace.work, "switch", "-q", "--detach")
+
+        with pytest.raises(PlanError, match="on no branch"):
+            default_plan(workspace.work, 1, None, None)
+
+    def test_a_branch_name_that_is_not_a_slug_is_refused(self, workspace: Workspace) -> None:
+        git(workspace.work, "switch", "-q", "-c", "Feature_One")
+
+        with pytest.raises(PlanError, match="'Feature_One' is not a slug"):
+            default_plan(workspace.work, 1, None, None)
+
+    def test_several_commits_without_a_title_are_told_to_give_one(self, workspace: Workspace) -> None:
+        with pytest.raises(PlanError, match=r"^the layer: .*; give --title$"):
+            default_plan(workspace.work, 2, "a-b", None)
+
+    def test_a_bad_title_is_not_told_to_give_one(self, workspace: Workspace) -> None:
+        with pytest.raises(PlanError, match="not a subject") as raised:
+            default_plan(workspace.work, 2, "a-b", "Not conventional")
+
+        assert "give --title" not in str(raised.value)
+
+    def test_a_bad_slug_is_not_told_to_give_a_title(self, workspace: Workspace) -> None:
+        with pytest.raises(PlanError, match="not a branch slug") as raised:
+            default_plan(workspace.work, 1, "Bad_Slug", None)
+
+        assert "give --title" not in str(raised.value)

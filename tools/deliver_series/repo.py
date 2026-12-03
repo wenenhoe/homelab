@@ -90,9 +90,5 @@ def changed_paths(repo: Path, sha: str) -> list[str]:
     return [path.decode("utf-8", errors="surrogateescape") for path in listed.split(b"\0") if path]
 
 
-def origin_url(repo: Path) -> str:
-    return git(repo, "remote", "get-url", HOMELAB.remote)
-
-
 def rev(repo: Path, ref: str) -> str:
     return git(repo, "rev-parse", ref)

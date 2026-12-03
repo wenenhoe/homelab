@@ -29,7 +29,7 @@ the API token.
 | Module | Builds | Notes |
 | :--- | :--- | :--- |
 | `tofu/modules/proxmox_ubuntu_template` | The cloud-init template, in the 1XX range next to the Windows templates (103–105) | `vm_id` defaults to a free ID in 1XX. Takes `image_url` with `image_checksum` (Proxmox downloads), or `image_volume_id` alone (`<datastore>:import/<name>.qcow2`, a volume already on the node); rejects both or neither |
-| `tofu/modules/proxmox_ubuntu_vm` | One VM, cloned from the template | Derives VLAN tag, `/24` address with `.1` as gateway, and MAC from `vm_id` |
+| `tofu/modules/proxmox_ubuntu_vm` | One VM, cloned from the template | Derives VLAN tag, `/24` address with `.1` as gateway, and MAC from `vm_id`. Enables the [guest agent option](../qemu-guest-agent.md#the-proxmox-option) unless `guest_agent = false`, and never restarts the VM to apply an update |
 
 The root module passes `image_volume_id`: the copy
 [`prepare_image.sh`](#prepared-image) builds from the dated release directory and

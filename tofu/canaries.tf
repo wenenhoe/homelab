@@ -25,4 +25,5 @@ module "canary" {
   admin_username  = "canary"
   dns_domain      = var.dns_domain
   ssh_public_keys = var.canary_ssh_public_keys
+  guest_agent     = false
 }

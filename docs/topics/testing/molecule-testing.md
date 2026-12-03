@@ -70,7 +70,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `seed_reset_tags` | `reset_volume.yaml` leaves nothing owed; `--tags images` leaves a pending restart and `--tags infra` carries it out. |
 | | `restart_after` | The apps an app lists in `restart_after` are restarted after it is recreated or restarted onto seeded content, also on the run after one whose restart of them failed; a run that did neither restarts nothing. |
 | | `build` | The `build: true` deploy branch. |
-| | `cleanup` | `cleanup.yaml` dry run, keep-content path and label-fallback teardown. |
+| | `cleanup` | `cleanup_orphans.yaml` choosing orphans, honouring the exclusion list and stopping on an unreadable daemon; `cleanup.yaml` dry run, keep-content path and label-fallback teardown. |
 | | `reset` | A reset restores seeded config, discards runtime state, and refuses without confirmation. |
 | `compose_app` | `default` | Batch run of `compose/` across apps. |
 | | `strict` | `compose_app_continue_on_error: false`. |

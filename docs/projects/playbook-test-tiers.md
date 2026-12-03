@@ -48,7 +48,7 @@ Not in: `bootstrap-security` and `deploy`, whose tasks are the ordering; countin
 | :-: | :--- | :--- | :--- |
 | 1 | Registry and check | Done | `ansible/tests/playbook_tiers.toml` names each playbook's tier or reason, the `check-playbook-tiers` hook (`tools/ci/gates/playbook_tiers.py`) fails a playbook missing from it, and `ansible-tests.md`'s playbook row, `pre-commit.md` and `gates.md` describe the rule and the hook. |
 | 2 | Retire the network-reset playbook | Done | The playbook and its static-address inventory are gone, the gateway's host addresses are checked against `tofu/main.tf`, and no file names either. |
-| 3 | `cleanup` into the `compose` role | Not started | `cleanup.yaml`'s orphan discovery is the `compose` role's `cleanup_orphans` entry point, which the playbook calls; the role's `cleanup` scenario asserts the orphans it finds, the exclusion list and a failed `docker compose ls`, and the playbook holds no task of its own. |
+| 3 | `cleanup` into the `compose` role | Done | `cleanup.yaml`'s orphan discovery is the `compose` role's `cleanup_orphans` entry point, which the playbook calls; the role's `cleanup` scenario asserts the orphans it finds, the exclusion list and a failed `docker compose ls`, and the playbook holds no task of its own. |
 | 4 | Volume playbooks into roles | Not started | `volume-reset.yaml` and `volume-file-rm.yaml` call roles that hold their tasks, each with a scenario, and the registry lists them as roles only. |
 
 Stages 3 and 4 are each one change that moves a playbook without changing what it does: the scenario passes on the role before the playbook is reduced to its calls.

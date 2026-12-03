@@ -6,13 +6,123 @@
     compose_deploy_dir: /opt/stacks
   tasks:
     # --- Sanity: all three apps running before any cleanup runs ------------
-    - name: Confirm all three test apps are running before cleanup begins
+    - name: Confirm all four test apps are running before cleanup begins
       community.docker.docker_host_info:
         containers: true
         containers_filters:
           label: "com.docker.compose.project={{ item }}"
       register: compose_initial_running
       failed_when: compose_initial_running.containers | length == 0
+      loop:
+        - cleanup_app_a
+        - cleanup_app_b
+        - cleanup_app_c
+        - cleanup_app_d
+
+    # --- Orphan discovery: app_d is deployed but no longer in compose_apps ---
+    - name: "Orphans: dry run finds app_d and only app_d"
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: cleanup_orphans.yaml
+      vars:
+        compose_apps: &wanted_apps
+          - name: cleanup_app_a
+          - name: cleanup_app_b
+          - name: cleanup_app_c
+        compose_cleanup_dry_run: true
+
+    - name: Confirm app_d is the one orphan
+      ansible.builtin.assert:
+        that: compose_cleanup_orphaned_stacks == ['cleanup_app_d']
+
+    - name: Confirm the dry run left app_d running
+      community.docker.docker_host_info:
+        containers: true
+        containers_filters:
+          label: "com.docker.compose.project=cleanup_app_d"
+      register: compose_app_d_running_after_dry_run
+      failed_when: compose_app_d_running_after_dry_run.containers | length == 0
+
+    - name: "Orphans: an excluded directory is not an orphan"
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: cleanup_orphans.yaml
+      vars:
+        compose_apps: *wanted_apps
+        compose_cleanup_exclude:
+          - cleanup_app_d
+        compose_cleanup_dry_run: false
+
+    - name: Confirm nothing was an orphan and app_d is still running
+      community.docker.docker_host_info:
+        containers: true
+        containers_filters:
+          label: "com.docker.compose.project=cleanup_app_d"
+      register: compose_app_d_running_after_exclude
+      failed_when: compose_cleanup_orphaned_stacks != [] or compose_app_d_running_after_exclude.containers | length == 0
+
+    # A failed read of the running projects is not "nothing to clean up".
+    - name: "Orphans: a daemon that cannot be read stops the run before anything is torn down"
+      environment:
+        DOCKER_HOST: unix:///nonexistent/docker.sock
+      block:
+        - name: Run with the compose CLI pointed at a socket that is not there
+          ansible.builtin.include_role:
+            name: compose
+            tasks_from: cleanup_orphans.yaml
+          vars:
+            compose_apps: *wanted_apps
+            compose_cleanup_dry_run: false
+
+        - name: Fail if the run went on
+          ansible.builtin.fail:
+            msg: cleanup_orphans.yaml went on after docker compose ls failed
+
+      rescue:
+        - name: Confirm it stopped at the read of the running projects
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == 'List running docker compose projects'
+              - "'/nonexistent/docker.sock' in (ansible_failed_result.stderr | default(''))"
+
+    - name: Confirm the failed read left app_d running
+      community.docker.docker_host_info:
+        containers: true
+        containers_filters:
+          label: "com.docker.compose.project=cleanup_app_d"
+      register: compose_app_d_running_after_failed_read
+      failed_when: compose_app_d_running_after_failed_read.containers | length == 0
+
+    - name: "Orphans: a real run tears down app_d and keeps its directory"
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: cleanup_orphans.yaml
+      vars:
+        compose_apps: *wanted_apps
+        compose_cleanup_dry_run: false
+
+    - name: Confirm app_d was brought down
+      community.docker.docker_host_info:
+        containers: true
+        containers_all: true
+        containers_filters:
+          label: "com.docker.compose.project=cleanup_app_d"
+      register: compose_app_d_containers_after_cleanup
+      failed_when: compose_app_d_containers_after_cleanup.containers | length > 0
+
+    - name: Confirm app_d's directory was kept, as no override asks for removal
+      ansible.builtin.stat:
+        path: "{{ compose_deploy_dir }}/cleanup_app_d"
+      register: compose_app_d_dir_after_cleanup
+      failed_when: not compose_app_d_dir_after_cleanup.stat.exists
+
+    - name: Confirm the wanted apps were not touched
+      community.docker.docker_host_info:
+        containers: true
+        containers_filters:
+          label: "com.docker.compose.project={{ item }}"
+      register: compose_wanted_running_after_orphans
+      failed_when: compose_wanted_running_after_orphans.containers | length == 0
       loop:
         - cleanup_app_a
         - cleanup_app_b

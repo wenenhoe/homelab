@@ -160,11 +160,33 @@ argument_specs:
         type: str
         description: The image of the containers that copy staged content into a volume.
 
+  cleanup_orphans:
+    short_description: Find the stacks a host no longer lists and bring each one down
+    description:
+      - >-
+        Called by `cleanup.yaml`. Finds the directories under `compose_deploy_dir` and the
+        running compose projects that are not in `compose_apps` or `compose_cleanup_exclude`,
+        leaves them in `compose_cleanup_orphaned_stacks`, and calls `cleanup` for each.
+        A failed `docker compose ls` stops the play. The options of `cleanup` apply to each call.
+    options:
+      compose_apps:
+        type: list
+        required: true
+        description: The host's apps, each an entry with its `name`.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_cleanup_exclude:
+        type: list
+        elements: str
+        description: Directory names that are never orphans. The role's default lists the ones that are not catalog apps.
+
   cleanup:
     short_description: Bring down one orphaned stack and keep or remove its content
     description:
       - >-
-        Called by `cleanup.yaml` once for each stack deployed on the host and no longer in its
+        Called by `cleanup_orphans` once for each stack deployed on the host and no longer in its
         `compose_apps`. Brings the stack down, then removes its directory and its volumes or
         keeps them. Reports and removes nothing while `compose_cleanup_dry_run` is true.
     options:

@@ -27,8 +27,7 @@ tier = "gate"
 tests = [".github/workflows/_compose-boot-test.yml"]
 
 ["cleanup.yaml"]
-tier = "none"
-reason = "its own tasks have no test"
+tier = "roles-only"
 
 ["deploy.yaml"]
 tier = "gate"

@@ -39,9 +39,9 @@ COMPOSE_APPS_READ = re.compile(r"(?<!item\.)(?<![\w.])compose_apps\s*(\||\[|\}\}
 # file) and passes it to the resolver; neither is a read of the resolved result.
 CATALOG_READ = re.compile(r"(?<!\)\.)\bapp_catalog\b(?!\.yaml|\s*:)")
 
-# Play 1 of cleanup.yaml lists this host's intended app names to find orphaned stacks.
+# cleanup_orphans.yaml lists this host's intended app names to find orphaned stacks.
 # The Molecule helper is the resolver's stand-in call site, so it reads the intent it resolves.
-COMPOSE_APPS_READERS_ALLOWED = {"playbooks/cleanup.yaml", "roles/molecule_helpers/tasks/resolve_compose_apps.yaml"}
+COMPOSE_APPS_READERS_ALLOWED = {"roles/compose/tasks/cleanup_orphans.yaml", "roles/molecule_helpers/tasks/resolve_compose_apps.yaml"}
 CATALOG_READERS_ALLOWED = {"roles/molecule_helpers/tasks/resolve_compose_apps.yaml"}
 
 

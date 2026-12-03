@@ -165,7 +165,9 @@ class TestBuildCheck:
 
 class TestRepoInvariant:
     def test_every_dockerfile_has_a_smoke_test_and_a_registry_entry(self, subtests):
-        for dockerfile in sorted((build.REPO_ROOT / "docker").glob("*/Dockerfile")):
+        dockerfiles = sorted((build.REPO_ROOT / "docker").glob("*/Dockerfile"))
+        assert dockerfiles
+        for dockerfile in dockerfiles:
             app = dockerfile.parent.name
             with subtests.test(app=app):
                 assert (build.REPO_ROOT / build.SMOKE_DIR / f"{app}.sh").is_file()
@@ -173,12 +175,15 @@ class TestRepoInvariant:
 
     def test_every_registry_image_has_a_smoke_test(self, subtests):
         # Covers the images built from outside docker/, which the glob above misses.
+        assert IMAGES
         for key in sorted(IMAGES):
             with subtests.test(app=key):
                 assert (build.REPO_ROOT / build.SMOKE_DIR / f"{key}.sh").is_file()
 
     def test_every_smoke_test_has_a_dockerfile(self, subtests):
-        for smoke in sorted((build.REPO_ROOT / build.SMOKE_DIR).glob("*.sh")):
+        smokes = sorted((build.REPO_ROOT / build.SMOKE_DIR).glob("*.sh"))
+        assert smokes
+        for smoke in smokes:
             with subtests.test(app=smoke.stem):
                 assert smoke.stem in IMAGES
                 assert IMAGES[smoke.stem].dockerfile(build.REPO_ROOT).is_file()

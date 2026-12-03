@@ -59,6 +59,7 @@ class TestPermissions:
 
     def test_no_checkout_stores_the_token(self, jobs, subtests):
         checkouts = [step for step in jobs["publish"]["steps"] if step.get("uses", "").startswith("actions/checkout@")]
+        assert checkouts
         for step in checkouts:
             with subtests.test(path=step["with"]["path"]):
                 assert step["with"]["persist-credentials"] is False

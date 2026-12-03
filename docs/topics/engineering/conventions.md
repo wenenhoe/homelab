@@ -150,7 +150,8 @@ how a test is written.
   a test file adds nothing to `sys.path`. A new source directory that
   tests import from is added there. `strict = true` in that table makes
   an unknown option or marker, or a duplicate parametrize id, fail the
-  run.
+  run, and `empty_parameter_set_mark` does the same for a parametrize
+  list that is empty.
 - **Fixtures.** Use the shared ones:
 
   | Fixture | Defined in `tools/tests/` | Gives |

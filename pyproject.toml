@@ -91,6 +91,8 @@ pythonpath = [
     "tofu/scratch/opnsense/acceptance",
 ]
 strict = true
+# A parametrize list read from the tree that comes back empty would otherwise be one skipped test.
+empty_parameter_set_mark = "fail_at_collect"
 
 # Measured by hand with `uv run --with pytest-cov pytest --cov` (docs/topics/testing/python-tests.md#coverage); no CI step reads it.
 [tool.coverage.run]

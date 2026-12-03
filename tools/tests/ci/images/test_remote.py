@@ -769,6 +769,7 @@ class TestRealTree:
                     assert (REPO_ROOT / source).is_file()
 
     def test_every_docker_manager_reads_and_writes_a_digest(self, managers, subtests):
+        assert managers
         for manager in managers:
             with subtests.test(manager=manager_id(manager)):
                 assert all("(?<currentDigest>" in m for m in manager["matchStrings"])
@@ -777,6 +778,7 @@ class TestRealTree:
     def test_no_manager_pattern_uses_what_renovates_regex_engine_rejects(self, managers, subtests):
         # Renovate compiles patterns with RE2 when it is installed: no lookaround, no backreferences.
         banned = re.compile(r"\(\?<?[=!]|\\[1-9]|\(\?P?=")
+        assert managers
         for manager in managers:
             for text in manager["matchStrings"]:
                 with subtests.test(manager=manager_id(manager)):
@@ -784,6 +786,7 @@ class TestRealTree:
 
     def test_a_manager_rewrites_what_it_matched_and_nothing_else(self, managers, subtests):
         """The template, given the matched value, reproduces the matched text; given a digest, it adds exactly `@digest` after the tag."""
+        rewritten = set()
         for manager in managers:
             matchers = [rm._file_matcher(p) for p in manager["managerFilePatterns"]]
             expressions = [re.compile(rm._JS_NAMED_GROUP.sub(r"(?P<\1>", s), re.MULTILINE) for s in manager["matchStrings"]]
@@ -793,6 +796,7 @@ class TestRealTree:
                     continue
                 for expression in expressions:
                     for match in expression.finditer(path.read_text()):
+                        rewritten.add(manager_id(manager))
                         with subtests.test(file=rel, manager=manager_id(manager)):
                             groups = match.groupdict()
                             values = {"depName": groups.get("depName") or manager["depNameTemplate"], "newValue": groups["currentValue"]}
@@ -806,9 +810,13 @@ class TestRealTree:
                                 bare = text
                             assert render(template, **values) == bare
                             assert render(template, **values, newDigest=FAKE_DIGEST) == bare[:cut] + f"@{FAKE_DIGEST}" + bare[cut:]
+        assert managers
+        assert rewritten == {manager_id(manager) for manager in managers}
 
     def test_every_molecule_image_file_has_a_manager(self, managers, subtests):
-        for path in sorted((REPO_ROOT / "ansible/roles/molecule_helpers/vars/images").glob("*.yml")):
+        paths = sorted((REPO_ROOT / "ansible/roles/molecule_helpers/vars/images").glob("*.yml"))
+        assert paths
+        for path in paths:
             rel = path.relative_to(REPO_ROOT).as_posix()
             with subtests.test(file=rel):
                 owners = [m for m in managers if any(rm._file_matcher(p).search(rel) for p in m["managerFilePatterns"])]
@@ -817,10 +825,10 @@ class TestRealTree:
 
     def test_every_directory_gitignore_excludes_is_skipped(self, subtests):
         """What .gitignore leaves out is not the repo's: a local checkout holds files CI never sees."""
-        for line in (REPO_ROOT / ".gitignore").read_text().splitlines():
-            entry = line.strip()
-            if not entry.endswith("/") or entry.startswith(("#", "!")):
-                continue
+        lines = (line.strip() for line in (REPO_ROOT / ".gitignore").read_text().splitlines())
+        entries = [entry for entry in lines if entry.endswith("/") and not entry.startswith(("#", "!"))]
+        assert entries
+        for entry in entries:
             with subtests.test(entry=entry):
                 path = entry.removeprefix("**/").rstrip("/")
                 assert path in rm.SKIP_DIRS or path in rm.SKIP_PATHS

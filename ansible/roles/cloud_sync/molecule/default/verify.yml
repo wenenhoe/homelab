@@ -226,6 +226,11 @@
       failed_when: false
       changed_when: false
 
+    - name: Read the service's log for the refused job  # noqa: command-instead-of-module
+      ansible.builtin.command: journalctl -u cloud-sync.service --no-pager -n 200
+      register: cloud_sync_overwrite_journal
+      changed_when: false
+
     - name: Read target_a's copy of alpha's archive after the relay
       community.docker.docker_container_exec:
         container: cloud-sync-test-admin-cli
@@ -246,6 +251,8 @@
       ansible.builtin.assert:
         that:
           - cloud_sync_overwrite_run.rc != 0
+          # The copy itself failed, not the unit's start.
+          - "'FAILED: seaweedfs:' ~ molecule_source_bucket ~ '/alpha-host-happy_app_default_targets' in cloud_sync_overwrite_journal.stdout"
           - cloud_sync_overwrite_before.stdout | length > 0
           - cloud_sync_overwrite_after.stdout == cloud_sync_overwrite_before.stdout
           - "'changed-source-content' not in cloud_sync_overwrite_after.stdout"

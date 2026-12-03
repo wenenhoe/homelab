@@ -1,6 +1,6 @@
 # CI Molecule Timings
 
-How the shard table in [`.github/molecule-shards.yml`](../../../.github/molecule-shards.yml) is kept balanced: a scheduled run times the scenarios of the roles that changed, records the numbers, and reports a better table. The table's use in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md#sharded-roles); the decision is [ADR 0115 (Molecule shard balance)](../../decisions/0115-keeping-the-molecule-shard-table-balanced/revision-000.md).
+How the shard table in [`.github/molecule-shards.yml`](../../../.github/molecule-shards.yml) is kept balanced: a scheduled run times the scenarios of the roles that changed, records the numbers, and reports a better table. The table's use in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md#sharded-roles); how to cut a scenario's own time (split a chain, drop a rerun another scenario covers) is in [`ansible-tests.md`](ansible-tests.md#scenarios-on-a-platform); the decision is [ADR 0115 (Molecule shard balance)](../../decisions/0115-keeping-the-molecule-shard-table-balanced/revision-000.md).
 
 [`molecule-timings.yml`](../../../.github/workflows/molecule-timings.yml) fires on Wednesday and Saturday at 05:07 UTC and on demand. Its `force` input measures every role. The code is `tools/ci/timing/`, run from `tools/` through `uv run`.
 

@@ -9,7 +9,12 @@
   ansible.builtin.set_fact:
     resolved_apps: "{{ compose_apps | resolve_apps(app_catalog) }}" # noqa: var-naming[no-role-prefix]
 
+# A scenario that runs in check mode on the control node sets
+# molecule_helpers_create_stacks_dir to false: the directory would be made on
+# the control node, outside the checkout, and a check run never makes it, so
+# the idempotence run would report it every time.
 - name: Ensure the stacks directory exists
   ansible.builtin.include_role:
     name: compose
     tasks_from: preinit.yaml
+  when: molecule_helpers_create_stacks_dir | default(true) | bool

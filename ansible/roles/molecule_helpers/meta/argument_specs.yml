@@ -34,6 +34,10 @@ argument_specs:
         type: dict
         required: true
         description: The catalog the apps are resolved against.
+      molecule_helpers_create_stacks_dir:
+        type: bool
+        required: false
+        description: Whether to create the stacks directory. Default true; a scenario on the control node sets false.
 
   resolve_backup_plan:
     short_description: Work out the scenario's backup plan from its resolved apps

@@ -1,31 +1,32 @@
 ---
-# Same lightweight, no-Docker-in-Docker shape as secrets/manual_missing
-# and backup_agent's own build_schedules.yaml computation — this
-# scenario only exercises pure set_fact/assert tasks (the backup plan
-# plus the cron_period_hours filter), never Docker or the rest of the
-# role.
+# The play only derives the backup plan and the freshness thresholds from
+# its own variables: nothing is delegated and nothing touches Docker, so it
+# runs on the control node, in check mode, and no platform is created.
 driver:
-  name: docker
+  name: default
+  options:
+    managed: false
 platforms:
-  - name: backup-agent-varying-cron-instance
-    image: geerlingguy/docker-ubuntu2604-ansible:latest
-    command: sleep infinity
-    pre_build_image: true
+  - name: localhost
 provisioner:
   name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
   playbooks:
     prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
     converge: converge.yml
-    verify: verify.yml
 verifier:
   name: ansible
 scenario:
+  # Nothing is written, so a second converge changes nothing.
   test_sequence:
+    - dependency
     - destroy
     - syntax
-    - create
     - prepare
     - converge
     - idempotence
-    - verify
-    - destroy

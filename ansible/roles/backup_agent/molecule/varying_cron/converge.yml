@@ -1,10 +1,10 @@
 ---
 - name: Converge
   hosts: all
-  become: true
+  # Every task is a set_fact or an assert, which run in check mode, so a
+  # change that made the play write something would show as a failure here.
+  check_mode: true
   vars:
-    ansible_user: root
-    compose_deploy_dir: /opt/stacks
     backup_defaults:
       cron: "30 4 * * *"
       retention_days: 7
@@ -12,15 +12,10 @@
       stop_during_backup: false
       cloud_targets: []
     backup_freshness_buffer_hours: 2
-    # check-freshness.sh.j2 renders the host's Gatus endpoint unconditionally.
-    heartbeat_push_urls:
-      backup-backup-agent-varying-cron-instance: http://gatus-test.invalid/endpoint
-    heartbeat_job_tokens:
-      backup-backup-agent-varying-cron-instance: molecule-dummy-gatus-token
     # daily_app uses the shared default cron implicitly. frequent_app
     # overrides to every-6-hours. weekdays_app overrides to weekdays
     # only, whose real worst-case gap (Friday to Monday) is 72h, not
-    # the naive 24h a same-day-every-week average would suggest — the
+    # the naive 24h a same-day-every-week average would suggest - the
     # whole point of cron_period_hours taking the max gap, not the
     # average.
     compose_apps:
@@ -40,10 +35,11 @@
           volumes: [data]
           cron: "30 4 * * 1-5"
   tasks:
+    # resolve_compose_apps.yaml does this and then creates compose_deploy_dir,
+    # which on the control node would be a directory outside the checkout.
     - name: Resolve compose_apps against the app catalog
-      ansible.builtin.include_role:
-        name: molecule_helpers
-        tasks_from: resolve_compose_apps.yaml
+      ansible.builtin.set_fact:
+        resolved_apps: "{{ compose_apps | resolve_apps(app_catalog) }}"  # noqa: var-naming[no-role-prefix]
 
     - name: Work out the backup plan for the resolved apps
       ansible.builtin.include_role:
@@ -55,8 +51,32 @@
         name: backup_agent
         tasks_from: build_schedules.yaml
 
-    - name: Persist the computed schedules for verify.yml to read back
-      ansible.builtin.copy:
-        dest: /tmp/backup_agent_varying_cron_schedules.json
-        content: "{{ backup_agent_schedules | to_json }}"
-        mode: "0644"
+    - name: Index the schedules by app name
+      ansible.builtin.set_fact:
+        backup_agent_varying_cron_schedules: >-
+          {{ dict(backup_agent_schedules | map(attribute='app') | zip(backup_agent_schedules)) }}
+
+    # Pinned to exact values, not just "differ from each other": the
+    # algorithm (max gap within a rolling window, see
+    # ansible/filter_plugins/cron_period_hours.py) is itself worth catching a
+    # regression in.
+    - name: Confirm each app's freshness threshold matches its own cron cadence, not a shared value
+      ansible.builtin.assert:
+        that:
+          # Daily (the shared fleet default): 24h period + 2h buffer.
+          - backup_agent_varying_cron_schedules.daily_app.freshness_hours == 26
+          # Every 6 hours: 6h period + 2h buffer.
+          - backup_agent_varying_cron_schedules.frequent_app.freshness_hours == 8
+          # Weekdays only: the real worst-case gap is Friday to Monday
+          # (72h), not a naive 24h average: 72h + 2h buffer.
+          - backup_agent_varying_cron_schedules.weekdays_app.freshness_hours == 74
+        fail_msg: >-
+          Expected daily_app=26, frequent_app=8, weekdays_app=74; got
+          {{ backup_agent_schedules }}
+
+    - name: Confirm each app also kept its own distinct cron string (nothing got cross-applied)
+      ansible.builtin.assert:
+        that:
+          - backup_agent_varying_cron_schedules.daily_app.cron == "30 4 * * *"
+          - backup_agent_varying_cron_schedules.frequent_app.cron == "0 */6 * * *"
+          - backup_agent_varying_cron_schedules.weekdays_app.cron == "30 4 * * 1-5"

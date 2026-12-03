@@ -10,16 +10,12 @@ from __future__ import annotations
 import fnmatch
 import json
 import re
-import sys
 from pathlib import Path
 
+import patch_config
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO / "tofu/modules/proxmox_opnsense_vm/seed"))
-
-import patch_config  # noqa: E402 - the seed builder, imported by path
-
 PATTERNS = json.loads((Path(__file__).with_name("acl_patterns.json")).read_text())
 FILES = [REPO / "ansible/roles/opnsense_gateway/tasks/main.yaml", REPO / "tofu/scratch/opnsense/update_gateway.sh"]
 ROLE_TASKS = REPO / "ansible/roles/opnsense_gateway/tasks"

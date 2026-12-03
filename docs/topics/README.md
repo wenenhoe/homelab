@@ -156,6 +156,7 @@ How the repo's code is tested: Molecule scenarios and their fixtures, the shell 
 | [`molecule-testing.md`](testing/molecule-testing.md) | Molecule scenario matrix and how to add one. |
 | [`molecule-fixtures.md`](testing/molecule-fixtures.md) | How fixtures avoid duplicating prod compose files, `app_catalog` entries, and placeholder shapes; `molecule_helpers`' shared task files and DinD test-container internals. |
 | [`molecule-timings.md`](testing/molecule-timings.md) | How the Molecule shard table is kept balanced: the scheduled run that times only the roles whose files changed, the recorded state, and the report that proposes a better table. |
+| [`python-tests.md`](testing/python-tests.md) | Which tests the repo's Python needs and what each kind asserts, when a test is redundant, and how coverage and mutation results are read. |
 | [`shell-tests.md`](testing/shell-tests.md) | The Bats tests for the repo's shell scripts: where they live, how to run them on the pinned clones, the harness that fails on any tool a test did not stub, and what each file asserts. |
 | [`shell-test-pins.md`](testing/shell-test-pins.md) | The Bats runner and libraries the shell tests run on, pinned by commit: the pin file, fetching the clones, and the check that each pinned tag still points at its commit. |
 | [`mutation-testing.md`](testing/mutation-testing.md) | When a mutation run is worth making on the credential tooling, how to read a survivor, and why its output stays off public surfaces. |

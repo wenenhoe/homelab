@@ -91,3 +91,17 @@ pythonpath = [
     "tofu/scratch/opnsense/acceptance",
 ]
 strict = true
+
+# Measured by hand with `uv run --with pytest-cov pytest --cov` (docs/topics/testing/python-tests.md#coverage); no CI step reads it.
+[tool.coverage.run]
+branch = true
+# Both import roots and the directories the roots' tests import from; the tests themselves are not measured.
+source = ["tools", "ansible/filter_plugins", "ansible/module_utils", "ansible/roles/secrets/library", "ansible/scripts"]
+omit = ["tools/tests/*"]
+# A test that runs a module as a subprocess (cd_agent.toolchain, deliver_series) is measured too.
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]

@@ -119,6 +119,9 @@ A role that reports `changed` on every run is a bug in the role. The role probes
 Tests under `ansible/tests/` and `tools/tests/` are written pytest-native
 and run with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal`; the choice is in
 [ADR 0069 (Python test style)](../../decisions/0069-how-python-unit-tests-are-written-and-run/revision-000.md).
+Which behaviours get a test, what each kind of test asserts and how coverage
+is read are in [`python-tests.md`](../testing/python-tests.md); this section is
+how a test is written.
 
 - **Style.** Plain functions or `Test*` classes, plain `assert`, and
   `pytest.raises(..., match=)`. Setup and cleanup are fixtures
@@ -202,7 +205,10 @@ and run with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal
   code reads data from outside the program, such as a parsed JSON
   document that is not an object.
 - **Mutation testing.** It is run by hand, with tooling kept outside this repo, when a credential module's
-  tests change, never in CI; see [`mutation-testing.md`](../testing/mutation-testing.md) for when and what stays private.
+  tests change, never in CI; see [`mutation-testing.md`](../testing/mutation-testing.md) for when and what stays private,
+  and [`python-tests.md`](../testing/python-tests.md#mutation-testing) for how a survivor becomes a test.
+- **Checked by script.** A test with no assertion, a `sys.path` edit and a `TestCase` or `subTest` fail
+  [`test_test_style.py`](../../../tools/tests/ci/test_test_style.py).
 
 ## Shell tests
 

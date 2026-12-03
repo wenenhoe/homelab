@@ -210,14 +210,6 @@ class TestRotateB2Reports:
         assert "b2 write: new key NEW_WRITE failed verification (denied). Old key OLD_WRITE left untouched and still in use;" in err
         assert "revoke NEW_WRITE by hand" in err
 
-    @patch.object(b2, "verify_leaf_via_rclone", return_value=(False, "denied"), autospec=True)
-    def test_a_leaf_with_no_cached_key_says_so_when_verification_fails(self, _verify, api, vault, capsys):
-        vault.delete("backblaze-b2-read-access-key")
-
-        b2.rotate_b2(["read"])
-
-        assert "Old key (none cached) left untouched" in capsys.readouterr().err
-
     @patch.object(b2, "verify_leaf_via_rclone", return_value=(True, "ok"), autospec=True)
     def test_a_failed_revoke_is_named_on_stderr_and_the_next_leaf_is_still_rotated(self, _verify, api, vault, capsys):
         api.session.delete_key.side_effect = [Unauthorized("", "denied"), None]

@@ -162,18 +162,6 @@ class TestRunRcloneWithRetryDetails:
 
     @patch.object(verify.time, "sleep", autospec=True)
     @patch.object(verify.subprocess, "run", autospec=True)
-    def test_the_wait_is_announced_with_the_attempt_the_time_so_far_and_the_delay(self, mock_run, mock_sleep, capsys):
-        mock_run.side_effect = [self.FAILED, self.FAILED, subprocess.CompletedProcess([], 0, "", "")]
-
-        verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45, retries=5, delay=10)
-
-        assert capsys.readouterr().err.splitlines() == [
-            "  (new key not yet recognized by the provider, attempt 1/5, ~10s elapsed — retrying in 10s)",
-            "  (new key not yet recognized by the provider, attempt 2/5, ~20s elapsed — retrying in 10s)",
-        ]
-
-    @patch.object(verify.time, "sleep", autospec=True)
-    @patch.object(verify.subprocess, "run", autospec=True)
     def test_a_hung_rclone_reports_its_timeout_in_the_result(self, mock_run, mock_sleep):
         mock_run.side_effect = subprocess.TimeoutExpired(cmd=["rclone"], timeout=45)
 

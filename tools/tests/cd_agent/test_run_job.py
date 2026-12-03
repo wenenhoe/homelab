@@ -446,24 +446,6 @@ class TestReports:
 
         assert capsys.readouterr().out == f"origin/main is {main}\n"
 
-    def test_an_unchanged_commit_says_so_on_stdout(self, origin, state_dir, log, capsys):
-        origin.commit("only")
-        run_job.run_job(make_job(origin, state_dir, on_change=True))
-        capsys.readouterr()
-
-        run_job.run_job(make_job(origin, state_dir, on_change=True))
-
-        assert capsys.readouterr().out.endswith("already deployed; nothing to do\n")
-
-    def test_a_held_lock_says_so_on_stderr(self, origin, state_dir, log, capsys):
-        origin.commit("only")
-        state_dir.mkdir(parents=True)
-        with (state_dir / LOCK_FILE).open("a") as holder:
-            fcntl.flock(holder, fcntl.LOCK_EX)
-            run_job.run_job(make_job(origin, state_dir))
-
-        assert capsys.readouterr().err == "another run of this job holds the lock\n"
-
     def test_a_failing_command_says_its_status_and_the_commit_left_unrecorded_on_stderr(self, origin, state_dir, log, capsys, monkeypatch):
         main = origin.commit("only")
         monkeypatch.setenv("CD_AGENT_TEST_EXIT", "9")

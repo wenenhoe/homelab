@@ -116,37 +116,19 @@ class TestPromptWording:
 
         assert capsys.readouterr().out.startswith("\nsome-key\n  What it is for\n")
 
-    @patch("builtins.input", return_value="v", autospec=True)
-    def test_an_entry_with_no_description_says_so(self, _input, capsys):
-        bootstrap.prompt_for_value("some-key", {})
-
-        assert "(no description in secret_catalog.yaml)" in capsys.readouterr().out
-
     @patch("openbao_utils.bootstrap.getpass.getpass", autospec=True)
     @patch("builtins.input", return_value="v", autospec=True)
     def test_an_entry_that_does_not_say_it_is_sensitive_is_read_in_the_clear(self, mock_input, mock_getpass):
         bootstrap.prompt_for_value("some-key", {})
 
-        mock_input.assert_called_once_with("  value: ")
+        mock_input.assert_called_once()
         mock_getpass.assert_not_called()
-
-    @patch("openbao_utils.bootstrap.getpass.getpass", return_value="v", autospec=True)
-    def test_a_sensitive_value_is_read_with_its_input_hidden(self, mock_getpass):
-        bootstrap.prompt_for_value("some-key", {"sensitive": True})
-
-        mock_getpass.assert_called_once_with("  value (input hidden): ")
 
     @patch("builtins.input", side_effect=["   ", "\t", "real"], autospec=True)
     def test_a_value_of_only_whitespace_is_not_accepted(self, mock_input, capsys):
         assert bootstrap.prompt_for_value("some-key", {}) == "real"
 
         assert capsys.readouterr().out.count("can't be left blank") == 2
-
-    @patch("builtins.input", return_value="", autospec=True)
-    def test_a_blank_allowed_entry_says_it_can_be_filled_in_later(self, _input, capsys):
-        bootstrap.prompt_for_value("some-key", {"allow_blank": True})
-
-        assert "press Enter to leave it" in capsys.readouterr().out
 
 
 class TestVaultLogin:

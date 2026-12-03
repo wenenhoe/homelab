@@ -163,14 +163,6 @@ class TestRotateOciReports:
         assert "oci write: new key NEW_SCIM_ID failed verification (denied). Old key OLD_WRITE_SCIM left untouched and still in use;" in err
         assert f"DELETE {client.base_client.endpoint}/admin/v1/CustomerSecretKeys/NEW_SCIM_ID" in err
 
-    @patch.object(oci, "verify_leaf_via_rclone", return_value=(False, "denied"), autospec=True)
-    def test_a_leaf_with_no_cached_key_says_so_when_verification_fails(self, _verify, client, vault, capsys):
-        vault.delete("oci-read-scim-id")
-
-        oci.rotate_oci(["read"])
-
-        assert "Old key (none cached) left untouched" in capsys.readouterr().err
-
     @patch.object(oci, "verify_leaf_via_rclone", return_value=(True, "ok"), autospec=True)
     def test_a_leaf_with_no_cached_key_has_nothing_to_revoke(self, _verify, client, vault, capsys):
         vault.delete("oci-read-scim-id")

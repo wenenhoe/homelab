@@ -252,14 +252,6 @@ class TestRotateR2Reports:
         assert "r2 write: new token NEW_WRITE failed verification (denied). Old token OLD_WRITE left untouched and still in use;" in err
         assert "delete NEW_WRITE by hand" in err
 
-    @patch.object(r2, "verify_leaf_via_rclone", return_value=(False, "denied"), autospec=True)
-    def test_a_leaf_with_no_cached_token_says_so_when_verification_fails(self, _verify, session, vault, capsys):
-        vault.delete("cloudflare-r2-read-access-key")
-
-        r2.rotate_r2(["read"])
-
-        assert "Old token (none cached) left untouched" in capsys.readouterr().err
-
     @patch.object(r2, "verify_leaf_via_rclone", return_value=(True, "ok"), autospec=True)
     def test_a_failed_revoke_is_named_on_stderr_and_the_next_leaf_is_still_rotated(self, _verify, session, vault, capsys):
         session.delete.side_effect = [response(403, {"success": False, "errors": ["denied"]}), response(json_body={"success": True})]

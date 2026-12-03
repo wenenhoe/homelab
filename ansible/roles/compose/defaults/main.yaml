@@ -1,6 +1,6 @@
 ---
 # ---------------------------------------------------------------------------
-# compose cleanup (ansible/playbooks/cleanup.yaml) — apps deployed on a host but no
+# compose cleanup (ansible/playbooks/cleanup.yaml, cleanup_orphans.yaml) — apps deployed on a host but no
 # longer listed in its compose_apps get brought down. Most apps' real data
 # now lives in named Docker volumes (see ensure_volume.yaml), not bind
 # mounts, so deleting a stack's directory only removes its compose files
@@ -20,9 +20,16 @@ compose_cleanup_remove_content: false
 compose_cleanup_app_overrides: {}
 compose_cleanup_dry_run: true
 
-# compose_cleanup_exclude lives in ansible/playbooks/cleanup.yaml's own
-# Play 1 vars instead — a role default here would be undefined at the
-# point it's needed. See that var's own comment.
+# Directories under compose_deploy_dir that cleanup_orphans.yaml never treats as
+# orphans, because they are not compose_apps entries. backup-agent runs a real
+# compose stack, so missing here it would have its container stopped and not
+# only be reported as orphaned.
+compose_cleanup_exclude:
+  - backup-agent
+  - cloud-sync
+  # Hand-placed on security (snapshot-push.sh, rclone.conf, GPG key);
+  # no compose file, see docs/topics/security/openbao/backup-restore.md.
+  - openbao-backup
 
 # Same keep-by-default posture, for volumes a still-deployed app's
 # catalog entry no longer declares (e.g. a volume renamed/removed from

@@ -1,5 +1,6 @@
 ---
-# Covers what the volumes scenario doesn't: cleanup.yaml's dry-run mode,
+# Covers what the volumes scenario doesn't: cleanup_orphans.yaml's choice of
+# orphans, its exclusion list and its stop on an unreadable daemon, cleanup.yaml's dry-run mode,
 # the keep-content path (directory/volumes preserved), compose_cleanup_app_overrides,
 # the label-fallback teardown (stack directory already gone before
 # cleanup runs), and cleanup_stale_volumes.yaml pruning a labelled volume

@@ -1,0 +1,56 @@
+---
+# Find the stacks a host still has deployed or running and no longer lists in
+# its compose_apps, and tear each one down through cleanup.yaml. Called by
+# playbooks/cleanup.yaml. The orphans are left in compose_cleanup_orphaned_stacks.
+
+- name: Determine apps still wanted on this host
+  ansible.builtin.set_fact:
+    compose_cleanup_wanted_apps: "{{ compose_apps | map(attribute='name') | list }}"
+
+- name: Find stack directories currently on disk
+  ansible.builtin.find:
+    paths: "{{ compose_deploy_dir }}"
+    file_type: directory
+    recurse: false
+  register: compose_cleanup_found_dirs
+
+# A failure here stops the play: a host whose running projects were not read
+# would report nothing to clean up.
+- name: List running docker compose projects
+  ansible.builtin.command: docker compose ls --format json
+  changed_when: false
+  check_mode: false
+  register: compose_cleanup_compose_ls
+
+- name: Work out which stacks are orphaned (on disk or running, not in compose_apps, not exempt)
+  ansible.builtin.set_fact:
+    compose_cleanup_orphaned_stacks: >-
+      {{
+        (
+          (compose_cleanup_found_dirs.files | map(attribute='path') | map('basename') | list)
+          + (
+              (compose_cleanup_compose_ls.stdout | default('[]', true) | from_json | default([]))
+              | map(attribute='Name') | list
+            )
+        ) | unique | difference(compose_cleanup_wanted_apps) | difference(compose_cleanup_exclude) | sort
+      }}
+
+- name: Report - nothing to clean up on this host
+  ansible.builtin.debug:
+    msg: "No orphaned stacks under {{ compose_deploy_dir }} on {{ inventory_hostname }}."
+  when: compose_cleanup_orphaned_stacks | length == 0
+
+- name: Report - orphaned stacks found on this host
+  ansible.builtin.debug:
+    msg: >-
+      Orphaned on {{ inventory_hostname }} (deployed but not in compose_apps):
+      {{ compose_cleanup_orphaned_stacks }}
+  when: compose_cleanup_orphaned_stacks | length > 0
+
+- name: Tear down each orphaned stack
+  ansible.builtin.include_role:
+    name: compose
+    tasks_from: cleanup.yaml
+  loop: "{{ compose_cleanup_orphaned_stacks }}"
+  loop_control:
+    loop_var: compose_cleanup_stack

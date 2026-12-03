@@ -13,10 +13,12 @@
           - name: data
       cleanup_app_b: {}
       cleanup_app_c: {}
+      cleanup_app_d: {}
     compose_apps:
       - name: cleanup_app_a
       - name: cleanup_app_b
       - name: cleanup_app_c
+      - name: cleanup_app_d
   tasks:
     - name: Resolve compose_apps against the app catalog
       ansible.builtin.include_role:

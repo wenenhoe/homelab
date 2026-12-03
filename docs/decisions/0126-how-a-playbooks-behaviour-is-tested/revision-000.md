@@ -21,8 +21,8 @@ A role's behaviour is tested at the cheapest layer that can fail, with a coverag
 ## Context
 
 - `molecule_cov` counts only `<role>/tasks/`, and Molecule jobs follow the changed role, so a playbook's tasks are in no floor and start no scenario.
-- Most playbooks only call roles. Seven have tasks of their own, among them `deploy`, `cleanup` and `restore-minecraft-world`.
-- A control-node scenario runs in about 5 s under the standing rules, and its converge can `import_playbook` a playbook, as `secrets/rotate_secret` does.
+- Most playbooks only call roles. Several have tasks of their own, among them `deploy`, `cleanup` and `restore-minecraft-world`.
+- A control-node scenario is far quicker than one on a platform, under the standing rules, and its converge can `import_playbook` a playbook, as `secrets/rotate_secret` does.
 - A role earns its scenarios by having behaviour, not by how many places call it.
 - `restore-minecraft-world` is a confirmation guard and one call to a script whose shell tests cover it, so a static test pins the guard and a scenario would add little.
 

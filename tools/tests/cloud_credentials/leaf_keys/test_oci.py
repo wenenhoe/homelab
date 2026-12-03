@@ -130,3 +130,160 @@ class TestOciRotation:
         assert vault.get("oci-write-access-key") == "FRESH_ACCESS"
         assert vault.get("oci-write-secret-key") == "FRESH_SECRET"
         assert vault.get("oci-write-scim-id") == "BACKFILLED_SCIM_ID"
+
+
+class TestRotateOciReports:
+    @pytest.fixture(autouse=True)
+    def _seeded(self, vault):
+        vault.seed("_rotation-key-oci-domain-url", "https://idcs-example.identity.oraclecloud.com", category="rotation")
+        vault.seed("_rotation-key-oci-client-id", "client-123", category="rotation")
+        vault.seed("_rotation-key-oci-client-secret", "shh", category="rotation")
+        for leaf in ("read", "write"):
+            vault.seed(f"_oci-leaf-user-ocid-{leaf}", f"ocid1.user.oc1..{leaf}leaf", category="rotation")
+        vault.seed("oci-namespace", "mynamespace")
+        vault.seed("oci-region", "us-ashburn-1")
+        vault.seed("oci-write-scim-id", "OLD_WRITE_SCIM")
+        vault.seed("oci-write-access-key", "OLD_WRITE")
+        vault.seed("oci-read-access-key", "OLD_READ")
+        vault.seed("oci-read-scim-id", "OLD_READ_SCIM")
+
+    @pytest.fixture
+    def client(self, identity_domains_client):
+        with patch.object(oci, "oci_identity_domains_client", autospec=True, return_value=identity_domains_client):
+            identity_domains_client.create_customer_secret_key.return_value = _scim_key_response()
+            yield identity_domains_client
+
+    @patch.object(oci, "verify_leaf_via_rclone", side_effect=[(False, "denied"), (True, "ok")], autospec=True)
+    def test_a_leaf_that_fails_verification_names_the_new_key_and_does_not_stop_the_next(self, _verify, client, vault, capsys):
+        assert not oci.rotate_oci(["write", "read"])
+
+        assert vault.get("oci-write-access-key") == "OLD_WRITE"
+        assert vault.get("oci-read-access-key") == "NEW_ACCESS"
+        err = capsys.readouterr().err
+        assert "oci write: new key NEW_SCIM_ID failed verification (denied). Old key OLD_WRITE_SCIM left untouched and still in use;" in err
+        assert f"DELETE {client.base_client.endpoint}/admin/v1/CustomerSecretKeys/NEW_SCIM_ID" in err
+
+    @patch.object(oci, "verify_leaf_via_rclone", return_value=(False, "denied"), autospec=True)
+    def test_a_leaf_with_no_cached_key_says_so_when_verification_fails(self, _verify, client, vault, capsys):
+        vault.delete("oci-read-scim-id")
+
+        oci.rotate_oci(["read"])
+
+        assert "Old key (none cached) left untouched" in capsys.readouterr().err
+
+    @patch.object(oci, "verify_leaf_via_rclone", return_value=(True, "ok"), autospec=True)
+    def test_a_leaf_with_no_cached_key_has_nothing_to_revoke(self, _verify, client, vault, capsys):
+        vault.delete("oci-read-scim-id")
+
+        assert oci.rotate_oci(["read"])
+
+        client.delete_customer_secret_key.assert_not_called()
+        assert "oci read: rotated and verified" in capsys.readouterr().out
+
+    @patch.object(oci, "verify_leaf_via_rclone", return_value=(True, "ok"), autospec=True)
+    def test_a_failed_revoke_is_named_on_stderr_and_the_next_leaf_is_still_rotated(self, _verify, client, vault, capsys):
+        client.delete_customer_secret_key.side_effect = [oci.oci.exceptions.ServiceError(409, "Conflict", {}, "gone"), None]
+
+        assert oci.rotate_oci(["write", "read"])
+
+        captured = capsys.readouterr()
+        assert "oci write: new key cached, but revoking old key OLD_WRITE_SCIM failed" in captured.err
+        assert "revoke it by hand" in captured.err
+        assert "oci read: old key OLD_READ_SCIM revoked" in captured.out
+        assert "oci write: rotated and verified" in captured.out
+        assert vault.get("oci-write-scim-id") == "NEW_SCIM_ID"
+
+    @patch.object(oci, "verify_leaf_via_rclone", return_value=(True, "ok"), autospec=True)
+    def test_each_new_key_is_created_for_its_own_leaf_user_with_a_quarterly_expiry(self, _verify, client):
+        oci.rotate_oci(["write", "read"])
+
+        sent = [call.kwargs["customer_secret_key"] for call in client.create_customer_secret_key.call_args_list]
+        assert [(key.display_name, key.user.ocid) for key in sent] == [
+            ("homelab-cloud-sync-write", "ocid1.user.oc1..writeleaf"),
+            ("homelab-cloud-sync-read", "ocid1.user.oc1..readleaf"),
+        ]
+        assert all(key.schemas == [oci.SCIM_CUSTOMER_SECRET_KEY_SCHEMA] and key.expires_on for key in sent)
+
+
+class TestCreateOci:
+    @pytest.fixture(autouse=True)
+    def _seeded(self, vault):
+        vault.seed("_rotation-key-oci-domain-url", "https://idcs-example.identity.oraclecloud.com", category="rotation")
+        vault.seed("_rotation-key-oci-client-id", "client-123", category="rotation")
+        vault.seed("_rotation-key-oci-client-secret", "shh", category="rotation")
+        for leaf in ("read", "write"):
+            vault.seed(f"_oci-leaf-user-ocid-{leaf}", f"ocid1.user.oc1..{leaf}leaf", category="rotation")
+
+    @staticmethod
+    def _cache(vault, leaf, *, missing=None):
+        for field in ("access-key", "secret-key", "scim-id"):
+            if field != missing:
+                vault.seed(f"oci-{leaf}-{field}", f"{leaf}-{field}")
+
+    @patch.object(oci, "oci_identity_domains_client", autospec=True)
+    def test_both_leaves_cached_creates_nothing_and_says_so(self, factory, vault, capsys):
+        self._cache(vault, "write")
+        self._cache(vault, "read")
+
+        oci.create_oci()
+
+        factory.assert_not_called()
+        assert capsys.readouterr().out == "oci: both credentials already cached, skipping\n"
+
+    @pytest.mark.parametrize("leaf", ["write", "read"])
+    @pytest.mark.parametrize("missing", ["access-key", "secret-key", "scim-id"])
+    @patch.object(oci, "oci_identity_domains_client", autospec=True)
+    def test_a_leaf_missing_any_one_of_its_three_secrets_is_created_again(self, factory, vault, identity_domains_client, leaf, missing):
+        other = "read" if leaf == "write" else "write"
+        self._cache(vault, other)
+        self._cache(vault, leaf, missing=missing)
+        client = factory.return_value = identity_domains_client
+        client.create_customer_secret_key.return_value = _scim_key_response()
+
+        oci.create_oci()
+
+        [sent] = [call.kwargs["customer_secret_key"] for call in client.create_customer_secret_key.call_args_list]
+        assert sent.display_name == f"homelab-cloud-sync-{leaf}"
+        assert vault.get(f"oci-{leaf}-access-key") == "NEW_ACCESS"
+        assert vault.get(f"oci-{leaf}-secret-key") == "NEW_SECRET"
+        assert vault.get(f"oci-{leaf}-scim-id") == "NEW_SCIM_ID"
+
+    @patch.object(oci, "oci_identity_domains_client", autospec=True)
+    def test_nothing_cached_creates_both_and_reports_each(self, factory, vault, identity_domains_client, capsys):
+        client = factory.return_value = identity_domains_client
+        client.create_customer_secret_key.return_value = _scim_key_response()
+
+        oci.create_oci()
+
+        assert client.create_customer_secret_key.call_count == 2
+        assert capsys.readouterr().out == "oci write: cached\noci read: cached\n"
+
+
+class TestMissingSecretsSayHowToGetThem:
+    @pytest.fixture(autouse=True)
+    def _seeded(self, vault):
+        vault.seed("_rotation-key-oci-domain-url", "https://idcs-example.identity.oraclecloud.com", category="rotation")
+        vault.seed("_rotation-key-oci-client-id", "client-123", category="rotation")
+        vault.seed("_rotation-key-oci-client-secret", "shh", category="rotation")
+        vault.seed("oci-namespace", "mynamespace")
+        vault.seed("oci-region", "us-ashburn-1")
+
+    @pytest.mark.parametrize("name", ["oci-namespace", "oci-region"])
+    @patch.object(oci, "oci_identity_domains_client", autospec=True)
+    def test_a_rotation_without_the_namespace_or_region_stops_and_says_where_they_are_set(self, _factory, vault, capsys, name):
+        vault.delete(name)
+
+        with pytest.raises(SystemExit) as stopped:
+            oci.rotate_oci(["read"])
+
+        assert stopped.value.code == 1
+        err = capsys.readouterr().err
+        assert name in err
+        assert "Set via openbao_utils/bootstrap.py / secret_catalog.yaml." in err
+
+    def test_a_leaf_without_its_user_ocid_is_told_to_run_the_rotation_key_setup(self, capsys):
+        with pytest.raises(SystemExit) as stopped:
+            oci.oci_leaf_user_id("write")
+
+        assert stopped.value.code == 1
+        assert "python3 -m cloud_credentials.create_rotation_keys --provider oci" in capsys.readouterr().err

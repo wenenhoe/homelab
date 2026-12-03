@@ -10,6 +10,9 @@
 - name: Converge
   hosts: all
   gather_facts: false
+  # Every task is an assert, which a check run does run, so a change that made
+  # the play write something would show as a failure.
+  check_mode: true
   vars:
     bind9_valid_zones:
       - key: internal.example.test

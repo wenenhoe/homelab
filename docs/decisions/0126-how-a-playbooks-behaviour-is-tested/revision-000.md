@@ -21,16 +21,16 @@ A role's behaviour is tested at the cheapest layer that can fail, with a coverag
 ## Context
 
 - `molecule_cov` counts only `<role>/tasks/`, and Molecule jobs follow the changed role, so a playbook's tasks are in no floor and start no scenario.
-- Most playbooks only call roles. Eight have tasks of their own, among them `deploy`, `cleanup` and `reset-network`.
+- Most playbooks only call roles. Seven have tasks of their own, among them `deploy`, `cleanup` and `restore-minecraft-world`.
 - A control-node scenario runs in about 5 s under the standing rules, and its converge can `import_playbook` a playbook, as `secrets/rotate_secret` does.
 - A role earns its scenarios by having behaviour, not by how many places call it.
-- Run locally as root, `reset-network` and `restore-minecraft-world` change nothing without `netplan` or a confirmation. A check run skips their `command` tasks, so their scenarios are not check runs and use a stub `netplan`.
+- `restore-minecraft-world` is a confirmation guard and one call to a script whose shell tests cover it, so a static test pins the guard and a scenario would add little.
 
 ## Decision
 
 The role is the unit for behaviour and the playbook is the unit for ordering. A playbook holds its hosts, order, tags and guards, covered by a static test or a CI gate. A task with behaviour of its own (a daemon, a changed host or container, idempotence, a rerun after a partial failure) lives in a role. No role is turned back into a playbook and no playbook is swept: one moves into a role when next changed, `cleanup`, `volume-reset` and `volume-file-rm` first. `bootstrap-security` and `deploy` keep their tasks, which are the ordering.
 
-A playbook may keep its own tasks only for a short one-off operator action with no idempotence story, such as `reset-network` and `restore-minecraft-world`. It is tested by a control-node scenario that imports it, in check mode where it can run, or has a stated reason for none.
+A playbook may keep its own tasks only for a short one-off operator action with no idempotence story, such as `restore-minecraft-world`. A static test pins its guard, a control-node scenario that imports it covers more, and a stated reason covers a playbook with neither.
 
 A check in the shape of `check-flow-list` requires each file in `ansible/playbooks/` to be listed with its tier (roles only, static test, control-node scenario or platform scenario) or its reason for none. The rule goes in `ansible-tests.md`'s playbook row.
 

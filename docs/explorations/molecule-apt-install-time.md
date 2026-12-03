@@ -64,6 +64,23 @@ it, then the container was restarted so the unit ran from boot.
 - Baking the stub off would remove what `bind9`'s scenario proves: the role's
   task that turns it off would find nothing to change.
 
+### `bind9` on an image with `dnsutils` and `systemd-resolved` baked in
+
+`bind9/default` and `bind9/secondary` were run unchanged, apart from the image,
+on a local build of the current image plus the two packages (the scenarios'
+`prepare.yml` still ran its install tasks, which then found nothing to do).
+Both passed the full sequence, idempotence and verify included, and the role's
+"Disable systemd-resolved DNS Stub Listener" task reported `changed` on the
+first converge in each. So the role still has something to change when the
+package is present. This answers the `bind9` role question and the `bind9` part
+of option 2 only.
+
+A search of the other scenarios' playbooks, verify files and the shared
+`molecule_helpers` role for port 53, `is-system-running`, listener or socket
+inspection found none outside `bind9`. That narrows where option 2 could change
+an outcome, but a scenario that fails only with the package is found by running
+it, so the full-suite comparison below is still open.
+
 ## Options
 
 1. **Bake `dnsutils` and `python3-cryptography`.** No effect on how a container
@@ -106,9 +123,6 @@ it, then the container was restarted so the unit ran from boot.
   the build, the smoke test, the digest rules and the provenance check, against
   the roughly three minutes `bind9`'s prepare spends on installs in the
   measured run, once the CI profile says what that is in CI.
-- **Whether the `bind9` role changes anything when the package is already
-  present.** Its stub-off task and the idempotence run must still report the
-  change on first converge and none on the second.
 
 ## Leaning
 

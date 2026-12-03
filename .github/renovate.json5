@@ -266,14 +266,6 @@
     },
     {
       customType: "regex",
-      description: "volume-file-rm.yaml's throwaway alpine image, a play variable rather than a tasks/ file the ansible manager reads",
-      managerFilePatterns: ["/^ansible/playbooks/volume-file-rm\\.ya?ml$/"],
-      matchStrings: ["volume_rm_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""],
-      autoReplaceStringTemplate: 'volume_rm_image: "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
-      datasourceTemplate: "docker",
-    },
-    {
-      customType: "regex",
       description: "the compose role's seed image (defaults/main.yaml), a role variable rather than a tasks/ file the ansible manager reads",
       managerFilePatterns: ["/^ansible/roles/compose/defaults/main\\.ya?ml$/"],
       matchStrings: ["compose_seed_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""],

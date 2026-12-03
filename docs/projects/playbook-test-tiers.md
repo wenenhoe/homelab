@@ -52,7 +52,7 @@ Not in: `bootstrap-security` and `deploy`, whose tasks are the ordering; countin
 | 1 | Registry and check | Done | `ansible/tests/playbook_tiers.toml` names each playbook's tier or reason, the `check-playbook-tiers` hook (`tools/ci/gates/playbook_tiers.py`) fails a playbook missing from it, and `ansible-tests.md`'s playbook row, `pre-commit.md` and `gates.md` describe the rule and the hook. |
 | 2 | Retire the network-reset playbook | Done | The playbook and its static-address inventory are gone, the gateway's host addresses are checked against `tofu/main.tf`, and no file names either. |
 | 3 | `cleanup` into the `compose` role | Done | `cleanup.yaml`'s orphan discovery is the `compose` role's `cleanup_orphans` entry point, which the playbook calls; the role's `cleanup` scenario asserts the orphans it finds, the exclusion list and a failed `docker compose ls`, and the playbook holds no task of its own. |
-| 4 | Volume playbooks into the `compose` role | Not started | `volume-reset.yaml` and `volume-file-rm.yaml` keep their one-host guard and operator variables and call the `compose` role's `volume_reset` and `volume_file_rm` entry points, the `reset` scenario asserts the file removal and each refusal, and the registry lists both as roles only. |
+| 4 | Volume playbooks into the `compose` role | Done | `volume-reset.yaml` and `volume-file-rm.yaml` keep their one-host guard and operator variables and call the `compose` role's `volume_reset` and `volume_file_rm` entry points, the `reset` scenario asserts the file removal and each refusal, and the registry lists both as `static`, since only the one-host guard stays in the playbook. |
 
 Stages 3 and 4 are each one change that moves a playbook without changing what it does: the scenario passes on the role before the playbook is reduced to its calls.
 
@@ -60,7 +60,7 @@ Stages 3 and 4 are each one change that moves a playbook without changing what i
 
 - [ ] Every file in `ansible/playbooks/` is in `ansible/tests/playbook_tiers.toml` with a tier or a reason, and the check fails one that is not.
 - [ ] The network-reset playbook and its inventory are gone and no file names either.
-- [ ] `cleanup`, `volume-reset` and `volume-file-rm` hold no tasks of their own beyond their play's hosts, order and calls.
+- [ ] `cleanup`, `volume-reset` and `volume-file-rm` hold no tasks of their own beyond their play's hosts, order, guards and calls.
 - [ ] `ansible-tests.md`, `conventions.md`, `molecule-testing.md` and `deploy/ansible.md` describe the rule and the registry.
 
 ## Agent handoff

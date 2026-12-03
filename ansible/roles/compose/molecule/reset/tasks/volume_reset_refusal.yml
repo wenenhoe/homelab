@@ -1,0 +1,28 @@
+---
+# One refused call of volume_reset.yaml: the case names the task that must stop it.
+# Needs resolved_apps, which verify.yml sets before any case.
+- name: "Run the entry point with {{ volume_reset_case.name }}"
+  block:
+    - name: Call volume_reset
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: volume_reset.yaml
+      vars:
+        compose_volume_reset_app: "{{ volume_reset_case.app }}"
+        compose_volume_reset_volume: "{{ volume_reset_case.volume }}"
+        compose_volume_reset_confirm: true
+
+    - name: Fail, since the entry point accepted it
+      ansible.builtin.fail:
+        msg: "ACCEPTED: volume_reset ran to the end with {{ volume_reset_case.name }}"
+  rescue:
+    - name: Confirm it was refused by the check this case is about
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task.name == volume_reset_case.task
+          - volume_reset_case.expect in (ansible_failed_result.msg | default(''))
+        fail_msg: >-
+          With {{ volume_reset_case.name }} the entry point failed, but not on the check for it.
+          Wanted task "{{ volume_reset_case.task }}" saying "{{ volume_reset_case.expect }}", got task
+          "{{ ansible_failed_task.name | default('unknown') }}":
+          {{ ansible_failed_result.msg | default('(no msg captured)') }}

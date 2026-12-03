@@ -7,7 +7,19 @@
   vars:
     ansible_user: root
     compose_deploy_dir: /opt/stacks
+    project_root: "{{ playbook_dir }}"
+    app_catalog:
+      reset_app_a:
+        volumes:
+          - name: data
+    compose_apps:
+      - name: reset_app_a
   tasks:
+    - name: Resolve the apps the host declares
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
     # --- Sanity: both volumes carry the fixture content before any reset ---
     - name: Confirm reset_app_a's volume has both seeded config and runtime state
       ansible.builtin.command: >-
@@ -157,3 +169,131 @@
       register: compose_reset_c_mount_after
       changed_when: false
       failed_when: compose_reset_c_mount_after.stdout | trim | length > 0
+
+    # --- volume_file_rm.yaml: named files out of one volume ----------------
+    - name: Put three files into reset_app_a's volume
+      ansible.builtin.command: >-
+        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        sh -c "echo a > /vol/gone.db && echo b > /vol/gone.db-wal && echo c > /vol/kept.txt"  # noqa: command-instead-of-module
+      changed_when: false
+
+    - name: Refuse each input the entry point must refuse, and change nothing
+      ansible.builtin.include_tasks: tasks/file_rm_refusal.yml
+      loop:
+        - name: no confirmation
+          task: Require explicit confirmation
+          expect: Refusing to run without -e volume_rm_confirm=true
+          volume: data
+          paths: [gone.db]
+          confirm: false
+        - name: paths given as a string
+          task: Require the paths to be a non-empty list
+          expect: volume_rm_paths must be a non-empty list
+          volume: data
+          paths: gone.db
+          confirm: true
+        - name: an empty list of paths
+          task: Require the paths to be a non-empty list
+          expect: volume_rm_paths must be a non-empty list
+          volume: data
+          paths: []
+          confirm: true
+        - name: a volume that does not exist
+          task: Confirm the volume already exists (refuse to auto-create it)
+          expect: ""
+          volume: no_such_volume
+          paths: [gone.db]
+          confirm: true
+      loop_control:
+        loop_var: file_rm_case
+        label: "{{ file_rm_case.name }}"
+
+    - name: Confirm the refused attempts left all three files and created no volume
+      ansible.builtin.command: >-
+        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        sh -c "ls /vol/gone.db /vol/gone.db-wal /vol/kept.txt"  # noqa: command-instead-of-module
+      changed_when: false
+
+    - name: Confirm the refused volume name was not created
+      community.docker.docker_volume_info:
+        name: reset_app_a_no_such_volume
+      register: compose_file_rm_phantom
+      failed_when: compose_file_rm_phantom.exists
+
+    - name: Remove two of the files, stopping and restarting the stack around it
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: volume_file_rm.yaml
+      vars:
+        compose_volume_file_rm_app: reset_app_a
+        compose_volume_file_rm_volume: data
+        compose_volume_file_rm_paths: [gone.db, gone.db-wal]
+        compose_volume_file_rm_confirm: true
+
+    - name: Confirm only the named files went and the stack is running again
+      ansible.builtin.command: >-
+        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        sh -c "test ! -e /vol/gone.db && test ! -e /vol/gone.db-wal && cat /vol/kept.txt"  # noqa: command-instead-of-module
+      register: compose_file_rm_after
+      changed_when: false
+      failed_when: "'c' not in compose_file_rm_after.stdout"
+
+    - name: Confirm the stack was restarted
+      community.docker.docker_host_info:
+        containers: true
+        containers_filters:
+          label: "com.docker.compose.project=reset_app_a"
+      register: compose_file_rm_running
+      failed_when: compose_file_rm_running.containers | length == 0
+
+    - name: Remove the last file without touching the stack
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: volume_file_rm.yaml
+      vars:
+        compose_volume_file_rm_app: reset_app_a
+        compose_volume_file_rm_volume: data
+        compose_volume_file_rm_paths: [kept.txt]
+        compose_volume_file_rm_confirm: true
+        compose_volume_file_rm_stop_app: false
+
+    - name: Confirm the file went and the stack kept running
+      ansible.builtin.command: >-
+        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        sh -c "test ! -e /vol/kept.txt"  # noqa: command-instead-of-module
+      changed_when: false
+
+    # --- volume_reset.yaml: the operator's names are checked first ---------
+    - name: Refuse an app and a volume the host does not declare
+      ansible.builtin.include_tasks: tasks/volume_reset_refusal.yml
+      loop:
+        - name: an app the host does not declare
+          app: no_such_app
+          volume: data
+          task: Refuse to proceed if the app isn't declared on this host
+          expect: is not in this host's compose_apps
+        - name: a volume the app does not declare
+          app: reset_app_a
+          volume: no_such_volume
+          task: Refuse to proceed if the volume isn't declared for this app
+          expect: has no volume named
+      loop_control:
+        loop_var: volume_reset_case
+        label: "{{ volume_reset_case.name }}"
+
+    - name: Reset the volume by the operator's names
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: volume_reset.yaml
+      vars:
+        compose_volume_reset_app: reset_app_a
+        compose_volume_reset_volume: data
+        compose_volume_reset_confirm: true
+
+    - name: Confirm the reset ran, so the seeded file is back and the runtime state is gone
+      ansible.builtin.command: >-
+        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        sh -c "test ! -e /vol/runtime.db && cat /vol/seeded.txt"  # noqa: command-instead-of-module
+      register: compose_volume_reset_after
+      changed_when: false
+      failed_when: "'seeded-hello-from-reset_app_a' not in compose_volume_reset_after.stdout"

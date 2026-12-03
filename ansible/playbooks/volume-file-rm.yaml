@@ -45,8 +45,6 @@
   hosts: app_hosts
   gather_facts: false
   become: true
-  vars:
-    volume_rm_image: "alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
   tasks:
     - name: Require exactly one target host
       ansible.builtin.assert:
@@ -56,68 +54,13 @@
           ({{ ansible_play_hosts_all | join(', ') }}) — pass --limit with
           one managed host plus localhost, e.g. --limit services,localhost.
 
-    - name: Require explicit confirmation
-      ansible.builtin.assert:
-        that: volume_rm_confirm | default(false) | bool
-        fail_msg: >-
-          Refusing to run without -e volume_rm_confirm=true — this
-          irreversibly deletes files from inside a volume.
-
-    # A string (e.g. -e volume_rm_paths=app.db) would be iterated
-    # character by character by the map filter below.
-    - name: Require volume_rm_paths to be a non-empty list
-      ansible.builtin.assert:
-        that:
-          - volume_rm_paths is defined
-          - volume_rm_paths is not string
-          - volume_rm_paths is sequence
-          - volume_rm_paths | length > 0
-        fail_msg: >-
-          volume_rm_paths must be a non-empty list, passed as JSON:
-          -e '{"volume_rm_paths": ["app.db"]}'
-
-    - name: Set full volume name
-      ansible.builtin.set_fact:
-        volume_rm_full_name: "{{ volume_rm_app }}_{{ volume_rm_volume }}"
-
-    - name: Confirm the volume already exists (refuse to auto-create it)
-      community.docker.docker_volume_info:
-        name: "{{ volume_rm_full_name }}"
-      register: volume_rm_info
-      failed_when: not volume_rm_info.exists
-
-    - name: Stop the app's stack before touching its volume
-      community.docker.docker_compose_v2:
-        project_src: "{{ compose_deploy_dir }}/{{ volume_rm_app }}"
-        state: stopped
-      when: volume_rm_stop_app | default(true) | bool
-
-    - name: "Remove file(s) from the volume ({{ volume_rm_full_name }})"
-      community.docker.docker_container:
-        name: "{{ volume_rm_app }}-{{ volume_rm_volume }}-filerm"
-        image: "{{ volume_rm_image }}"
-        command:
-          - sh
-          - -c
-          - "rm -fv {{ volume_rm_paths | map('regex_replace', '^', '/vol/') | map('quote') | join(' ') }}"
-        volumes:
-          - "{{ volume_rm_full_name }}:/vol"
-        network_mode: none
-        read_only: true
-        cap_drop:
-          - ALL
-        # Deleting a file takes write access to the directory holding it,
-        # which another user usually owns.
-        capabilities:
-          - DAC_OVERRIDE
-        security_opts:
-          - no-new-privileges:true
-        detach: false
-        cleanup: true
-        state: started
-
-    - name: Restart the app's stack
-      community.docker.docker_compose_v2:
-        project_src: "{{ compose_deploy_dir }}/{{ volume_rm_app }}"
-        state: present
-      when: volume_rm_stop_app | default(true) | bool
+    - name: Remove the file(s) from the volume
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: volume_file_rm.yaml
+      vars:
+        compose_volume_file_rm_app: "{{ volume_rm_app }}"
+        compose_volume_file_rm_volume: "{{ volume_rm_volume }}"
+        compose_volume_file_rm_paths: "{{ volume_rm_paths | default([]) }}"
+        compose_volume_file_rm_confirm: "{{ volume_rm_confirm | default(false) }}"
+        compose_volume_file_rm_stop_app: "{{ volume_rm_stop_app | default(true) }}"

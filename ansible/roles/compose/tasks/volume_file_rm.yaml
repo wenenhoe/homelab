@@ -1,0 +1,74 @@
+---
+# Remove named files from inside one volume, around a stop and restart of the
+# app's stack. Called by playbooks/volume-file-rm.yaml, which first requires
+# exactly one target host. Deliberately separate from cleanup: that acts on
+# state it discovers, this on a path the operator names, so it has its own
+# confirmation.
+#
+# A volume name that docker_container references and that does not exist is
+# created silently, so existence is checked first and the run fails on it.
+
+- name: Require explicit confirmation
+  ansible.builtin.assert:
+    that: compose_volume_file_rm_confirm | default(false) | bool
+    fail_msg: >-
+      Refusing to run without -e volume_rm_confirm=true — this
+      irreversibly deletes files from inside a volume.
+
+# A string (e.g. -e volume_rm_paths=app.db) would be iterated
+# character by character by the map filter below.
+- name: Require the paths to be a non-empty list
+  ansible.builtin.assert:
+    that:
+      - compose_volume_file_rm_paths is not string
+      - compose_volume_file_rm_paths is sequence
+      - compose_volume_file_rm_paths | length > 0
+    fail_msg: >-
+      volume_rm_paths must be a non-empty list, passed as JSON:
+      -e '{"volume_rm_paths": ["app.db"]}'
+
+- name: Set full volume name
+  ansible.builtin.set_fact:
+    compose_volume_file_rm_full_name: "{{ compose_volume_file_rm_app }}_{{ compose_volume_file_rm_volume }}"
+
+- name: Confirm the volume already exists (refuse to auto-create it)
+  community.docker.docker_volume_info:
+    name: "{{ compose_volume_file_rm_full_name }}"
+  register: compose_volume_file_rm_info
+  failed_when: not compose_volume_file_rm_info.exists
+
+- name: Stop the app's stack before touching its volume
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_deploy_dir }}/{{ compose_volume_file_rm_app }}"
+    state: stopped
+  when: compose_volume_file_rm_stop_app | bool
+
+- name: "Remove file(s) from the volume ({{ compose_volume_file_rm_full_name }})"
+  community.docker.docker_container:
+    name: "{{ compose_volume_file_rm_app }}-{{ compose_volume_file_rm_volume }}-filerm"
+    image: "{{ compose_volume_file_rm_image }}"
+    command:
+      - sh
+      - -c
+      - "rm -fv {{ compose_volume_file_rm_paths | map('regex_replace', '^', '/vol/') | map('quote') | join(' ') }}"
+    volumes:
+      - "{{ compose_volume_file_rm_full_name }}:/vol"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    # Deleting a file takes write access to the directory holding it,
+    # which another user usually owns.
+    capabilities:
+      - DAC_OVERRIDE
+    security_opts:
+      - no-new-privileges:true
+    detach: false
+    cleanup: true
+    state: started
+
+- name: Restart the app's stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_deploy_dir }}/{{ compose_volume_file_rm_app }}"
+    state: present
+  when: compose_volume_file_rm_stop_app | bool

@@ -1,0 +1,30 @@
+---
+# One refused call of volume_file_rm.yaml: the case names the task that must
+# stop it. A missing volume stops it at a task whose message is the module's own,
+# so that case matches the task alone.
+- name: "Run the entry point with {{ file_rm_case.name }}"
+  block:
+    - name: Call volume_file_rm
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: volume_file_rm.yaml
+      vars:
+        compose_volume_file_rm_app: reset_app_a
+        compose_volume_file_rm_volume: "{{ file_rm_case.volume }}"
+        compose_volume_file_rm_paths: "{{ file_rm_case.paths }}"
+        compose_volume_file_rm_confirm: "{{ file_rm_case.confirm }}"
+
+    - name: Fail, since the entry point accepted it
+      ansible.builtin.fail:
+        msg: "ACCEPTED: volume_file_rm ran to the end with {{ file_rm_case.name }}"
+  rescue:
+    - name: Confirm it was refused by the check this case is about
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task.name == file_rm_case.task
+          - file_rm_case.expect in (ansible_failed_result.msg | default(''))
+        fail_msg: >-
+          With {{ file_rm_case.name }} the entry point failed, but not on the check for it.
+          Wanted task "{{ file_rm_case.task }}" saying "{{ file_rm_case.expect }}", got task
+          "{{ ansible_failed_task.name | default('unknown') }}":
+          {{ ansible_failed_result.msg | default('(no msg captured)') }}

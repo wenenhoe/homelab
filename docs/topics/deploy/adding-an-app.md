@@ -101,7 +101,7 @@ the job writes only into the volumes it is given, it also runs with
 | Helper | Keeps | Network | Why |
 | :--- | :--- | :--- | :--- |
 | Volume seed (`seed_volume.yaml`), restore role (both containers) | `CHOWN`, `FOWNER`, `DAC_OVERRIDE`, `FSETID` | None | `cp -a` and `tar` keep each file's owner and mode and write over other users' files. Without `FSETID`, `chmod` drops a setgid bit and the job still exits 0. |
-| `volume-file-rm.yaml` | `DAC_OVERRIDE` | None | Deletes inside directories another user owns. |
+| `volume-file-rm.yaml` (the `compose` role's `volume_file_rm`) | `DAC_OVERRIDE` | None | Deletes inside directories another user owns. |
 | OpenBao data `chown` | `CHOWN`, `DAC_OVERRIDE` | None | Lists directories the previous owner left at `0700`. It does not take `DAC_READ_SEARCH`, which Docker's default set lacks and which allows `open_by_handle_at`. The user-id lookup before it needs nothing. |
 | step-ca cert helpers (`cert-renewer@.service`, `step_ca_cert` tasks): `needs-renewal`, renew, `inspect`, issue | `DAC_OVERRIDE` | Renew and issue only | `step` writes the files at `0600` and the chown hands them to the app's own user, so reading and rewriting them takes the capability. A failed `inspect` read is taken for "no certificate" and reissues over a valid one. |
 | step-ca cert helpers: the two `chown` containers | `CHOWN` | None | Hands the files to the app's user. |

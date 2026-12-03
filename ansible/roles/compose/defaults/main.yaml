@@ -41,3 +41,9 @@ compose_cleanup_stale_volume_remove: false
 # The image of the throwaway containers that copy staged content into a volume
 # (seed_volume.yaml) and compare a volume with it (seed_pending.yaml).
 compose_seed_image: "alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+
+# volume_file_rm.yaml: the throwaway container that deletes the files follows
+# the seed image, and the app's stack is stopped around the removal unless told
+# otherwise.
+compose_volume_file_rm_image: "{{ compose_seed_image }}"
+compose_volume_file_rm_stop_app: true

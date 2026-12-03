@@ -1,6 +1,11 @@
 ---
-# Must live here, not in converge.yml's play `vars:` — same reasoning as
-# default's own host_vars.
+# Must live here, not in a play's `vars:` — same reasoning as
+# default's own host_vars. prepare.yml and converge.yml both read them.
+ansible_user: root  # noqa: var-naming[no-role-prefix]
+compose_deploy_dir: /opt/stacks  # noqa: var-naming[no-role-prefix]
+compose_source_dir: "{{ playbook_dir }}/files/docker"  # noqa: var-naming[no-role-prefix]
+project_root: "{{ playbook_dir }}"  # noqa: var-naming[no-role-prefix]
+step_ca_cert_step_ca_url: https://step-ca-test:9000  # noqa: var-naming[no-role-prefix]
 main_domain: molecule.test  # noqa: var-naming[no-role-prefix]
 lan_domain: "lan.{{ main_domain }}"  # noqa: var-naming[no-role-prefix]
 caddy_domain: "sec.{{ lan_domain }}"  # noqa: var-naming[no-role-prefix]

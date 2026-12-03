@@ -40,8 +40,19 @@ built around one author in one checkout, and no trial has run.
   them ([Scope in the projects README](../projects/README.md#scope)). Stages of
   one project are sequential and have no stage-level dependencies, so work in
   parallel exists only across projects, and only where their globs do not
-  overlap. Seven projects are `building` at the time of writing; whether their
-  scopes are disjoint has not been checked.
+  overlap. Seven projects are `building` at the time of writing. Matching each
+  `allowed_paths` against the tracked files, 15 of the 21 pairs are disjoint and
+  six share files: `cd-agent` with `cd-agent-job-ssh-keys`
+  (24 files, two projects of one super-project), `bind-mounted-config-files`
+  (7) and `monitoring-host-isolation` (2); `cd-agent-job-ssh-keys` with
+  `bind-mounted-config-files` and `monitoring-host-isolation` (1 each); and
+  `coding-agent-network` with `network-boundary-checks` (3). The overlaps are
+  mostly shared inventory, group variable and OpenBao policy files.
+  `workstation-management` overlaps nothing, and the largest set of mutually
+  disjoint projects is four (for example it, `coding-agent-network`,
+  `bind-mounted-config-files` and `monitoring-host-isolation`). The
+  count is of tracked files, so a glob that matches a file a stage will add
+  is not tested.
 - **Widening is its own earlier change.** A layer that needs a widened scope
   needs the widening merged first, and the series carries every widening in one
   early layer ([`writing-a-series.md`](../topics/engineering/writing-a-series.md#cutting-a-series)).

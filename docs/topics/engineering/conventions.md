@@ -114,6 +114,10 @@ A task that reads state to decide what to do next never reads a failure as an ab
 
 A role that reports `changed` on every run is a bug in the role. The role probes first and acts only on drift, and the scenario's idempotence run proves it ([`AGENTS.md`](../../../AGENTS.md#security-and-reliability-defaults)).
 
+## Playbooks
+
+A playbook holds its hosts, order, tags and guards, and calls roles for the work: a task with behaviour of its own is in a role, where its scenarios and coverage floor are. One that stays in a playbook is a short one-off operator action with no idempotence story, such as `restore-minecraft-world.yaml`. Every playbook is listed in [`playbook_tiers.toml`](../../../ansible/tests/playbook_tiers.toml) with the layer that tests it or its reason for none, and a playbook added without an entry fails `check-playbook-tiers`. Which layer, and why the role is the unit, is in [`ansible-tests.md`](../testing/ansible-tests.md#playbooks).
+
 ## Python unit tests
 
 Tests under `ansible/tests/` and `tools/tests/` are written pytest-native

@@ -71,7 +71,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `restart_after` | The apps an app lists in `restart_after` are restarted after it is recreated or restarted onto seeded content, also on the run after one whose restart of them failed; a run that did neither restarts nothing. |
 | | `build` | The `build: true` deploy branch. |
 | | `cleanup` | `cleanup_orphans.yaml` choosing orphans, honouring the exclusion list and stopping on an unreadable daemon; `cleanup.yaml` dry run, keep-content path and label-fallback teardown. |
-| | `reset` | A reset restores seeded config, discards runtime state, and refuses without confirmation. |
+| | `reset` | A reset restores seeded config, discards runtime state, and refuses without confirmation; `volume_reset` refuses an app or volume the host does not declare; `volume_file_rm` removes only the named files with the stack stopped or left running and refuses each bad input without creating a volume. |
 | `compose_app` | `default` | Batch run of `compose/` across apps. |
 | | `strict` | `compose_app_continue_on_error: false`. |
 | | `continue_on_error` | One broken app is reported while the healthy ones still deploy. |

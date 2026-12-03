@@ -28,6 +28,8 @@ why every host is Ansible-managed rather than configured by hand.
 | `playbooks/pin-telegram-topics.yaml` | none — `hosts: localhost` | Pins a static header message in each Telegram forum topic. See [`telegram-notifications.md`](../monitoring/telegram-notifications.md). |
 | `playbooks/ci_boot_test.yaml` | `ci-inventory/` | CI-only: seeds one app for the compose boot-test job. See [`ci/gates.md`](../engineering/ci/gates.md#compose-boot-test). |
 
+Each is listed in [`ansible/tests/playbook_tiers.toml`](../../../ansible/tests/playbook_tiers.toml) with the layer that tests it ([the rule](../testing/ansible-tests.md#playbooks)).
+
 ## Roles
 
 | Role | Purpose |

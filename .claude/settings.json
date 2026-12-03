@@ -3,9 +3,14 @@
   "attribution": {
     "sessionUrl": false
   },
+  "env": {
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"
+  },
   "permissions": {
     "deny": [
-      "Agent",
+      "Agent(general-purpose)",
+      "Agent(Explore)",
+      "Agent(Plan)",
       "Bash(git push *)",
       "Bash(gh *)",
       "mcp__github__*",

@@ -51,9 +51,9 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 
 ## Assumptions
 
-- **Claim:** A permission rule can allow only named subagents, or deny the general-purpose one, so that a session starts nothing else.
-  **Breaks if wrong:** The deny of `Agent` can only be lifted as a whole, and the session could start a subagent with every tool.
-  **Checked by:** Trying the rule in a session, on a scratch task, and starting a subagent the rule leaves out.
+- **Claim:** Denying `Agent(general-purpose)`, `Agent(Explore)` and `Agent(Plan)` leaves a session able to start only the subagents the repository defines. The provider documents the deny form of the rule and no allow form.
+  **Breaks if wrong:** A session could start a subagent with `Bash` or every tool.
+  **Checked by:** Starting each of the three in a session, which must be refused, and then the repository's own.
 - **Claim:** A subagent defined with only `Read`, `Grep` and `Glob` cannot write a file or run a command by any other route, including a tool another server offers.
   **Breaks if wrong:** A subagent is not read-only, and the invariant below has nothing under it.
   **Checked by:** Asking one for a write and a command in a session, and reading its tool list.
@@ -66,7 +66,7 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 
 ## Consequences
 
-- The Agent deny in [`.claude/settings.json`](../../../.claude/settings.json) goes and a rule and an agent definition replace it. That is a change to a stop-list path, read by the maintainer before it lands.
+- The `Agent` deny in [`.claude/settings.json`](../../../.claude/settings.json) becomes a deny of each built-in subagent, a nesting depth of one, and an agent definition in `.claude/agents/`. A subagent added at the user level or by a plugin is not denied. That is a change to a stop-list path, read by the maintainer before it lands.
 - Subagents draw on the same usage limits as the session.
 - The review of a series by a subagent is a second reading and not a CI result. CI is still the authority on what passes.
 - A report that is wrong costs the session a wasted step and nothing more, because no subagent writes and the session checks what it relies on.

@@ -51,7 +51,10 @@ def test_a_destination_may_be_a_name(write_flows, good):
 
 
 def test_the_committed_flow_list_loads():
-    load_flow_list(FLOWS_PATH)
+    flow_list = load_flow_list(FLOWS_PATH)
+
+    assert flow_list.zones
+    assert flow_list.flows
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,7 @@ Which test a change to a role, filter, playbook or inventory needs, and how a te
 | :--- | :--- |
 | This page | Which layer to test at, and how a test at that layer is written. |
 | [`conventions.md`](../engineering/conventions.md) | How the code under test is shaped: [filter plugins](../engineering/conventions.md#filter-plugins), [tasks that read state](../engineering/conventions.md#tasks-that-read-state), [role inputs](../engineering/conventions.md#role-inputs), and the [pytest style](../engineering/conventions.md#python-unit-tests) every Python test follows. |
+| [`python-tests.md`](python-tests.md) | Which behaviours a Python test covers, when a test is redundant, and how coverage is read: what a filter's or a static test's cases are chosen from. |
 | [`molecule-testing.md`](molecule-testing.md) | Running scenarios, the matrix, and every exception to a rule below: [idempotence](molecule-testing.md#idempotence-exceptions), [check mode](molecule-testing.md#scenarios-on-the-control-node), [what a pass does not show](molecule-testing.md#what-a-pass-does-not-show). |
 | [`molecule-fixtures.md`](molecule-fixtures.md) | What scenarios share: fixtures, helpers and the Docker-in-Docker platform. |
 

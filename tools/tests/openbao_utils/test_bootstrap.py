@@ -109,6 +109,46 @@ class TestPromptForValue:
         assert mock_input.call_count == 3
 
 
+class TestPromptWording:
+    @patch("builtins.input", return_value="v", autospec=True)
+    def test_the_prompt_names_the_secret_and_shows_its_description(self, _input, capsys):
+        bootstrap.prompt_for_value("some-key", {"description": "What it is for"})
+
+        assert capsys.readouterr().out.startswith("\nsome-key\n  What it is for\n")
+
+    @patch("builtins.input", return_value="v", autospec=True)
+    def test_an_entry_with_no_description_says_so(self, _input, capsys):
+        bootstrap.prompt_for_value("some-key", {})
+
+        assert "(no description in secret_catalog.yaml)" in capsys.readouterr().out
+
+    @patch("openbao_utils.bootstrap.getpass.getpass", autospec=True)
+    @patch("builtins.input", return_value="v", autospec=True)
+    def test_an_entry_that_does_not_say_it_is_sensitive_is_read_in_the_clear(self, mock_input, mock_getpass):
+        bootstrap.prompt_for_value("some-key", {})
+
+        mock_input.assert_called_once_with("  value: ")
+        mock_getpass.assert_not_called()
+
+    @patch("openbao_utils.bootstrap.getpass.getpass", return_value="v", autospec=True)
+    def test_a_sensitive_value_is_read_with_its_input_hidden(self, mock_getpass):
+        bootstrap.prompt_for_value("some-key", {"sensitive": True})
+
+        mock_getpass.assert_called_once_with("  value (input hidden): ")
+
+    @patch("builtins.input", side_effect=["   ", "\t", "real"], autospec=True)
+    def test_a_value_of_only_whitespace_is_not_accepted(self, mock_input, capsys):
+        assert bootstrap.prompt_for_value("some-key", {}) == "real"
+
+        assert capsys.readouterr().out.count("can't be left blank") == 2
+
+    @patch("builtins.input", return_value="", autospec=True)
+    def test_a_blank_allowed_entry_says_it_can_be_filled_in_later(self, _input, capsys):
+        bootstrap.prompt_for_value("some-key", {"allow_blank": True})
+
+        assert "press Enter to leave it" in capsys.readouterr().out
+
+
 class TestVaultLogin:
     """bootstrap.vault_login is just the role_id/secret_id
     file-reading and validation wrapper around openbao_utils.client's
@@ -121,8 +161,16 @@ class TestVaultLogin:
 
     def test_raises_system_exit_when_role_id_missing(self, secrets_dir, hvac_client):
         secrets_dir.seed("openbao-controller-secret-id", "some-secret-id")
+        with pytest.raises(SystemExit) as raised:
+            bootstrap.vault_login(hvac_client)
+
+        assert raised.value.code == 1
+
+    def test_the_refusal_points_at_the_runbook_that_sets_the_ids(self, secrets_dir, hvac_client, capsys):
         with pytest.raises(SystemExit):
             bootstrap.vault_login(hvac_client)
+
+        assert "docs/topics/security/openbao/auth.md" in capsys.readouterr().err
 
     def test_raises_system_exit_when_secret_id_blank(self, secrets_dir, hvac_client):
         secrets_dir.seed("openbao-controller-role-id", "some-role-id")
@@ -225,3 +273,141 @@ class TestMainVaultEntries:
     def test_keyboard_interrupt_during_vault_prompt_returns_1_and_does_not_write(self, mock_prompt, mock_read, mock_write):
         assert bootstrap.main() == 1
         mock_write.assert_not_called()
+
+
+class TestMainSecretsDirectory:
+    def test_the_directory_is_made_with_its_parents_and_for_the_owner_alone(self, tmp_path, monkeypatch, catalog_path):
+        nested = tmp_path / "state" / "secrets"
+        monkeypatch.setattr(bootstrap, "SECRETS_DIR", nested)
+        catalog_path.write_text("secret_catalog:\n  digitalocean-api-key: { source: manual, store: controller_file }\n")
+
+        with patch("openbao_utils.bootstrap.prompt_for_value", return_value="v", autospec=True):
+            assert bootstrap.main() == 0
+
+        assert nested.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.usefixtures("secrets_dir")
+class TestMainSeveralFileEntries:
+    CATALOG = (
+        "secret_catalog:\n"
+        "  first-key: { source: manual, store: controller_file }\n"
+        "  second-key: { source: manual, store: controller_file }\n"
+        "  third-key: { source: manual, allow_blank: true, store: controller_file }\n"
+    )
+
+    @patch("openbao_utils.bootstrap.prompt_for_value", side_effect=["second-value", ""], autospec=True)
+    def test_an_entry_that_is_set_does_not_stop_the_ones_after_it(self, mock_prompt, secrets_dir, catalog_path):
+        catalog_path.write_text(self.CATALOG)
+        secrets_dir.seed("first-key", "already")
+
+        assert bootstrap.main() == 0
+
+        assert [call.args[0] for call in mock_prompt.call_args_list] == ["second-key", "third-key"]
+        assert (secrets_dir.path / "second-key").read_text() == "second-value"
+
+    @patch("openbao_utils.bootstrap.prompt_for_value", side_effect=["a", "b", ""], autospec=True)
+    def test_the_summary_says_what_was_created_skipped_and_left_blank(self, _prompt, secrets_dir, catalog_path, capsys):
+        catalog_path.write_text(self.CATALOG)
+
+        assert bootstrap.main() == 0
+
+        out = capsys.readouterr().out
+        assert "Created (file cache): first-key, second-key, third-key" in out
+        assert "Left blank on purpose: third-key" in out
+        assert "Already set" not in out
+
+    @patch("openbao_utils.bootstrap.prompt_for_value", side_effect=["a"], autospec=True)
+    def test_the_summary_names_the_entries_it_left_alone(self, _prompt, secrets_dir, catalog_path, capsys):
+        catalog_path.write_text(self.CATALOG)
+        secrets_dir.seed("second-key", "set")
+        secrets_dir.seed("third-key", "set")
+
+        bootstrap.main()
+
+        out = capsys.readouterr().out
+        assert "Already set (untouched): second-key, third-key" in out
+        assert "Left blank" not in out
+
+    @pytest.mark.parametrize("interruption", [KeyboardInterrupt, EOFError], ids=["ctrl-c", "end-of-input"])
+    def test_an_interrupted_prompt_says_nothing_further_was_written_and_keeps_earlier_entries(self, interruption, secrets_dir, catalog_path, capsys):
+        catalog_path.write_text(self.CATALOG)
+        with patch("openbao_utils.bootstrap.prompt_for_value", side_effect=["a", interruption], autospec=True):
+            assert bootstrap.main() == 1
+
+        assert "Aborted — nothing further was written." in capsys.readouterr().err
+        assert (secrets_dir.path / "first-key").read_text() == "a"
+        assert not (secrets_dir.path / "second-key").exists()
+
+
+class TestMainVaultClient:
+    @pytest.fixture(autouse=True)
+    def _vault_environment(self, secrets_dir, catalog_path, monkeypatch):
+        catalog_path.write_text(
+            "secret_catalog:\n"
+            "  first-token: { source: manual, store: openbao, scope: hosts/all/x }\n"
+            "  second-token: { source: manual, store: openbao, scope: hosts/all/x }\n"
+        )
+        monkeypatch.setattr(bootstrap, "fetch_root_cert", create_autospec(bootstrap.fetch_root_cert, return_value="fake-root-cert"))
+        monkeypatch.setattr(bootstrap, "vault_login", create_autospec(bootstrap.vault_login))
+        monkeypatch.setattr(bootstrap, "openbao_base_url", create_autospec(bootstrap.openbao_base_url, return_value="https://bao.test:8200"))
+
+    @patch("openbao_utils.bootstrap.vault_write", autospec=True)
+    @patch("openbao_utils.bootstrap.vault_read", side_effect=["present", None], autospec=True)
+    @patch("openbao_utils.bootstrap.prompt_for_value", return_value="v", autospec=True)
+    def test_an_entry_that_is_set_does_not_stop_the_ones_after_it(self, _prompt, mock_read, mock_write, capsys):
+        assert bootstrap.main() == 0
+
+        assert [call.args[1] for call in mock_read.call_args_list] == ["hosts/all/x/first-token", "hosts/all/x/second-token"]
+        mock_write.assert_called_once()
+        assert mock_write.call_args.args[1:] == ("hosts/all/x/second-token", "v")
+        out = capsys.readouterr().out
+        assert "Created (OpenBao): second-token" in out
+        assert "Already set (untouched): first-token" in out
+
+    @patch("openbao_utils.bootstrap.vault_write", autospec=True)
+    @patch("openbao_utils.bootstrap.vault_read", return_value=None, autospec=True)
+    @patch("openbao_utils.bootstrap.prompt_for_value", return_value="v", autospec=True)
+    def test_the_client_trusts_the_fetched_root_certificate_and_has_a_timeout(self, _prompt, _read, _write):
+        seen = {}
+        real_client = bootstrap.hvac.Client
+
+        def record(url, verify, timeout):
+            seen.update(url=url, timeout=timeout, cert=Path(verify).read_text(), suffix=Path(verify).suffix, name=Path(verify).name)
+            return create_autospec(real_client, instance=True)
+
+        with patch("openbao_utils.bootstrap.hvac.Client", side_effect=record, autospec=True):
+            bootstrap.main()
+
+        assert seen["url"] == "https://bao.test:8200"
+        assert seen["cert"] == "fake-root-cert"
+        assert seen["name"].endswith("-openbao-root-ca")
+        assert seen["timeout"] == bootstrap.TIMEOUT_SECONDS
+
+    @patch("openbao_utils.bootstrap.hvac.Client", autospec=True)
+    def test_the_temp_ca_file_is_removed_when_the_login_fails(self, mock_client_cls):
+        bootstrap.vault_login.side_effect = SystemExit(1)
+
+        with pytest.raises(SystemExit):
+            bootstrap.main()
+
+        assert not Path(mock_client_cls.call_args.kwargs["verify"]).exists()
+
+    @patch("openbao_utils.bootstrap.hvac.Client", autospec=True)
+    def test_no_ca_file_is_left_when_the_certificate_cannot_be_fetched(self, mock_client_cls):
+        bootstrap.fetch_root_cert.side_effect = OSError("ssh refused")
+
+        with pytest.raises(OSError, match="ssh refused"):
+            bootstrap.main()
+
+        mock_client_cls.assert_not_called()
+
+    @patch("openbao_utils.bootstrap.hvac.Client", autospec=True)
+    @patch("openbao_utils.bootstrap.vault_write", autospec=True)
+    @patch("openbao_utils.bootstrap.vault_read", return_value=None, autospec=True)
+    @patch("openbao_utils.bootstrap.prompt_for_value", side_effect=["a", EOFError], autospec=True)
+    def test_an_aborted_prompt_keeps_what_was_written_and_says_nothing_further_was(self, _prompt, _read, mock_write, _client, capsys):
+        assert bootstrap.main() == 1
+
+        assert mock_write.call_count == 1
+        assert "Aborted — nothing further was written." in capsys.readouterr().err

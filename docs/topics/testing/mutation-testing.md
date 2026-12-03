@@ -19,6 +19,8 @@ A survivor is a change the tests did not notice. It is a prompt to look, not a d
 - A mutant in a function no test reaches means that function has no test.
 - Anything else is a behaviour a test should assert: an argument passed, a timeout set, an exit code, a comparison's edge.
 
+How a survivor becomes a test, by kind, is in [`python-tests.md`](python-tests.md#mutation-testing).
+
 ## Keeping results private
 
 A run's output is a list of the behaviours no test guards. That is what [`docs/README.md#public-repo`](../../README.md#public-repo) keeps out of git history, and a public repository's Actions logs are public too. So it runs on your machine or in an agent session, never in CI, and its output goes nowhere public: not a commit message, a pull request, an issue or a doc.

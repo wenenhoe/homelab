@@ -108,3 +108,26 @@ def test_the_hook_prints_nothing_when_nothing_is_owed(workspace: Workspace, caps
 def test_a_failure_to_record_is_reported_as_an_error(tmp_path: Path) -> None:
     with pytest.raises(OSError, match="cannot record the delivery"):
         marker.record(tmp_path / "absent", "0" * 40)
+
+
+def test_without_arguments_the_command_line_names_the_repository(
+    workspace: Workspace, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    monkeypatch.setattr("sys.argv", ["stop", str(workspace.work)])
+    monkeypatch.setattr("sys.stdin", io.StringIO(EVENT))
+
+    assert main() == 0
+
+    assert json.loads(capsys.readouterr().out)["decision"] == "block"
+
+
+def test_without_a_repository_argument_the_current_directory_is_used(
+    workspace: Workspace, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    monkeypatch.chdir(workspace.work)
+
+    assert main([], io.StringIO(EVENT)) == 0
+
+    assert json.loads(capsys.readouterr().out)["decision"] == "block"

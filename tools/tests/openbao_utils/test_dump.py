@@ -44,6 +44,13 @@ class TestDumpCloudCredentials:
         assert blank == ["k"]
         assert not (tmp / "k").exists()
 
+    def test_a_blank_value_does_not_stop_the_names_after_it(self, tmp):
+        with patch.object(dump, "SECRET_OWNERS", [("blank", _FakeModule(None)), ("set", _FakeModule("v"))]):
+            written, blank = dump._dump_cloud_credentials(tmp)
+
+        assert (written, blank) == (["set"], ["blank"])
+        assert (tmp / "set").read_text() == "v"
+
 
 class TestDumpHostsScope:
     @pytest.fixture
@@ -58,6 +65,20 @@ class TestDumpHostsScope:
             written, blank = dump._dump_hosts_scope(dest)
         assert written == []
         assert blank == []
+
+    def test_a_blank_value_does_not_stop_the_entries_after_it(self, tmp, catalog_file):
+        catalog_file.write_text(
+            "secret_catalog:\n"
+            "  first:\n    source: manual\n    store: openbao\n    scope: hosts/all/x\n"
+            "  second:\n    source: manual\n    store: openbao\n    scope: hosts/all/x\n"
+        )
+        dest = tmp / "out"
+        dest.mkdir()
+        with patch.object(dump, "CATALOG_PATH", catalog_file), patch.object(dump, "read_vault_path", side_effect=[None, "v"], autospec=True):
+            written, blank = dump._dump_hosts_scope(dest)
+
+        assert (written, blank) == (["second"], ["first"])
+        assert (dest / "second").read_text() == "v"
 
     def test_writes_scoped_entry_from_its_declared_path(self, tmp, catalog_file):
         catalog_file.write_text("secret_catalog:\n  telegram-token:\n    source: manual\n    store: openbao\n    scope: hosts/all/telegram\n")
@@ -92,6 +113,36 @@ class TestMain:
         backups = [p for p in tmp.iterdir() if p.name.startswith("secrets-backup-pre-reinit-")]
         assert len(backups) == 1
         assert backups[0].stat().st_mode & 0o777 == 0o700
+
+    def test_the_report_lists_what_was_blank_under_its_source(self, tmp, capsys):
+        catalog_file = tmp / "catalog.yaml"
+        catalog_file.write_text("secret_catalog:\n  hosts-key:\n    source: manual\n    store: openbao\n    scope: hosts/all/x\n")
+        with (
+            patch.object(dump, "CATALOG_PATH", catalog_file),
+            patch.object(dump, "SECRET_OWNERS", [("cc-key", _FakeModule(None))]),
+            patch.object(dump, "read_vault_path", return_value=None, autospec=True),
+            patch.object(Path, "home", return_value=tmp, autospec=True),
+        ):
+            dump.main()
+
+        out = capsys.readouterr().out
+        assert "Backed up 0 distinct secrets" in out
+        assert "\ncloud_credentials blank/missing:\n  cc-key\n" in out
+        assert "\nhosts/* blank/missing:\n  hosts-key\n" in out
+        assert "listed in both" not in out
+
+    def test_the_backup_directory_is_made_with_its_missing_parents(self, tmp):
+        catalog_file = tmp / "catalog.yaml"
+        catalog_file.write_text("secret_catalog: {}\n")
+        nested = tmp / "not" / "yet" / "there"
+        with (
+            patch.object(dump, "CATALOG_PATH", catalog_file),
+            patch.object(dump, "SECRET_OWNERS", []),
+            patch.object(dump, "_backup_dir", return_value=nested, autospec=True),
+        ):
+            assert dump.main() == 0
+
+        assert nested.stat().st_mode & 0o777 == 0o700
 
     def test_counts_a_key_present_in_both_sources_once(self, tmp, capsys):
         catalog_file = tmp / "catalog.yaml"

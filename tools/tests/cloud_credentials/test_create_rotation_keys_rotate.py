@@ -8,10 +8,12 @@ Run via `uv run pytest tools/tests/ -v`.
 from __future__ import annotations
 
 import sys
-from unittest.mock import patch
+from unittest.mock import create_autospec, patch
 
 import pytest
+from _responses import response
 from cloud_credentials import create_rotation_keys
+from requests import HTTPError
 
 
 def test_rotate_with_provider_all_is_a_usage_error(monkeypatch):
@@ -95,3 +97,18 @@ def test_rotate_provider_r2_is_a_valid_combination(mock_rotate, monkeypatch):
 
     mock_rotate.assert_called_once()
     assert rc == 0
+
+
+@pytest.mark.parametrize(
+    ("provider", "rotate"),
+    [("b2", "rotate_b2_rotation_key"), ("oci", "rotate_oci_rotation_key")],
+    ids=["b2", "oci"],
+)
+def test_a_provider_error_during_rotation_names_the_provider_and_exits_one(provider, rotate, monkeypatch, capsys):
+    error = HTTPError("503", response=response(503, text="try later"))
+    monkeypatch.setattr(create_rotation_keys, rotate, create_autospec(getattr(create_rotation_keys, rotate), side_effect=error))
+    monkeypatch.setattr(sys, "argv", ["prog", "--rotate", "--provider", provider, "--admin-email", "you@example.com"])
+
+    assert create_rotation_keys.main() == 1
+
+    assert capsys.readouterr().err == f"{provider}: request failed: 503 try later\n"

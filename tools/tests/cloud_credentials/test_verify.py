@@ -134,6 +134,63 @@ class TestRunRcloneWithRetry:
         assert mock_sleep.call_count == 2  # sleeps between attempts, not after the last
 
 
+class TestRunRcloneWithRetryDetails:
+    """What the retry loop passes on and says: the window it waits through, the command it runs, and what it prints while it waits."""
+
+    FAILED = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="StatusCode: 403")
+
+    @patch.object(verify.time, "sleep", autospec=True)
+    @patch.object(verify.subprocess, "run", autospec=True)
+    def test_the_default_window_is_sixty_attempts_fifteen_seconds_apart(self, mock_run, mock_sleep):
+        mock_run.return_value = self.FAILED
+
+        verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45)
+
+        assert mock_run.call_count == 60
+        assert mock_sleep.call_args_list == [((15,),)] * 59
+
+    @patch.object(verify.time, "sleep", autospec=True)
+    @patch.object(verify.subprocess, "run", autospec=True)
+    def test_each_attempt_runs_the_same_command_with_its_output_captured_as_text_and_the_timeout(self, mock_run, mock_sleep):
+        mock_run.side_effect = [self.FAILED, subprocess.CompletedProcess([], 0, "", "")]
+
+        verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45, retries=2, delay=1)
+
+        for call in mock_run.call_args_list:
+            assert call.args == (["rclone", "lsjson"],)
+            assert call.kwargs == {"capture_output": True, "text": True, "timeout": 45, "check": False}
+
+    @patch.object(verify.time, "sleep", autospec=True)
+    @patch.object(verify.subprocess, "run", autospec=True)
+    def test_the_wait_is_announced_with_the_attempt_the_time_so_far_and_the_delay(self, mock_run, mock_sleep, capsys):
+        mock_run.side_effect = [self.FAILED, self.FAILED, subprocess.CompletedProcess([], 0, "", "")]
+
+        verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45, retries=5, delay=10)
+
+        assert capsys.readouterr().err.splitlines() == [
+            "  (new key not yet recognized by the provider, attempt 1/5, ~10s elapsed — retrying in 10s)",
+            "  (new key not yet recognized by the provider, attempt 2/5, ~20s elapsed — retrying in 10s)",
+        ]
+
+    @patch.object(verify.time, "sleep", autospec=True)
+    @patch.object(verify.subprocess, "run", autospec=True)
+    def test_a_hung_rclone_reports_its_timeout_in_the_result(self, mock_run, mock_sleep):
+        mock_run.side_effect = subprocess.TimeoutExpired(cmd=["rclone"], timeout=45)
+
+        result = verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45)
+
+        assert (result.returncode, result.stdout, result.stderr) == (1, "", "rclone timed out after 45s")
+
+    @patch.object(verify.time, "sleep", autospec=True)
+    @patch.object(verify.subprocess, "run", autospec=True)
+    def test_a_single_allowed_attempt_never_waits(self, mock_run, mock_sleep):
+        mock_run.return_value = self.FAILED
+
+        assert verify._run_rclone_with_retry(["rclone"], timeout=45, retries=1) is self.FAILED
+
+        mock_sleep.assert_not_called()
+
+
 class TestVerifyLeafViaRclone:
     """The gate that decides whether an old, working credential is revoked.
 

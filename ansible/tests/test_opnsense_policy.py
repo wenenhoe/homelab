@@ -6,18 +6,15 @@ from __future__ import annotations
 
 import ipaddress
 import re
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import jinja2
+import patch_config
 import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "tofu/modules/proxmox_opnsense_vm/seed"))
-
-import patch_config  # noqa: E402 - the seed builder, imported by path
 
 
 @pytest.fixture

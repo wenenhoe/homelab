@@ -270,6 +270,22 @@ class TestAuditB2:
         assert "ACTIVE (break-glass" not in printed
         assert "ORPHAN" not in printed
 
+    def test_an_orphan_and_a_cached_key_beside_the_break_glass_key_do_not_count_toward_its_duplicates(self, listed_keys):
+        printed = listed_keys(
+            _b2_key("write-key-id", "openbao-snapshot-readonly"),
+            _b2_key("mystery-id", "some-leftover-key"),
+            _b2_key("break-glass-id", "openbao-snapshot-readonly"),
+        )
+
+        assert "break-glass-id  name=openbao-snapshot-readonly  [ACTIVE (break-glass restore key" in printed
+        assert "CHECK" not in printed
+
+    def test_only_an_orphan_is_given_a_delete_hint(self, listed_keys):
+        printed = listed_keys(_b2_key("write-key-id"), _b2_key("mystery-id", "some-leftover-key"))
+
+        assert printed.count("delete: b2_delete_key") == 1
+        assert printed.count("Console: App Keys") == 1
+
     def test_genuinely_unknown_key_is_still_flagged_orphan(self, listed_keys):
         printed = listed_keys(_b2_key("mystery-id", "some-leftover-key"))
 
@@ -340,8 +356,85 @@ class TestAuditR2:
         assert "ACTIVE (break-glass" not in printed
         assert "ORPHAN" not in printed
 
+    def test_an_orphan_and_a_cached_token_beside_the_break_glass_token_do_not_count_toward_its_duplicates(self):
+        printed = _run_r2_with_tokens(
+            [
+                {"id": "write-token-id", "name": "openbao-snapshot-readonly", "status": "active"},
+                {"id": "mystery-id", "name": "homelab-cloud-sync-r2-old", "status": "active"},
+                {"id": "break-glass-id", "name": "openbao-snapshot-readonly", "status": "active"},
+            ]
+        )
+
+        assert "break-glass-id  name=openbao-snapshot-readonly  status=active  [ACTIVE (break-glass restore key" in printed
+        assert "CHECK" not in printed
+
+    def test_only_an_orphan_is_given_a_delete_hint(self):
+        printed = _run_r2_with_tokens(
+            [
+                {"id": "write-token-id", "name": "homelab-cloud-sync-r2-write", "status": "active"},
+                {"id": "mystery-id", "name": "homelab-cloud-sync-r2-old", "status": "active"},
+            ]
+        )
+
+        assert printed.count("delete: DELETE https://api.cloudflare.com/client/v4/accounts/acct-123/tokens/mystery-id") == 1
+        assert printed.count("Dashboard: Manage Account") == 1
+
+    def test_a_failed_listing_is_reported_on_stderr_and_lists_nothing(self, capsys):
+        session = stubbed_session()
+        session.get.return_value = response(403, {"success": False, "errors": [{"code": 10000}]})
+        with (
+            patch("openbao_utils.audit.requests.Session", autospec=True, return_value=session),
+            patch("openbao_utils.audit.getpass.getpass", return_value="admin-token", autospec=True),
+        ):
+            audit.audit_r2()
+
+        captured = capsys.readouterr()
+        assert captured.err == "  listing tokens failed: [{'code': 10000}]\n"
+        assert "token(s)" not in captured.out
+
     def test_token_outside_known_naming_is_excluded_from_the_count_entirely(self):
         # Not a regression target of this fix - documents the existing
         # filter's own behavior so a future change to it is deliberate.
         printed = _run_r2_with_tokens([{"id": "unrelated-id", "name": "some-unrelated-token", "status": "active"}])
         assert "0 homelab-cloud-sync-r2-*/openbao-snapshot-* token(s)" in printed
+
+
+class TestMain:
+    """Which audits an argument runs: the local cache by default, a provider's console side when one is named."""
+
+    @pytest.fixture
+    def audits(self, monkeypatch):
+        calls: list[str] = []
+        for name in ("audit_local", "audit_oci", "audit_b2", "audit_r2"):
+            monkeypatch.setattr(audit, name, create_autospec(getattr(audit, name), side_effect=lambda name=name: calls.append(name)))
+        return calls
+
+    @pytest.mark.parametrize("argv", [[], ["--local"]], ids=["no-argument", "local"])
+    def test_without_a_provider_only_the_local_cache_is_audited(self, audits, monkeypatch, argv):
+        monkeypatch.setattr("sys.argv", ["audit", *argv])
+
+        assert audit.main() == 0
+
+        assert audits == ["audit_local"]
+
+    @pytest.mark.parametrize(
+        ("provider", "expected"),
+        [("oci", ["audit_oci"]), ("b2", ["audit_b2"]), ("r2", ["audit_r2"]), ("all", ["audit_oci", "audit_b2", "audit_r2"])],
+        ids=["oci", "b2", "r2", "all"],
+    )
+    def test_a_provider_audits_its_console_side_and_not_the_local_cache(self, audits, monkeypatch, provider, expected):
+        monkeypatch.setattr("sys.argv", ["audit", "--provider", provider])
+
+        assert audit.main() == 0
+
+        assert audits == expected
+
+    def test_an_unknown_provider_is_a_usage_error(self, audits, monkeypatch, capsys):
+        monkeypatch.setattr("sys.argv", ["audit", "--provider", "gcp"])
+
+        with pytest.raises(SystemExit) as raised:
+            audit.main()
+
+        assert raised.value.code == 2
+        assert audits == []
+        assert "invalid choice: 'gcp'" in capsys.readouterr().err

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import json
 import subprocess
 import sys
@@ -13,6 +14,17 @@ import pytest
 from cloud_session import prepare
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+MACHINE = prepare.Machine
+
+
+@pytest.fixture(autouse=True)
+def _no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A default `Machine()` names the real wrapper, daemon config, hosts file and checkout, so a test that builds one would change the host."""
+
+    def refuse(*args: object, **kwargs: object) -> prepare.Machine:
+        raise AssertionError("a test builds its own Machine under tmp_path; the default one is the real host")
+
+    monkeypatch.setattr(prepare, "Machine", refuse)
 
 
 @pytest.fixture
@@ -20,7 +32,7 @@ def machine(tmp_path: Path) -> prepare.Machine:
     (tmp_path / "bundle.crt").write_text("bundle\n")
     (tmp_path / "hosts").write_text("127.0.0.1 localhost\n")
     (tmp_path / "cgroup").mkdir()
-    return prepare.Machine(
+    return MACHINE(
         ca_bundle=tmp_path / "bundle.crt",
         daemon_json=tmp_path / "docker/daemon.json",
         wrapper=tmp_path / "runc-ca",
@@ -49,6 +61,13 @@ def test_the_daemon_config_names_the_mirror_and_leaves_one_that_exists(machine: 
     machine.daemon_json.write_text("{}")
     prepare.write_daemon_config(machine)
     assert machine.daemon_json.read_text() == "{}"
+
+
+def test_the_daemon_config_creates_the_directories_above_it(machine: prepare.Machine, tmp_path: Path) -> None:
+    nested = dataclasses.replace(machine, daemon_json=tmp_path / "etc" / "docker" / "daemon.json")
+
+    assert prepare.write_daemon_config(nested) == "registry mirror configured"
+    assert nested.daemon_json.exists()
 
 
 def test_the_wrapper_is_installed_only_where_there_is_a_bundle_to_read(machine: prepare.Machine) -> None:
@@ -229,3 +248,81 @@ def test_it_imports_only_the_standard_library() -> None:
     imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
 
     assert {name.split(".")[0] for name in imported} <= sys.stdlib_module_names
+
+
+class TestStartDocker:
+    """The daemon is started in its own session with its output in the log, and waited for until it answers."""
+
+    @pytest.fixture
+    def popen(self, monkeypatch: pytest.MonkeyPatch):
+        fake = create_autospec(subprocess.Popen, instance=False)
+        monkeypatch.setattr(prepare.subprocess, "Popen", fake)
+        monkeypatch.setattr(prepare, "clear_stale_pid_file", create_autospec(prepare.clear_stale_pid_file))
+        return fake
+
+    def test_the_daemon_is_started_detached_with_its_output_in_the_log(self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch) -> None:
+        popen.return_value.poll.return_value = None
+        monkeypatch.setattr(prepare, "docker_info", create_autospec(prepare.docker_info, side_effect=[None, None, "ca"]))
+        sleeps: list[float] = []
+        monkeypatch.setattr(prepare.time, "sleep", sleeps.append)
+
+        assert prepare.start_docker(machine, True) == "dockerd started"
+
+        [call] = popen.call_args_list
+        assert call.args == (prepare.daemon_command(machine, True),)
+        assert call.kwargs["stdin"] == subprocess.DEVNULL
+        assert call.kwargs["stderr"] == subprocess.STDOUT
+        assert call.kwargs["start_new_session"] is True
+        assert call.kwargs["stdout"].name == str(machine.log)
+        assert sleeps == [1]
+
+    def test_the_command_is_built_for_whether_the_wrapper_is_installed(self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch) -> None:
+        popen.return_value.poll.return_value = None
+        monkeypatch.setattr(prepare, "docker_info", create_autospec(prepare.docker_info, side_effect=[None, "runc"]))
+
+        prepare.start_docker(machine, False)
+
+        assert "--default-runtime" not in popen.call_args.args[0]
+
+    def test_a_daemon_that_exits_before_it_answers_is_reported_with_the_log_path(
+        self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        popen.return_value.poll.return_value = 1
+        monkeypatch.setattr(prepare, "docker_info", create_autospec(prepare.docker_info, return_value=None))
+
+        with pytest.raises(RuntimeError, match=f"dockerd did not start; see {machine.log}"):
+            prepare.start_docker(machine, True)
+
+    def test_a_daemon_that_never_answers_is_given_up_on_when_the_time_is_up(self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch) -> None:
+        popen.return_value.poll.return_value = None
+        info = create_autospec(prepare.docker_info, return_value=None)
+        monkeypatch.setattr(prepare, "docker_info", info)
+        monkeypatch.setattr(prepare.time, "sleep", lambda seconds: None)
+        monkeypatch.setattr(prepare, "START_TIMEOUT_SECONDS", -1)
+
+        with pytest.raises(RuntimeError, match="did not start"):
+            prepare.start_docker(machine, True)
+
+        assert info.call_count == 1
+
+
+def test_the_report_says_whether_the_certificate_wrapper_was_installed(machine: prepare.Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(prepare, "start_docker", create_autospec(prepare.start_docker, return_value="dockerd started"))
+
+    installed = prepare.prepare(machine, None)
+    machine.wrapper.unlink()
+    machine.ca_bundle.unlink()
+    missing = prepare.prepare(machine, None)
+
+    assert installed[0] == "certificate wrapper installed"
+    assert missing[0] == f"no {machine.ca_bundle}: containers run unwrapped"
+
+
+def test_the_daemon_is_told_whether_the_wrapper_was_installed(machine: prepare.Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    start = create_autospec(prepare.start_docker, return_value="dockerd started")
+    monkeypatch.setattr(prepare, "start_docker", start)
+    machine.ca_bundle.unlink()
+
+    prepare.prepare(machine, None)
+
+    start.assert_called_once_with(machine, False)

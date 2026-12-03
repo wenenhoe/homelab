@@ -146,3 +146,34 @@ def test_scan_reports_a_removed_heading_with_an_entry_under_it() -> None:
 
 def test_scan_reports_a_deprecated_heading_with_an_entry_under_it() -> None:
     assert [(flag.category, flag.line) for flag in flags.scan("##### Deprecated\n\n* `--old` will go in 3.0")] == [("deprecation", "##### Deprecated")]
+
+
+def test_a_line_of_exactly_the_longest_length_is_kept_whole() -> None:
+    line = "removed " + "x" * (flags.MAX_LINE - len("removed "))
+
+    assert [flag.line for flag in flags.scan(line)] == [line]
+
+
+def test_a_longer_line_is_cut_to_the_longest_length_ending_in_an_ellipsis() -> None:
+    line = "removed " + "x" * flags.MAX_LINE
+
+    [flag] = flags.scan(line)
+
+    assert len(flag.line) == flags.MAX_LINE
+    assert flag.line == f"{line[: flags.MAX_LINE - 1]}…"
+
+
+def test_a_blank_line_does_not_end_the_scan() -> None:
+    assert [flag.category for flag in flags.scan("\n\n   \nThe flag was removed")] == ["removal"]
+
+
+def test_a_listing_heading_with_nothing_under_it_does_not_hide_what_follows() -> None:
+    text = "### Removed\nNothing\n### Notes\nThe flag was removed"
+
+    assert [(flag.category, flag.line) for flag in flags.scan(text)] == [("removal", "The flag was removed")]
+
+
+def test_a_listing_heading_with_an_entry_under_it_is_flagged_once_with_its_heading() -> None:
+    text = "### Removed\n- the v1 endpoint"
+
+    assert [(flag.category, flag.line) for flag in flags.scan(text)] == [("removal", "### Removed")]

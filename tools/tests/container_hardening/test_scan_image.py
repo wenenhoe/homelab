@@ -52,6 +52,65 @@ class TestDecodeCapability:
 
         assert (decoded["permitted"], decoded["inheritable"]) == (["NET_RAW"], ["NET_BIND_SERVICE"])
 
+    def test_the_high_word_of_the_inheritable_set_is_decoded_too(self):
+        value = _xattr_bytes(capability_xattr(NET_RAW, inheritable=1 << 38))
+
+        decoded = si.decode_capability(value)
+
+        assert (decoded["permitted"], decoded["inheritable"]) == (["NET_RAW"], ["PERFMON"])
+
+    def test_a_first_revision_value_has_no_high_word(self):
+        value = _xattr_bytes(capability_xattr(NET_RAW, inheritable=NET_BIND_SERVICE, revision=1))
+
+        assert si.decode_capability(value)["inheritable"] == ["NET_BIND_SERVICE"]
+
+
+class TestPath:
+    @pytest.mark.parametrize(
+        ("member", "path"),
+        [("./usr/bin/x", "/usr/bin/x"), ("usr/bin/x", "/usr/bin/x"), ("//usr/x", "/usr/x"), ("./opt/dir/", "/opt/dir/"), ("/.hidden", "/.hidden")],
+    )
+    def test_a_member_name_becomes_an_absolute_path(self, member, path):
+        assert si._path(member) == path
+
+
+class TestScriptText:
+    SHEBANG = b"#!/bin/sh\n"
+
+    def _read(self, tmp_path, name, content, mode):
+        image = write_image(tmp_path / "i.tar", [[file_entry(name, content, mode)]])
+        return si.collect_files(image)[f"/{name}"][2]
+
+    @pytest.mark.parametrize(
+        ("name", "mode"),
+        [
+            pytest.param("bin/run", 0o755, id="executable-without-a-sh-suffix"),
+            pytest.param("bin/run.sh", 0o644, id="sh-suffix-without-the-execute-bit"),
+            pytest.param("bin/run.sh", 0o755, id="both"),
+            pytest.param("bin/run", 0o700, id="owner-execute-only"),
+        ],
+    )
+    def test_an_executable_or_sh_file_that_opens_with_a_shebang_is_read(self, tmp_path, name, mode):
+        assert self._read(tmp_path, name, self.SHEBANG, mode) == self.SHEBANG.decode()
+
+    def test_a_file_that_is_neither_is_not_read(self, tmp_path):
+        assert self._read(tmp_path, "etc/run.conf", self.SHEBANG, 0o644) is None
+
+    def test_an_executable_without_a_shebang_is_not_read(self, tmp_path):
+        assert self._read(tmp_path, "bin/run", b"echo hi\n", 0o755) is None
+
+    def test_an_empty_file_is_not_read(self, tmp_path):
+        assert self._read(tmp_path, "bin/run.sh", b"", 0o755) is None
+
+    def test_the_largest_readable_file_is_read_and_one_byte_more_is_not(self, tmp_path):
+        body = self.SHEBANG + b"#" * (si.MAX_SCRIPT_BYTES - len(self.SHEBANG))
+
+        assert self._read(tmp_path, "bin/run.sh", body, 0o755) == body.decode()
+        assert self._read(tmp_path, "bin/run.sh", body + b"#", 0o755) is None
+
+    def test_bytes_that_are_not_utf8_are_replaced_not_fatal(self, tmp_path):
+        assert self._read(tmp_path, "bin/run.sh", self.SHEBANG + b"\xff\n", 0o755) == "#!/bin/sh\n\ufffd\n"
+
 
 class TestCollectFiles:
     def test_reads_mode_capability_and_script_text(self, tmp_path):
@@ -117,6 +176,13 @@ class TestFindings:
 
         assert (result["setuid"], result["setgid"]) == (["/bin/su"], ["/bin/wall"])
         assert result["filecaps"] == [{"path": "/usr/bin/step-ca", "effective_bit": True, "permitted": ["NET_BIND_SERVICE"], "inheritable": []}]
+
+    def test_a_long_helper_line_is_cut_to_110_characters(self):
+        line = "gosu " + "x" * 200
+
+        [entry] = si.findings("img", self.CONFIG, {"/e.sh": (0o755, None, f"#!/bin/sh\n{line}\n")})["helpers"]
+
+        assert entry == f"/e.sh:2: {line[:110]}"
 
     def test_an_image_without_a_user_runs_as_root(self):
         assert si.findings("img", {"User": ""}, {})["user"] == "root"

@@ -232,3 +232,8 @@ def test_a_manifest_that_cannot_be_used_merges_nothing(github: FakeGitHub, tmp_p
 
     assert "at least one check" in capsys.readouterr().err
     assert github.merged() == []
+
+
+def test_only_the_names_given_twice_are_listed_as_duplicates() -> None:
+    with pytest.raises(checks.ManifestError, match=r"names a check twice: a, c$"):
+        checks.parse("checks: [{name: a}, {name: b}, {name: c}, {name: a}, {name: c}]")

@@ -32,12 +32,14 @@ def main(args: list[str]) -> int:
 def run(state: dict, args: list[str]) -> int:
     verb = args[:2]
     if verb == ["auth", "status"]:
+        assert option(args, "--hostname") == "github.com", args
         if state["logged_out"]:
             print("You are not logged into any GitHub hosts. To log in, run: gh auth login", file=sys.stderr)
             return 1
     elif args[:1] == ["api"] and "/pulls/" in args[1]:
         number = int(args[1].split("/pulls/")[1].split("/")[0])
         assert args[1].endswith("/files") and "--paginate" in args, args
+        assert "filename" in option(args, "--jq"), args
         print("\n".join(state["prs"][number - 1].get("files", [])))
     elif args[:1] == ["api"]:
         assert args[1].startswith("repos/{owner}/{repo}/rules/branches/"), args
@@ -48,6 +50,7 @@ def run(state: dict, args: list[str]) -> int:
         print(json.dumps(rules))
     elif verb == ["pr", "list"]:
         base, wanted = option(args, "--base"), option(args, "--state").upper()
+        assert option(args, "--json") and ("--limit" not in args or option(args, "--limit").isdigit()), args
         head = option(args, "--head") if "--head" in args else None
         listed = [pr["listed"] for pr in state["prs"] if pr["state"] == wanted and pr["listed"]["baseRefName"] == base]
         print(json.dumps([pr for pr in listed if head in (None, pr["headRefName"])]))
@@ -61,6 +64,7 @@ def run(state: dict, args: list[str]) -> int:
         print(url)
     elif verb == ["pr", "view"]:
         pr = state["prs"][int(args[2]) - 1]
+        assert {"state", "baseRefName", "headRefOid"} <= set(option(args, "--json").split(",")), args
         print(json.dumps({"state": pr["state"], "baseRefName": pr["listed"]["baseRefName"], "headRefOid": pr["listed"]["headRefOid"]}))
     elif verb == ["pr", "checks"]:
         pr = state["prs"][int(args[2]) - 1]

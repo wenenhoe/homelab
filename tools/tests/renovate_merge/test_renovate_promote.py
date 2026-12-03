@@ -118,6 +118,39 @@ class TestBody:
         assert "commit 10" not in text
         assert "- and 3 more" in text
 
+    @pytest.mark.parametrize(("count", "noun"), [(0, "0 pull requests"), (1, "1 pull request"), (2, "2 pull requests")])
+    def test_counts_the_pull_requests_in_the_singular_or_plural(self, count: int, noun: str) -> None:
+        first_line = promote.body(Batch([Entry(number, "x") for number in range(count)], [])).splitlines()[0]
+
+        assert first_line.startswith(f"Promotes maintenance into main: {noun} merged into maintenance")
+
+    def test_the_table_and_its_key_are_left_out_when_no_pull_request_was_merged(self) -> None:
+        text = promote.body(Batch([], ["a commit"]))
+
+        assert "| PR |" not in text
+        assert "A level is the one" not in text
+
+    def test_has_the_table_header_each_row_and_the_key_in_order(self) -> None:
+        lines = promote.body(Batch([Entry(1, "a"), Entry(2, "b")], [])).splitlines()
+
+        assert lines[1:4] == ["", "| PR | Title | Level | Matches |", "| :--- | :--- | :--- | :--- |"]
+        assert [line.split(" | ")[0] for line in lines[4:6]] == ["| #1", "| #2"]
+        assert lines[6] == ""
+        assert lines[7].startswith("A level is the one")
+
+    def test_the_other_commits_follow_the_table_under_their_own_heading(self) -> None:
+        lines = promote.body(Batch([Entry(1, "a")], ["x", "y"])).splitlines()
+
+        at = lines.index("Also on maintenance, not from a pull request:")
+        assert lines[at - 1] == "" and lines[at + 1] == ""
+        assert lines[at + 2 : at + 4] == ["- ` x `", "- ` y `"]
+        assert not any(line.startswith("- and") for line in lines)
+
+    def test_a_list_of_other_commits_exactly_at_the_limit_has_no_more_line(self) -> None:
+        commits = [f"c{number}" for number in range(promote.MAX_OTHER_COMMITS)]
+
+        assert not any(line.startswith("- and") for line in promote.body(Batch([], commits)).splitlines())
+
     def test_says_how_to_merge_it(self) -> None:
         assert "with a merge commit, using the bypass, and never squash" in promote.body(Batch([Entry(1, "x")], []))
 

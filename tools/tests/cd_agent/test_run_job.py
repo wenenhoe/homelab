@@ -6,6 +6,8 @@ Run via `uv run pytest tools/tests/cd_agent/ -v`.
 from __future__ import annotations
 
 import fcntl
+import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -390,3 +392,115 @@ class TestMain:
             run_job.main(argv)
 
         assert raised.value.code == 2
+
+
+class TestGitEnvironment:
+    def test_it_pins_the_transport_the_prompts_and_the_config_files(self, monkeypatch):
+        monkeypatch.setenv("GIT_DIR", "/nonexistent")
+        monkeypatch.setenv("GIT_SSH_COMMAND", "evil")
+        monkeypatch.setenv("HOME", "/home/job")
+
+        env = run_job._git_env()
+
+        assert {key: value for key, value in env.items() if key.startswith("GIT_")} == {
+            "GIT_ALLOW_PROTOCOL": "https",
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "core.hooksPath",
+            "GIT_CONFIG_VALUE_0": os.devnull,
+        }
+        assert env["HOME"] == "/home/job"
+
+    def test_a_git_failure_names_the_subcommand_and_what_git_said(self, tmp_path):
+        with pytest.raises(JobError, match=r"git rev-parse failed: .*not a git repository"):
+            run_job._git("rev-parse", "HEAD", repo=tmp_path)
+
+
+class TestStateDirectory:
+    def test_it_and_its_missing_parents_are_created(self, origin, state_dir, log):
+        origin.commit("only")
+        nested = state_dir / "jobs" / "agent"
+
+        run_job.run_job(make_job(origin, nested))
+
+        assert (nested / LOCK_FILE).exists()
+
+    def test_the_directory_is_private_to_the_job_user(self, origin, state_dir, log):
+        origin.commit("only")
+        old = os.umask(0)
+        try:
+            run_job.run_job(make_job(origin, state_dir))
+        finally:
+            os.umask(old)
+
+        assert stat.S_IMODE(state_dir.stat().st_mode) == 0o700
+
+
+class TestReports:
+    def test_a_run_says_which_commit_it_fetched(self, origin, state_dir, log, capsys):
+        main = origin.commit("only")
+
+        run_job.run_job(make_job(origin, state_dir))
+
+        assert capsys.readouterr().out == f"origin/main is {main}\n"
+
+    def test_an_unchanged_commit_says_so_on_stdout(self, origin, state_dir, log, capsys):
+        origin.commit("only")
+        run_job.run_job(make_job(origin, state_dir, on_change=True))
+        capsys.readouterr()
+
+        run_job.run_job(make_job(origin, state_dir, on_change=True))
+
+        assert capsys.readouterr().out.endswith("already deployed; nothing to do\n")
+
+    def test_a_held_lock_says_so_on_stderr(self, origin, state_dir, log, capsys):
+        origin.commit("only")
+        state_dir.mkdir(parents=True)
+        with (state_dir / LOCK_FILE).open("a") as holder:
+            fcntl.flock(holder, fcntl.LOCK_EX)
+            run_job.run_job(make_job(origin, state_dir))
+
+        assert capsys.readouterr().err == "another run of this job holds the lock\n"
+
+    def test_a_failing_command_says_its_status_and_the_commit_left_unrecorded_on_stderr(self, origin, state_dir, log, capsys, monkeypatch):
+        main = origin.commit("only")
+        monkeypatch.setenv("CD_AGENT_TEST_EXIT", "9")
+
+        run_job.run_job(make_job(origin, state_dir, on_change=True))
+
+        assert capsys.readouterr().err == f"command exited 9; {main} not recorded\n"
+
+    def test_the_checkout_is_detached_at_the_commit(self, origin, state_dir, log):
+        main = origin.commit("only")
+
+        run_job.run_job(make_job(origin, state_dir))
+
+        tree = state_dir / "tree"
+        assert subprocess.run(["git", "-C", str(tree), "symbolic-ref", "-q", "HEAD"], capture_output=True, check=False).returncode == 1
+        assert subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip() == main
+
+
+class TestMainArguments:
+    def test_cwd_is_where_the_command_runs(self, origin, state_dir, log):
+        origin.commit("root", files={"sub/payload.txt": "in-sub\n"})
+
+        status = run_job.main(["--repo-url", origin.url, "--state-dir", str(state_dir), "--cwd", "sub", "--", sys.executable, "../job.py"])
+
+        assert (status, runs(log)) == (0, ["payload=in-sub stray=False cwd=sub"])
+
+    def test_the_help_text_is_the_module_docstring(self, capsys):
+        with pytest.raises(SystemExit):
+            run_job.main(["--help", "--"])
+
+        out = capsys.readouterr().out
+        assert "One run of a CD-agent job" in out
+        assert "--on-change" in out
+        assert "anonymous https URL of the repository" in out
+
+    def test_with_no_argv_it_reads_the_process_arguments(self, origin, state_dir, log, monkeypatch):
+        origin.commit("via-argv")
+        monkeypatch.setattr(sys, "argv", ["run_job", "--repo-url", origin.url, "--state-dir", str(state_dir), "--", sys.executable, "job.py"])
+
+        assert (run_job.main(), runs(log)) == (0, ["payload=via-argv stray=False cwd=tree"])

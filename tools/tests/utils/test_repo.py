@@ -39,8 +39,9 @@ class TestSecretsDirFrom:
 
     @pytest.mark.parametrize("value", ["credentials", "./credentials", "~/credentials"], ids=["bare", "dot", "tilde"])
     def test_a_relative_value_is_refused(self, value, capsys):
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.secrets_dir_from({repo.SECRETS_DIR_ENV: value})
+        assert stopped.value.code == 1
         assert f"{repo.SECRETS_DIR_ENV} must be an absolute path, got {value!r}" in capsys.readouterr().err
 
 
@@ -57,8 +58,9 @@ class TestReadBootstrapFile:
 @pytest.mark.usefixtures("secrets_dir")
 class TestMainDomain:
     def test_raises_system_exit_when_missing(self):
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.main_domain()
+        assert stopped.value.code == 1
 
     def test_returns_stripped_value(self, secrets_dir):
         secrets_dir.seed("main-domain", "  example.com  \n")
@@ -105,8 +107,9 @@ class TestSecurityCredentialsSshTarget:
         inventory_path.write_text(
             "all:\n  vars:\n    ansible_ssh_private_key_file: ~/.ssh/some_key\n  children:\n    managed_hosts:\n      hosts:\n        security:\n"
         )
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.security_ssh_target()
+        assert stopped.value.code == 1
         assert "tofu_inventory" in capsys.readouterr().err
 
 
@@ -131,8 +134,9 @@ class TestSshTarget:
         assert repo.ssh_target("play")[0] == "playadmin"
 
     def test_a_host_in_no_group_stops_with_a_message_naming_it(self, capsys):
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.ssh_target("nowhere")
+        assert stopped.value.code == 1
         assert "No ansible_user for nowhere" in capsys.readouterr().err
 
 
@@ -254,18 +258,21 @@ class TestFetchRootCert:
         assert kwargs["timeout"] == repo.TIMEOUT_SECONDS
 
     @patch("utils.repo.paramiko.SSHClient", autospec=True)
-    def test_raises_system_exit_on_nonzero_exit_status(self, mock_ssh_client_cls, ssh_client):
+    def test_raises_system_exit_on_nonzero_exit_status(self, mock_ssh_client_cls, ssh_client, capsys):
         mock_ssh_client_cls.return_value = ssh_client
         ssh_client.exec_command.return_value = exec_result(exit_status=1, stderr=b"Permission denied")
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.fetch_root_cert()
+        assert stopped.value.code == 1
+        assert "Failed to fetch step-ca's root cert from" in capsys.readouterr().err
 
     @patch("utils.repo.paramiko.SSHClient", autospec=True)
     def test_closes_the_client_even_on_failure(self, mock_ssh_client_cls, ssh_client):
         mock_ssh_client_cls.return_value = ssh_client
         ssh_client.exec_command.return_value = exec_result(exit_status=1, stderr=b"boom")
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.fetch_root_cert()
+        assert stopped.value.code == 1
         ssh_client.close.assert_called_once()
 
 
@@ -288,7 +295,8 @@ class TestRootCert:
     @pytest.mark.parametrize("content", ["", "not a certificate"], ids=["blank", "text"])
     def test_refuses_a_delivered_file_that_is_not_a_certificate(self, secrets_dir, fetch, capsys, content):
         secrets_dir.seed(repo.ROOT_CERT_FILE, content)
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stopped:
             repo.root_cert()
+        assert stopped.value.code == 1
         assert str(secrets_dir.path / repo.ROOT_CERT_FILE) in capsys.readouterr().err
         fetch.assert_not_called()

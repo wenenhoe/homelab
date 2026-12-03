@@ -20,9 +20,23 @@ resource "proxmox_virtual_environment_vm" "this" {
     full         = true
   }
 
-  # Without the agent, shutdown relies on ACPI, which the provider documents
-  # as unreliable, so destroy powers the VM off.
+  # A guest shutdown fails on a VM whose agent is not installed yet, and relies
+  # on ACPI on one without the agent, so destroy powers the VM off.
   stop_on_destroy = true
+
+  # An update that needs a restart is left pending: one apply would otherwise
+  # restart every changed VM together, sealing OpenBao and taking DNS down.
+  reboot_after_update = false
+
+  agent {
+    enabled = var.guest_agent
+
+    # Ansible installs the agent after the first boot, so a wait for it would
+    # time out on a new VM. Every address is derived from the VMID.
+    wait_for_ip {
+      disabled = true
+    }
+  }
 
   cpu {
     cores = var.cores

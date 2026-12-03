@@ -89,6 +89,12 @@ variable "datastore_id" {
   default     = "local-lvm"
 }
 
+variable "guest_agent" {
+  description = "Whether Proxmox expects qemu-guest-agent in the VM. False for a VM Ansible does not manage, which never gets the package."
+  type        = bool
+  default     = true
+}
+
 variable "tags" {
   description = "Tags added to the fixed tofu and ubuntu ones."
   type        = list(string)

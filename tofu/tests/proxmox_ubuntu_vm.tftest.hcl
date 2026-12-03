@@ -46,6 +46,46 @@ run "derives_vlan_address_and_mac_from_the_vmid" {
   }
 }
 
+run "enables_the_guest_agent_without_waiting_for_it" {
+  command = plan
+
+  module {
+    source = "./modules/proxmox_ubuntu_vm"
+  }
+
+  variables {
+    vm_id = 203
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.agent[0].enabled == true && proxmox_virtual_environment_vm.this.agent[0].wait_for_ip[0].disabled == true
+    error_message = "the agent must be enabled, and no apply or refresh may wait for it"
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.reboot_after_update == false
+    error_message = "an apply must not restart a VM on its own"
+  }
+}
+
+run "leaves_the_guest_agent_off_when_asked" {
+  command = plan
+
+  module {
+    source = "./modules/proxmox_ubuntu_vm"
+  }
+
+  variables {
+    vm_id       = 208
+    guest_agent = false
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.agent[0].enabled == false
+    error_message = "guest_agent = false must leave the agent off"
+  }
+}
+
 run "keeps_the_templates_scsi_controller_and_disk_settings" {
   command = plan
 

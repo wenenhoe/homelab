@@ -3,6 +3,22 @@
 Installs `qemu-guest-agent` so Proxmox can read the VM's IP/hostname and
 issue a clean shutdown instead of a hard power-off.
 
+## The Proxmox option
+
+The `proxmox_ubuntu_vm` module enables the option for every VM it builds,
+except the canaries, which are in no Ansible group and so never get the
+package (`guest_agent = false`). The module does not wait for the agent, so an
+apply succeeds on a VM that does not run it yet.
+
+Install the package before shutting down or restarting a VM from Proxmox:
+with the option on and no agent running, both time out and fail.
+
+The module never restarts a VM to apply an update
+(`reboot_after_update = false`). A change that needs a restart is left pending,
+with a warning from the apply. The agent's virtio device appears only after the
+VM is shut down and started again from Proxmox; a reboot inside the guest does
+not add it. Do one VM at a time. Restarting `security` seals OpenBao.
+
 ## Why there's no enable/start task
 
 The package ships `qemu-guest-agent.service` as a "static" unit:

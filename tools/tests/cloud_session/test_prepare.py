@@ -14,6 +14,17 @@ import pytest
 from cloud_session import prepare
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+MACHINE = prepare.Machine
+
+
+@pytest.fixture(autouse=True)
+def _no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A default `Machine()` names the real wrapper, daemon config, hosts file and checkout, so a test that builds one would change the host."""
+
+    def refuse(*args: object, **kwargs: object) -> prepare.Machine:
+        raise AssertionError("a test builds its own Machine under tmp_path; the default one is the real host")
+
+    monkeypatch.setattr(prepare, "Machine", refuse)
 
 
 @pytest.fixture
@@ -21,7 +32,7 @@ def machine(tmp_path: Path) -> prepare.Machine:
     (tmp_path / "bundle.crt").write_text("bundle\n")
     (tmp_path / "hosts").write_text("127.0.0.1 localhost\n")
     (tmp_path / "cgroup").mkdir()
-    return prepare.Machine(
+    return MACHINE(
         ca_bundle=tmp_path / "bundle.crt",
         daemon_json=tmp_path / "docker/daemon.json",
         wrapper=tmp_path / "runc-ca",

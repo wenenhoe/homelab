@@ -121,10 +121,9 @@ may not keep its ETag.
 | `host_vars/services.yaml` | Delete the `storage` record; the role generates it |
 | `inventory.yaml` | Keep `storage` in its groups and drop its `ansible_host` and `ansible_user` |
 | `group_vars/all/main.yaml` | `dns_secondary_address` |
-| `sos-inventory.yaml` | The `storage` address |
 | `opnsense_gateway`'s defaults | `host_storage` and the second forward server |
 
-`ansible/tests/test_opnsense_policy.py` fails when `sos-inventory.yaml`, `dns_secondary_address` and the gateway defaults disagree.
+`ansible/tests/test_opnsense_policy.py` fails when the address `tofu/main.tf` gives `storage` and the gateway defaults disagree.
 
 ### Checks that need the lab
 

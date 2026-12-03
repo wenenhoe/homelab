@@ -30,6 +30,18 @@ class TestLocalBaoVersion:
         assert shell.local_bao_version() == "2.6.2"
 
     @patch("openbao_utils.shell.subprocess.run", autospec=True)
+    def test_asks_the_bao_binary_for_its_version_with_a_timeout_and_without_raising_on_failure(self, mock_run):
+        mock_run.return_value = subprocess.CompletedProcess([], returncode=0, stdout=b"OpenBao v2.6.2")
+
+        shell.local_bao_version()
+
+        mock_run.assert_called_once_with(["bao", "version"], capture_output=True, timeout=shell.TIMEOUT_SECONDS, check=False)
+
+    @patch("openbao_utils.shell.subprocess.run", side_effect=subprocess.TimeoutExpired(["bao"], 1), autospec=True)
+    def test_returns_none_when_bao_hangs(self, mock_run):
+        assert shell.local_bao_version() is None
+
+    @patch("openbao_utils.shell.subprocess.run", autospec=True)
     def test_returns_none_on_unparseable_output(self, mock_run):
         mock_run.return_value = subprocess.CompletedProcess([], returncode=0, stdout=b"not a version string")
         assert shell.local_bao_version() is None
@@ -209,6 +221,29 @@ class TestMain:
         assert captured_env["BAO_TLS_SERVER_NAME"] == "openbao.example.com"
         assert captured_env["BAO_TOKEN"] == "fake-token"
         assert captured_env["_ca_existed_during_session"]
+
+    def test_builds_the_client_for_the_server_url_trusting_the_fetched_root_with_a_timeout(self, mocks):
+        trusted = []
+
+        def spy(env):
+            trusted.append((Path(env["BAO_CACERT"]).name, Path(env["BAO_CACERT"]).read_text()))
+            return 0
+
+        mocks["spawn"].side_effect = spy
+        run_main(["shell.py", "some-role-id"])
+
+        kwargs = mocks["hvac_client_cls"].call_args.kwargs
+        assert kwargs["url"] == "https://openbao.example.com:8200"
+        assert kwargs["timeout"] == shell.TIMEOUT_SECONDS
+        (name, cert) = trusted[0]
+        assert kwargs["verify"].endswith(name)
+        assert name.endswith("-openbao-root-ca")
+        assert cert == "fake-root-ca-pem"
+
+    def test_checks_the_version_against_the_server_once_logged_in(self, mocks, logged_in_client):
+        run_main(["shell.py", "some-role-id"])
+
+        mocks["warn"].assert_called_once_with(logged_in_client)
 
     def test_returns_the_spawned_shells_exit_code(self, mocks):
         mocks["spawn"].return_value = 7

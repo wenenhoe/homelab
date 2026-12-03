@@ -90,6 +90,20 @@ class TestUsageError:
             rc = restore.main()
         assert rc == 1
 
+    def test_the_usage_line_names_the_script_and_goes_to_stderr(self, capsys):
+        with patch.object(sys, "argv", ["restore.py", "one", "two"]):
+            restore.main()
+
+        captured = capsys.readouterr()
+        assert captured.err == "Usage: restore.py <backup-directory>\n"
+        assert captured.out == ""
+
+    def test_the_missing_directory_is_named_on_stderr(self, tmp, capsys):
+        with patch.object(sys, "argv", ["restore.py", str(tmp / "does-not-exist")]):
+            restore.main()
+
+        assert capsys.readouterr().err == f"Not a directory: {tmp / 'does-not-exist'}\n"
+
 
 class TestCatalogScopedRestore:
     @pytest.fixture(autouse=True)
@@ -116,6 +130,41 @@ class TestCatalogScopedRestore:
 
         assert rc == 0
         assert written == {"hosts/security/lldap-jwt-secret": "the-old-jwt-secret"}
+
+    def test_an_entry_with_no_backup_file_does_not_stop_the_entries_after_it(self, env):
+        env.catalog_file.write_text(
+            "secret_catalog:\n"
+            "  first-secret:\n    source: hex\n    store: openbao\n    scope: hosts/security\n"
+            "  second-secret:\n    source: hex\n    store: openbao\n    scope: hosts/security\n"
+        )
+        (env.backup_dir / "second-secret").write_text("v2")
+
+        written = {}
+        with (
+            patch.object(restore, "read_vault_path", return_value=None, autospec=True),
+            patch.object(restore, "write_vault_path", side_effect=lambda path, value: written.__setitem__(path, value), autospec=True),
+        ):
+            _run(env.backup_dir)
+
+        assert written == {"hosts/security/second-secret": "v2"}
+
+    def test_an_entry_already_in_vault_does_not_stop_the_entries_after_it(self, env):
+        env.catalog_file.write_text(
+            "secret_catalog:\n"
+            "  first-secret:\n    source: hex\n    store: openbao\n    scope: hosts/security\n"
+            "  second-secret:\n    source: hex\n    store: openbao\n    scope: hosts/security\n"
+        )
+        (env.backup_dir / "first-secret").write_text("v1")
+        (env.backup_dir / "second-secret").write_text("v2")
+
+        written = {}
+        with (
+            patch.object(restore, "read_vault_path", side_effect=["present", None], autospec=True),
+            patch.object(restore, "write_vault_path", side_effect=lambda path, value: written.__setitem__(path, value), autospec=True),
+        ):
+            _run(env.backup_dir)
+
+        assert written == {"hosts/security/second-secret": "v2"}
 
     def test_never_overwrites_a_value_already_in_vault(self, env):
         env.catalog_file.write_text("secret_catalog:\n  lldap-jwt-secret:\n    source: hex\n    store: openbao\n    scope: hosts/security\n")
@@ -219,6 +268,22 @@ class TestSecretOwnersRestore:
             _run(tmp)
         assert mod_a.store.get("key-a") == "value-a"
         assert "key-b" not in mod_b.store
+
+    def test_a_key_with_no_backup_does_not_stop_the_keys_after_it(self, tmp):
+        mod_a, mod_b = _FakeModule(), _FakeModule()
+        self.seed_backup_file(tmp, "key-b", "value-b")
+        with patch.object(restore, "SECRET_OWNERS", [("key-a", mod_a), ("key-b", mod_b)]):
+            _run(tmp)
+        assert mod_b.store == {"key-b": "value-b"}
+
+    def test_a_key_already_in_vault_does_not_stop_the_keys_after_it(self, tmp):
+        mod_a, mod_b = _FakeModule(), _FakeModule()
+        mod_a.store["key-a"] = "vault-value"
+        self.seed_backup_file(tmp, "key-a", "backup-value")
+        self.seed_backup_file(tmp, "key-b", "value-b")
+        with patch.object(restore, "SECRET_OWNERS", [("key-a", mod_a), ("key-b", mod_b)]):
+            _run(tmp)
+        assert mod_b.store == {"key-b": "value-b"}
 
     def test_restores_backup_content_byte_for_byte_not_stripped(self, tmp):
         # See the matching test in CatalogScopedRestoreTests for the

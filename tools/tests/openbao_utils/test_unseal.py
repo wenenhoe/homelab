@@ -149,3 +149,21 @@ class TestDrain:
         started = time.monotonic()
         unseal._drain(stdout_stream.channel)
         assert time.monotonic() - started < 5
+
+    def test_output_arriving_in_several_reads_is_collected_in_order_and_echoed_as_it_comes(self, capsys):
+        _stdin, stdout_stream, _stderr = pty_result(chunks=(b"first ", b"second ", b"third"))
+        channel = stdout_stream.channel
+        channel.exit_status_ready.return_value = True
+
+        collected = unseal._drain(channel)
+
+        assert collected == "first second third"
+        assert capsys.readouterr().out == "first second third"
+
+    def test_an_empty_read_ends_the_drain_with_what_was_collected(self):
+        _stdin, stdout_stream, _stderr = pty_result(chunks=(b"some output",))
+        channel = stdout_stream.channel
+        channel.recv.side_effect = [b"some output", b""]
+        channel.recv_ready.return_value = True
+
+        assert unseal._drain(channel, echo=False) == "some output"

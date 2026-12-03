@@ -10,7 +10,8 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-from _b2_objects import full_application_key, stubbed_b2_api
+from _b2_objects import application_key, full_application_key, stubbed_b2_api
+from b2sdk.v2.exception import Unauthorized
 from cloud_credentials.expiry import QUARTERLY_SECONDS
 from cloud_credentials.rotation_keys import b2 as rotation_b2
 
@@ -122,3 +123,81 @@ class TestRotateB2RotationKey:
 
         mock_prompt.assert_called_once()
         mock_mint.assert_called_once_with("masterKeyId", "masterKey")
+
+
+class TestPromptMasterCredentials:
+    def test_both_values_are_read_hidden_in_order_and_returned(self, capsys):
+        with patch.object(rotation_b2.getpass, "getpass", side_effect=["the-id", "the-key"], autospec=True) as mock_getpass:
+            assert rotation_b2._prompt_master_credentials() == ("the-id", "the-key")
+
+        assert [call.args for call in mock_getpass.call_args_list] == [("> ",), ("> ",)]
+        out = capsys.readouterr().out
+        assert out.index("master key ID") < out.index("master application key")
+        assert "input hidden" in out
+
+
+class TestVerifyRotationKey:
+    @pytest.fixture
+    def api(self):
+        api = stubbed_b2_api()
+        with patch.object(rotation_b2, "B2Api", return_value=api, autospec=True):
+            yield api
+
+    def test_a_key_that_authorizes_and_can_list_keys_passes(self, api):
+        api.list_keys.return_value = iter([application_key("a")])
+
+        assert rotation_b2._verify_rotation_key("kid", "kapp") == (True, "")
+
+        api.authorize_account.assert_called_once_with("production", "kid", "kapp")
+        api.list_keys.assert_called_once_with()
+
+    def test_the_list_is_read_not_only_requested(self, api):
+        # list_keys is a generator in the SDK: a request that is never iterated would pass on a key that cannot list.
+        def failing():
+            raise Unauthorized("", "no listKeys")
+            yield
+
+        api.list_keys.return_value = failing()
+
+        ok, detail = rotation_b2._verify_rotation_key("kid", "kapp")
+
+        assert not ok
+        assert "no listKeys" in detail
+
+    def test_a_key_that_cannot_authorize_fails_with_the_reason(self, api):
+        api.authorize_account.side_effect = Unauthorized("", "bad key")
+
+        ok, detail = rotation_b2._verify_rotation_key("kid", "kapp")
+
+        assert not ok
+        assert "bad key" in detail
+        api.list_keys.assert_not_called()
+
+
+class TestRotationReports:
+    @patch.object(rotation_b2, "_prompt_master_credentials", return_value=("masterKeyId", "masterKey"), autospec=True)
+    @patch.object(rotation_b2, "_mint_rotation_key", autospec=True)
+    @patch.object(rotation_b2, "_verify_rotation_key", return_value=(True, ""), autospec=True)
+    def test_a_revoke_that_fails_is_reported_and_the_new_key_stays_cached(self, _verify, mock_mint, _prompt, rotation_vault, capsys):
+        rotation_vault.seed("_rotation-key-backblaze-b2-key-id", "OLD_ID")
+        master = stubbed_b2_api()
+        master.session.delete_key.side_effect = Unauthorized("", "denied")
+        mock_mint.return_value = {"master_api": master, "key_id": "NEW_ID", "app_key": "NEW_KEY"}
+
+        assert rotation_b2.rotate_b2_rotation_key()
+
+        assert rotation_vault.get("_rotation-key-backblaze-b2-key-id") == "NEW_ID"
+        assert "revoking old key OLD_ID failed" in capsys.readouterr().err
+
+    @patch.object(rotation_b2, "_prompt_master_credentials", return_value=("masterKeyId", "masterKey"), autospec=True)
+    @patch.object(rotation_b2, "_mint_rotation_key", autospec=True)
+    @patch.object(rotation_b2, "_verify_rotation_key", return_value=(False, "no list"), autospec=True)
+    def test_a_failed_verification_names_both_keys_and_what_to_do(self, _verify, mock_mint, _prompt, rotation_vault, capsys):
+        rotation_vault.seed("_rotation-key-backblaze-b2-key-id", "OLD_ID")
+        mock_mint.return_value = {"master_api": stubbed_b2_api(), "key_id": "NEW_ID", "app_key": "NEW_KEY"}
+
+        assert not rotation_b2.rotate_b2_rotation_key()
+
+        err = capsys.readouterr().err
+        assert "NEW_ID failed verification (no list)" in err
+        assert "Old rotation key OLD_ID left untouched" in err

@@ -129,7 +129,23 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `restore_discovery` | `default` | Manifest and `rclone.conf` content and order from synthetic input. |
 | | `discovery_and_restore` | `restore_all.py` picks the newest object and falls over to a cloud target, with real S3 and GPG. |
 
-A scenario whose result reads only the Docker daemon, the role's own variables or the controller's files has no platform: the five `not_running` scenarios, `backup_agent`'s `varying_cron`, `bind9`'s `invalid_host_records`, `cd_agent`'s `invalid_input`, `caddy_cert_expiry`'s `no_routed_apps`, `restore`'s `validation_failure` and `confirmation_declined`, `tailscale_node`'s `no_key` and six `secrets` scenarios (`manual_missing`, `vault_approle_missing`, `vault_approle_files_missing`, `cache_dir_env`, `delivered_root_cert`, `vault_manual_missing`), whose every task is `delegate_to: localhost`. It runs on the control node (`driver: default` with `managed: false`, `ansible_connection: local`), and takes seconds where a platform takes up to a minute. A `not_running`, `invalid_input`, `no_routed_apps` or `no_key` scenario runs in `check_mode`, which is what stops a guard that stopped working from letting the role change the control node: a `not_running` scenario names a container no daemon holds, `invalid_input` is the machine the role must refuse, and `no_key` runs the stub client from the checkout with its state under `/tmp`. `varying_cron` is not a refusal: its tasks are `set_fact` and `assert`, which a check-mode run does run, so a change that made the play write something shows as a failure, and its assertions on the freshness thresholds sit in `converge.yml`, which is why it has no `verify.yml`. It resolves `compose_apps` with the `resolve_apps` filter itself, since `resolve_compose_apps.yaml` also creates `compose_deploy_dir`. A `restore` scenario cannot, since the role's archive probe is a `command`, which a check-mode run skips: it points `compose_deploy_dir` at a directory that does not exist, so a guard that stopped working fails at the stop task, which the scenario's failed-task assertion does not accept. A `secrets` scenario is not in check mode, since it asserts the files the role leaves, and keeps what it writes under `/tmp` and its `cleanup.yml`. `openbao_cli` cannot take another name, so it fails to refuse on a machine whose daemon runs a container named `openbao`. Each has a `prepare` that resets the coverage data, and a `destroy` before it, since Molecule skips `prepare` for an instance it already holds as prepared.
+## Scenarios on the control node
+
+A scenario whose result reads only the Docker daemon, the role's own variables or the controller's files has no platform, runs on the control node (`driver: default` with `managed: false`, `ansible_connection: local`) and takes seconds where a platform takes up to a minute. When to choose this shape and the rules it holds (check mode, `/tmp`, the shared prepare, a `destroy` before it) are in [`ansible-tests.md`](ansible-tests.md#scenarios-on-the-control-node). This table is every such scenario and each place it departs from those rules.
+
+| Scenario | Check mode | Why, and what it does instead |
+| :--- | :--- | :--- |
+| The five `not_running` | Yes | Each names a container no daemon holds. |
+| `cd_agent/invalid_input` | Yes | It is the machine the role must refuse. |
+| `caddy_cert_expiry/no_routed_apps` | Yes | Resolves its apps through the helper without creating the stacks directory. |
+| `bind9/invalid_host_records` | Yes | Every task is an `assert`, which a check run does run. |
+| `backup_agent/varying_cron` | Yes | Its tasks are `set_fact` and `assert`, which a check run does run. Its assertions on the freshness thresholds are in `converge.yml`, so it has no `verify.yml`, and it is not a refusal, so it keeps its idempotence step. |
+| `tailscale_node/no_key` | Yes | Runs the stub client from the checkout with its state under `/tmp`, so it has a `prepare` of its own that stages the stub and resets the coverage data. |
+| `restore/validation_failure`, `restore/confirmation_declined` | No | The role's archive probe is a `command`, which a check run skips. Each points `compose_deploy_dir` at a directory that does not exist, so a guard that stopped working fails at the stop task, which the scenario's failed-task assertion does not accept. They keep their idempotence step. |
+| Seven `secrets` scenarios (`default`, `manual_missing`, `vault_approle_missing`, `vault_approle_files_missing`, `cache_dir_env`, `delivered_root_cert`, `vault_manual_missing`) | No | They assert the files the role leaves, so they cannot be check runs. Every task is `delegate_to: localhost`; what they write stays under `/tmp` and in their `cleanup.yml`. `default` keeps its idempotence step. |
+| `restore_discovery/default` | No | It asserts the manifest and `rclone.conf` the role renders, so it cannot be a check run. Every task is `delegate_to: localhost`; what it writes stays under `/tmp/restore-discovery-default` and in its `cleanup.yml`. It keeps its idempotence step. |
+
+`openbao_cli`'s `not_running` cannot take another container name, so it fails to refuse on a machine whose daemon runs a container named `openbao`.
 
 Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller.
 
@@ -162,16 +178,12 @@ One more is narrower than it looks:
 
 ## Writing assertions
 
-A scenario asserts the side effect, not the exit code ([`AGENTS.md`](../../../AGENTS.md#verification-before-writing-it-down)): a container's `StartedAt`, a volume's content, a KV version.
-
-A negative-path scenario asserts on `ansible_failed_task` and `ansible_failed_result` (the task name and a distinctive part of the message), not on a bare `rescue:` firing, which cannot tell the expected failure from an unrelated one such as Docker not being ready. Copy the pattern in [`restore/molecule/validation_failure/tasks/case.yml`](../../../ansible/roles/restore/molecule/validation_failure/tasks/case.yml).
-
-`backup_agent`'s `default` splits its assertions across `verify_*.yml` files, because its fixture is too expensive to stand up more than once.
+What a scenario asserts, how a negative path is checked and how a scenario is kept short are in [`ansible-tests.md`](ansible-tests.md#scenarios-on-a-platform).
 
 ## Adding a new scenario
 
 1. Copy an existing scenario directory, such as `compose/molecule/default` for anything deployed with Compose.
-2. For Docker-in-Docker, use `ghcr.io/wenenhoe/molecule-dind:latest@sha256:…` as the platform `image:`, with the digest from an existing scenario, and point `prepare` at `molecule_helpers/playbooks/prepare_dind_prebuilt.yml`. A scenario with nothing to prepare points `prepare` at `molecule_helpers/playbooks/reset_coverage.yml` and has no `prepare.yml` of its own, since a copy of it would only reset the coverage data. Docker is running once the container boots, so `converge.yml` does not install it. The exceptions are `docker` (it tests the install) and `bind9` ([why](molecule-fixtures.md#pre-baked-dind-image)).
+2. A scenario that [needs no platform](ansible-tests.md#scenarios-on-the-control-node) copies one of [the control-node scenarios](#scenarios-on-the-control-node), whose `molecule.yml` names `localhost` and has no `create`. Otherwise, for Docker-in-Docker, use `ghcr.io/wenenhoe/molecule-dind:latest@sha256:…` as the platform `image:`, with the digest from an existing scenario, and point `prepare` at `molecule_helpers/playbooks/prepare_dind_prebuilt.yml`. A scenario with nothing to prepare points `prepare` at `molecule_helpers/playbooks/reset_coverage.yml` and has no `prepare.yml` of its own, since a copy of it would only reset the coverage data. Docker is running once the container boots, so `converge.yml` does not install it. The exceptions are `docker` (it tests the install) and `bind9` ([why](molecule-fixtures.md#pre-baked-dind-image)).
 3. If the role uses `app_catalog` or `compose_apps`, point `converge.yml` at `molecule_helpers`' `resolve_compose_apps.yaml` and read `resolved_apps`. Then, as the role needs:
 
    | The role reads | In the scenario |
@@ -182,7 +194,7 @@ A negative-path scenario asserts on `ansible_failed_task` and `ansible_failed_re
    | `backup_hosts`, itself or through the SeaweedFS identity file | after the `add_host`, `set_fact` it from `groups['<group>'] \| backup_hosts(hostvars)`; each such host needs a non-empty `backup_plan` |
 
 4. Add no `dependency.options` or `provisioner.env` block: the base config supplies both.
-5. Add the scenario's row to the [matrix](#scenario-matrix), and to [Idempotence exceptions](#idempotence-exceptions) if it has no such step.
+5. Add the scenario's row to the [matrix](#scenario-matrix), to [Idempotence exceptions](#idempotence-exceptions) if it has no such step, and to [the control-node table](#scenarios-on-the-control-node) if it has no platform.
 6. Run every scenario of the role locally before opening a pull request, so [its coverage floor](#coverage) is checked too. CI also runs every role whose watch set the pull request touches ([`ci/change-scoping.md`](../engineering/ci/change-scoping.md#change-scoped-not-a-full-sweep)).
 
 ## Coverage
@@ -206,3 +218,5 @@ read -r -p 'host: ' host && ansible-playbook playbooks/deploy.yaml --tags images
 ```
 
 and confirm only the expected tasks show up.
+
+`compose`'s `seed_recovery` and `seed_reset_tags` are the exception for the tags a Compose-based role reaches: their `verify.yml` runs `tags_play.yml` with `ansible-playbook --tags`, which asserts what `images` and `infra` leave pending and carry out.

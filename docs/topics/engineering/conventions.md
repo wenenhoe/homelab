@@ -71,7 +71,7 @@ same scheme) rather than one topic per app — see
 [`telegram-notifications.md`](../monitoring/telegram-notifications.md) for the
 concern → topic mapping itself.
 
-## Role inputs and scenarios
+## Role inputs
 
 A role declares what it reads in `meta/argument_specs.yml`, one spec for each entry point that a role, a playbook or a scenario calls: the `tasks_from` file without its extension, `main` when there is none ([ADR 0125 (Role and scenario design)](../../decisions/0125-how-ansible-roles-and-scenarios-are-shaped/revision-000.md)). Ansible checks a spec at its entry point and nothing at one the file does not name, so [`test_role_call_specs.py`](../../../ansible/tests/test_role_call_specs.py) reads every `include_role`, `import_role`, play `roles:` entry and role dependency and fails on a call at an entry point with no spec. `ansible-lint` fails a role with no spec file and checks the format of each one ([`pre-commit.md`](pre-commit.md)).
 
@@ -87,7 +87,32 @@ A spec cannot say what the role then asserts: an input required in one mode only
 
 A spec is checked on the controller before the role's first task. A scenario therefore sets every required input of the entry point it calls, including one the role reads only after the guard the scenario tests.
 
-A refusal that only a missing or mistyped input causes is tested through the spec, not by a scenario. A scenario that refuses what a spec cannot says so in a comment before its first play. The shape of a value is checked by a filter that returns its problems (`cd_agent_input_errors`, `bind9_host_record_errors`), tested case by case under `ansible/tests/`; the scenario then proves only that the role hands the filter its own values, one case for each message. A new role lists its contract before its scenarios: bad input, a fresh run, a second run, a rerun after a partial failure, removal, a dependency that is down, check mode. Scenarios assert behavior, not file layout or message text.
+A refusal that only a missing or mistyped input causes is tested through the spec, not by a scenario. A scenario that refuses what a spec cannot says so in a comment before its first play. Which test a refusal, a shape or a behavior needs is in [`ansible-tests.md`](../testing/ansible-tests.md).
+
+## Filter plugins
+
+A filter in `ansible/filter_plugins/` holds a rule that is a function of its arguments (when one belongs there, and how it is tested, is in [`ansible-tests.md`](../testing/ansible-tests.md#filter-plugins)). `ansible.cfg` names the one directory, and Molecule reads the same `ansible.cfg`, so playbooks, roles and scenarios share it.
+
+- **One module per subject**, whose `FilterModule.filters()` returns a dict literal, since [change scoping](ci/change-scoping.md) reads the names from it. The module docstring says what the filter decides and why the role needs it.
+- **Pure Python**, apart from `AnsibleFilterError`. The role's spec checks that an input has its type; a filter checks what a spec cannot and does not repeat it.
+- **Two shapes**, and a new filter takes the first unless its caller needs a value:
+
+  | Shape | Returns | The task | Examples |
+  | :--- | :--- | :--- | :--- |
+  | Errors, named `<subject>_errors` | A list of messages, empty when the value is fine | `assert: that: problems \| length == 0` with `fail_msg: "{{ problems \| join(' ') }}"`, so every problem is reported at once | `bind9_host_record_errors`, `cd_agent_input_errors`, `cd_agent_chain_errors` |
+  | Transform | A value, raising `AnsibleFilterError` that names the filter on an input that is not its type | Uses the value | `backup_plan`, `app_deploy_plan`, `compose_mounts` |
+
+- **A pattern is matched whole**, with `re.fullmatch`: a value with a trailing newline is refused, since written into an `sshd` or systemd file it would start a new line.
+
+## Tasks that read state
+
+A task that reads state to decide what to do next never reads a failure as an absence. `failed_when: false` on a read turns an unreadable record, a comparison that never ran or a daemon that is down into "nothing there", and the next task acts on it: the seed record read once copied the staged tree over what an app had changed.
+
+- A read tolerates the one failure it expects (a missing file, a named exit status), as `compose`'s `seed_state.yaml` does for `file not found`, and stops on every other.
+- A read that must use `failed_when: false` (a probe whose exit status is the answer) is followed by a task that stops when the probe never ran: `step_ca_cert`'s `inspect.yaml` fails when `status` is undefined, and `openbao`'s `wait.yaml` and `bootstrap-security.yaml` fail on an exit status outside the expected set.
+- A failed read may stand for "differs" only where the next task repairs the difference and fails loudly when it cannot (`lldap_bootstrap`'s probe runs `bootstrap.sh`; `tailscale_node`'s preference read runs `tailscale set`). The task says so.
+
+A role that reports `changed` on every run is a bug in the role. The role probes first and acts only on drift, and the scenario's idempotence run proves it ([`AGENTS.md`](../../../AGENTS.md#security-and-reliability-defaults)).
 
 ## Python unit tests
 

@@ -152,6 +152,7 @@ How the repo's code is tested: Molecule scenarios and their fixtures, the shell 
 
 | Doc | Covers |
 | :--- | :--- |
+| [`ansible-tests.md`](testing/ansible-tests.md) | Which test a change to Ansible code needs (a filter plugin, a static pytest, an argument spec, or a Molecule scenario on the control node or on a platform) and how a test of each kind is written. |
 | [`molecule-testing.md`](testing/molecule-testing.md) | Molecule scenario matrix and how to add one. |
 | [`molecule-fixtures.md`](testing/molecule-fixtures.md) | How fixtures avoid duplicating prod compose files, `app_catalog` entries, and placeholder shapes; `molecule_helpers`' shared task files and DinD test-container internals. |
 | [`molecule-timings.md`](testing/molecule-timings.md) | How the Molecule shard table is kept balanced: the scheduled run that times only the roles whose files changed, the recorded state, and the report that proposes a better table. |

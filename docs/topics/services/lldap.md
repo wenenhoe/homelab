@@ -144,6 +144,8 @@ It runs with `DO_CLEANUP=false`, so it only ever touches the `observer` account.
 to re-run: `bootstrap.sh` updates the existing account in place instead
 of erroring.
 
+`bootstrap.sh` exits non-zero when the admin login is refused, but exits zero when a later GraphQL call fails (it prints the error and returns), so its exit code cannot show that the account exists with the right password and group. That is why the role reads the result back instead.
+
 The role first checks lldap itself: if `observer` already binds with the
 expected password and is in `lldap_strict_readonly`, it runs nothing and
 reports no change. Otherwise it runs `bootstrap.sh`, then checks again and

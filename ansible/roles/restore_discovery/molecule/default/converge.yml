@@ -1,9 +1,7 @@
 ---
 - name: Converge
   hosts: all
-  become: true
   vars:
-    ansible_user: root
     project_root: /tmp/restore-discovery-default
 
     server_timezone: Asia/Singapore

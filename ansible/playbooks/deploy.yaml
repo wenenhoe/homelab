@@ -1,7 +1,6 @@
 ---
 # Play 0 — Secrets, extracted into its own file (bootstrap-secrets.yaml)
 # since cleanup.yaml/maintenance.yaml need the exact same play.
-# reset-network.yaml does NOT need it — see that playbook's own header.
 # See bootstrap-secrets.yaml for the full rationale/constraints.
 - name: Play 0 - Secrets
   ansible.builtin.import_playbook: bootstrap-secrets.yaml

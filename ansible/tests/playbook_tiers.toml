@@ -51,10 +51,6 @@ tier = "roles-only"
 tier = "static"
 tests = ["ansible/tests/test_bootstrap_security.py"]
 
-["reset-network.yaml"]
-tier = "none"
-reason = "its own tasks have no test"
-
 ["restore-discovery-setup.yaml"]
 tier = "roles-only"
 

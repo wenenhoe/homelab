@@ -5,6 +5,7 @@ The seed may carry VLANs that have no zone; the play does not touch their interf
 from __future__ import annotations
 
 import ipaddress
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -88,11 +89,22 @@ def zone_network(defaults: dict, alias: str) -> ipaddress.IPv4Network | None:
     return None
 
 
-def test_the_sos_hosts_have_the_addresses_the_inventory_gives_them(defaults):
-    inventory = yaml.safe_load((INVENTORY / "sos-inventory.yaml").read_text())["all"]["children"]["sos"]["hosts"]
+def tofu_vm_addresses() -> dict[str, str]:
+    """Each VM in tofu/main.tf by name, with the address its VMID gives it: `192.168.<(vmid // 50) * 5>.<vmid % 50>`."""
+    addresses = {}
+    for match in re.finditer(r'module "\w+" \{(.*?)\n\}', (REPO / "tofu/main.tf").read_text(), re.DOTALL):
+        vm_id = re.search(r"^\s*vm_id\s*=\s*(\d+)\s*$", match.group(1), re.MULTILINE)
+        name = re.search(r'^\s*name\s*=\s*"([^"]+)"\s*$', match.group(1), re.MULTILINE)
+        if vm_id and name:
+            addresses[name.group(1)] = f"192.168.{int(vm_id.group(1)) // 50 * 5}.{int(vm_id.group(1)) % 50}"
+    return addresses
+
+
+def test_the_hosts_tofu_builds_have_the_addresses_the_gateway_names(defaults):
+    addresses = tofu_vm_addresses()
 
     for name in ("tailscale", "services", "play", "security", "storage"):
-        assert defaults["opnsense_gateway_hosts"][f"host_{name}"] == inventory[name]["ansible_host"]
+        assert defaults["opnsense_gateway_hosts"][f"host_{name}"] == addresses[name]
 
 
 def test_the_cd_agent_has_the_address_the_inventory_gives_it(defaults):

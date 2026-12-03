@@ -17,7 +17,6 @@ why every host is Ansible-managed rather than configured by hand.
 | `playbooks/cleanup.yaml` | `inventory/inventory.yaml` | Tears down stacks that are deployed/running on a host but no longer listed in its `compose_apps`, with a keep/delete policy for their on-disk content and named Docker volumes. See [`cleanup.md`](cleanup.md). |
 | `playbooks/maintenance.yaml` | `inventory/inventory.yaml` | Server maintenance on `patched_hosts`, one host at a time: `apt` and `fwupd` updates with reboots if required (never on a host with `patch_reboot_allowed: false`, such as `security`, since a reboot seals OpenBao, [ADR 0018](../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)), the guest agent on `network_infra`, then `host_hardening`. |
 | `playbooks/network-infra.yaml` | `inventory/inventory.yaml` | Configures Tailscale on `network_infra`, one host at a time: the `tailscale_node` role, which joins a logged-out node with the key in `TAILSCALE_AUTHKEY`. A check run is `-e network_infra_check=true`. See [`network-infra.md`](../infra/network-infra.md#tailscale-node-configuration). |
-| `playbooks/reset-network.yaml` | `inventory/sos-inventory.yaml` | Re-applies `netplan` on every host; used when a host's network config needs a clean reset. |
 | `playbooks/restore.yaml` | `inventory/inventory.yaml` | Restores one app's named volume(s) from a decrypted backup archive. See [`restore.md`](../disaster-recovery/restore.md). |
 | `playbooks/restore-discovery-setup.yaml` | `inventory/inventory.yaml` | Controller-only: renders the batch-restore manifest + read-only `rclone.conf` `restore_all.py` uses. See [`restore.md`](../disaster-recovery/restore.md). |
 | `playbooks/restore-minecraft-world.yaml` | `inventory/inventory.yaml` | Phase 2 of a minecraft restore: unpacks the newest backup tar into the live world. Needs `-e restore_world_confirm=true`. See [`restore.md`](../disaster-recovery/restore.md). |
@@ -102,12 +101,7 @@ What each tag covers is under [Tags](deployment-flow.md#tags).
 
 ## Inventory
 
-Separate inventories exist for different situations:
-
-| Inventory | Used by | Host addressing | Purpose |
-| :--- | :--- | :--- | :--- |
-| `inventory/inventory.yaml` | `playbooks/deploy.yaml`, `playbooks/maintenance.yaml` | `<host>.{{ host_domain }}` (DNS name) — same for `managed_hosts` and `network_infra` alike; `cd_agent` is addressed by its static IP | Day-to-day operation once DNS is up |
-| `inventory/sos-inventory.yaml` | `playbooks/reset-network.yaml` | Static IPs (see [`vm-provisioning.md`](../infra/vm-provisioning.md#vmid--vlan--ip-scheme) for the scheme) | Recovery path when DNS/network is down |
+`inventory/inventory.yaml` holds the groups and addresses hosts by `<host>.{{ host_domain }}` (DNS name), the same for `managed_hosts` and `network_infra`; `cd_agent` is addressed by its static IP. The playbooks `deploy.yaml` and `maintenance.yaml` run on it once DNS is up.
 
 `ansible.cfg` loads `inventory/inventory.yaml` and then `inventory/tofu-hosts.yaml`, the file `tools/tofu_inventory` generates from the Tofu outputs ([`vm-provisioning.md`](../infra/vm-provisioning.md#tofu--ansible-handoff)). A host named in both takes its `ansible_host` and `ansible_user` from the later file. An explicit `-i` replaces the configured list, so a run that targets a Tofu-provisioned host passes both files, in that order. The generated file is gitignored: without it Ansible warns that it cannot parse the source and carries on.
 

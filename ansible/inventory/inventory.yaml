@@ -20,9 +20,6 @@ all:
     # those plays should ever run against the operator's own machine.
     # maintenance.yaml targets patched_hosts instead (below) — it isn't
     # docker/compose-app-specific the way deploy.yaml's plays are.
-    # reset-network.yaml does NOT use this inventory at all (see
-    # inventory/sos-inventory.yaml and that playbook's own header) — this
-    # group doesn't exist there and doesn't need to.
     managed_hosts:
       hosts:
         # Built by Tofu: their address and login user come from the generated

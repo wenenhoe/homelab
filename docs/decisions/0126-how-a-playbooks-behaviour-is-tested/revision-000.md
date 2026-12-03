@@ -7,7 +7,7 @@ short: Playbook testing
 solution: "The role is the unit for behaviour and the playbook for ordering; a playbook keeps its own tasks only for a short one-off action, each named in a registry with its test or its reason for none"
 summary: "Which layer tests a playbook's own tasks, and how a playbook with none is kept from going unnoticed."
 topic: repository-tooling
-status: approved
+status: accepted
 weight: light
 related: [ADR-0125]
 ---
@@ -21,9 +21,7 @@ A role's behaviour is tested at the cheapest layer that can fail, with a coverag
 ## Context
 
 - `molecule_cov` counts only `<role>/tasks/`, and Molecule jobs follow the changed role, so a playbook's tasks are in no floor and start no scenario.
-- Most playbooks only call roles. Several have tasks of their own, among them `deploy`, `cleanup` and `restore-minecraft-world`.
 - A control-node scenario is far quicker than one on a platform, under the standing rules, and its converge can `import_playbook` a playbook, as `secrets/rotate_secret` does.
-- A role earns its scenarios by having behaviour, not by how many places call it.
 - `restore-minecraft-world` is a confirmation guard and one call to a script whose shell tests cover it, so a static test pins the guard and a scenario would add little.
 
 ## Decision

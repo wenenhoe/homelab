@@ -23,8 +23,21 @@ cron_period_hours = filter_mod.cron_period_hours
         ("0 2 * * 1-5", 72),
         ("* * * * *", 1),
         ("0 3 * * 0", 168),
-        # 31 days, from a fixed reference date that begins on the 1st.
+        # 31 days.
         ("0 0 1 * *", 744),
+        # The longest gap is not the one that follows the first firing.
+        ("0 0 9 * *", 744),
+        ("0 0 28 * *", 744),
+        # A month without the day is skipped.
+        ("0 0 31 * *", 1464),
+        # Only leap years have the day.
+        ("0 0 29 2 *", 35064),
+        # The months the cron leaves out are one gap.
+        ("0 2 * 1-6 *", 4440),
+        # The month and weekday together move from year to year.
+        ("29 23 * 1-6 6", 4704),
+        # A firing at midnight counts among the day's times.
+        ("0 0,20 * * *", 20),
     ],
 )
 def test_worst_case_gap_in_whole_hours(cron_expr, hours):
@@ -37,8 +50,8 @@ def test_same_input_gives_the_same_output():
 
 
 def test_reference_is_a_fixed_date_not_the_current_time():
-    # A clock-anchored reference would change the monthly result with the
-    # month it runs in, and Ansible's idempotence check would then fail.
+    # A clock-anchored reference would let a result depend on when it ran,
+    # and Ansible's idempotence check would then fail.
     assert datetime.datetime(2024, 1, 1) == filter_mod._REFERENCE
 
 

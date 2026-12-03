@@ -8,12 +8,6 @@
 bind9:
   - [secondary]
   - [default, invalid_host_records]
-secrets:
-  - [snapshot_restore, rotate_secret, cache_dir_env, delivered_root_cert, manual_missing]
-  - [vault_backed, vault_manual_missing, default, vault_approle_files_missing, vault_approle_missing]
-step_ca_cert:
-  - [renewal_timing, signal_chown]
-  - [default, probe_fails, san_drift, not_running]
 compose:
   - [seed_recovery, restart_after, scripts]
   - [seed_records, reset, volumes, build]

@@ -1,0 +1,44 @@
+---
+# Must live here, not in a play's `vars:` — same reasoning as the other
+# scenarios' host_vars. prepare.yml builds the fixture from these and
+# converge.yml points the role at it.
+ansible_user: root  # noqa: var-naming[no-role-prefix]
+compose_deploy_dir: /opt/stacks  # noqa: var-naming[no-role-prefix]
+
+molecule_source_bucket: molecule-test-source  # noqa: var-naming[no-role-prefix]
+molecule_dest_a_bucket: molecule-test-dest-a  # noqa: var-naming[no-role-prefix]
+molecule_dest_b_bucket: molecule-test-dest-b  # noqa: var-naming[no-role-prefix]
+
+seaweedfs_cloud_sync_reader_access_key: molecule-test-reader-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_cloud_sync_reader_secret_key: molecule-test-reader-sk  # noqa: var-naming[no-role-prefix]
+seaweedfs_admin_access_key: molecule-test-admin-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_admin_secret_key: molecule-test-admin-sk  # noqa: var-naming[no-role-prefix]
+
+# target_a/target_b, not r2/b2 — this scenario proves the fan-out and
+# override mechanism generically, not anything R2/B2/OCI-specific (their real
+# endpoints aren't reachable from CI anyway — see molecule.yml). Both point at
+# the same throwaway SeaweedFS server as the source, under different bucket
+# names and identities: rclone only needs each to be a real,
+# independently-authenticated S3 endpoint.
+#
+# By IP, not the container name "seaweedfs-test": container-name DNS doesn't
+# reliably resolve between containers on Docker's default bridge network (see
+# molecule_helpers' own header comment). cloud_sync_test_ip is set by
+# prepare.yml's and converge.yml's own tasks; the template is not rendered
+# until something reads it.
+cloud_sync_targets:  # noqa: var-naming[no-role-prefix]
+  target_a:
+    bucket: "{{ molecule_dest_a_bucket }}"
+    endpoint: "http://{{ cloud_sync_test_ip }}:8333"
+    access_key: molecule-test-dest-a-ak
+    secret_key: molecule-test-dest-a-sk
+    # Only target_a has an age ceiling; target_b has none, so it receives
+    # the same old archive and shows the ceiling is what held it back.
+    max_age: 4d
+    # Far above any archive the scenario seeds but under the one verify.yml adds.
+    max_transfer: 1M
+  target_b:
+    bucket: "{{ molecule_dest_b_bucket }}"
+    endpoint: "http://{{ cloud_sync_test_ip }}:8333"
+    access_key: molecule-test-dest-b-ak
+    secret_key: molecule-test-dest-b-sk

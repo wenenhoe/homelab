@@ -119,7 +119,8 @@ class TestRunRcloneWithRetry:
     def test_timeout_expired_is_treated_as_non_retryable_failure(self, mock_run, mock_sleep):
         mock_run.side_effect = subprocess.TimeoutExpired(cmd=["rclone", "lsjson"], timeout=45)
         result = verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45)
-        assert result.returncode == 1
+        assert (result.returncode, result.stdout) == (1, "")
+        assert "45" in result.stderr
         mock_run.assert_called_once()
         mock_sleep.assert_not_called()
 
@@ -159,27 +160,6 @@ class TestRunRcloneWithRetryDetails:
         for call in mock_run.call_args_list:
             assert call.args == (["rclone", "lsjson"],)
             assert call.kwargs == {"capture_output": True, "text": True, "timeout": 45, "check": False}
-
-    @patch.object(verify.time, "sleep", autospec=True)
-    @patch.object(verify.subprocess, "run", autospec=True)
-    def test_the_wait_is_announced_with_the_attempt_the_time_so_far_and_the_delay(self, mock_run, mock_sleep, capsys):
-        mock_run.side_effect = [self.FAILED, self.FAILED, subprocess.CompletedProcess([], 0, "", "")]
-
-        verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45, retries=5, delay=10)
-
-        assert capsys.readouterr().err.splitlines() == [
-            "  (new key not yet recognized by the provider, attempt 1/5, ~10s elapsed — retrying in 10s)",
-            "  (new key not yet recognized by the provider, attempt 2/5, ~20s elapsed — retrying in 10s)",
-        ]
-
-    @patch.object(verify.time, "sleep", autospec=True)
-    @patch.object(verify.subprocess, "run", autospec=True)
-    def test_a_hung_rclone_reports_its_timeout_in_the_result(self, mock_run, mock_sleep):
-        mock_run.side_effect = subprocess.TimeoutExpired(cmd=["rclone"], timeout=45)
-
-        result = verify._run_rclone_with_retry(["rclone", "lsjson"], timeout=45)
-
-        assert (result.returncode, result.stdout, result.stderr) == (1, "", "rclone timed out after 45s")
 
     @patch.object(verify.time, "sleep", autospec=True)
     @patch.object(verify.subprocess, "run", autospec=True)

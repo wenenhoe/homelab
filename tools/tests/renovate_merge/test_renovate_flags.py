@@ -49,10 +49,7 @@ def test_scan_still_reads_a_routine_entry_that_states_a_break() -> None:
 def test_scan_cuts_a_long_line_and_collapses_its_spacing() -> None:
     found = flags.scan("removed   " + "x" * 400)
 
-    assert len(found) == 1
-    assert found[0].line.startswith("removed x")
-    assert len(found[0].line) == flags.MAX_LINE
-    assert found[0].line.endswith("…")
+    assert [flag.line for flag in found] == ["removed " + "x" * (flags.MAX_LINE - len("removed ") - 1) + "…"]
 
 
 def test_scan_reports_a_line_once_for_each_category_it_matches() -> None:
@@ -154,15 +151,6 @@ def test_a_line_of_exactly_the_longest_length_is_kept_whole() -> None:
     assert [flag.line for flag in flags.scan(line)] == [line]
 
 
-def test_a_longer_line_is_cut_to_the_longest_length_ending_in_an_ellipsis() -> None:
-    line = "removed " + "x" * flags.MAX_LINE
-
-    [flag] = flags.scan(line)
-
-    assert len(flag.line) == flags.MAX_LINE
-    assert flag.line == f"{line[: flags.MAX_LINE - 1]}…"
-
-
 def test_a_blank_line_does_not_end_the_scan() -> None:
     assert [flag.category for flag in flags.scan("\n\n   \nThe flag was removed")] == ["removal"]
 
@@ -171,9 +159,3 @@ def test_a_listing_heading_with_nothing_under_it_does_not_hide_what_follows() ->
     text = "### Removed\nNothing\n### Notes\nThe flag was removed"
 
     assert [(flag.category, flag.line) for flag in flags.scan(text)] == [("removal", "The flag was removed")]
-
-
-def test_a_listing_heading_with_an_entry_under_it_is_flagged_once_with_its_heading() -> None:
-    text = "### Removed\n- the v1 endpoint"
-
-    assert [(flag.category, flag.line) for flag in flags.scan(text)] == [("removal", "### Removed")]

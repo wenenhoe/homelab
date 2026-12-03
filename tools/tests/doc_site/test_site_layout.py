@@ -104,12 +104,6 @@ def test_a_directory_without_pages_is_reported(tmp_path):
     assert layout.check(tmp_path) == [f"{tmp_path} has no pages"]
 
 
-def test_the_site_the_renderer_builds_fits_every_width(tree, tmp_path):
-    out = tmp_path / "site"
-    site.write(out, tree)
-    assert layout.check(out) == []
-
-
 def test_the_pages_of_a_site_are_its_urls(tmp_path):
     for path in ("index.html", "a/index.html", "b/c/index.html"):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)

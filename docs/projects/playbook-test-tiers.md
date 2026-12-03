@@ -14,13 +14,16 @@ allowed_paths:
   - ansible/roles/molecule_helpers/**
   - ansible/tests/**
   - tools/ci/gates/playbook_tiers.py
+  - tools/ci/gates/docker_container_rules.py
   - tools/tests/ci/gates/test_playbook_tiers.py
   - .config/.pre-commit-config.yaml
+  - .github/renovate.json5
   - docs/topics/testing/**
   - docs/topics/engineering/conventions.md
   - docs/topics/engineering/pre-commit.md
   - docs/topics/engineering/ci/gates.md
   - docs/topics/deploy/ansible.md
+  - docs/topics/deploy/adding-an-app.md
   - docs/topics/deploy/cleanup.md
   - docs/topics/deploy/volume-maintenance.md
 ---
@@ -49,7 +52,7 @@ Not in: `bootstrap-security` and `deploy`, whose tasks are the ordering; countin
 | 1 | Registry and check | Done | `ansible/tests/playbook_tiers.toml` names each playbook's tier or reason, the `check-playbook-tiers` hook (`tools/ci/gates/playbook_tiers.py`) fails a playbook missing from it, and `ansible-tests.md`'s playbook row, `pre-commit.md` and `gates.md` describe the rule and the hook. |
 | 2 | Retire the network-reset playbook | Done | The playbook and its static-address inventory are gone, the gateway's host addresses are checked against `tofu/main.tf`, and no file names either. |
 | 3 | `cleanup` into the `compose` role | Done | `cleanup.yaml`'s orphan discovery is the `compose` role's `cleanup_orphans` entry point, which the playbook calls; the role's `cleanup` scenario asserts the orphans it finds, the exclusion list and a failed `docker compose ls`, and the playbook holds no task of its own. |
-| 4 | Volume playbooks into roles | Not started | `volume-reset.yaml` and `volume-file-rm.yaml` call roles that hold their tasks, each with a scenario, and the registry lists them as roles only. |
+| 4 | Volume playbooks into the `compose` role | Not started | `volume-reset.yaml` and `volume-file-rm.yaml` keep their one-host guard and operator variables and call the `compose` role's `volume_reset` and `volume_file_rm` entry points, the `reset` scenario asserts the file removal and each refusal, and the registry lists both as roles only. |
 
 Stages 3 and 4 are each one change that moves a playbook without changing what it does: the scenario passes on the role before the playbook is reduced to its calls.
 
@@ -66,7 +69,7 @@ Keep this section: all work here is agent work, so no building project is exempt
 [`README.md#stop-conditions`](README.md#stop-conditions); they apply
 without being restated here.
 
-- **Allowed to change:** `allowed_paths` in the frontmatter, enforced. `cleanup`'s tasks go to the `compose` role, which already holds its teardown tasks. The role for the volume playbooks is provisional, and the scope is widened in its own change when it is chosen.
+- **Allowed to change:** `allowed_paths` in the frontmatter, enforced. `cleanup`'s tasks go to the `compose` role, which already holds its teardown tasks. The volume playbooks' tasks go there too, and the throwaway image of `volume_file_rm` follows `compose_seed_image`, which Renovate already updates.
 - **Must not change:** what a playbook does when run, `bootstrap-security.yaml` and `deploy.yaml`, and `molecule_cov`.
 - **Relevant files and interfaces:** `ansible/playbooks/`, `ansible/tests/test_volume_playbooks.py`, `ansible/tests/test_maintenance_reboot.py`, `ansible/roles/molecule_helpers/playbooks/reset_coverage.yml`, `tools/ci/gates/docker_container_rules.py` as the shape of a gate that reads the playbooks.
 - **Required checks:** `pre-commit run --all-files`, and every scenario of each role touched run locally with its coverage floor.

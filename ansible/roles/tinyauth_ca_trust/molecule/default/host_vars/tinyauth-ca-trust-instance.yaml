@@ -1,6 +1,6 @@
 ---
-# Must live here, not in converge.yml's play `vars:` — same reasoning as
-# tinyauth/molecule/default's own host_vars.
+# Must live here, not in a play's `vars:` — same reasoning as
+# tinyauth/molecule/default's own host_vars. prepare.yml and converge.yml both read them.
 #
 # The one deliberate difference from tinyauth/molecule/default's own
 # fixture: tinyauth_ldap_insecure is false here, the real production
@@ -9,6 +9,10 @@
 # scenario exists specifically to prove insecure:false actually works
 # once step-ca and tinyauth_ca_trust are both real, not to route around
 # the question.
+ansible_user: root
+compose_deploy_dir: /opt/stacks
+compose_source_dir: "{{ playbook_dir }}/files/docker"
+project_root: "{{ playbook_dir }}"
 main_domain: molecule.test
 lan_domain: "lan.{{ main_domain }}"
 caddy_domain: "sec.{{ lan_domain }}"

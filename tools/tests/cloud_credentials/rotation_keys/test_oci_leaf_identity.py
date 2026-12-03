@@ -6,7 +6,8 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
-from unittest.mock import create_autospec
+from types import SimpleNamespace
+from unittest.mock import create_autospec, patch
 
 import pytest
 from _responses import response
@@ -147,3 +148,61 @@ class TestRerun:
             oci_bootstrap.oci_ensure_leaf_identity(http_session, ENDPOINT, post, put, TENANCY, "write", ["OBJECT_CREATE"], "me@example.com")
 
         put.assert_not_called()
+
+
+class TestHelpersAreGivenWhatTheyNeed:
+    """The lookups and creations are told the session, the regional endpoint, the tenancy and the leaf's own names."""
+
+    NAME = "homelab-cloud-sync-write"
+
+    @pytest.fixture
+    def helpers(self):
+        with (
+            patch.object(oci_bootstrap, "oci_lookup_one", autospec=True, return_value={"id": "existing-1"}) as lookup,
+            patch.object(oci_bootstrap, "oci_get_or_create_user", autospec=True, return_value={"id": "user-1"}) as make_user,
+            patch.object(oci_bootstrap, "oci_get_or_create_group", autospec=True, return_value={"id": "group-1"}) as make_group,
+        ):
+            yield SimpleNamespace(lookup=lookup, make_user=make_user, make_group=make_group)
+
+    def test_a_first_run_creates_the_user_and_the_group_with_their_names_and_descriptions(self, http_session, put, rotation_vault, helpers):
+        post = post_double({"/20160918/userGroupMemberships": {}, "/20160918/policies": {}})
+
+        oci_bootstrap.oci_ensure_leaf_identity(http_session, ENDPOINT, post, put, TENANCY, "write", ["OBJECT_CREATE"], "me@example.com")
+
+        helpers.make_user.assert_called_once_with(
+            http_session,
+            ENDPOINT,
+            post,
+            TENANCY,
+            self.NAME,
+            f"cloud_sync write credential for {oci_bootstrap.OCI_BUCKET} — see docs/topics/security/cloud-credentials/scoping.md",
+            "me@example.com",
+        )
+        helpers.make_group.assert_called_once_with(http_session, ENDPOINT, post, TENANCY, self.NAME, f"Grants {self.NAME} its bucket-scoped policy")
+        helpers.lookup.assert_not_called()
+
+    def test_a_cached_leaf_looks_its_group_up_by_name_in_the_tenancy(self, http_session, put, rotation_vault, helpers):
+        rotation_vault.seed("_oci-leaf-user-ocid-write", "ocid1.user.oc1..w", category="rotation")
+        post = post_double({"/20160918/policies": {}})
+
+        oci_bootstrap.oci_ensure_leaf_identity(http_session, ENDPOINT, post, put, TENANCY, "write", ["OBJECT_CREATE"], "me@example.com")
+
+        helpers.lookup.assert_called_once_with(http_session, ENDPOINT, TENANCY, "groups", self.NAME)
+        helpers.make_user.assert_not_called()
+        helpers.make_group.assert_not_called()
+
+    def test_a_policy_that_exists_is_looked_up_by_name_and_updated_in_place(self, http_session, put, rotation_vault, helpers):
+        post = post_double({"/20160918/userGroupMemberships": {}, "/20160918/policies": conflict()})
+
+        oci_bootstrap.oci_ensure_leaf_identity(http_session, ENDPOINT, post, put, TENANCY, "write", ["OBJECT_CREATE"], "me@example.com")
+
+        helpers.lookup.assert_called_once_with(http_session, ENDPOINT, TENANCY, "policies", self.NAME)
+        put.assert_called_once()
+        assert put.call_args.args[0] == "/20160918/policies/existing-1"
+
+    def test_the_policy_is_described_by_the_group_the_bucket_and_the_leaf(self, http_session, put, rotation_vault, helpers):
+        post = post_double({"/20160918/userGroupMemberships": {}, "/20160918/policies": {}})
+
+        oci_bootstrap.oci_ensure_leaf_identity(http_session, ENDPOINT, post, put, TENANCY, "write", ["OBJECT_CREATE"], "me@example.com")
+
+        assert dict(post.calls)["/20160918/policies"]["description"] == f"Scopes {self.NAME} to {oci_bootstrap.OCI_BUCKET}, write only"

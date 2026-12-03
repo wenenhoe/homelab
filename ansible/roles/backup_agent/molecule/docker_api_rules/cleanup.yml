@@ -1,0 +1,23 @@
+---
+# Removes what a converge that failed part-way leaves on the controller: the
+# proxy copy, the fake socket's process and its directory.
+- name: Cleanup
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Remove the proxy copy
+      community.docker.docker_container:
+        name: backup-agent-api-rules-check
+        state: absent
+        force_kill: true
+
+    - name: Stop the fake socket
+      ansible.builtin.shell:
+        cmd: test ! -s /tmp/backup-agent-api-rules/pid || kill "$(cat /tmp/backup-agent-api-rules/pid)" || true
+      changed_when: false
+
+    - name: Remove the fake socket's directory
+      ansible.builtin.file:
+        path: /tmp/backup-agent-api-rules
+        state: absent

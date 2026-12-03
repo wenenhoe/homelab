@@ -14,4 +14,4 @@ compose:
   - [seed_reset_tags, mounted_files, cleanup, default]
 backup_agent:
   - [default]
-  - [no_stop_apps, varying_cron]
+  - [no_stop_apps, varying_cron, docker_api_rules]

@@ -117,9 +117,10 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `tinyauth` | `default` | Real tinyauth binds to a throwaway lldap and reports healthy. |
 | `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle seeded by a run whose restart failed is restarted onto by the next run, and a run after that restarts nothing. |
 | | `not_running` | No tinyauth: the guard fails before any CA bundle work. |
-| `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, the Docker API proxy rules call by call, stale-schedule removal and the freshness push. |
+| `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, stale-schedule removal and the freshness push. |
 | | `no_stop_apps` | With no app to stop, no Docker API proxy or rules file is rendered; a changed schedule recreates the agent. |
 | | `varying_cron` | Different cron cadences give different freshness thresholds, from the longest gap. |
+| | `docker_api_rules` | The proxy image started on the role's rules file in front of a fake Docker socket: each allowed call arrives and each refused call is stopped, call by call. |
 | `cloud_sync` | `default` | Syncs each host's apps to their cloud targets; the job's real side effects, and repair of hand-edited units. |
 | `restore` | `default` | Stop, extract, overwrite, redeploy, with the archive's owners and modes. |
 | | `multi_volume` | Several volumes from one archive, ignoring a decoy and another app. |
@@ -140,6 +141,7 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 | `caddy_cert_expiry/no_routed_apps` | Yes | Resolves its apps through the helper without creating the stacks directory. |
 | `bind9/invalid_host_records` | Yes | Every task is an `assert`, which a check run does run. |
 | `backup_agent/varying_cron` | Yes | Its tasks are `set_fact` and `assert`, which a check run does run. Its assertions on the freshness thresholds are in `converge.yml`, so it has no `verify.yml`, and it is not a refusal, so it keeps its idempotence step. |
+| `backup_agent/docker_api_rules` | No | It starts the proxy image on the controller's Docker daemon and a fake socket process, which a check run would skip. What it writes stays under `/tmp/backup-agent-api-rules` and in its `cleanup.yml`. Starting and removing the container reports changes every run, so it has no idempotence step. |
 | `tailscale_node/no_key` | Yes | Runs the stub client from the checkout with its state under `/tmp`, so it has a `prepare` of its own that stages the stub and resets the coverage data. |
 | `restore/validation_failure`, `restore/confirmation_declined` | No | The role's archive probe is a `command`, which a check run skips. Each points `compose_deploy_dir` at a directory that does not exist, so a guard that stopped working fails at the stop task, which the scenario's failed-task assertion does not accept. They keep their idempotence step. |
 | Seven `secrets` scenarios (`default`, `manual_missing`, `vault_approle_missing`, `vault_approle_files_missing`, `cache_dir_env`, `delivered_root_cert`, `vault_manual_missing`) | No | They assert the files the role leaves, so they cannot be check runs. Every task is `delegate_to: localhost`; what they write stays under `/tmp` and in their `cleanup.yml`. `default` keeps its idempotence step. |
@@ -148,7 +150,7 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 
 `openbao_cli`'s `not_running` cannot take another container name, so it fails to refuse on a machine whose daemon runs a container named `openbao`.
 
-Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller.
+Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller. `backup_agent`'s `docker_api_rules` reaches the proxy container by its bridge address, so the controller's Docker daemon must run on the same host.
 
 The scaffolding the scenarios share, in `molecule_helpers`, and how its Docker-in-Docker containers work are in [`molecule-fixtures.md`](molecule-fixtures.md).
 
@@ -162,6 +164,7 @@ These scenarios have no `idempotence` step:
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |
+| It starts and removes a container each run | `backup_agent/docker_api_rules` |
 
 One more is narrower than it looks:
 

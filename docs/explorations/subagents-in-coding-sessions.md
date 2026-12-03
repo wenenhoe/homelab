@@ -77,10 +77,28 @@ built around one author in one checkout, and no trial has run.
 - **Stop conditions already define a hand-back.** The projects README lists what
   stops an implementer and what the hand-back contains. That text would serve as
   the report a worker returns.
-- **Not examined.** Whether the provider's subagents can be given a narrower
-  tool set than the parent's, whether they share the parent's working tree by
-  default, and how many may run at once. None of these is documented in this
-  repository.
+- **What the provider documents.** The [subagents page](https://code.claude.com/docs/en/sub-agents)
+  says, in the part of it read for this question:
+  - A subagent's `tools` is an allowlist and `disallowedTools` a denylist, so
+    it can have fewer tools than the parent. An entry with a specifier, such as
+    `Bash(git push *)`, removes the whole tool from the subagent.
+  - Permission deny rules apply to subagents: the page gives `Bash(git push *)`
+    as a rule that "applies to the main conversation and to subagents", and
+    `Agent` in `permissions.deny` as what stops any from starting.
+  - A subagent starts in the parent's working directory. `isolation: worktree`
+    runs it in a temporary git worktree, which by default "branches from your
+    default branch rather than the parent session's `HEAD`", so a worker would
+    not see the session's unpushed commits unless it is told to.
+  - At least 20 subagents can run at once, raised or not by
+    `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. Their requests count toward the same
+    usage limits.
+  - A subagent can start subagents up to three layers down;
+    `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` turns nesting off. Lifting the
+    `Agent` deny without it lets a worker start workers.
+
+  The last 14,000 characters of the page were not read. The concurrency limit
+  is far above what the one Docker daemon could carry, so it does not bound
+  parallel Molecule runs.
 
 ## Options
 
@@ -116,5 +134,6 @@ built around one author in one checkout, and no trial has run.
 Read-only subagents first, with the ADR revision and the settings change as one
 series, and parallel writes only after a trial on two projects whose scopes are
 disjoint shows the ordering and identity rules hold. The trial would change this
-if workers cannot be given their own worktree, or if the check on commit form
+if a worker's worktree, which starts from the default branch and not the
+session's `HEAD`, cannot be brought to the session's base, or if the check on commit form
 has to run per worker to be useful.

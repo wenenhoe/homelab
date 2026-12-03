@@ -132,11 +132,78 @@ argument_specs:
         required: true
         description: The directory the stacks of all apps are deployed under.
 
+  volume_reset:
+    short_description: Reset the volume the operator names, after checking the host declares it
+    description:
+      - >-
+        Called by `volume-reset.yaml`. Finds the app among the host's `resolved_apps` and the
+        volume among the app's `volumes`, refuses either that is not declared, and calls
+        `reset_volume` for it.
+    options:
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: The host's apps merged over their catalog entries.
+      compose_volume_reset_app:
+        type: str
+        required: true
+        description: The app, by the name in `compose_apps`.
+      compose_volume_reset_volume:
+        type: str
+        required: true
+        description: The volume's short name, such as `data`.
+      compose_volume_reset_confirm:
+        type: bool
+        description: Whether the operator confirmed the deletion. `reset_volume` refuses anything but true.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+      compose_seed_image:
+        type: str
+        description: The image of the containers that copy staged content into a volume.
+
+  volume_file_rm:
+    short_description: Remove named files from inside one volume, around a stop and restart of its stack
+    description:
+      - >-
+        Called by `volume-file-rm.yaml`. Refuses to run without confirmation, with paths that are
+        not a non-empty list, or on a volume that does not exist. Stops the app's stack unless
+        `compose_volume_file_rm_stop_app` is false, deletes the files in a throwaway container
+        and restarts the stack.
+    options:
+      compose_volume_file_rm_app:
+        type: str
+        required: true
+        description: The app, which names its directory under `compose_deploy_dir` and prefixes its volume names.
+      compose_volume_file_rm_volume:
+        type: str
+        required: true
+        description: The volume's short name, such as `data`.
+      compose_volume_file_rm_paths:
+        type: raw
+        required: true
+        description: Paths relative to the volume root. A list, so that a string is refused and not read letter by letter.
+      compose_volume_file_rm_confirm:
+        type: bool
+        description: Whether the operator confirmed the deletion. Anything but true is refused by an assertion.
+      compose_volume_file_rm_stop_app:
+        type: bool
+        description: Whether to stop the app's stack around the removal. True unless set.
+      compose_volume_file_rm_image:
+        type: str
+        description: The throwaway container's image. The seed image unless set.
+      compose_deploy_dir:
+        type: str
+        required: true
+        description: The directory the stacks of all apps are deployed under.
+
   reset_volume:
     short_description: Delete one volume and recreate it with only what Ansible seeds into it
     description:
       - >-
-        Called by `volume-reset.yaml`. Tears the app down, and any other stack that mounts the
+        Called by `volume_reset`. Tears the app down, and any other stack that mounts the
         volume, deletes the volume, recreates it, restores its seeded content and brings the
         stacks back. Anything the app wrote to the volume is lost, so it refuses to run unless
         `compose_reset_volume_confirm` is true.

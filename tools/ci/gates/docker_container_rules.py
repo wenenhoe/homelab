@@ -81,11 +81,6 @@ EXCEPTIONS: Exceptions = {
             "cap_add:DAC_OVERRIDE": "deleting a file takes write access to the certs directory, which the openbao user owns",
         },
     },
-    "ansible/playbooks/volume-file-rm.yaml": {
-        "Remove file(s) from the volume ({{ volume_rm_full_name }})": {
-            "cap_add:DAC_OVERRIDE": "deleting a file takes write access to the directory holding it, which another user usually owns",
-        },
-    },
     "ansible/roles/bind9/tasks/main.yaml": {
         "Give the records volume to the bind user": {
             "cap_add:CHOWN": "chown hands the records volume to the bind user",
@@ -99,6 +94,11 @@ EXCEPTIONS: Exceptions = {
     "ansible/roles/compose/tasks/seed_pending.yaml": {
         "Compare the volume with the staged tree, as no seed is recorded ({{ compose_app_item.name ~ '_' ~ compose_volume_item.name }})": {
             "cap_add:DAC_READ_SEARCH": "cmp reads files and directories other users own at 0600 and 0700; it only reads them",
+        },
+    },
+    "ansible/roles/compose/tasks/volume_file_rm.yaml": {
+        "Remove file(s) from the volume ({{ compose_volume_file_rm_full_name }})": {
+            "cap_add:DAC_OVERRIDE": "deleting a file takes write access to the directory holding it, which another user usually owns",
         },
     },
     "ansible/roles/compose/tasks/seed_volume.yaml": {

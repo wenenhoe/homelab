@@ -1,0 +1,36 @@
+---
+# Reset the volume the operator names: find it among the host's resolved apps,
+# refuse one that is not declared, and hand it to reset_volume.yaml. Called by
+# playbooks/volume-reset.yaml, which first requires exactly one target host.
+
+- name: "Find the target app ({{ compose_volume_reset_app }})"
+  ansible.builtin.set_fact:
+    compose_volume_reset_app_item: "{{ resolved_apps | selectattr('name', 'equalto', compose_volume_reset_app) | first | default(none) }}"
+
+- name: Refuse to proceed if the app isn't declared on this host
+  ansible.builtin.assert:
+    that: compose_volume_reset_app_item is not none
+    fail_msg: "'{{ compose_volume_reset_app }}' is not in this host's compose_apps."
+
+- name: "Find the target volume ({{ compose_volume_reset_volume }})"
+  ansible.builtin.set_fact:
+    compose_volume_reset_volume_item: >-
+      {{
+        compose_volume_reset_app_item.volumes | default([])
+        | selectattr('name', 'equalto', compose_volume_reset_volume)
+        | first | default(none)
+      }}
+
+- name: Refuse to proceed if the volume isn't declared for this app
+  ansible.builtin.assert:
+    that: compose_volume_reset_volume_item is not none
+    fail_msg: "'{{ compose_volume_reset_app }}' has no volume named '{{ compose_volume_reset_volume }}'."
+
+- name: Reset the volume
+  ansible.builtin.include_role:
+    name: compose
+    tasks_from: reset_volume.yaml
+  vars:
+    compose_app_item: "{{ compose_volume_reset_app_item }}"
+    compose_volume_item: "{{ compose_volume_reset_volume_item }}"
+    compose_reset_volume_confirm: "{{ compose_volume_reset_confirm }}"

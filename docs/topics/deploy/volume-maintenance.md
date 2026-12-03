@@ -12,6 +12,8 @@ orphaned-or-stale-app removal (see [`cleanup.md`](cleanup.md) for that):
   see [`volumes.md`](volumes.md)). Use when you want to discard *all*
   app-written runtime state and don't need to enumerate individual files.
 
+Each playbook holds that one-host guard and the operator's variables, and calls the `compose` role's `volume_file_rm` or `volume_reset` entry point, where the refusals and the work are.
+
 Both stop before changing anything unless `--limit` leaves exactly one
 managed host (plus `localhost` for the secrets play), because an app such as
 `caddy` is declared on every host and a run without `--limit` would touch the

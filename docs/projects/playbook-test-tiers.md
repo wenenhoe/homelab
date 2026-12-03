@@ -45,7 +45,7 @@ Not in: `bootstrap-security` and `deploy`, whose tasks are the ordering; countin
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Registry and check | In progress | `ansible/tests/playbook_tiers.yaml` names each playbook's tier or reason, the `check-playbook-tiers` hook (`tools/ci/gates/playbook_tiers.py`) fails a playbook missing from it, and `ansible-tests.md`'s playbook row, `pre-commit.md` and `gates.md` describe the rule and the hook. |
+| 1 | Registry and check | Done | `ansible/tests/playbook_tiers.toml` names each playbook's tier or reason, the `check-playbook-tiers` hook (`tools/ci/gates/playbook_tiers.py`) fails a playbook missing from it, and `ansible-tests.md`'s playbook row, `pre-commit.md` and `gates.md` describe the rule and the hook. |
 | 2 | One-off playbooks | Not started | `reset-network` and `restore-minecraft-world` each have a control-node scenario that imports the playbook, with a stub `netplan` on `PATH` for the first and a missing deploy directory for the second, and the registry names them. |
 | 3 | `cleanup` into a role | Not started | `cleanup.yaml` calls a role that holds its tasks, the role has scenarios on the layer that fits, and the failed-read behaviour is asserted by one. |
 | 4 | Volume playbooks into roles | Not started | `volume-reset.yaml` and `volume-file-rm.yaml` call roles that hold their tasks, each with a scenario, and the registry lists them as roles only. |
@@ -54,7 +54,7 @@ Stages 3 and 4 are each one change that moves a playbook without changing what i
 
 ## Acceptance criteria
 
-- [ ] Every file in `ansible/playbooks/` is in `ansible/tests/playbook_tiers.yaml` with a tier or a reason, and the check fails one that is not.
+- [ ] Every file in `ansible/playbooks/` is in `ansible/tests/playbook_tiers.toml` with a tier or a reason, and the check fails one that is not.
 - [ ] `reset-network` and `restore-minecraft-world` are each imported by a scenario, which asserts the side effect or the refusal and not an exit code.
 - [ ] `cleanup`, `volume-reset` and `volume-file-rm` hold no tasks of their own beyond their play's hosts, order and calls.
 - [ ] `ansible-tests.md`, `conventions.md`, `molecule-testing.md` and `deploy/ansible.md` describe the rule and the registry.

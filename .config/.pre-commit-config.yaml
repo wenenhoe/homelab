@@ -209,6 +209,17 @@ repos:
         additional_dependencies: [pyyaml==6.0.4]
         files: "^tools/(network_checks/(flows\\.yaml|flow_list\\.py|rules\\.py)|utils/unique_key_yaml\\.py)$"
         pass_filenames: false
+      - id: check-playbook-tiers
+        name: check-playbook-tiers
+        description: >-
+          Every file in ansible/playbooks/ is listed in
+          ansible/tests/playbook_tiers.toml with the tier that tests its own
+          tasks, a reason when it has none, and test files that exist - see
+          tools/ci/gates/playbook_tiers.py. Needs only the standard library.
+        entry: bash -c 'cd tools && python3 -m ci.gates.playbook_tiers' --
+        language: python
+        files: "^(ansible/(playbooks/[^/]+\\.ya?ml|tests/playbook_tiers\\.toml)|tools/ci/gates/playbook_tiers\\.py)$"
+        pass_filenames: false
       - id: check-image-pins
         name: check-image-pins
         description: >-

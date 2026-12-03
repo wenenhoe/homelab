@@ -12,6 +12,7 @@ The regression checks and gates in `.github/workflows/pr-checks.yml` that each l
 | [Compose hardening rules](#compose-hardening-rules) | the `check-compose-hardening` hook |
 | [docker_container rules](#docker_container-rules) | the `check-docker-container-hardening` hook |
 | [Flow list rules](#flow-list-rules) | the `check-flow-list` hook |
+| [Playbook tier rules](#playbook-tier-rules) | the `check-playbook-tiers` hook |
 | [Molecule coverage](#molecule-coverage-gate) | the `molecule-coverage` job |
 | [Compose boot-test](#compose-boot-test) | the `compose-boot-test` job, and `compose-syntax-check` for excluded apps |
 | [Dockerfile changes](#dockerfile-changes) | the `check-image-pins`, `check-molecule-image-vars` and `check-image-digests` hooks, and the `dockerfile-build-check` job |
@@ -116,6 +117,18 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 | Refused | a repeated key; a task without a `name`, or two checked tasks of one name in a file; a `command` or `shell` task running `docker run` |
 | Refused as unjudgeable | `cap_drop`, `capabilities` or `security_opts` that is not a literal list; `privileged`, `devices`, `volumes`, `mounts`, a host namespace or `state` given only as a Jinja expression |
 | Not covered | containers started by `command`, `shell` or `script` other than with `docker run`; `docker_compose_v2` tasks, whose compose template the compose check reads |
+
+## Playbook tier rules
+
+`ci.gates.playbook_tiers` holds `ansible/tests/playbook_tiers.toml` to the rule of [ADR 0126 (Playbook testing)](../../../decisions/0126-how-a-playbooks-behaviour-is-tested/revision-000.md): every file in `ansible/playbooks/` is listed with the tier that tests its own tasks, so a new playbook cannot go untested unnoticed. What each tier means is in [`ansible-tests.md`](../../testing/ansible-tests.md#playbooks).
+
+| Rule | Fails when |
+| :--- | :--- |
+| `unlisted`, `stale` | a playbook has no entry, or an entry's playbook is gone |
+| `tier` | the tier is missing or not one the list defines |
+| `reason` | a `none` entry gives no reason |
+| `tests`, `test-missing` | a tier other than `roles-only` or `none` names no test file, or names one that does not exist |
+| Not checked | that a named test really exercises the playbook, which is for review |
 
 ## Flow list rules
 

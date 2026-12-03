@@ -20,11 +20,12 @@
       - name: caddy
       - name: beszel-agent
   tasks:
-    # Not molecule_helpers' resolve_compose_apps.yaml, which also creates the
-    # stacks directory, a change this play must not make on the control node.
     - name: Resolve compose_apps against the app catalog
-      ansible.builtin.set_fact:
-        resolved_apps: "{{ compose_apps | resolve_apps(app_catalog) }}" # noqa: var-naming[no-role-prefix]
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+      vars:
+        molecule_helpers_create_stacks_dir: false
 
     - name: "Run caddy_cert_expiry [block / rescue] (no routed app on this host, failure is deliberate and expected)"
       block:

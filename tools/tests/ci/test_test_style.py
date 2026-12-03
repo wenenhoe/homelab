@@ -128,14 +128,21 @@ class TestTheRules:
         assert unittest_style(source) == found
 
 
-@pytest.mark.parametrize("path", TEST_FILES, ids=_relative)
+def _offenders(check) -> list[str]:
+    """`path: what` for each test file the check finds fault with; one test per rule, so a failure lists every file at once."""
+    return [f"{_relative(path)}: {found}" for path in TEST_FILES if (found := check(path.read_text()))]
+
+
 class TestEveryTestFile:
-    def test_every_test_ends_in_a_check(self, path):
-        assert unchecked_tests(path.read_text()) == []
+    def test_the_test_files_are_found(self):
+        assert len(TEST_FILES) > 100
 
-    def test_it_edits_no_import_path(self, path):
+    def test_every_test_ends_in_a_check(self):
+        assert _offenders(unchecked_tests) == []
+
+    def test_no_file_edits_an_import_path(self):
         # `[tool.pytest] pythonpath` in pyproject.toml is where a source directory is added.
-        assert sys_path_edits(path.read_text()) == []
+        assert _offenders(sys_path_edits) == []
 
-    def test_it_is_not_unittest_style(self, path):
-        assert unittest_style(path.read_text()) == []
+    def test_no_file_is_unittest_style(self):
+        assert _offenders(unittest_style) == []

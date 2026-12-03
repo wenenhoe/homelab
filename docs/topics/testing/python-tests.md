@@ -139,7 +139,7 @@ Two things a run cannot see: code that a test runs in a separate process, which 
 - an edit to `sys.path` in a test file, since the import roots are declared in `pyproject.toml`;
 - a `TestCase` subclass or a `subTest`.
 
-[`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on a test that imports `conftest` by name. What a script cannot decide stays with review: whether an assertion is on an outcome the code decides, whether a double is bound to the real interface, and whether a case is on the edge.
+[`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on a test that imports `conftest` by name. A rule that holds over every file is one test that collects the offending files and asserts the list is empty, not one test id per file: the failure names all of them at once, and the size of the suite does not grow with the number of files. What a script cannot decide stays with review: whether an assertion is on an outcome the code decides, whether a double is bound to the real interface, and whether a case is on the edge.
 
 ## Where a test goes
 

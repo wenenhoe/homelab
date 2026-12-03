@@ -49,25 +49,29 @@ class TestLayout:
         # directories. A double that a test needs is a helper module of its own, as `_series_repo.py` is.
         assert [_relative(path) for path in [*TEST_FILES, *ANSIBLE_TESTS] if _imports_conftest(path)] == []
 
-    @pytest.mark.parametrize("path", TEST_FILES, ids=_relative)
-    def test_no_test_reaches_into_dot_github_for_code(self, path):
-        assert ".github/scripts" not in path.read_text().replace("tools/doc_scripts", ""), "imports or runs code from .github/scripts"
+    def test_no_test_reaches_into_dot_github_for_code(self):
+        assert [_relative(path) for path in TEST_FILES if ".github/scripts" in path.read_text().replace("tools/doc_scripts", "")] == []
 
-    @pytest.mark.parametrize("caller", CALLERS, ids=_relative)
-    def test_no_caller_runs_a_python_file_from_dot_github(self, caller):
-        assert not re.search(r"python3?\s+\.github/scripts/\S+\.py", caller.read_text())
+    def test_no_caller_runs_a_python_file_from_dot_github(self):
+        assert [_relative(caller) for caller in CALLERS if re.search(r"python3?\s+\.github/scripts/\S+\.py", caller.read_text())] == []
 
-    @pytest.mark.parametrize(("caller", "module"), DISTINCT_MODULE_RUNS, ids=lambda value: _relative(value) if isinstance(value, Path) else value)
-    def test_every_module_a_caller_runs_exists(self, caller, module):
-        assert (TOOLS / (module.replace(".", "/") + ".py")).is_file(), f"tools/{module.replace('.', '/')}.py"
+    def test_every_module_a_caller_runs_exists(self):
+        missing = [
+            f"{_relative(caller)}: tools/{module.replace('.', '/')}.py"
+            for caller, module in DISTINCT_MODULE_RUNS
+            if not (TOOLS / (module.replace(".", "/") + ".py")).is_file()
+        ]
+        assert missing == []
 
     def test_enough_module_runs_are_found_for_the_existence_check_to_mean_something(self):
         assert len(MODULE_RUNS) > 20
 
-    @pytest.mark.parametrize("directory", TOOLS_DIRECTORIES)
-    def test_every_directory_under_tools_triggers_the_unit_tests(self, directory):
+    def test_every_directory_under_tools_triggers_the_unit_tests(self):
         globs = yaml.safe_load((GITHUB / "detect-changes-filters.yml").read_text())["python_unit_tests"]
-        assert any(PurePosixPath(f"tools/{directory}/a_file.py").full_match(glob) for glob in globs)
+        untriggered = [
+            directory for directory in TOOLS_DIRECTORIES if not any(PurePosixPath(f"tools/{directory}/a_file.py").full_match(glob) for glob in globs)
+        ]
+        assert untriggered == []
 
     @pytest.mark.parametrize("path", ["ansible/module_utils/shared.py", "ansible/roles/secrets/library/a_module.py"])
     def test_ansible_module_code_triggers_the_unit_tests(self, path):
@@ -75,6 +79,5 @@ class TestLayout:
         globs = yaml.safe_load((GITHUB / "detect-changes-filters.yml").read_text())["python_unit_tests"]
         assert any(PurePosixPath(path).full_match(glob) for glob in globs)
 
-    @pytest.mark.parametrize("package", PACKAGES)
-    def test_package_names_do_not_shadow_the_standard_library(self, package):
-        assert package not in sys.stdlib_module_names
+    def test_package_names_do_not_shadow_the_standard_library(self):
+        assert sorted(set(PACKAGES) & sys.stdlib_module_names) == []

@@ -35,16 +35,11 @@
 # containers on the control node's own daemon avoid that entirely and
 # actually mirror production's real topology more faithfully.
 #
-# Confirmed, not just assumed: `ansible.builtin.command`/
-# `community.docker.docker_container_exec` tasks with
-# `delegate_to: localhost` do reach the same Docker daemon Molecule's
-# own driver used to create the scenario's platform container — true
-# in every standard Molecule+docker-driver setup, and now proven
-# through Molecule's own actual provisioner process (both
-# `vault_backed` and `rotate_secret` pass, including their
-# `idempotence` step), not just via the standalone bare-process check
-# in spike-openbao-runtime-assumptions.sh's Q4 that originally
-# motivated this design.
+# The scenarios that use this have no platform: they run on the control
+# node, so `delegate_to: localhost` reaches the same Docker daemon the
+# helpers start on, as the standalone check in
+# spike-openbao-runtime-assumptions.sh's Q4 that motivated this design
+# showed; `vault_backed` passes its `idempotence` step this way.
 #
 # Required vars:
 #   molecule_helpers_openbao_network_name — docker network the step-ca

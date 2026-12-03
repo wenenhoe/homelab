@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from _renovate_github import FakeGitHub
+from land_series.run import Completed
 from renovate_merge import merge as merging
 from renovate_merge.merge import MergeError, Reviewed, Summary
 
@@ -298,3 +299,63 @@ def test_still_open_counts_every_pull_request_as_open_when_the_listing_may_be_cu
     summary = merging.load_summary(summary_text(item(1), item(2)))
 
     assert merging.still_open(tmp_path, summary) == [1, 2]
+
+
+class TestCheckState:
+    @pytest.mark.parametrize("buckets", [{"pass"}, {"skipping"}, {"pass", "skipping"}])
+    def test_a_check_whose_buckets_all_pass_is_neither_failed_nor_waited_for(self, buckets: set[str]) -> None:
+        assert merging._check_state({"build": buckets}, frozenset({"build"})) == ([], [])
+
+    def test_a_check_with_one_passing_and_one_pending_bucket_is_still_waited_for(self) -> None:
+        assert merging._check_state({"build": {"pass", "pending"}}, frozenset({"build"})) == ([], ["build"])
+
+    @pytest.mark.parametrize("bucket", ["fail", "cancel"])
+    def test_a_failed_or_cancelled_check_is_failed_and_not_waited_for_twice(self, bucket: str) -> None:
+        failed, waiting = merging._check_state({"build": {bucket}}, frozenset({"build"}))
+
+        assert failed == ["build"]
+        assert waiting == ["build"]
+
+    def test_a_required_check_not_reported_yet_is_waited_for(self) -> None:
+        assert merging._check_state({}, frozenset({"build", "lint"})) == ([], ["build", "lint"])
+
+
+class TestReported:
+    def _output(self, monkeypatch: pytest.MonkeyPatch, stdout: str, stderr: str = "") -> list:
+        calls: list = []
+
+        def fake(argv, **kwargs):
+            calls.append((argv, kwargs))
+            return Completed(tuple(argv), 8, stdout.encode(), stderr.encode())
+
+        monkeypatch.setattr(merging, "run", fake)
+        return calls
+
+    def test_each_name_keeps_every_bucket_it_was_reported_in(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        calls = self._output(monkeypatch, '[{"name":"a","bucket":"pass"},{"name":"a","bucket":"fail"},{"name":"b","bucket":"pending"}]')
+
+        assert merging._reported(tmp_path, 7) == {"a": {"pass", "fail"}, "b": {"pending"}}
+        assert calls == [(["gh", "pr", "checks", "7", "--json", "name,bucket"], {"cwd": tmp_path, "timeout": merging.gh.GH_TIMEOUT_SECONDS})]
+
+    def test_the_notice_that_no_checks_are_reported_yet_is_an_empty_report(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        self._output(monkeypatch, "", "no checks reported on the 'x' branch")
+
+        assert merging._reported(tmp_path, 7) == {}
+
+    def test_any_other_output_is_unreadable_and_is_quoted(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        self._output(monkeypatch, "", "HTTP 502")
+
+        with pytest.raises(merging.ChecksUnreadable, match="HTTP 502"):
+            merging._reported(tmp_path, 7)
+
+
+def test_the_give_up_message_names_the_minutes_waited_and_the_checks_still_open(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(merging, "CHECKS_MAX_POLLS", 6)
+    monkeypatch.setattr(merging, "CHECKS_INTERVAL_SECONDS", 30)
+    monkeypatch.setattr(merging, "_reported", lambda repo, number: {"build": {"pending"}})
+    pauses: list[float] = []
+
+    reason = merging.wait_for_checks(tmp_path, 1, frozenset({"build", "lint"}), pauses.append)
+
+    assert reason == "required checks still not passing after 3 minutes: build, lint"
+    assert pauses == [30] * 5

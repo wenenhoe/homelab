@@ -20,6 +20,11 @@ BODY
   stub bunzip2 <<'BODY'
 printf 'RAWIMAGE\n'
 BODY
+  # The room the script finds is this stub's, not the machine's: by default exactly what it needs.
+  stub df <<'BODY'
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+printf 'datastore 0 0 %s 0%% /\n' "${FREE_KB:-4500000}"
+BODY
 }
 
 teardown() {
@@ -72,7 +77,7 @@ BODY
 }
 
 @test "refuses to start when the datastore has too little room" {
-  MIN_FREE_KB=999999999999 run -1 "$SCRIPT" "$URL" "$SUM" "$TARGET"
+  FREE_KB=4499999 run -1 "$SCRIPT" "$URL" "$SUM" "$TARGET"
 
   assert_output --partial "less than 4.5 GB free"
   run calls_to curl

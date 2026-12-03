@@ -362,6 +362,8 @@ class TestRealTree:
                 assert ca.changed_apps(ca.REPO_ROOT, [path]) == ["lldap"]
 
     def test_every_image_smoke_test_queues_a_build_check(self, subtests):
-        for script in sorted((ca.REPO_ROOT / ".github/image-smoke-tests").glob("*.sh")):
+        scripts = sorted((ca.REPO_ROOT / ".github/image-smoke-tests").glob("*.sh"))
+        assert scripts
+        for script in scripts:
             with subtests.test(script=script.name):
                 assert ca.changed_dockerfiles(ca.REPO_ROOT, [f".github/image-smoke-tests/{script.name}"]) == [script.stem]

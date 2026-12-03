@@ -11,8 +11,6 @@ import configparser
 import importlib.util
 from pathlib import Path
 
-import pytest
-
 ANSIBLE_DIR = Path(__file__).resolve().parent.parent
 PLUGIN_DIR = ANSIBLE_DIR / "filter_plugins"
 PLUGIN_PATHS = sorted(PLUGIN_DIR.glob("*.py"))
@@ -31,15 +29,10 @@ def test_ansible_cfg_names_the_plugin_directory():
     assert (ANSIBLE_DIR / cfg["defaults"]["filter_plugins"]).resolve() == PLUGIN_DIR.resolve()
 
 
-def test_directory_holds_at_least_one_plugin():
-    assert list(PLUGIN_DIR.glob("*.py"))
-
-
-@pytest.mark.parametrize("path", PLUGIN_PATHS, ids=lambda path: path.name)
-def test_every_module_exposes_callable_filters(path):
-    filters = _load(path).FilterModule().filters()
+def test_every_module_exposes_callable_filters():
+    filters = {path.name: _load(path).FilterModule().filters() for path in PLUGIN_PATHS}
     assert filters
-    assert all(callable(fn) for fn in filters.values())
+    assert [name for name, found in filters.items() if not found or not all(callable(fn) for fn in found.values())] == []
 
 
 def test_filter_names_are_unique_across_the_directory():

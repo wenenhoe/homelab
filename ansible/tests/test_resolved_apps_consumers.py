@@ -13,7 +13,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
 import yaml
 
 ANSIBLE_DIR = Path(__file__).resolve().parent.parent
@@ -116,24 +115,34 @@ def test_the_molecule_stand_in_is_the_definition_in_group_vars():
     assert args["resolved_apps"] == yaml.safe_load(MAIN_VARS.read_text())["resolved_apps"]
 
 
-@pytest.mark.parametrize("path", _files(SCENARIO_GLOBS), ids=_rel)
-def test_a_scenario_host_built_with_add_host_carries_its_own_resolved_apps(path):
-    for _, args in _tasks_with(path, "add_host"):
-        if isinstance(args, dict) and "compose_apps" in args:
-            assert "resolved_apps" in args, "hostvars[host].resolved_apps must resolve like production"
+def _hosts_built_with_apps(paths):
+    """(file, arguments) of every `add_host` among `paths` that gives its host `compose_apps`; empty fails, so the rules on it are not vacuous."""
+    hosts = [(_rel(path), args) for path in paths for _, args in _tasks_with(path, "add_host") if isinstance(args, dict) and "compose_apps" in args]
+    assert hosts, "no scenario builds a host with compose_apps"
+    return hosts
+
+
+def test_a_scenario_host_built_with_add_host_carries_its_own_resolved_apps():
+    offenders = [path for path, args in _hosts_built_with_apps(_files(SCENARIO_GLOBS)) if "resolved_apps" not in args]
+    assert offenders == [], "hostvars[host].resolved_apps must resolve like production"
 
 
 def _scenarios_using_the_stand_in():
     return [path for path in _files(SCENARIO_GLOBS) if path.name == "converge.yml" and "resolve_compose_apps.yaml" in path.read_text()]
 
 
-@pytest.mark.parametrize("path", _scenarios_using_the_stand_in(), ids=_rel)
-def test_a_scenario_using_the_stand_in_defines_its_own_catalog(path):
+def _defines_a_catalog(converge: Path) -> bool:
+    scenario = converge.parent
+    sources = [converge, *(p for p in scenario.rglob("*") if p.is_file() and {"host_vars", "group_vars"} & set(p.relative_to(scenario).parts))]
+    return any(re.search(r"^\s*app_catalog\s*:", source.read_text(), re.M) for source in sources)
+
+
+def test_a_scenario_using_the_stand_in_defines_its_own_catalog():
     # The stand-in passes `app_catalog` to the resolver as production does, where it is always defined.
     # A scenario with nothing to put in it says so with `app_catalog: {}`.
-    scenario = path.parent
-    sources = [path, *(p for p in scenario.rglob("*") if p.is_file() and {"host_vars", "group_vars"} & set(p.relative_to(scenario).parts))]
-    assert any(re.search(r"^\s*app_catalog\s*:", source.read_text(), re.M) for source in sources)
+    scenarios = _scenarios_using_the_stand_in()
+    assert scenarios
+    assert [_rel(path) for path in scenarios if not _defines_a_catalog(path)] == []
 
 
 # A role that reads a `backup_plan` runs, in Molecule, where there is no `group_vars/all`. A scenario host
@@ -185,14 +194,22 @@ def test_the_scan_finds_what_reads_backup_hosts():
     assert {"cloud_sync", "seaweedfs_bucket"} <= {_rel(path).split("/")[1] for path in _backup_hosts_reader_scenarios()}
 
 
-@pytest.mark.parametrize("path", _backup_hosts_reader_scenarios(), ids=_rel)
-def test_a_scenario_derives_backup_hosts_the_way_group_vars_does(path):
-    definition = yaml.safe_load(MAIN_VARS.read_text())["backup_hosts"]
+def _backup_hosts_fault(path: Path, definition: str) -> str | None:
     derived = [args["backup_hosts"] for _, args in _tasks_with(path, "set_fact") if isinstance(args, dict) and "backup_hosts" in args]
-    assert len(derived) == 1, "derive backup_hosts once, with a set_fact"
-    assert isinstance(derived[0], str), "a list written out is not derived"
-    assert re.sub(r"groups\['[\w-]+'\]", "groups['managed_hosts']", derived[0]) == definition
-    assert not any("backup_hosts" in (play.get("vars") or {}) for play in yaml.safe_load(path.read_text())), "a list written out is not derived"
+    if len(derived) != 1:
+        return "derive backup_hosts once, with a set_fact"
+    if not isinstance(derived[0], str) or any("backup_hosts" in (play.get("vars") or {}) for play in yaml.safe_load(path.read_text())):
+        return "a list written out is not derived"
+    if re.sub(r"groups\['[\w-]+'\]", "groups['managed_hosts']", derived[0]) != definition:
+        return "not the expression group_vars uses"
+    return None
+
+
+def test_a_scenario_derives_backup_hosts_the_way_group_vars_does():
+    definition = yaml.safe_load(MAIN_VARS.read_text())["backup_hosts"]
+    scenarios = _backup_hosts_reader_scenarios()
+    assert scenarios
+    assert [f"{_rel(path)}: {fault}" for path in scenarios if (fault := _backup_hosts_fault(path, definition))] == []
 
 
 def test_the_scan_finds_the_roles_that_read_backup_plan():
@@ -204,26 +221,34 @@ def test_the_backup_plan_stand_in_is_the_definition_in_group_vars():
     assert args["backup_plan"] == yaml.safe_load(MAIN_VARS.read_text())["backup_plan"]
 
 
-@pytest.mark.parametrize("path", [p for p in _reader_scenario_files() if p.name == "converge.yml" and "resolve_compose_apps.yaml" in p.read_text()], ids=_rel)
-def test_a_reader_scenario_that_resolves_its_apps_works_out_its_plan_too(path):
-    assert "resolve_backup_plan.yaml" in path.read_text()
+def _reader_converges(containing: str) -> list[Path]:
+    paths = [p for p in _reader_scenario_files() if p.name == "converge.yml" and containing in p.read_text()]
+    assert paths, f"no reader scenario mentions {containing}"
+    return paths
 
 
-@pytest.mark.parametrize("path", _reader_scenario_files(), ids=_rel)
-def test_a_reader_scenario_host_carries_the_plan_its_apps_would_give_it(path):
-    for _, args in _tasks_with(path, "add_host"):
-        if isinstance(args, dict) and "compose_apps" in args:
-            assert "backup_plan" in args, "hostvars[host].backup_plan must resolve like production"
-            assert "resolve_apps(app_catalog)" in args["backup_plan"]
-            assert "| backup_plan(backup_defaults)" in args["backup_plan"]
+def test_a_reader_scenario_that_resolves_its_apps_works_out_its_plan_too():
+    paths = _reader_converges("resolve_compose_apps.yaml")
+    assert [_rel(path) for path in paths if "resolve_backup_plan.yaml" not in path.read_text()] == []
 
 
-@pytest.mark.parametrize("path", [p for p in _reader_scenario_files() if p.name == "converge.yml" and "backup_plan" in p.read_text()], ids=_rel)
-def test_a_reader_scenario_defines_every_backup_default(path):
+def test_a_reader_scenario_host_carries_the_plan_its_apps_would_give_it():
+    offenders = [
+        path
+        for path, args in _hosts_built_with_apps(_reader_scenario_files())
+        if "resolve_apps(app_catalog)" not in args.get("backup_plan", "") or "| backup_plan(backup_defaults)" not in args.get("backup_plan", "")
+    ]
+    assert offenders == [], "hostvars[host].backup_plan must resolve like production"
+
+
+def _backup_defaults_defined(path: Path) -> list[dict]:
+    return [play["vars"]["backup_defaults"] for doc in yaml.safe_load_all(path.read_text()) for play in doc if "backup_defaults" in (play.get("vars") or {})]
+
+
+def test_a_reader_scenario_defines_every_backup_default():
     wanted = set(yaml.safe_load(MAIN_VARS.read_text())["backup_defaults"])
-    defined = [play["vars"]["backup_defaults"] for doc in yaml.safe_load_all(path.read_text()) for play in doc if "backup_defaults" in (play.get("vars") or {})]
-    assert defined, "define backup_defaults in the play's vars"
-    assert all(set(d) == wanted for d in defined)
+    defined = {_rel(path): _backup_defaults_defined(path) for path in _reader_converges("backup_plan")}
+    assert [path for path, found in defined.items() if not found or any(set(d) != wanted for d in found)] == [], "define backup_defaults in the play's vars"
 
 
 # The catalog was called `app_registry` until ADR 0065. Accepted decision revisions and the project

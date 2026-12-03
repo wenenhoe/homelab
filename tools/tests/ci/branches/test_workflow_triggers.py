@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[4] / ".github/workflows"
@@ -40,24 +39,24 @@ def _conditions(workflow: dict) -> list[str]:
     return [str(condition) for condition in conditions if condition is not None]
 
 
-PULL_REQUEST_WORKFLOWS = [pytest.param(path, id=path.name) for path in sorted(WORKFLOWS.glob("*.yml")) if "pull_request" in _triggers(_load(path))]
+PULL_REQUEST_WORKFLOWS = [path for path in sorted(WORKFLOWS.glob("*.yml")) if "pull_request" in _triggers(_load(path))]
 
 
 def test_pr_checks_is_among_the_workflows_that_run_on_pull_requests():
-    assert "pr-checks.yml" in [param.id for param in PULL_REQUEST_WORKFLOWS]
+    assert "pr-checks.yml" in [path.name for path in PULL_REQUEST_WORKFLOWS]
 
 
-@pytest.mark.parametrize("path", PULL_REQUEST_WORKFLOWS)
-def test_a_pull_request_into_each_long_lived_branch_runs_the_workflow(path):
+def _leaves_out_a_branch(path: Path) -> bool:
     pull_request = _triggers(_load(path))["pull_request"] or {}
     branches = pull_request.get("branches")
-    assert "branches-ignore" not in pull_request
-    assert branches is None or set(BRANCHES) <= set(branches), f"{path.name} runs for {branches}, not all of {list(BRANCHES)}"
+    return "branches-ignore" in pull_request or (branches is not None and not set(BRANCHES) <= set(branches))
 
 
-@pytest.mark.parametrize("path", PULL_REQUEST_WORKFLOWS)
-def test_no_job_or_step_runs_only_for_one_base_branch(path, subtests):
-    for condition in _conditions(_load(path)):
-        with subtests.test(condition=condition):
-            assert "base_ref" not in condition
-            assert "base.ref" not in condition
+def test_a_pull_request_into_each_long_lived_branch_runs_every_such_workflow():
+    assert [path.name for path in PULL_REQUEST_WORKFLOWS if _leaves_out_a_branch(path)] == [], f"each runs for all of {list(BRANCHES)}"
+
+
+def test_no_job_or_step_runs_only_for_one_base_branch():
+    conditions = [(path.name, condition) for path in PULL_REQUEST_WORKFLOWS for condition in _conditions(_load(path))]
+    assert conditions
+    assert [found for found in conditions if "base_ref" in found[1] or "base.ref" in found[1]] == []

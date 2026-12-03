@@ -52,9 +52,8 @@ ROLE_FILES = sorted(p for p in ROLE.rglob("*") if p.suffix in (".yml", ".yaml") 
 
 
 class TestTheRoleCallsTheModuleOnlyWithNoLog:
-    @pytest.mark.parametrize("path", ROLE_FILES, ids=lambda path: str(path.relative_to(ROLE)))
-    def test_every_call_in_the_file_sets_no_log(self, path):
-        assert list(calls_without_no_log(_load(path))) == []
+    def test_every_call_in_every_file_sets_no_log(self):
+        assert [f"{path.relative_to(ROLE)}: {task}" for path in ROLE_FILES for task in calls_without_no_log(_load(path))] == []
 
     def test_the_role_calls_the_module_somewhere_so_the_check_is_not_vacuous(self):
         assert sum(calls(_load(path)) for path in ROLE_FILES) >= 2

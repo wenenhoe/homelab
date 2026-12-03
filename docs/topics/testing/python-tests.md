@@ -73,17 +73,26 @@ These are the properties industry guidance agrees on, and each is a rule this re
 
 ## Building a test, and keeping the suite small
 
-*Draft.* These steps come from this repo's own experience of a suite that grew faster than what it guarded. They are still to be compared with published guidance on unit testing and on Python and pytest in particular, and will change with what that finds; until then they are a starting point, not settled rules.
-
 A suite is sized by what it costs to run and to change, not by how many tests it holds: a cheap test of one decision costs almost nothing, while a test that starts a browser, a repository or a wait costs every run, and a test that pins wording costs every refactor. The steps keep both costs down.
 
 1. **Look for the test that already holds the behaviour.** Before writing one, find the tests of the same function. A new outcome is a new test; a new input of an outcome already tested is a row in that test's table; a stronger assertion on an outcome already tested is an edit to that test. A second test with the same assertions is a duplicate even when its setup differs.
 2. **Write the cases from the behaviour, not from the code or from a tool.** List what the function decides, the classes of input that decide it differently and the edges between them ([what a test of a decision covers](#what-a-test-of-a-decision-covers)); each is one test or one row. A line that no case reaches is read first for a missing behaviour, and only then for a missing test.
-3. **A rule over every file, workflow or directory is one test that collects the offenders.** It asserts the list is empty, so a failure names them all and the number of tests does not grow with the number of files. Parametrize over the classes of input of the code under test, never over the repo's own files.
+3. **A rule over every file, workflow or directory is one test.** It collects the offenders and asserts the list is empty, so a failure names them all and the number of tests does not grow with the number of files. [`subtests`](../engineering/conventions.md#python-unit-tests) serve where each case needs several assertions of its own. Parametrize over the classes of input of the code under test, never over the repo's own files.
+
+   **It also asserts that it found something to check.** A search that matches nothing (a renamed directory, a step that now uses another action) leaves an empty list of offenders, or a loop that never runs, and the test passes. Assert that what was found is not empty, or that it holds an entry known to be there, in the test or in the one helper every caller goes through.
 4. **Pin what a person or a script acts on, and no more.** A message is asserted by the fact it must carry (the name, the command to run, the path, the stream it goes to), not by its sentence; its case, its punctuation and its order of clauses are the author's. An argument passed to a collaborator is asserted when it is the decision (a timeout, `verify=`, a file mode, a flag that changes what runs) and not when it only forwards what the caller gave.
 5. **Spend a slow test only on what a fast one cannot see.** A real subprocess, repository, browser or wait needs its reason in the test's docstring or its file's: the behaviour that a double would assert instead of showing. Cases that differ only in input go to the fast test of the decision, and the slow test keeps the one path through the machinery.
 6. **Run the redundancy and cost reading before the commit.** Does a test of the same function make the same assertion? Does the name say what must hold? Would a refactor that changes nothing for a caller fail it? Does it need the time it takes?
 7. **Measure the suite by cost and by assertions, and read the count only as a symptom.** A count that rises with the files rather than with the behaviours is a sign of a per-file expansion; a run time that rises is a sign of a slow test that could be a fast one. [Coverage](#coverage) is the floor and [mutation testing](#mutation-testing) finds assertions that are missing; neither is a target to raise by adding tests, and neither alone says a test can go.
+
+### Where this differs from published guidance
+
+The steps agree with the common advice to test behaviour through the public interface, to prefer a real object to a double and to push a check down to the smallest test that can make it ([*Software Engineering at Google*, unit testing](https://abseil.io/resources/swe-book/html/ch12.html) and [test doubles](https://abseil.io/resources/swe-book/html/ch13.html); [Fowler, *The Practical Test Pyramid*](https://martinfowler.com/articles/practical-test-pyramid.html)). Two pieces of that advice are not followed as written:
+
+| The advice | Here | Why |
+| :--- | :--- | :--- |
+| No loops or conditions in a test | A repo invariant loops over what it finds, and asserts that it found something | The files it holds to a rule are not known when it is written, and one test per file is the growth step 3 avoids |
+| Verify a call only when it changes state, not when it only reads | A boundary adapter asserts the request of a read too: the path, the mount, the arguments | A stubbed read answers whatever was asked, so a wrong path changes no returned value |
 
 ## When a test is redundant
 
@@ -153,7 +162,7 @@ Two things a run cannot see: code that a test runs in a separate process, which 
 - an edit to `sys.path` in a test file, since the import roots are declared in `pyproject.toml`;
 - a `TestCase` subclass or a `subTest`.
 
-[`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on a test that imports `conftest` by name. A rule that holds over every file is one test that collects the offending files and asserts the list is empty, not one test id per file: the failure names all of them at once, and the size of the suite does not grow with the number of files. What a script cannot decide stays with review: whether an assertion is on an outcome the code decides, whether a double is bound to the real interface, and whether a case is on the edge.
+[`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on a test that imports `conftest` by name. `empty_parameter_set_mark` in `[tool.pytest]` fails the collection of a parametrized test whose list is empty, which pytest would otherwise report as a skip. What a script cannot decide stays with review: whether an assertion is on an outcome the code decides, whether a double is bound to the real interface, whether a case is on the edge, and whether a check over files [proves it found some](#building-a-test-and-keeping-the-suite-small).
 
 ## Where a test goes
 

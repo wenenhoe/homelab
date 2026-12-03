@@ -168,9 +168,10 @@ class TestSuiteLookup:
 
 
 class TestFilters:
-    @pytest.mark.parametrize("path", shell_scripts())
-    def test_every_shell_script_and_template_in_the_tree_matches(self, path, filters):
-        assert any(PurePosixPath(path).full_match(glob) for glob in filters["shell_tests"])
+    def test_every_shell_script_and_template_in_the_tree_matches(self, filters):
+        scripts = shell_scripts()
+        assert scripts
+        assert [path for path in scripts if not any(PurePosixPath(path).full_match(glob) for glob in filters["shell_tests"])] == []
 
     @pytest.mark.parametrize(
         "path",

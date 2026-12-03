@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[3] / ".github/workflows"
@@ -20,13 +19,14 @@ WORKFLOWS = Path(__file__).resolve().parents[3] / ".github/workflows"
 
 def _step_running_jobs():
     return [
-        pytest.param(job, id=f"{path.name}:{name}")
+        (f"{path.name}:{name}", job)
         for path in sorted(WORKFLOWS.glob("*.yml"))
         for name, job in yaml.safe_load(path.read_text())["jobs"].items()
         if "uses" not in job
     ]
 
 
-@pytest.mark.parametrize("job", _step_running_jobs())
-def test_a_job_that_runs_steps_sets_a_timeout(job):
-    assert isinstance(job.get("timeout-minutes"), int)
+def test_every_job_that_runs_steps_sets_a_timeout():
+    jobs = _step_running_jobs()
+    assert jobs
+    assert [name for name, job in jobs if not isinstance(job.get("timeout-minutes"), int)] == []

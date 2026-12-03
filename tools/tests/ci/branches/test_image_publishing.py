@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 import yaml
 from ci.images.registry import IMAGES
 
@@ -49,25 +48,25 @@ def _publishing_jobs() -> list[tuple[Path, str, dict]]:
     return [(path, name, job) for path in sorted(WORKFLOWS.glob("*.yml")) for name, job in _load(path)["jobs"].items() if _pushes_an_image(job)]
 
 
-PUBLISHING_JOBS = [pytest.param(path, name, job, id=f"{path.name}:{name}") for path, name, job in _publishing_jobs()]
-PUBLISHING_WORKFLOWS = [pytest.param(path, id=path.name) for path in sorted({path for path, _, _ in _publishing_jobs()})]
-
-
 def test_the_publishers_found_are_the_build_workflows_of_the_images_the_registry_lists():
     assert {path.name for path, _, _ in _publishing_jobs()} == {f"build-{key}-image.yml" for key in IMAGES}
 
 
-@pytest.mark.parametrize(("path", "name", "job"), PUBLISHING_JOBS)
-def test_a_job_that_publishes_an_image_runs_for_main_only(path, name, job):
-    assert job.get("if") == MAIN_ONLY
+def test_every_job_that_publishes_an_image_runs_for_main_only():
+    assert [f"{path.name}:{name}" for path, name, job in _publishing_jobs() if job.get("if") != MAIN_ONLY] == []
 
 
-@pytest.mark.parametrize("path", PUBLISHING_WORKFLOWS)
+def _publishing_workflows() -> list[Path]:
+    paths = sorted({path for path, _, _ in _publishing_jobs()})
+    assert paths
+    return paths
+
+
 class TestPublishingWorkflowTriggers:
-    def test_it_is_started_only_by_a_push_a_schedule_or_a_manual_run(self, path):
-        assert set(_triggers(_load(path))) <= PUBLISH_TRIGGERS
+    def test_each_is_started_only_by_a_push_a_schedule_or_a_manual_run(self):
+        assert [path.name for path in _publishing_workflows() if not set(_triggers(_load(path))) <= PUBLISH_TRIGGERS] == []
 
-    def test_a_push_that_starts_it_is_to_main_alone(self, path):
-        push = _triggers(_load(path)).get("push") or {}
-        assert push.get("branches") == ["main"]
-        assert not {"branches-ignore", "tags", "tags-ignore"} & set(push)
+    def test_a_push_that_starts_one_is_to_main_alone(self):
+        pushes = {path.name: _triggers(_load(path)).get("push") or {} for path in _publishing_workflows()}
+        filters = {"branches-ignore", "tags", "tags-ignore"}
+        assert [name for name, push in pushes.items() if push.get("branches") != ["main"] or filters & set(push)] == []

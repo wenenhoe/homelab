@@ -6,8 +6,6 @@ import ast
 import sys
 from pathlib import Path
 
-import pytest
-
 PACKAGE = Path(__file__).resolve().parents[2] / "progress_log"
 MODULES = sorted(PACKAGE.glob("*.py"), key=lambda path: path.name)
 
@@ -22,11 +20,9 @@ def _imported(tree: ast.AST) -> list[str]:
     return modules
 
 
-@pytest.mark.parametrize("module", MODULES, ids=lambda path: path.name)
-def test_imports_the_standard_library_or_itself_only(module, subtests):
-    for name in _imported(ast.parse(module.read_text())):
-        with subtests.test(module=name):
-            assert name.split(".")[0] in sys.stdlib_module_names or name.split(".")[0] == "progress_log", f"{module.name} imports {name}"
+def test_every_module_imports_the_standard_library_or_itself_only():
+    allowed = sys.stdlib_module_names | {"progress_log"}
+    assert [f"{path.name} imports {name}" for path in MODULES for name in _imported(ast.parse(path.read_text())) if name.split(".")[0] not in allowed] == []
 
 
 def test_the_package_has_modules_to_check():

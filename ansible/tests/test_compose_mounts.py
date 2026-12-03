@@ -124,7 +124,9 @@ def test_compose_mounts_refuses_what_it_cannot_read(text, match):
 
 def test_every_compose_file_in_the_repo_parses(subtests):
     """A deployed file is rendered from a template, so only the plain ones are read; each plain one must yield a mapping."""
-    for path in sorted((REPO / "docker").glob("*/compose*.yaml")):
+    paths = sorted((REPO / "docker").glob("*/compose*.yaml"))
+    assert paths
+    for path in paths:
         with subtests.test(path=str(path.relative_to(REPO))):
             assert isinstance(compose_mounts(path.read_text(), STACK), dict)
 

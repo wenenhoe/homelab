@@ -74,18 +74,23 @@ def _imported_modules(tree: ast.AST) -> list[str]:
     return modules
 
 
-class TestStdlibOnly:
-    @pytest.mark.parametrize("name", BARE_PYTHON)
-    def test_imports_are_standard_library_or_ci_only(self, name, subtests):
-        tree = ast.parse((CI / name).read_text(), feature_version=(3, 10))
-        for module in _imported_modules(tree):
-            top = module.split(".")[0]
-            with subtests.test(module=module):
-                assert top in sys.stdlib_module_names or top == "ci", f"{name} imports {module}"
+def _imports_outside(directory: Path, names: tuple[str, ...], own: set[str]) -> list[str]:
+    """`name imports module` for each import that a runner's own python3 would not find; no name to read fails."""
+    assert names
+    return [
+        f"{name} imports {module}"
+        for name in names
+        for module in _imported_modules(ast.parse((directory / name).read_text(), feature_version=(3, 10)))
+        if module.split(".")[0] not in sys.stdlib_module_names | own
+    ]
 
-    @pytest.mark.parametrize("name", BARE_PYTHON)
-    def test_every_listed_file_exists(self, name):
-        assert (CI / name).is_file()
+
+class TestStdlibOnly:
+    def test_imports_are_standard_library_or_ci_only(self):
+        assert _imports_outside(CI, BARE_PYTHON, {"ci"}) == []
+
+    def test_every_listed_file_exists(self):
+        assert [name for name in BARE_PYTHON if not (CI / name).is_file()] == []
 
     @pytest.mark.parametrize(
         ("workflow", "module"),
@@ -113,9 +118,5 @@ class TestStdlibOnly:
 
 
 class TestDocScriptsStdlibOnly:
-    @pytest.mark.parametrize("name", BARE_DOC_SCRIPTS)
-    def test_imports_are_standard_library_only(self, name, subtests):
-        tree = ast.parse((DOC_SCRIPTS / name).read_text(), feature_version=(3, 10))
-        for module in _imported_modules(tree):
-            with subtests.test(module=module):
-                assert module.split(".")[0] in sys.stdlib_module_names, f"{name} imports {module}"
+    def test_imports_are_standard_library_only(self):
+        assert _imports_outside(DOC_SCRIPTS, BARE_DOC_SCRIPTS, set()) == []

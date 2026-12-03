@@ -869,7 +869,9 @@ class TestRealTree:
     def test_every_real_shared_module_is_a_top_level_python_file(self, subtests):
         # Anything else under ansible/module_utils/ would queue every role whenever it changed.
         base = ms.REPO_ROOT / ms.MODULE_UTILS_DIR
-        for path in sorted(p for p in base.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        paths = sorted(p for p in base.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+        assert paths
+        for path in paths:
             with subtests.test(path=path.name):
                 assert path.parent == base
                 assert path.suffix == ".py"

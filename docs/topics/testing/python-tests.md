@@ -71,6 +71,20 @@ These are the properties industry guidance agrees on, and each is a rule this re
 | **A double that cannot lie about the interface** | [ADR 0070](../../decisions/0070-what-a-unit-tests-doubles-are-bound-to/revision-000.md): the real object first, then a double bound to the real signature. The ordering is Fowler's and Google's: a real object, then a fake, then a stub, then a mock. |
 | **Fails for one reason** | A test that can fail for two unrelated reasons points at neither. |
 
+## Building a test, and keeping the suite small
+
+*Draft.* These steps come from this repo's own experience of a suite that grew faster than what it guarded. They are still to be compared with published guidance on unit testing and on Python and pytest in particular, and will change with what that finds; until then they are a starting point, not settled rules.
+
+A suite is sized by what it costs to run and to change, not by how many tests it holds: a cheap test of one decision costs almost nothing, while a test that starts a browser, a repository or a wait costs every run, and a test that pins wording costs every refactor. The steps keep both costs down.
+
+1. **Look for the test that already holds the behaviour.** Before writing one, find the tests of the same function. A new outcome is a new test; a new input of an outcome already tested is a row in that test's table; a stronger assertion on an outcome already tested is an edit to that test. A second test with the same assertions is a duplicate even when its setup differs.
+2. **Write the cases from the behaviour, not from the code or from a tool.** List what the function decides, the classes of input that decide it differently and the edges between them ([what a test of a decision covers](#what-a-test-of-a-decision-covers)); each is one test or one row. A line that no case reaches is read first for a missing behaviour, and only then for a missing test.
+3. **A rule over every file, workflow or directory is one test that collects the offenders.** It asserts the list is empty, so a failure names them all and the number of tests does not grow with the number of files. Parametrize over the classes of input of the code under test, never over the repo's own files.
+4. **Pin what a person or a script acts on, and no more.** A message is asserted by the fact it must carry (the name, the command to run, the path, the stream it goes to), not by its sentence; its case, its punctuation and its order of clauses are the author's. An argument passed to a collaborator is asserted when it is the decision (a timeout, `verify=`, a file mode, a flag that changes what runs) and not when it only forwards what the caller gave.
+5. **Spend a slow test only on what a fast one cannot see.** A real subprocess, repository, browser or wait needs its reason in the test's docstring or its file's: the behaviour that a double would assert instead of showing. Cases that differ only in input go to the fast test of the decision, and the slow test keeps the one path through the machinery.
+6. **Run the redundancy and cost reading before the commit.** Does a test of the same function make the same assertion? Does the name say what must hold? Would a refactor that changes nothing for a caller fail it? Does it need the time it takes?
+7. **Measure the suite by cost and by assertions, and read the count only as a symptom.** A count that rises with the files rather than with the behaviours is a sign of a per-file expansion; a run time that rises is a sign of a slow test that could be a fast one. [Coverage](#coverage) is the floor and [mutation testing](#mutation-testing) finds assertions that are missing; neither is a target to raise by adding tests, and neither alone says a test can go.
+
 ## When a test is redundant
 
 A test costs its run time and the reading of it whenever the code changes, so a test that guards nothing another does not is removed or merged. It is redundant when one of these holds:
@@ -81,7 +95,7 @@ A test costs its run time and the reading of it whenever the code changes, so a 
 - **It tests a fake or a fixture that nothing uses.**
 - **It repeats a collaborator's cases through the caller.** The caller's test asserts that it passed the collaborator the right values and handled each answer; the collaborator's own file asserts the cases.
 
-It is not redundant because it is cheap, because it passes, or because another test also reaches its lines. Coverage cannot show redundancy: two tests that reach the same line can assert different things about it. What can show it is a per-test comparison of what fails when the code is changed ([mutation testing](#mutation-testing)); remove a test only after a change the test killed is also killed by another.
+It is not redundant because it is cheap, because it passes, or because another test also reaches its lines. Coverage cannot show redundancy: two tests that reach the same line can assert different things about it. What can point at it is a per-test comparison of what fails when the code is changed ([mutation testing](#mutation-testing)), read as a list to check by hand and not as a verdict: a test of a whole path fails for every change on that path, so it overlaps the small tests of the same code without making them redundant, and an error case and a success case can fail for the same changes while being different behaviours. Remove a test only after reading it against the one that overlaps it and finding the same outcome asserted.
 
 Repeating a body in two files is not redundancy when each runs against a different subject (the same rule checked on two workflows); it is a parametrize waiting to be written when both are in one file.
 

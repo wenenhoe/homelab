@@ -276,7 +276,9 @@ class TestValidation:
 
     def test_a_directory_name_is_accepted(self, tree):
         tree.write("docs/topics/a.md", "ADR 0017\n")
-        merge.plan_merge(tree.root, NEW, [A, B])
+        by_directory = merge.plan_merge(tree.root, NEW, [A, B])
+        by_number = merge.plan_merge(tree.root, "0111", ["0017", "0018"])
+        assert by_directory.edits == by_number.edits == {"docs/topics/a.md": "ADR 0111\n"}
 
     def test_a_directory_name_with_the_wrong_slug_is_not(self, tree):
         with pytest.raises(ValueError, match="no decision lineage matches"):

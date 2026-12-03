@@ -131,6 +131,162 @@ class TestAZoneWhoseCanaryIsAVm:
         assert any(item[0] == "services" for item in asked)  # its stand-ins are still waited for
 
 
+class TestRun:
+    def test_a_command_in_a_zone_is_run_inside_its_namespace(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(
+            scratch_canaries.subprocess, "run", lambda argv, **kwargs: seen.append((argv, kwargs)) or subprocess.CompletedProcess(argv, 0, "", "")
+        )
+
+        scratch_canaries.run("ip", "addr", ns="opnc-x")
+
+        assert seen[0][0] == ["ip", "netns", "exec", "opnc-x", "ip", "addr"]
+        assert seen[0][1]["capture_output"] is True
+
+    def test_a_failing_command_stops_with_what_it_printed(self):
+        with pytest.raises(SystemExit, match=r"sh -c echo oops >&2; exit 3 failed: oops"):
+            scratch_canaries.run("sh", "-c", "echo oops >&2; exit 3")
+
+    def test_a_failure_the_caller_expects_is_returned_not_raised(self):
+        assert scratch_canaries.run("sh", "-c", "exit 3", check=False).returncode == 3
+
+
+class TestMain:
+    @pytest.fixture
+    def calls(self, monkeypatch) -> list[tuple]:
+        recorded: list[tuple] = []
+        for name in ("serve", "pump", "relay", "teardown", "up"):
+            monkeypatch.setattr(scratch_canaries, name, lambda *args, name=name: recorded.append((name, *args)) or 0)
+        return recorded
+
+    @pytest.fixture
+    def as_root(self, monkeypatch):
+        monkeypatch.setattr(os, "geteuid", lambda: 0)
+
+    def test_serve_and_pump_take_a_port_as_a_number_and_need_no_root(self, calls, monkeypatch):
+        monkeypatch.setattr(os, "geteuid", lambda: 1000)
+
+        assert scratch_canaries.main(["x", "serve", "10.0.0.1", "80"]) == 0
+        assert scratch_canaries.main(["x", "pump", "10.0.0.1", "22"]) == 0
+        assert scratch_canaries.main(["x", "relay", "/state", "10.0.0.1", "22"]) == 0
+
+        assert calls == [("serve", "10.0.0.1", 80), ("pump", "10.0.0.1", 22), ("relay", "/state", "10.0.0.1", "22")]
+
+    def test_building_or_removing_namespaces_needs_root(self, calls, monkeypatch, capsys):
+        monkeypatch.setattr(os, "geteuid", lambda: 1000)
+
+        assert scratch_canaries.main(["x", "down"]) == 2
+        assert scratch_canaries.main(["x", "up", "p", "b", "s", "k"]) == 2
+
+        assert capsys.readouterr().out == "run as root\nrun as root\n"
+        assert calls == []
+
+    def test_down_removes_what_up_made(self, calls, as_root):
+        assert scratch_canaries.main(["x", "down"]) == 0
+
+        assert calls == [("teardown",)]
+
+    @pytest.mark.parametrize(("extra", "vlan"), [([], True), (["--no-vlan"], False)], ids=["vlan", "no-vlan"])
+    def test_up_takes_four_paths_and_may_turn_vlans_off_from_any_position(self, calls, as_root, extra, vlan):
+        assert scratch_canaries.main(["x", "up", *extra, "plan.json", "br0", "/state", "key.pub"]) == 0
+
+        assert calls == [("up", "plan.json", "br0", "/state", "key.pub", vlan)]
+
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            pytest.param(["x"], id="no-command"),
+            pytest.param(["x", "serve", "10.0.0.1"], id="serve-without-a-port"),
+            pytest.param(["x", "down", "extra"], id="down-with-an-argument"),
+            pytest.param(["x", "up", "plan.json", "br0", "/state"], id="up-without-a-key"),
+        ],
+    )
+    def test_anything_else_prints_the_usage_and_exits_two(self, calls, as_root, capsys, argv):
+        assert scratch_canaries.main(argv) == 2
+
+        assert capsys.readouterr().out.startswith(scratch_canaries.__doc__)
+        assert calls == []
+
+
+UP_PLAN = {"zones": [{"name": "z", "canary": "10.0.0.2", "listeners": []}], "runner": {"address": "10.0.0.1"}}
+READY_PLAN = {"zones": [{"name": "z", "canary": "10.0.0.2", "listeners": [{"address": "10.0.0.3", "port": 443}]}]}
+
+
+class TestUp:
+    @pytest.fixture
+    def machine(self, tmp_path, monkeypatch) -> dict:
+        events: list[str] = []
+        plan = tmp_path / "plan.json"
+        plan.write_text(json.dumps(UP_PLAN))
+        key = tmp_path / "key.pub"
+        key.write_text("ssh-ed25519 AAAA test\n")
+        monkeypatch.setattr(scratch_canaries, "teardown", lambda: events.append("teardown"))
+        monkeypatch.setattr(scratch_canaries, "run", lambda *args, **kwargs: events.append("keygen") or None)
+        monkeypatch.setattr(scratch_canaries, "build", lambda plan, bridge, vlan: events.append("build"))
+        monkeypatch.setattr(
+            scratch_canaries, "start", lambda state, plan: events.append("start") or [type("P", (), {"pid": 41})(), type("P", (), {"pid": 42})()]
+        )
+        monkeypatch.setattr(scratch_canaries, "wait_ready", lambda plan: events.append("ready"))
+        return {"events": events, "plan": str(plan), "key": str(key), "state": tmp_path / "state"}
+
+    def test_it_clears_the_old_run_then_builds_starts_and_waits_in_that_order(self, machine, capsys):
+        assert scratch_canaries.up(machine["plan"], "br0", str(machine["state"]), machine["key"], True) == 0
+
+        assert machine["events"] == ["teardown", "keygen", "build", "start", "ready"]
+        assert capsys.readouterr().out == "ready: 1 canaries, runner at 10.0.0.1\n"
+
+    def test_it_records_the_key_the_pids_and_the_runner_namespace(self, machine):
+        scratch_canaries.up(machine["plan"], "br0", str(machine["state"]), machine["key"], True)
+
+        state = machine["state"]
+        assert (state / "authorized_keys").read_text() == "ssh-ed25519 AAAA test\n"
+        assert (state / "pids").read_text() == "41\n42\n"
+        assert (state / "runner").read_text() == scratch_canaries.ns_name(scratch_canaries.RUNNER)
+
+    def test_a_failure_while_building_removes_what_was_made_and_is_raised(self, machine, monkeypatch):
+        def fail(plan, bridge, vlan):
+            machine["events"].append("build")
+            raise SystemExit("ip failed")
+
+        monkeypatch.setattr(scratch_canaries, "build", fail)
+
+        with pytest.raises(SystemExit, match="ip failed"):
+            scratch_canaries.up(machine["plan"], "br0", str(machine["state"]), machine["key"], True)
+
+        assert machine["events"][-1] == "teardown"
+        assert not (machine["state"] / "runner").exists()
+
+
+class TestWaitReady:
+    def test_it_returns_once_everything_answers(self, monkeypatch):
+        asked = []
+        monkeypatch.setattr(scratch_canaries, "listening", lambda zone, address, port: asked.append(address) or True)
+
+        assert scratch_canaries.wait_ready(READY_PLAN) is None
+        assert asked
+
+    def test_a_host_that_never_answers_is_named_when_the_time_is_up(self, monkeypatch):
+        monkeypatch.setattr(scratch_canaries, "READY_SECONDS", 0)
+        monkeypatch.setattr(scratch_canaries, "listening", lambda zone, address, port: False)
+
+        with pytest.raises(SystemExit, match=r"nothing answers inside its own zone: .*10\.0\.0\.2.*10\.0\.0\.3"):
+            scratch_canaries.wait_ready(READY_PLAN)
+
+    def test_only_the_hosts_still_silent_are_asked_again(self, monkeypatch):
+        asked = []
+        monkeypatch.setattr(scratch_canaries.time, "sleep", lambda seconds: None)
+
+        def listening(zone, address, port):
+            asked.append(address)
+            return address == "10.0.0.2" or asked.count(address) > 1
+
+        monkeypatch.setattr(scratch_canaries, "listening", listening)
+
+        scratch_canaries.wait_ready(READY_PLAN)
+
+        assert asked == ["10.0.0.2", "10.0.0.3", "10.0.0.3"]
+
+
 NEEDS = ("ip", "nft", "sshd", "ssh", "ssh-keygen")
 can_build = os.geteuid() == 0 and all(shutil.which(tool) for tool in NEEDS)
 

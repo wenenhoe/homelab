@@ -157,8 +157,8 @@ copies on write. Test scaffolding only: real hosts use `overlay2`.
 ### Shared `prepare`
 
 `prepare_dind.yml` installs Docker, forces `fuse-overlayfs`, and
-installs `python3-requests` — needed by any DinD scenario on the bare
-`geerlingguy` base image instead of the pre-baked one below:
+installs `python3-requests` — needed by any DinD scenario on the `base` tag
+of the image below instead of the pre-baked `general` one:
 
 ```yaml
 # molecule.yml

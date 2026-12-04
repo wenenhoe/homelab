@@ -10,7 +10,7 @@ driver:
   name: docker
 platforms:
   - name: compose-reset-instance
-    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:ed8203397aaf6676f0777c4d222e4b56ad438dd66ad91f9dec0c5c20307bc78a
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
     privileged: true
     cgroupns_mode: host
     volumes:

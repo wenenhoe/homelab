@@ -1,6 +1,6 @@
 ---
 # Shared prepare playbook for every Docker-in-Docker Molecule scenario
-# still on the bare geerlingguy base image: installs Docker itself,
+# on the base tag of the molecule-dind image: installs Docker itself,
 # forces the nested daemon onto /etc/docker/daemon.json's fuse-overlayfs
 # storage driver, and installs python3-requests for community.docker
 # modules that talk to the Docker API directly (docker_volume,

@@ -1,19 +1,13 @@
 ---
+# The role under test, against the fixture prepare.yml built: the idempotence run
+# repeats this file, so it holds the role and the S3 target that needs the network
+# the role creates. The play variables prepare.yml also reads are in host_vars.
 - name: Converge
   hosts: all
   become: true
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/aws_cli.yml"
   vars:
-    ansible_user: root
-    compose_deploy_dir: /opt/stacks
-    compose_source_dir: "{{ playbook_dir }}/files/docker"
-    # Only used by gpg-public-key.asc.j2's lookup. The first task below
-    # writes this scenario's own throwaway public key under it, so verify
-    # can decrypt what backup_agent produces with the matching private key.
-    project_root: /tmp/backup-agent-molecule-key-root
-    server_timezone: "Etc/UTC"
-
     # --- backup_agent's own required global vars ---
     # A fast cron here (not production's 4am schedule) so verify.yml
     # doesn't wait until 4am for a real cron-triggered run — see the
@@ -93,53 +87,6 @@
     heartbeat_job_tokens:
       backup-backup-agent-instance: molecule-dummy-gatus-token
 
-    # happy_app_stop carries docker-volume-backup.stop-during-backup=
-    # happy_app_stop on its own container and stop_during_backup: true
-    # here — the pairing backup_agent's per-schedule stop label depends
-    # on. happy_app_nostop carries neither. happy_app_no_backup declares
-    # no `backup:` key at all — mirrors real apps like caddy/beszel-agent,
-    # which coexist with backed-up apps: confirms the
-    # backup_plan's skip of an app with no backup volumes actually
-    # excludes it.
-    app_catalog:
-      happy_app_stop:
-        volumes:
-          - name: data
-        backup:
-          volumes: [data]
-          stop_during_backup: true
-      happy_app_nostop:
-        volumes:
-          - name: data
-        backup:
-          volumes: [data]
-      happy_app_no_backup:
-        volumes:
-          - name: data
-      # Two volumes on one app, mirroring lldap's real backup.volumes:
-      # [data, certs] shape — catches BACKUP_SOURCES regressions that
-      # only show up once an app has more than one backed-up volume.
-      happy_app_multivol:
-        volumes:
-          - name: data
-          - name: certs
-        backup:
-          volumes: [data, certs]
-      # Mirrors minecraft's real backup.compression: none — its source
-      # volume is already gzipped upstream (see app_catalog.yaml),
-      # so the schedule must skip a redundant second compression pass.
-      happy_app_precompressed:
-        volumes:
-          - name: data
-        backup:
-          volumes: [data]
-          compression: none
-    compose_apps:
-      - name: happy_app_stop
-      - name: happy_app_nostop
-      - name: happy_app_no_backup
-      - name: happy_app_multivol
-      - name: happy_app_precompressed
   tasks:
     # On the controller, because gpg-public-key.asc.j2 reads the key from
     # there with lookup('file'). Shaped like the production key: a
@@ -177,65 +124,6 @@
       ansible.builtin.include_role:
         name: molecule_helpers
         tasks_from: resolve_backup_plan.yaml
-
-    # Mirrors Play 4 running before Play 5 in the real deploy.yaml —
-    # backup_agent's compose.yaml references these apps' volumes as
-    # `external: true`, requiring them to already exist.
-    - name: Deploy the synthetic "source" apps so their volumes/containers exist
-      ansible.builtin.include_role:
-        name: compose_app
-
-    # A backed-up volume can hold files another UID owns, and a root
-    # process without DAC_READ_SEARCH cannot open them. This directory
-    # and file are mode 0700/0600 under uid 1000 so verify can tell.
-    - name: Give happy_app_multivol's data volume a private directory owned by another user
-      community.docker.docker_container_exec:
-        container: happy_app_multivol
-        command: >-
-          sh -c 'umask 077
-          && mkdir -p /data/private
-          && printf "owned-by-uid-1000\n" > /data/private/secret.txt
-          && chown 1000:1000 /data/private /data/private/secret.txt'
-      changed_when: false
-
-    # Seeded before the role's own first run, standing in for a
-    # schedule left over from an app that used to exist but doesn't
-    # anymore — the actual case the stale-file-removal task in
-    # tasks/main.yaml exists to handle. Without this, that task's loop
-    # is empty on every real run this scenario exercises (nothing here
-    # ever changes app_catalog between runs), so its deletion behavior
-    # itself was never actually observed to work. Guarded by a marker
-    # file so this seeds exactly once, not on molecule's `idempotence`
-    # re-run of this same converge.yml — reseeding there would give the
-    # removal task real work on every run, landing back in the same
-    # non-idempotent trap an earlier version of this role hit.
-    - name: Check whether the stale-file seed already ran (guards against reseeding on the idempotence re-run)
-      ansible.builtin.stat:
-        path: /tmp/backup_agent_molecule_stale_seed_done
-      register: backup_agent_stale_seed_marker
-
-    - name: Ensure backup-agent's conf.d directory exists to seed a stale file into (the role creates it too, but hasn't run yet)
-      ansible.builtin.file:
-        path: "{{ compose_deploy_dir }}/backup-agent/conf.d"
-        state: directory
-        mode: "0755"
-      when: not backup_agent_stale_seed_marker.stat.exists
-
-    - name: Seed a stale schedule file predating this run, simulating a removed app
-      ansible.builtin.copy:
-        dest: "{{ compose_deploy_dir }}/backup-agent/conf.d/long_gone_app.env"
-        content: |
-          AWS_S3_BUCKET_NAME=molecule-test-backups
-          BACKUP_SOURCES=/backup/long_gone_app_data
-        mode: "0600"
-      when: not backup_agent_stale_seed_marker.stat.exists
-
-    - name: Record that the seed ran, so the idempotence re-run of this file doesn't repeat it
-      ansible.builtin.file:
-        path: /tmp/backup_agent_molecule_stale_seed_done
-        state: touch
-        mode: "0644"
-      when: not backup_agent_stale_seed_marker.stat.exists
 
     # The role under test. Runs before the SeaweedFS target below is even
     # started — its containers only reach AWS_ENDPOINT on cron/manual

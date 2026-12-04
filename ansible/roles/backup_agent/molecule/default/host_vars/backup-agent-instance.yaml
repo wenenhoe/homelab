@@ -1,0 +1,60 @@
+---
+# Must live here, not in a play's `vars:` — same reasoning as the other
+# scenarios' host_vars. prepare.yml deploys the source apps from these and
+# converge.yml runs the role against them.
+ansible_user: root  # noqa: var-naming[no-role-prefix]
+compose_deploy_dir: /opt/stacks  # noqa: var-naming[no-role-prefix]
+compose_source_dir: "{{ playbook_dir }}/files/docker"  # noqa: var-naming[no-role-prefix]
+# Only used by gpg-public-key.asc.j2's lookup. The first task below
+# writes this scenario's own throwaway public key under it, so verify
+# can decrypt what backup_agent produces with the matching private key.
+project_root: /tmp/backup-agent-molecule-key-root  # noqa: var-naming[no-role-prefix]
+server_timezone: "Etc/UTC"  # noqa: var-naming[no-role-prefix]
+
+# happy_app_stop carries docker-volume-backup.stop-during-backup=
+# happy_app_stop on its own container and stop_during_backup: true
+# here — the pairing backup_agent's per-schedule stop label depends
+# on. happy_app_nostop carries neither. happy_app_no_backup declares
+# no `backup:` key at all — mirrors real apps like caddy/beszel-agent,
+# which coexist with backed-up apps: confirms the
+# backup_plan's skip of an app with no backup volumes actually
+# excludes it.
+app_catalog:  # noqa: var-naming[no-role-prefix]
+  happy_app_stop:
+    volumes:
+      - name: data
+    backup:
+      volumes: [data]
+      stop_during_backup: true
+  happy_app_nostop:
+    volumes:
+      - name: data
+    backup:
+      volumes: [data]
+  happy_app_no_backup:
+    volumes:
+      - name: data
+  # Two volumes on one app, mirroring lldap's real backup.volumes:
+  # [data, certs] shape — catches BACKUP_SOURCES regressions that
+  # only show up once an app has more than one backed-up volume.
+  happy_app_multivol:
+    volumes:
+      - name: data
+      - name: certs
+    backup:
+      volumes: [data, certs]
+  # Mirrors minecraft's real backup.compression: none — its source
+  # volume is already gzipped upstream (see app_catalog.yaml),
+  # so the schedule must skip a redundant second compression pass.
+  happy_app_precompressed:
+    volumes:
+      - name: data
+    backup:
+      volumes: [data]
+      compression: none
+compose_apps:  # noqa: var-naming[no-role-prefix]
+  - name: happy_app_stop
+  - name: happy_app_nostop
+  - name: happy_app_no_backup
+  - name: happy_app_multivol
+  - name: happy_app_precompressed

@@ -1,0 +1,54 @@
+---
+# The fixture the role under test needs: the synthetic source apps whose
+# volumes backup_agent's compose.yaml references as `external: true` (Play 4
+# runs before Play 5 in the real deploy.yaml), a private directory in one of
+# them, and a schedule file left by an app that no longer exists. It is built
+# here, not in converge.yml, so the idempotence run repeats only the role
+# under test and not five app deploys.
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+- name: Prepare the fixture
+  hosts: all
+  become: true
+  tasks:
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    - name: Deploy the synthetic "source" apps so their volumes/containers exist
+      ansible.builtin.include_role:
+        name: compose_app
+
+    # A backed-up volume can hold files another UID owns, and a root
+    # process without DAC_READ_SEARCH cannot open them. This directory
+    # and file are mode 0700/0600 under uid 1000 so verify can tell.
+    - name: Give happy_app_multivol's data volume a private directory owned by another user
+      community.docker.docker_container_exec:
+        container: happy_app_multivol
+        command: >-
+          sh -c 'umask 077
+          && mkdir -p /data/private
+          && printf "owned-by-uid-1000\n" > /data/private/secret.txt
+          && chown 1000:1000 /data/private /data/private/secret.txt'
+      changed_when: false
+
+    # Stands in for a schedule left over from an app that used to exist but
+    # doesn't anymore: the case the stale-file-removal task in
+    # tasks/main.yaml exists to handle. It is seeded before the role's first
+    # run so that task's loop has real work once, and none on the
+    # idempotence run.
+    - name: Ensure backup-agent's conf.d directory exists to seed a stale file into
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/backup-agent/conf.d"
+        state: directory
+        mode: "0755"
+
+    - name: Seed a stale schedule file predating this run, simulating a removed app
+      ansible.builtin.copy:
+        dest: "{{ compose_deploy_dir }}/backup-agent/conf.d/long_gone_app.env"
+        content: |
+          AWS_S3_BUCKET_NAME=molecule-test-backups
+          BACKUP_SOURCES=/backup/long_gone_app_data
+        mode: "0600"

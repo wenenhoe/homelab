@@ -20,6 +20,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from cloud_session import apt_proxy
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WRAPPER_SOURCE = Path(__file__).with_name("runc_ca.py")
 RUNTIME = "ca"
@@ -183,6 +185,7 @@ def prepare(machine: Machine, env_file: str | None) -> list[str]:
         ("set NO_PROXY", lambda: bypass_proxy(env_file)),
         ("drop the stale tracking ref", lambda: drop_stale_tracking_ref(machine)),
         ("start dockerd", lambda: start_docker(machine, wrapped)),
+        ("start the apt proxy", apt_proxy.start),
     )
     for name, step in steps:
         try:

@@ -211,6 +211,14 @@
       autoReplaceStringTemplate: 'alpine_image="{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
       datasourceTemplate: "docker",
     },
+    {
+      customType: "regex",
+      description: "the apt proxy's Squid image in the cloud session's preparation, a Python constant rather than a recognized image: key",
+      managerFilePatterns: ["/^tools/cloud_session/apt_proxy\\.py$/"],
+      matchStrings: ["SQUID_IMAGE\\s*=\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""],
+      autoReplaceStringTemplate: 'SQUID_IMAGE = "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
+      datasourceTemplate: "docker",
+    },
     // Images the Molecule playbooks run directly: molecule_helpers/vars/images/,
     // one file per image, each a variable default rather than an image: key
     // under tasks/. One manager per file, because the template has to name the

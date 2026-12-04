@@ -24,6 +24,9 @@ Everything revision 0 decided about the machine stands: a disposable provider vi
 
 - The no-write property does not rest on that bar. It rests on the provider's and GitHub's settings. A subagent runs in the same machine, and the provider documents that permission deny rules apply to it, so the repository's denies of `git push`, `gh` and the GitHub and session-control MCP servers carry over.
 - A subagent's tools can be narrowed. A definition lists the tools it may use or the tools it may not, and an entry with a specifier removes the whole tool, not only the matching commands.
+- In a trial, the denies of `Agent(general-purpose)`, `Agent(Explore)` and `Agent(Plan)` were refused by name from the project settings, and the repository's own subagent started. The provider documents the deny form of the rule and no allow form.
+- In the same trial a subagent with `Read`, `Grep` and `Glob` made no file and ran no command when asked to, and the working tree stayed clean. Its tool list also showed `SubagentHandback`, which its definition does not name, and the three tools take an optional `_host` parameter that selects an attached machine, of which a session has none.
+- The nesting depth is read from the repository's settings. At a depth of one a subagent that was defined with the `Agent` tool was not offered it, and at two it started a subagent.
 - A subagent starts in the session's working directory and shares its files. It can start subagents of its own, up to three layers down, unless nesting is turned off.
 - Its requests count toward the account's usage limits, and its result returns to the session as text.
 - Review of a finished series, sweeps of the repository for a term, comparisons across projects' scopes and reading long check output are work that edits nothing and is done one step at a time today.
@@ -51,18 +54,9 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 
 ## Assumptions
 
-- **Claim:** Denying `Agent(general-purpose)`, `Agent(Explore)` and `Agent(Plan)` leaves a session able to start only the subagents the repository defines. The provider documents the deny form of the rule and no allow form.
-  **Breaks if wrong:** A session could start a subagent with `Bash` or every tool.
-  **Checked by:** Starting each of the three in a session, which must be refused, and then the repository's own.
-- **Claim:** A subagent defined with only `Read`, `Grep` and `Glob` cannot write a file or run a command by any other route, including a tool another server offers.
-  **Breaks if wrong:** A subagent is not read-only, and the invariant below has nothing under it.
-  **Checked by:** Asking one for a write and a command in a session, and reading its tool list.
-- **Claim:** Setting the nesting depth to one in the repository's settings is read by a session.
-  **Breaks if wrong:** A subagent can start subagents, and they would not be those defined here.
-  **Checked by:** Starting a subagent from a subagent in a session.
 - **Claim:** A subagent's citations are accurate often enough to be worth checking, not redoing.
   **Breaks if wrong:** Checking a report costs as much as the work it saved.
-  **Checked by:** A trial on a finished series, comparing its findings with the maintainer's review.
+  **Checked by:** Five questions of different kinds, each answered by the agent and by a script that does not use it: a list across files, an absence, a count, a reading of a saved check log, and a review of a finished series. It holds if no citation is invented, every cited line supports its claim, and a list has nothing missing or added. One sample has passed, a list across files.
 
 ## Consequences
 

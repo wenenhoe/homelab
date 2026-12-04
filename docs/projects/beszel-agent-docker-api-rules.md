@@ -73,7 +73,7 @@ Stop conditions are in [`README.md#stop-conditions`](README.md#stop-conditions);
 
 - **Allowed to change:** `allowed_paths` in the frontmatter, enforced.
 - **Must not change:** the `backup_agent` role and its scenario; the linked decision's text; which calls Beszel makes. A change to how `ansible/roles/compose/` deploys an app stops the work and goes to the maintainer.
-- **Relevant files and interfaces:** `docker/beszel-agent/compose.yaml`; `ansible/roles/backup_agent/files/docker-api-rules.cfg` and `ansible/roles/backup_agent/molecule/default/` for the shape of a rules file, its hash label and its fake-socket check; `ansible/playbooks/ci_boot_test.yaml` and the `compose-boot-test` job, which boot the real compose file in CI.
+- **Relevant files and interfaces:** `docker/beszel-agent/compose.yaml`; `ansible/roles/backup_agent/files/docker-api-rules.cfg` and `ansible/roles/backup_agent/molecule/docker_api_rules/` for its fake-socket check and `ansible/roles/backup_agent/molecule/default/` for the shape of a rules file and its hash label; `ansible/playbooks/ci_boot_test.yaml` and the `compose-boot-test` job, which boot the real compose file in CI.
 - **Required checks:** `pre-commit run --all-files` with the hooks that need Docker or network skipped and named; `uv run pytest` from `tools/`; the call-set check on the pinned proxy image; a re-read of the agent's source at the pinned tag.
 
 ## Risks

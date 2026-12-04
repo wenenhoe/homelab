@@ -1351,6 +1351,437 @@
    "bot": false,
    "group": "docs/",
    "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c8b133fc8742c74143c505fd71b52f1cdb8483da",
+   "date": "2026-12-04T02:28:38+08:00",
+   "kind": "pr",
+   "pr": 1301,
+   "title": "build the fixture in prepare, not converge",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "cdde630bd94ced599b21f61620e4bcf78389cee4",
+   "date": "2026-12-04T02:43:19+08:00",
+   "kind": "pr",
+   "pr": 1302,
+   "title": "record scope overlap and provider subagent facts",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "860f5002ca4449069aa5699092de90f3c11c9f42",
+   "date": "2026-12-04T03:01:16+08:00",
+   "kind": "pr",
+   "pr": 1303,
+   "title": "hold the repo-wide checks to the Python test rules",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "5ac686a8897b429ac1ea51849a633ca726a91782",
+   "date": "2026-12-04T12:25:54+08:00",
+   "kind": "pr",
+   "pr": 1304,
+   "title": "take the longest gap over a whole calendar cycle",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "a318a1888922c1c73c4346be24d32966f4f62800",
+   "date": "2026-12-04T12:35:16+08:00",
+   "kind": "pr",
+   "pr": 1305,
+   "title": "draft read-only subagents for coding-agent sessions",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 r001 \u00b7 where coding agent work is built and tried",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "9f6f2a0ad17effc141df5bc86c67b2ed4760da26",
+   "date": "2026-12-04T12:38:05+08:00",
+   "kind": "pr",
+   "pr": 1306,
+   "title": "let a session start a read-only subagent",
+   "type": "feat",
+   "bot": false,
+   "group": ".claude/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "a2085ee39e1e60d095236ef5102871a9d1e4654a",
+   "date": "2026-12-04T12:43:25+08:00",
+   "kind": "pr",
+   "pr": 1307,
+   "title": "record the baked-image runs of the suites",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "06a72995a7c37420f9a55f110e5fe28264aeb1cb",
+   "date": "2026-12-04T13:37:41+08:00",
+   "kind": "pr",
+   "pr": 1308,
+   "title": "say why six baked-image scenarios could not run",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "68d7b5511fd3b10be533e43f1c55463089a8cc58",
+   "date": "2026-12-04T13:43:28+08:00",
+   "kind": "pr",
+   "pr": 1309,
+   "title": "record what the subagent trials showed",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "9f2ded4969dd4035cdc6084fafd23a085330286d",
+   "date": "2026-12-04T13:54:09+08:00",
+   "kind": "pr",
+   "pr": 1310,
+   "title": "build the source apps in prepare, not converge",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b3baeb469c3dae3d72c2c380047cb03636fad6e2",
+   "date": "2026-12-04T14:10:46+08:00",
+   "kind": "pr",
+   "pr": 1311,
+   "title": "accept read-only subagents and tell sessions of them",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 r000 \u00b7 where coding agent work is built and tried",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0122 r001 \u00b7 where coding agent work is built and tried",
+     "working \u2192 accepted"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "50ece07aba4d5975663f089df61dd997f249784b",
+   "date": "2026-12-04T14:20:30+08:00",
+   "kind": "pr",
+   "pr": 1312,
+   "title": "point beszel rules at the docker_api_rules check",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: beszel-agent-docker-api-rules",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "953b72a5c594bc37e52c35f337e0545ebd7d5626",
+   "date": "2026-12-04T14:35:46+08:00",
+   "kind": "pr",
+   "pr": 1313,
+   "title": "list the slowest tasks of each leg",
+   "type": "feat",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6a7250021841a8739127f756265f13b30f64ed7d",
+   "date": "2026-12-04T16:55:47+08:00",
+   "kind": "pr",
+   "pr": 1314,
+   "title": "drop duplicate checks and test behaviour in place of source text",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "02f01d82599e1a3187b89377e11e0f0ced1d1fc1",
+   "date": "2026-12-04T18:14:28+08:00",
+   "kind": "pr",
+   "pr": 1315,
+   "title": "tighten the python test rules and apply them",
+   "type": "docs",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d71da2b3b7b60e0810b7f9f6aacd581c6e2bb2c1",
+   "date": "2026-12-04T19:14:04+08:00",
+   "kind": "pr",
+   "pr": 1316,
+   "title": "parse before matching text, and judge more container settings",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "d1e11842458444c457c1d23f0833839e803e855e",
+   "date": "2026-12-04T19:27:00+08:00",
+   "kind": "pr",
+   "pr": 1317,
+   "title": "record where molecule apt time goes",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c4dfe934430508899ad0326067a70ef3a15fbabd",
+   "date": "2026-12-04T20:12:59+08:00",
+   "kind": "pr",
+   "pr": 1318,
+   "title": "fail empty rule checks and extend the test rules",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "49f4e0f3e6089e787c87b7445537e874e88da848",
+   "date": "2026-12-04T20:27:25+08:00",
+   "kind": "pr",
+   "pr": 1319,
+   "title": "publish a bind9 variant with its packages",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "ab95d13d1cf7aaf0b34e85af1bc2402175e54109",
+   "date": "2026-12-04T21:08:23+08:00",
+   "kind": "pr",
+   "pr": 1320,
+   "title": "run the scenarios on the bind9 image tag",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "975b233cb382ea67ea4223041684c687d83fff57",
+   "date": "2026-12-04T21:28:29+08:00",
+   "kind": "pr",
+   "pr": 1321,
+   "title": "fail the bucket listing check on the command's exit status",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2f9a452b1718e5850a24f3b6941ead0ef0419e8e",
+   "date": "2026-12-04T22:17:30+08:00",
+   "kind": "pr",
+   "pr": 1322,
+   "title": "publish the general image as its own tag",
+   "type": "ci",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "e454dc5849f4963415766306e9d10ecdb9c9cba6",
+   "date": "2026-12-04T23:04:01+08:00",
+   "kind": "pr",
+   "pr": 1324,
+   "title": "update the readme's layout and test entry points",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "850e540d2dfed260915ebe16d2ce3edd28f59312",
+   "date": "2026-12-04T23:06:30+08:00",
+   "kind": "pr",
+   "pr": 1323,
+   "title": "pin the general tag of molecule-dind",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "ec36469d7b50b977e3f78802a9340555bf929b39",
+   "date": "2026-12-04T23:14:41+08:00",
+   "kind": "pr",
+   "pr": 1325,
+   "title": "stop publishing the latest tag",
+   "type": "ci",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "cc3a99888fb67949715dbc74ba6ac39f67dcbc88",
+   "date": "2026-12-04T23:37:32+08:00",
+   "kind": "pr",
+   "pr": 1326,
+   "title": "stop installing what the image already has",
+   "type": "test",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "95abf84e52336434bc7ac6d8451fb2f37cc672c2",
+   "date": "2026-12-04T23:40:01+08:00",
+   "kind": "pr",
+   "pr": 1327,
+   "title": "pull the scenario images before timing them",
+   "type": "ci",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "84c917f00f719bd17d88186d9d00c9583e67c202",
+   "date": "2026-12-04T23:43:11+08:00",
+   "kind": "pr",
+   "pr": 1328,
+   "title": "cache the containers' apt traffic in the session",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "80aead341b50b438842fa25c90977731c4212863",
+   "date": "2026-12-05T00:14:36+08:00",
+   "kind": "pr",
+   "pr": 1329,
+   "title": "deny the web-fetch subagent in a session",
+   "type": "feat",
+   "bot": false,
+   "group": ".claude/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "cd4210e6d2c78da6d09a7b3b66ac21da00b0fd55",
+   "date": "2026-12-05T00:19:32+08:00",
+   "kind": "pr",
+   "pr": 1330,
+   "title": "end the molecule apt install time question",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "6fc041787382fce023ad042daac12b90db14cad9",
+   "date": "2026-12-05T00:25:44+08:00",
+   "kind": "pr",
+   "pr": 1331,
+   "title": "propose a page-reading subagent for cloud sessions",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 r002 \u00b7 where coding agent work is built and tried",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "19b10ba614e898efe783da01b619af3918647e12",
+   "date": "2026-12-05T01:33:39+08:00",
+   "kind": "pr",
+   "pr": 1332,
+   "title": "list pkgs.tailscale.com as a network addition",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "6763f84dac3ab75948a02d73933103dfe312a158",
+   "date": "2026-12-05T01:36:08+08:00",
+   "kind": "pr",
+   "pr": 1333,
+   "title": "name the hosts and how the list is kept current",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "f0593d64b289eefd63f628e8b1dc5d1db0ddcd12",
+   "date": "2026-12-05T03:25:05+08:00",
+   "kind": "pr",
+   "pr": 1334,
+   "title": "build the images from a base without Ansible",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
   }
  ]
 }

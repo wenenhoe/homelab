@@ -245,6 +245,15 @@ and how to run them and what the harness does is in
   check is `run !`, never a bare `!`, which does not fail a Bats test;
   `shellcheck` flags it. A test for a side effect asserts the side effect
   happened, as in the Python tests above.
+- **What gets a test.** The rules written for Python hold here too: [which
+  behaviours get none](../testing/python-tests.md#what-a-test-of-a-decision-covers),
+  [when a test is redundant](../testing/python-tests.md#when-a-test-is-redundant)
+  and [a search proving it found something and a new test being seen to
+  fail](../testing/python-tests.md#building-a-test-and-keeping-the-suite-small).
+- **A refusal needs a control.** `refute_output`, `refute_line` and `run !` on
+  the call log also pass when nothing was recorded or the pattern is mistyped.
+  Assert in the same test, or in another test of the file, that the log or
+  output searched holds calls or lines written the way the pattern writes them.
 - **Lint.** The `shellcheck` hook reads the `.bats` files and the harness
   as it reads the scripts; no other hook is involved.
 

@@ -39,6 +39,7 @@
     - name: Assert the edit is gone and the reload ran
       ansible.builtin.assert:
         that:
+          - "'ExecStart=' in (cloud_sync_telegram_unit.content | b64decode)"
           - "'# edited out of band' not in (cloud_sync_telegram_unit.content | b64decode)"
           - systemd_reload_notifier_result is not skipped
         fail_msg: >-
@@ -70,6 +71,7 @@
     - name: Assert the edit is gone and the reload ran
       ansible.builtin.assert:
         that:
+          - "'ExecStart=' in (cloud_sync_gatus_unit.content | b64decode)"
           - "'# edited out of band' not in (cloud_sync_gatus_unit.content | b64decode)"
           - systemd_reload_notifier_result is not skipped
         fail_msg: >-

@@ -359,9 +359,15 @@ class TestRealRepo:
 
 
 class TestMain:
+    def test_main_fails_when_nothing_is_in_scope(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(rules, "REPO_ROOT", tmp_path)
+        assert rules.main() == 1
+        assert "nothing was checked" in capsys.readouterr().err
+
     def test_main_prints_each_violation_and_fails(self, monkeypatch):
         violation = rules.Violation(PATH, NAME, "cap-drop", "must set `cap_drop: [ALL]`")
         monkeypatch.setattr(rules, "check", lambda root: [violation])
+        monkeypatch.setattr(rules, "scoped_files", lambda root: [PATH])
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             assert rules.main() == 1

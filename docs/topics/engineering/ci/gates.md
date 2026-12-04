@@ -24,7 +24,9 @@ hook=check-app-catalog
 pre-commit run "$hook" --all-files
 ```
 
-Each rule check prints every violation with what it is about and the rule, and fails on any. Each has a test for each of its rules under `tools/tests/`, most of which also run it over the real files.
+Each rule check prints every violation with what it is about and the rule, and fails on any.
+
+A check that reads a named data file or a set of paths fails when the file holds nothing or the paths match nothing, so a rename or an emptied file cannot pass as clean. A check over the whole tree or over a diff is not held to this, since finding nothing is normal there. Each has a test for each of its rules under `tools/tests/`, most of which also run it over the real files.
 
 ## Deploy-ordering-check
 

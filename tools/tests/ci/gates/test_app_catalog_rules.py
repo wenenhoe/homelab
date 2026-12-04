@@ -472,6 +472,10 @@ class TestMain:
         assert (code, err) == (0, "")
         assert "every app follows the catalog rules" in out
 
+    def test_fails_on_a_catalog_with_no_apps(self, run_main):
+        code, _, err = run_main(f"{CATALOG_KEY}: {{}}\n")
+        assert (code, "nothing was checked" in err) == (1, True)
+
     def test_fails_and_names_each_violation_and_its_rule(self, run_main):
         code, _, err = run_main(f"{CATALOG_KEY}:\n  a:\n    backup: {{ volumes: [data] }}\n  b:\n    {rules.ROUTES_KEY}:\n      default: {{ auth: false }}\n")
         assert code == 1

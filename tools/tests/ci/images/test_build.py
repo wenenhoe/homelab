@@ -151,6 +151,38 @@ class TestBuildCheck:
         ]
         assert all(cwd == wastebin_root and not capture for _, cwd, capture in runner.calls)
 
+    def test_an_image_with_a_variant_builds_and_smoke_tests_it_after_the_base(self, root):
+        write(root, "docker/molecule-dind/Dockerfile")
+        write(root, ".github/image-smoke-tests/molecule-dind.sh")
+        runner = StubRunner()
+        assert build.build_check(root, "molecule-dind", runner) == 0
+        assert runner.commands == [
+            ["docker", "build", "--tag", "local/molecule-dind:pr-check", "docker/molecule-dind"],
+            ["bash", ".github/image-smoke-tests/molecule-dind.sh", "local/molecule-dind:pr-check"],
+            ["docker", "build", "--target", "bind9", "--tag", "local/molecule-dind-bind9:pr-check", "docker/molecule-dind"],
+            ["bash", ".github/image-smoke-tests/molecule-dind.sh", "local/molecule-dind-bind9:pr-check", "bind9"],
+        ]
+
+    def test_a_failing_base_smoke_test_skips_the_variant(self, root):
+        write(root, "docker/molecule-dind/Dockerfile")
+        write(root, ".github/image-smoke-tests/molecule-dind.sh")
+        runner = StubRunner(codes={"bash": 3})
+        assert build.build_check(root, "molecule-dind", runner) == 3
+        assert len(runner.calls) == 2
+
+    def test_a_failed_variant_build_skips_its_smoke_test(self, root):
+        write(root, "docker/molecule-dind/Dockerfile")
+        write(root, ".github/image-smoke-tests/molecule-dind.sh")
+
+        class FailsOnTarget(StubRunner):
+            def __call__(self, args, cwd, capture=False):
+                result = super().__call__(args, cwd, capture)
+                return subprocess.CompletedProcess(args, 5 if "--target" in args else 0, stdout=result.stdout)
+
+        runner = FailsOnTarget()
+        assert build.build_check(root, "molecule-dind", runner) == 5
+        assert len(runner.calls) == 3
+
     def test_a_failed_build_skips_the_smoke_test(self, wastebin_root):
         write(wastebin_root, ".github/image-smoke-tests/wastebin.sh")
         runner = StubRunner(codes={"build": 1})

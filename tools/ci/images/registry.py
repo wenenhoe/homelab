@@ -18,8 +18,12 @@ exists: it may fall behind the Dockerfile's version, never run ahead. A
 pin may carry the image's digest after the tag (`name:tag@sha256:...`); the
 tag is what these checks read, and the digest is Renovate's to move.
 
+An image may also publish variants: further tags of the same repository, each
+built from the Dockerfile stage of the same name. A scenario or compose file may
+pin a variant's tag, which `check-pins` reads as published.
+
 Subcommands (from tools/: python -m ci.images.registry ...):
-  tags <image>   writes version=<tag> and tags=<comma-separated refs>
+  tags <image> [--variant <tag>]   writes version=<tag> and tags=<comma-separated refs>
   check-pins     lists every disagreement and exits 1 if there is any
 """
 
@@ -132,6 +136,7 @@ class Image:
     name: str  # published as ghcr.io/wenenhoe/<name>
     context: str  # repo-relative build context, holding the Dockerfile
     source: TagSource
+    variants: tuple[str, ...] = ()  # more tags of the same name, each the Dockerfile stage of that name
 
     def dockerfile(self, root: Path) -> Path:
         return root / self.context / "Dockerfile"
@@ -143,7 +148,7 @@ IMAGES: dict[str, Image] = {
         Image("caddy", "caddy-digitalocean", "docker/caddy", final_from("caddy")),
         Image("wastebin", "wastebin", "docker/wastebin", from_image("quxfoo/wastebin")),
         Image("gatus", "gatus", "docker/gatus", from_image("twinproduction/gatus", tag_prefix="v")),
-        Image("molecule-dind", "molecule-dind", "docker/molecule-dind", constant("latest")),
+        Image("molecule-dind", "molecule-dind", "docker/molecule-dind", constant("latest"), variants=("bind9",)),
     )
 }
 
@@ -172,6 +177,19 @@ def refs(root: Path, image: Image) -> list[str]:
     return [f"{REGISTRY}/{image.name}:{resolve_version(root, image)}"]
 
 
+def variant_ref(image: Image, variant: str) -> str:
+    """The reference a variant's build publishes."""
+    if variant not in image.variants:
+        known = ", ".join(image.variants) or "none"
+        raise ImageError(f"{image.key} has no variant {variant!r} (variants: {known})")
+    return f"{REGISTRY}/{image.name}:{variant}"
+
+
+def published_refs(root: Path, image: Image) -> list[str]:
+    """Every reference the image's builds publish: the base tag and each variant's."""
+    return [*refs(root, image), *(variant_ref(image, variant) for variant in image.variants)]
+
+
 def check_pins(root: Path) -> list[str]:
     """Every place that names an image and disagrees with what gets published."""
     errors: list[str] = []
@@ -182,7 +200,7 @@ def check_pins(root: Path) -> list[str]:
             errors.append(f"{image.key}: {image.context}/Dockerfile doesn't exist")
             continue
         try:
-            published[image.name] = {ref.rsplit(":", 1)[1] for ref in refs(root, image)}
+            published[image.name] = {ref.rsplit(":", 1)[1] for ref in published_refs(root, image)}
         except ImageError as exc:
             errors.append(str(exc))
 
@@ -215,14 +233,20 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     tags = sub.add_parser("tags")
     tags.add_argument("image")
+    tags.add_argument("--variant", help="the variant's tag, instead of the image's own")
     sub.add_parser("check-pins")
     args = parser.parse_args(argv)
     try:
         if args.command == "tags":
             image = lookup(args.image)
-            published = refs(REPO_ROOT, image)
+            if args.variant:
+                published = [variant_ref(image, args.variant)]
+                version = args.variant
+            else:
+                published = refs(REPO_ROOT, image)
+                version = resolve_version(REPO_ROOT, image)
             print("\n".join(published))
-            write_output("version", resolve_version(REPO_ROOT, image))
+            write_output("version", version)
             write_output("tags", ",".join(published))
             return 0
         errors = check_pins(REPO_ROOT)

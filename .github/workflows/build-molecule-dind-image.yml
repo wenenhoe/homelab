@@ -50,6 +50,11 @@ jobs:
         run: python3 -m ci.images.registry tags molecule-dind
         working-directory: tools
 
+      - name: Resolve the bind9 variant's tag
+        id: bind9
+        run: python3 -m ci.images.registry tags molecule-dind --variant bind9
+        working-directory: tools
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -74,11 +79,26 @@ jobs:
         with:
           context: docker/molecule-dind
           file: docker/molecule-dind/Dockerfile
+          target: general
           platforms: linux/amd64
           push: true
           pull: ${{ github.event_name == 'schedule' }}
           no-cache: ${{ github.event_name == 'schedule' }}
           tags: ${{ steps.image.outputs.tags }}
+
+      # The bind9 variant is built from the general image's stage, which the
+      # step above has just built and left in the builder's cache, so this
+      # adds only the variant's own layer.
+      - name: Build and push the bind9 variant
+        id: build_bind9
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker/molecule-dind
+          file: docker/molecule-dind/Dockerfile
+          target: bind9
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.bind9.outputs.tags }}
 
       # The signed statement `gh attestation verify` checks the pushed digest
       # against; see docs/topics/engineering/ci/image-provenance-check.md.
@@ -89,5 +109,13 @@ jobs:
         with:
           subject-name: ghcr.io/wenenhoe/molecule-dind
           subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest the pushed bind9 digest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/wenenhoe/molecule-dind
+          subject-digest: ${{ steps.build_bind9.outputs.digest }}
           push-to-registry: true
           create-storage-record: false

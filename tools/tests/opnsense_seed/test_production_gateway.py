@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[3]
+# HCL has no parser among the dependencies, so the text is matched.
 ROOT_FILE = (REPO / "tofu/opnsense.tf").read_text()
 PIN = yaml.safe_load((REPO / "tofu/scratch/opnsense/image-pin.yaml").read_text())
 

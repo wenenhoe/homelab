@@ -109,8 +109,10 @@ class TestAppToken:
         renovate = steps[_index(steps, "renovatebot/github-action")]
         assert renovate["env"]["RENOVATE_GIT_AUTHOR"] == config["gitAuthor"]
 
-    def test_the_workflow_never_forces_a_push(self):
-        assert not re.search(r"--force|--mirror|push\s+\S+\s+\+", WORKFLOW.read_text())
+    def test_no_step_forces_a_push(self):
+        scripts = [step.get("run", "") for job in yaml.safe_load(WORKFLOW.read_text())["jobs"].values() for step in job["steps"]]
+        assert any(scripts)
+        assert not re.search(r"--force|--mirror|push\s+\S+\s+\+", "\n".join(scripts))
 
 
 @pytest.fixture(scope="module")

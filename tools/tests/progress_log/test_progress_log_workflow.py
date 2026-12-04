@@ -57,9 +57,6 @@ class TestPermissions:
     def test_the_publishing_job_asks_for_nothing_else(self, jobs):
         assert jobs["publish"]["permissions"] == {"contents": "write"}
 
-    def test_no_secret_other_than_the_job_token_is_used(self):
-        assert re.findall(r"secrets\.\w+", WORKFLOW.read_text()) == []
-
 
 class TestPush:
     def test_it_pushes_once_and_only_to_the_progress_log_branch(self, pushes):

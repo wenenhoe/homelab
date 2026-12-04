@@ -72,6 +72,7 @@ def test_the_installed_key_is_the_staged_file_and_nothing_downloaded_straight_to
 
 def test_the_image_built_for_molecule_checks_the_same_docker_fingerprint_as_the_role():
     pinned = _load(ROLES / "docker/defaults/main.yaml")["docker_apt_key_fingerprint"]
+    # The fingerprint sits inside a `RUN` shell line, which nothing here parses, so the text is matched.
     dockerfile = (REPO / "docker/molecule-dind/Dockerfile").read_text()
 
     assert re.findall(r"= ([0-9A-F]{40}) ", dockerfile) == [pinned]

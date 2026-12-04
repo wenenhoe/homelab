@@ -16,6 +16,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 import pytest
+import yaml
 from ci.gates import deploy_ordering as do
 
 REPO_ROOT = do.REPO_ROOT
@@ -118,6 +119,10 @@ class TestRun:
         assert result.stdout.split() == ["a", "b", "c"]
 
 
+def _tasks(tasks: list) -> list:
+    return [found for task in tasks for found in (task, *_tasks(task.get("block", [])), *_tasks(task.get("rescue", [])))]
+
+
 class TestRepoInvariant:
     def test_the_referenced_inventory_exists(self):
         assert (do.ANSIBLE_DIR / do.INVENTORY).is_file()
@@ -127,6 +132,7 @@ class TestRepoInvariant:
         assert (do.ANSIBLE_DIR / f"playbooks/{playbook}.yaml").is_file()
 
     def test_the_expected_failure_message_is_still_the_restore_roles_own(self):
-        text = (REPO_ROOT / "ansible/roles/restore/tasks/main.yaml").read_text()
+        tasks = yaml.safe_load((REPO_ROOT / "ansible/roles/restore/tasks/main.yaml").read_text())
+        messages = [task.get("ansible.builtin.fail", {}).get("msg", "") for task in _tasks(tasks)]
         # The role wraps the message across lines, so compare with whitespace collapsed.
-        assert do.EXPECTED_FAILURE in " ".join(text.split())
+        assert any(do.EXPECTED_FAILURE in " ".join(message.split()) for message in messages)

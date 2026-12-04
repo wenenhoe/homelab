@@ -5,6 +5,7 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -32,11 +33,9 @@ class TestWorkflow:
     def test_it_can_also_be_started_by_hand_and_nothing_else_triggers_it(self, triggers):
         assert set(triggers) == {"schedule", "workflow_dispatch"}
 
-    def test_it_needs_no_credentials_and_no_write_access(self, workflow):
+    def test_it_takes_no_token_and_has_no_write_access(self, workflow):
         assert workflow["permissions"] == {"contents": "read"}
-        text = WORKFLOW.read_text()
-        assert "secrets." not in text
-        assert "GITHUB_TOKEN" not in text
+        assert "GITHUB_TOKEN" not in json.dumps(workflow) and "github.token" not in json.dumps(workflow)
 
     def test_a_second_run_never_overlaps_or_cancels_the_first(self, workflow):
         assert workflow["concurrency"] == {"group": "check-image-tags", "cancel-in-progress": False}

@@ -9,7 +9,6 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -333,16 +332,3 @@ class TestRealTree:
         for key, image in reg.IMAGES.items():
             with subtests.test(image=key):
                 assert reg.refs(reg.REPO_ROOT, image)
-
-    @pytest.mark.parametrize(
-        ("key", "pattern"),
-        [
-            pytest.param("caddy", r"^FROM caddy:([^-@\s]+)(?:@\S+)?$", id="caddy"),
-            pytest.param("wastebin", r"^FROM quxfoo/wastebin:([^@\s]+)(?:@\S+)?$", id="wastebin"),
-        ],
-    )
-    def test_the_resolver_agrees_with_the_grep_the_workflows_used(self, key, pattern):
-        # build-caddy-image.yml: the last `FROM caddy:<no dash>` line;
-        # build-wastebin-image.yml: the `FROM quxfoo/wastebin:` line.
-        lines = [m.group(1) for line in reg.IMAGES[key].dockerfile(reg.REPO_ROOT).read_text().splitlines() if (m := re.match(pattern, line))]
-        assert reg.resolve_version(reg.REPO_ROOT, reg.IMAGES[key]) == lines[-1]

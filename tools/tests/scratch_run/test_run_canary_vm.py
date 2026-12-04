@@ -66,6 +66,7 @@ def test_a_template_vmid_is_passed_on_as_a_number_when_one_is_given():
 
 
 def test_the_variables_are_names_the_scratch_root_declares():
+    # HCL has no parser among the dependencies, so the text is matched.
     text = (Path(__file__).resolve().parents[3] / "tofu/scratch/ubuntu/variables.tf").read_text()
     declared = set(re.findall(r'^variable "(\w+)"', text, flags=re.MULTILINE))
     assert set(tfvars(208, "services", "vmbr9", KEY, "pve", "106")) <= declared

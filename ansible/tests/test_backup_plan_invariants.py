@@ -27,6 +27,7 @@ CONSUMER_GLOBS = (
     "playbooks/*.yaml",
 )
 
+# Matched in the text: Jinja inside YAML and templates has no parser here that lists the variables a file reads.
 # Reading an app's own `backup` block, in any of the ways Jinja offers, or the defaults it would fall back to.
 BACKUP_BLOCK_READ = re.compile(r"\.backup\b|\[['\"]backup['\"]\]|selectattr\(['\"]backup|attribute=['\"]backup|\bbackup_defaults\b")
 BACKUP_DEFAULTS_ALLOWED = {"roles/molecule_helpers/tasks/resolve_backup_plan.yaml"}

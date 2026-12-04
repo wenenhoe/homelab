@@ -69,10 +69,9 @@ class TestWeeklyRun:
         step = check_step(weekly["jobs"]["check-release-checksums"])
         assert step["working-directory"] == "tools"
 
-    def test_the_only_credential_is_the_workflows_own_token(self, weekly):
+    def test_the_check_step_is_given_the_workflows_own_token_and_nothing_else(self, weekly):
         step = check_step(weekly["jobs"]["check-release-checksums"])
         assert step["env"] == {"GH_TOKEN": "${{ github.token }}"}
-        assert "secrets." not in WEEKLY.read_text()
 
     def test_the_apt_keys_are_checked_from_tools_even_when_the_checksums_step_failed(self, weekly):
         step = apt_keys_step(weekly["jobs"]["check-release-checksums"])

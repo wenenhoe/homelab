@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TOOLS = REPO_ROOT / "tools"
@@ -130,6 +131,7 @@ class TestStdlibOnly:
         ],
     )
     def test_the_workflows_run_these_modules_with_plain_python3(self, workflow, module):
-        text = (REPO_ROOT / ".github/workflows" / workflow).read_text()
-        assert f"python3 -m {module}" in text
-        assert f"uv run python -m {module}" not in text
+        jobs = yaml.safe_load((REPO_ROOT / ".github/workflows" / workflow).read_text())["jobs"]
+        scripts = "\n".join(step.get("run", "") for job in jobs.values() for step in job.get("steps", []))
+        assert f"python3 -m {module}" in scripts
+        assert f"uv run python -m {module}" not in scripts

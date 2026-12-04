@@ -20,6 +20,7 @@ def _pins() -> dict[str, str]:
 
 
 def test_native_rclone_is_on_the_minor_release_cloud_sync_runs():
+    # The image is an argument inside the unit template's command line, which nothing here parses, so the text is matched.
     unit = (ROLES / "cloud_sync/templates/cloud-sync.service.j2").read_text()
     image_tag = re.search(r"rclone/rclone:(\d+\.\d+)\b", unit)
 

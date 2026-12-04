@@ -87,7 +87,7 @@ jobs:
     timeout-minutes: 45
     env:
       # The lines of a scenario's molecule.yml that name its platform image.
-      PLATFORM_IMAGE: '^\s*image:\s*(ghcr\.io/wenenhoe/molecule-dind|geerlingguy/docker-[a-z0-9]+-ansible)\S*@sha256:[0-9a-f]{64}'
+      PLATFORM_IMAGE: '^\s*image:\s*ghcr\.io/wenenhoe/molecule-dind\S*@sha256:[0-9a-f]{64}'
     strategy:
       fail-fast: false
       matrix:

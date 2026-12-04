@@ -15,6 +15,7 @@ UNITS = {"s": 1, "m": 60, "h": 3600}
 
 
 def copy_command() -> str:
+    # Read as text: running the script needs the providers, and the flags are all that is decided here.
     lines = [line for line in TEMPLATE.read_text().splitlines() if "rclone copy" in line and not line.lstrip().startswith("#")]
     assert len(lines) == 1, "run.sh.j2 no longer has exactly one rclone copy command"
     return lines[0]

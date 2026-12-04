@@ -55,11 +55,6 @@ def apt_keys_step(job):
     return step
 
 
-def checkout_step(job):
-    (step,) = [step for step in job["steps"] if step.get("name") == "Checkout"]
-    return step
-
-
 class TestWeeklyRun:
     def test_it_can_also_be_started_by_hand_and_nothing_else_triggers_it(self, triggers):
         assert set(triggers) == {"schedule", "workflow_dispatch"}
@@ -78,7 +73,6 @@ class TestWeeklyRun:
         step = check_step(weekly["jobs"]["check-release-checksums"])
         assert step["env"] == {"GH_TOKEN": "${{ github.token }}"}
         assert "secrets." not in WEEKLY.read_text()
-        assert checkout_step(weekly["jobs"]["check-release-checksums"])["with"]["persist-credentials"] is False
 
     def test_the_apt_keys_are_checked_from_tools_even_when_the_checksums_step_failed(self, weekly):
         step = apt_keys_step(weekly["jobs"]["check-release-checksums"])
@@ -95,7 +89,6 @@ class TestPullRequestRun:
 
     def test_the_only_credential_is_the_workflows_own_token(self, job):
         assert check_step(job)["env"] == {"GH_TOKEN": "${{ github.token }}"}
-        assert checkout_step(job)["with"]["persist-credentials"] is False
 
     def test_it_is_not_a_matrix_job_so_it_can_be_required_directly(self, job):
         assert "strategy" not in job

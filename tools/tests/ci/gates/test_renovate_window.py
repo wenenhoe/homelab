@@ -14,6 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import yaml
 from ci.gates import renovate_window as rw
 
 SGT = ZoneInfo("Asia/Singapore")
@@ -212,13 +213,14 @@ class TestRealConfig:
         # Two Mondays and two Thursdays, 06:00-23:59 is 18 hours, checked twice an hour.
         assert misses == 4 * 18 * 2
 
-    def test_the_workflows_cron_tick_is_inside_the_window_with_the_buffer_it_claims(self):
-        workflow = (rw.REPO_ROOT / ".github/workflows/renovate.yml").read_text()
-        assert 'cron: "37 17 * * *"' in workflow
-        tick = epoch(2026, 9, 30, 17, 37, UTC)
+    def test_the_workflows_cron_tick_is_inside_the_window_with_four_hours_to_spare(self):
+        workflow = yaml.safe_load((rw.REPO_ROOT / ".github/workflows/renovate.yml").read_text())
+        (entry,) = workflow[True]["schedule"]  # PyYAML reads the bare key `on` as True
+        minute, hour = (int(field) for field in entry["cron"].split()[:2])
+        tick = epoch(2026, 9, 30, hour, minute, UTC)
+        # A scheduled run starts late, so the window has to stay open well after the tick.
         assert rw.check(rw.REPO_ROOT, tick) == []
-        assert rw.check(rw.REPO_ROOT, tick + 4 * 3600 + 21 * 60) == []  # 05:58 SGT: the ~4h22m buffer
-        assert rw.check(rw.REPO_ROOT, tick + 4 * 3600 + 23 * 60)  # 06:00 SGT
+        assert rw.check(rw.REPO_ROOT, tick + 4 * 3600) == []
 
     def test_environment_timezone_does_not_matter(self, monkeypatch):
         monkeypatch.setenv("TZ", "America/Los_Angeles")

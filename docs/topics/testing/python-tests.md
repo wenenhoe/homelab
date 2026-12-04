@@ -36,6 +36,8 @@ A function or command is tested by what it **decides**, so a module with no bran
 | **Repo invariant** | A property of the checked-in files that no single module's tests would notice losing: a workflow's permissions, two pins that agree, a hook that names a module that exists | The property, on the real file, with a docstring that names the invariant and what breaks without it. The checker itself gets a test on synthetic input, so one that stopped seeing anything fails | None; it reads the tree |
 | **Test support** | A fake with behaviour of its own (`FakeVault`) or a builder other tests rely on | That it behaves as what it stands for does: the same errors, the same state changes. A fake nobody checks drifts, and every test that uses it drifts with it | None |
 
+A file in another language (a template, a stylesheet, a shell script, a workflow) is checked by what it does: run or render it; where it cannot be run, parse it; match its text only where neither works, and say why in the test.
+
 The Ansible-side equivalents are in [`ansible-tests.md`](ansible-tests.md#filter-plugins); this page does not repeat which layer to choose there.
 
 ## What a test of a decision covers
@@ -55,6 +57,8 @@ What does not get a test:
 - A constant, a message's wording on its own, a log line, a docstring.
 - What a library does. `requests` raising on a 500 is `requests`'s test; the code's mapping of that error to an outcome is ours.
 - A pass-through of a value the code did not decide ([conventions: assertions](../engineering/conventions.md#python-unit-tests)).
+- A value copied from a data file, such as a count, a version or a list of names. Assert how the values relate: every entry has what it needs, two files agree, the set is not empty. The exception is a value that is itself a safety decision, where changing it should take a second, deliberate edit; the test's name says what the value protects.
+- That a finished migration stays finished, such as an old name or location being absent. Where input in an old form must still be refused, the code that reads it refuses it, and that refusal is tested like any other.
 - A private helper by itself, when the public function that calls it reaches every branch. Test the private name only when it is the one seam a case can be built through.
 
 ## Qualities of a good test
@@ -82,7 +86,7 @@ A suite is sized by what it costs to run and to change, not by how many tests it
    **It also asserts that it found something to check.** A search that matches nothing (a renamed directory, a step that now uses another action) leaves an empty list of offenders, or a loop that never runs, and the test passes. Assert that what was found is not empty, or that it holds an entry known to be there, in the test or in the one helper every caller goes through.
 4. **Pin what a person or a script acts on, and no more.** A message is asserted by the fact it must carry (the name, the command to run, the path, the stream it goes to), not by its sentence; its case, its punctuation and its order of clauses are the author's. An argument passed to a collaborator is asserted when it is the decision (a timeout, `verify=`, a file mode, a flag that changes what runs) and not when it only forwards what the caller gave.
 5. **Spend a slow test only on what a fast one cannot see.** A real subprocess, repository, browser or wait needs its reason in the test's docstring or its file's: the behaviour that a double would assert instead of showing. Cases that differ only in input go to the fast test of the decision, and the slow test keeps the one path through the machinery.
-6. **Run the redundancy and cost reading before the commit.** Does a test of the same function make the same assertion? Does the name say what must hold? Would a refactor that changes nothing for a caller fail it? Does it need the time it takes?
+6. **Before the commit, see a new test fail and read it for redundancy and cost.** Break what it guards and watch it fail; a test that searches files or parses source can otherwise pass by finding nothing. Does a test of the same function make the same assertion? Does the name say what must hold? Would a refactor that changes nothing for a caller fail it? Does it need the time it takes?
 7. **Measure the suite by cost and by assertions, and read the count only as a symptom.** A count that rises with the files rather than with the behaviours is a sign of a per-file expansion; a run time that rises is a sign of a slow test that could be a fast one. [Coverage](#coverage) is the floor and [mutation testing](#mutation-testing) finds assertions that are missing; neither is a target to raise by adding tests, and neither alone says a test can go.
 
 ### Where this differs from published guidance
@@ -102,12 +106,12 @@ A test costs its run time and the reading of it whenever the code changes, so a 
 - **It asserts only what another assertion in the same test already implies,** such as a length check immediately before an equality check on the same list.
 - **It asserts nothing the code decides,** the three shapes the [conventions](../engineering/conventions.md#python-unit-tests) list: no assertion, a pass-through, a mock called with no arguments checked. Each is fixed by asserting the outcome, or removed.
 - **It tests a fake or a fixture that nothing uses.**
-- **It runs a gate over the repository that a required check already runs over every file,** such as a test that asserts a pre-commit hook's rules pass on the real tree. The rules have their own cases; what a test may still assert of the real tree is what the gate cannot, such as that its scope reaches the files it is meant to.
+- **Another check owns the rule.** A linter, a pre-commit hook or a required check that already holds it over every file (`zizmor` on workflows, a gate on the real tree) needs no test beside it. A gate's rules have their own cases; a test may still assert of the real tree what the gate cannot, such as that its scope reaches the files it is meant to.
 - **It repeats a collaborator's cases through the caller.** The caller's test asserts that it passed the collaborator the right values and handled each answer; the collaborator's own file asserts the cases.
 
 It is not redundant because it is cheap, because it passes, or because another test also reaches its lines. Coverage cannot show redundancy: two tests that reach the same line can assert different things about it. What can point at it is a per-test comparison of what fails when the code is changed ([mutation testing](#mutation-testing)), read as a list to check by hand and not as a verdict: a test of a whole path fails for every change on that path, so it overlaps the small tests of the same code without making them redundant, and an error case and a success case can fail for the same changes while being different behaviours. Remove a test only after reading it against the one that overlaps it and finding the same outcome asserted.
 
-Repeating a body in two files is not redundancy when each runs against a different subject (the same rule checked on two workflows); it is a parametrize waiting to be written when both are in one file.
+The same rule held over a family of files (the path filters of the workflows, the modules a bare `python3` runs) is one table in one test file, and a new member is a row in it.
 
 ## Coverage
 

@@ -22,6 +22,7 @@ after it once pinned. Two things depend on that:
   their own pin);
 - a play that uses a variable whose file it doesn't load, or loads a file
   nothing it runs uses (a task file counts for the play that imports it);
+- a play that loads an image file that doesn't exist;
 - a task file using a variable that no play runs, or an image file no play
   loads.
 
@@ -137,6 +138,8 @@ def _play_errors(root: Path, play: Path, pins: dict[str, tuple[str, str]], texts
                 errors.append(f"{rel}: vars_files entry for {name} doesn't resolve to {VARS_DIR}/{name}.yml")
             else:
                 loaded.add(name)
+                if not (root / VARS_DIR / f"{name}.yml").is_file():
+                    errors.append(f"{rel}: loads vars/images/{name}.yml, which doesn't exist")
     used = _used(_reach(play, texts), texts)
     for name in sorted(used - loaded):
         errors.append(

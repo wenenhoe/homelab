@@ -1,7 +1,7 @@
 """Tests for ci.images.molecule_vars: Molecule playbooks and the shared image files.
 
 The check runs against a scratch tree with one drift at a time, so each error
-is shown to fire; the last class checks what the check expects of the real repo.
+is shown to fire.
 
 Run via `uv run pytest tools/tests/ -v`.
 """
@@ -64,6 +64,10 @@ class TestAgreeingTree:
 
 
 class TestImageFile:
+    def test_a_file_a_play_loads_and_that_is_gone_is_an_error(self, tree):
+        (tree.root / VARS / "alpine.yml").unlink()
+        assert tree.errors() == [f"{SCENARIO}/converge.yml: loads vars/images/alpine.yml, which doesn't exist"]
+
     def test_a_missing_directory_is_an_error(self, tree):
         for path in (tree.root / VARS).iterdir():
             path.unlink()
@@ -198,10 +202,3 @@ class TestImportedTaskFile:
 
     def test_a_task_file_no_play_runs_is_an_error(self, tree_with_task_file):
         assert tree_with_task_file.errors() == [f"{SCENARIO}/verify_extra.yml: uses molecule_helpers_*_image but no play in this scenario runs it"]
-
-
-class TestRealRepo:
-    def test_the_repo_pins_every_expected_image(self):
-        pins, errors = mv._pins(mv.REPO_ROOT)
-        assert errors == []
-        assert sorted(pins) == ["alpine", "aws_cli", "curl", "lldap", "step_cli"]

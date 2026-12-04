@@ -204,11 +204,10 @@ def test_the_proxmox_node_is_inside_the_private_ranges_so_only_the_named_flow_re
     assert any(node in ipaddress.ip_network(n) for n in defaults["opnsense_gateway_private_networks"])
 
 
-def test_the_isolated_zone_has_no_internet_and_the_experimental_zone_has_it(defaults):
+def test_the_isolated_zone_has_no_internet(defaults):
     internet = {zone["name"]: zone["internet"] for zone in defaults["opnsense_gateway_zones"]}
 
     assert internet["isolated"] is False
-    assert internet["experimental"] is True
 
 
 def test_the_seed_leaves_outbound_nat_automatic_so_the_play_writes_no_nat_rules():
@@ -228,21 +227,6 @@ def test_a_flow_that_rests_on_an_unconfirmed_decision_is_written_but_not_in_forc
     }
 
 
-def test_kea_serves_the_zones_whose_clients_tofu_does_not_place(defaults):
-    dhcp = {zone["name"]: zone["dhcp"] for zone in defaults["opnsense_gateway_zones"]}
-
-    assert dhcp == {
-        "services": False,
-        "management": False,
-        "desktops": True,
-        "isolated": True,
-        "experimental": True,
-        "dmz": False,
-        "coding": False,
-        "scratch": True,
-    }
-
-
 def test_each_kea_scope_offers_the_zones_gateway_as_router_and_as_resolver_where_the_zone_may_use_it(defaults):
     tasks = yaml.safe_load((REPO / "ansible/roles/opnsense_gateway/tasks/dhcp.yaml").read_text())
     scope = next(task for task in tasks if "oxlorg.opnsense.dhcp_subnet" in task)
@@ -257,7 +241,9 @@ def test_each_kea_scope_offers_the_zones_gateway_as_router_and_as_resolver_where
         return yaml.safe_load(env.from_string(value).render(context)) if isinstance(value, str) else [env.from_string(item).render(context) for item in value]
 
     assert args["auto_options"] is False
-    for zone in (zone for zone in defaults["opnsense_gateway_zones"] if zone["dhcp"]):
+    serving = [zone for zone in defaults["opnsense_gateway_zones"] if zone["dhcp"]]
+    assert serving
+    for zone in serving:
         gateway = f"192.168.{zone['vlan']}.1"
         assert offered(zone, "gateway") == [gateway]
         assert offered(zone, "dns") == ([gateway] if zone["gateway_dns"] else [])
@@ -268,10 +254,6 @@ def test_the_pool_leaves_the_low_and_high_addresses_to_reservations_and_the_gate
     pool = defaults["opnsense_gateway_dhcp_pool"]
 
     assert 2 <= pool["first"] <= pool["last"] <= 254
-
-
-def test_there_are_no_reservations_by_default(defaults):
-    assert defaults["opnsense_gateway_dhcp_reservations"] == []
 
 
 def test_dnsmasq_is_turned_off_before_kea_is_turned_on_because_both_want_udp_port_67():
@@ -514,17 +496,10 @@ def _flow(defaults: dict, name: str) -> dict:
     return next(flow for flow in defaults["opnsense_gateway_flows"] if flow["name"] == name)
 
 
-def test_the_coding_zone_is_vlan_30_with_no_internet_no_dhcp_and_no_dns_from_the_gateway(defaults):
+def test_the_coding_zone_has_no_internet_no_dhcp_and_no_dns_from_the_gateway(defaults):
     zone = next(zone for zone in defaults["opnsense_gateway_zones"] if zone["name"] == "coding")
 
-    assert (zone["vlan"], zone["interface"]) == (30, "opt4")
     assert (zone["internet"], zone["dhcp"], zone["gateway_dns"]) == (False, False, False)
-
-
-def test_the_coding_zone_is_the_only_zone_the_gateway_does_not_answer_dns_for(defaults):
-    refused = [zone["name"] for zone in defaults["opnsense_gateway_zones"] if not zone["gateway_dns"]]
-
-    assert refused == ["coding"]
 
 
 def test_the_coding_zone_is_written_time_and_echo_to_the_gateway_and_no_dns(defaults):
@@ -542,12 +517,8 @@ def test_the_coding_zone_is_written_no_direct_dns_or_internet_rule_so_its_only_w
     assert names["direct_dns"] % "coding" not in wanted
 
 
-def test_the_coding_agent_host_has_the_address_the_vmid_scheme_gives_vmid_302(defaults):
-    vmid = 302
-    address = f"192.168.{vmid // 50 * 5}.{vmid % 50}"
-
-    assert defaults["opnsense_gateway_hosts"]["host_coding_agent"] == address == "192.168.30.2"
-    assert ipaddress.ip_address(address) in zone_network(defaults, "net_coding")
+def test_the_coding_agent_host_is_inside_the_coding_zone(defaults):
+    assert ipaddress.ip_address(defaults["opnsense_gateway_hosts"]["host_coding_agent"]) in zone_network(defaults, "net_coding")
 
 
 def test_the_coding_agent_host_is_reached_on_ssh_from_the_operator_hosts_and_the_tailscale_router_and_from_nothing_else(defaults):
@@ -568,21 +539,13 @@ def test_no_flow_reaches_into_the_coding_zone_but_the_two_that_name_its_host(def
     assert _flow(defaults, into[0])["source"] == "operator_hosts"
 
 
-def test_the_flows_the_coding_zone_adds_come_before_the_scratch_zones_so_no_rule_already_on_the_gateway_changes_its_sequence(defaults):
-    assert [flow["name"] for flow in defaults["opnsense_gateway_flows"]][-3:-1] == [
-        "operator hosts to the coding-agent host over SSH",
-        "tailscale router to the coding-agent host over SSH",
-    ]
-
-
 # The zone that serves a scratch gateway its WAN (ADR 0120).
 
 
-def test_the_scratch_zone_is_vlan_10_on_the_seeds_first_interface_with_internet_and_a_scope(defaults):
+def test_the_scratch_zone_is_the_vlan_the_seed_gives_a_scratch_wan(defaults):
     zone = next(zone for zone in defaults["opnsense_gateway_zones"] if zone["name"] == "scratch")
 
-    assert (zone["vlan"], zone["interface"]) == (patch_config.WAN_ZONE_VLAN, "opt1")
-    assert (zone["internet"], zone["dhcp"], zone["gateway_dns"]) == (True, True, True)
+    assert zone["vlan"] == patch_config.WAN_ZONE_VLAN
     assert zone["scratch_wan"] is True
 
 
@@ -597,7 +560,7 @@ def test_the_scratch_gateways_address_is_reserved_in_its_zone_below_the_pool_and
     last = int(gateway["address"].split(".")[-1])
 
     assert gateway["zone"] == "scratch"
-    assert ipaddress.ip_address(gateway["address"]) in ipaddress.ip_network("192.168.10.0/24")
+    assert ipaddress.ip_address(gateway["address"]) in zone_network(defaults, "net_scratch")
     assert 2 <= last < defaults["opnsense_gateway_dhcp_pool"]["first"]
     assert defaults["opnsense_gateway_hosts"]["host_scratch_gateway"] == gateway["address"]
     vmid = 501

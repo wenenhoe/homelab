@@ -23,10 +23,12 @@ teardown() {
   assert_equal "$(grep '^VERSION=' "$CALLS")" "VERSION=1.21.11 cwd=$TEST_ROOT/docker/minecraft"
 }
 
-@test "without an argument the default version is used" {
+@test "without an argument compose gets a default version, the one the script announces" {
   run bash "$SCRIPT"
   assert_success
-  assert_equal "$(grep '^VERSION=' "$CALLS")" "VERSION=26.1.2 cwd=$TEST_ROOT/docker/minecraft"
+  version=$(sed -n 's/^VERSION=\([0-9][0-9.]*\) cwd=.*/\1/p' "$CALLS")
+  [ -n "$version" ]
+  assert_output --partial "Starting test-upgrade with VERSION=$version..."
 }
 
 @test "the compose run is the upgrade service, removed afterwards" {

@@ -148,7 +148,7 @@ IMAGES: dict[str, Image] = {
         Image("caddy", "caddy-digitalocean", "docker/caddy", final_from("caddy")),
         Image("wastebin", "wastebin", "docker/wastebin", from_image("quxfoo/wastebin")),
         Image("gatus", "gatus", "docker/gatus", from_image("twinproduction/gatus", tag_prefix="v")),
-        Image("molecule-dind", "molecule-dind", "docker/molecule-dind", constant("general"), variants=("bind9",)),
+        Image("molecule-dind", "molecule-dind", "docker/molecule-dind", constant("general"), variants=("base", "bind9")),
     )
 }
 

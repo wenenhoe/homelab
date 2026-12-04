@@ -159,6 +159,8 @@ class TestBuildCheck:
         assert runner.commands == [
             ["docker", "build", "--tag", "local/molecule-dind:pr-check", "docker/molecule-dind"],
             ["bash", ".github/image-smoke-tests/molecule-dind.sh", "local/molecule-dind:pr-check"],
+            ["docker", "build", "--target", "base", "--tag", "local/molecule-dind-base:pr-check", "docker/molecule-dind"],
+            ["bash", ".github/image-smoke-tests/molecule-dind.sh", "local/molecule-dind-base:pr-check", "base"],
             ["docker", "build", "--target", "bind9", "--tag", "local/molecule-dind-bind9:pr-check", "docker/molecule-dind"],
             ["bash", ".github/image-smoke-tests/molecule-dind.sh", "local/molecule-dind-bind9:pr-check", "bind9"],
         ]

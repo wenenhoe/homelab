@@ -206,7 +206,7 @@ Only `main` publishes: the build job has `if: github.ref == 'refs/heads/main'`. 
 | `caddy` | `caddy-digitalocean` | the final stage's Caddy version |
 | `wastebin` | `wastebin` | the upstream wastebin version |
 | `gatus` | `gatus` | the upstream Gatus version without its leading `v` |
-| `molecule-dind` | `molecule-dind` | `general`, and `bind9`, a variant built from the Dockerfile's stage of that name |
+| `molecule-dind` | `molecule-dind` | `general`, and the variants `base` and `bind9`, each built from the Dockerfile's stage of that name |
 
 A tag rule fails unless the Dockerfile has exactly one match that looks like a version (`latest` aside). An image may also list variants: more tags of the same name, each built from the Dockerfile stage of that name, which `check-image-pins` reads as published. The tools here are stdlib-only Python on the runner's `python3`, which a test enforces, so the build jobs, which hold a package-write token, install nothing.
 
@@ -228,7 +228,7 @@ A compose pin may lag its Dockerfile, never lead it: a Renovate bump of a Docker
 | :--- | :--- |
 | `caddy` | the DigitalOcean DNS module, and `curl` |
 | `gatus` | a non-root numeric user; booted alone, its `/wget` gets `/health` and the sqlite file appears in `/data` |
-| `molecule-dind` | Docker Engine, `python3-requests`, `fuse-overlayfs` and its `daemon.json` default; run again on the `bind9` variant, which must carry `dnsutils` and `systemd-resolved` with the stub listener on, where the general image must carry neither |
+| `molecule-dind` | On every variant, `python3` with the `apt` module's library and no Ansible or compiler. `base` has no Docker. `general` has Docker Engine, `python3-requests`, `fuse-overlayfs` and its `daemon.json` default, and neither `dnsutils` nor `systemd-resolved`. `bind9` is `general` with both, the stub listener on. |
 | `wastebin` | only that the build produced an image; `compose-boot-test` boots it |
 
 To run the same build and smoke test locally, from the repository root with Docker running:

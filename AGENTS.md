@@ -86,6 +86,13 @@ access, see
 - **The committer is `Claude <noreply@anthropic.com>`** and the author is the
   maintainer, as [the commit form](docs/topics/engineering/conventions.md#commits)
   sets them. A hook's `--reset-author` is declined, since it changes the author.
+- **Delegate reading to `repo-reader`.** The `repo-reader` subagent reads files and
+  reports, and changes nothing. Use it for a sweep for a term, comparing
+  `allowed_paths`, docs a superseded revision leaves stale, an independent read of a
+  finished series, or a saved check log. Give it the question and ask for `path:line`
+  for each claim. Open each cited line before relying on it, and say in the handover
+  which findings came from it. No other subagent starts; what it is and why is in
+  [`hosted-sessions.md`](docs/topics/engineering/hosted-sessions.md#read-only-subagents).
 - **Deliver with [`deliver_series`](docs/topics/engineering/writing-a-series.md#running-it)**,
   which builds the series, replays it and runs the push stage. It skips only the
   hooks the machine lacks the need for and names them; a stage that cannot run is

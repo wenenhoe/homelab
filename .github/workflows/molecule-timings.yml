@@ -102,16 +102,35 @@ jobs:
 
       # The pull request's molecule run, but one scenario at a time, since -j
       # refuses to write timings, and with the timings written to a file. An empty scenarios list runs every scenario.
+      # profile_tasks is on here only: .config/molecule/config.yml takes the
+      # callback list from MOLECULE_CALLBACKS, and the coverage callback stays
+      # in it. The -j 4 run below leaves it off, so its whole-leg time is the
+      # pull request's. The log is kept for the summary step.
       - name: Run molecule test — ${{ matrix.shard.name }}
         env:
           MATRIX_ROLE: ${{ matrix.shard.role }}
           MATRIX_SCENARIOS: ${{ matrix.shard.scenarios }}
           MOLECULE_TIMINGS_FILE: ${{ runner.temp }}/timings-${{ matrix.shard.name }}.tsv
+          MOLECULE_CALLBACKS: molecule_coverage,ansible.posix.profile_tasks
+          PROFILE_TASKS_TASK_OUTPUT_LIMIT: "50"
+          PROFILE_LOG: ${{ runner.temp }}/profile-${{ matrix.shard.name }}.log
         run: |
+          set -o pipefail
           args=()
           for scenario in $MATRIX_SCENARIOS; do args+=(-s "$scenario"); done
-          uv run ./scripts/molecule-test-all.sh "$MATRIX_ROLE" "${args[@]}"
+          uv run ./scripts/molecule-test-all.sh "$MATRIX_ROLE" "${args[@]}" 2>&1 | tee "$PROFILE_LOG"
         working-directory: ansible
+
+      # The slowest tasks of the leg, from the profile_tasks recaps in its
+      # log. if: always(), since the tasks of a leg that failed are as
+      # informative; a leg that never got as far as a log has nothing to read.
+      - name: Summarise the slowest tasks — ${{ matrix.shard.name }}
+        if: always()
+        env:
+          PROFILE_LOG: ${{ runner.temp }}/profile-${{ matrix.shard.name }}.log
+        run: |
+          if [ -f "$PROFILE_LOG" ]; then uv run python -m ci.timing.profile "$PROFILE_LOG" --top 40 > /dev/null; fi
+        working-directory: tools
 
       # The same leg again as a pull request runs it, four scenarios at once,
       # recording only how long the whole leg took: that figure stays

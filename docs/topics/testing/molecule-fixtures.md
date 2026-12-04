@@ -184,17 +184,17 @@ every run. They use `prepare_dind_prebuilt.yml` (coverage reset only)
 and `converge.yml` installs nothing Docker-related, relying on the daemon
 systemd starts at container boot.
 
-Every scenario on this image names it as `:latest@sha256:…`, the digest of a build
+Every scenario on this image names it as `:general@sha256:…` (or `:bind9@sha256:…`, below), the digest of a build
 whose workflow attested it. A regex manager in `.github/renovate.json5` moves
 the digest in all the scenarios together after each weekly rebuild, and the
 [provenance check](../engineering/ci/image-provenance-check.md) verifies it.
 
 The image also publishes a `bind9` tag, built from the same Dockerfile as the `bind9` stage: the
 general image plus `dnsutils` and `systemd-resolved`, the two packages `bind9`'s scenarios otherwise
-install on every run. It is a separate tag, and not part of `latest`, because `systemd-resolved`
+install on every run. It is a separate tag, and not part of `general`, because `systemd-resolved`
 runs in every container that has it, so no other scenario's container carries it. The package is left
 as it installs, with the stub listener on, so the role's own task that turns it off still has something
-to change. A scenario names a variant's tag in place of `latest`, with its digest the same way.
+to change. A scenario names a variant's tag in place of `general`, with its digest the same way.
 
 `docker`'s scenario never uses it: it tests that installation from a clean base. `bind9` does, on its
 `bind9` tag, keeping its systemd drop-in. Every other DinD scenario is on it. To move one, change `image:` and the `prepare:`

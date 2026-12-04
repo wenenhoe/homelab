@@ -12,7 +12,7 @@ driver:
   name: docker
 platforms:
   - name: cloud-sync-instance
-    image: ghcr.io/wenenhoe/molecule-dind:latest@sha256:87a2552c20d2b0a42d6c7d12496d7fac6b4d48181f0b33d2a0c930da1d960e85
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:ed8203397aaf6676f0777c4d222e4b56ad438dd66ad91f9dec0c5c20307bc78a
     privileged: true
     cgroupns_mode: host
     volumes:

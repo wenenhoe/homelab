@@ -30,13 +30,63 @@ behaves. Neither is settled by reading the scenarios.
     `bind9`'s `prepare.yml`, shared by `bind9/default` and `bind9/secondary`;
     `python3-cryptography`, installed by `start_lldap_test_target.yaml` for the
     scenarios that start the lldap target.
-- In one measured run the slowest single tasks were `cd_agent`'s own package
-  install (about 530 s of a 630 s converge) and `bind9`'s prepare (`systemd-resolved`
-  about 127 s, `dnsutils` about 60 s), through an environment whose package
-  traffic is proxied. Installing `systemd-resolved` again in a fresh container
-  later took well under a minute including the index update, so part of that is
-  network variance. The CI timing run records per-scenario
-  totals only, so how much of CI's time is `apt` is not known.
+- The CI timing run with `ansible.posix.profile_tasks`, every scenario run one
+  at a time, puts `apt` installs at about 290 s of 7000 s of summed scenario
+  time, 4%. The installs only a fixture needs (`dnsutils`, `systemd-resolved`,
+  `rclone` and `gnupg2`, `python3-cryptography`) are about 90 s of that, 1.3%.
+  The largest shares of one scenario are installs the role under test makes:
+  `tailscale_node` 25 to 36%, `docker` 31%, `apt` 29%, `cd_agent` 19%. Of the
+  fixture installs, `bind9/secondary` loses the most, 44 s of 303 s. Creating
+  and removing each scenario's container took 1330 s, 19%, more than four times
+  the `apt` total.
+- In a hosted session the same installs cost more and unevenly. `apt-get update`
+  on the image, which has no index, fetched 27.8 MB and took 4, 30 and 40 s in
+  three fresh containers. The index is the largest single transfer, and every
+  scenario container fetches it again.
+- The unevenness is in single downloads, not in caching. The same 13.9 MB
+  package fetched from `archive.ubuntu.com` took either about 1.3 s (8 to
+  30 MB/s) or 12 to 26 s (0.5 to 1 MB/s): 7 of 30 fetches were slow, whichever of
+  the archive's twelve addresses answered. A package fetched for the first time
+  was no slower than a repeat, in eight rounds that fetched a new one each time.
+  The same file from `azure.archive.ubuntu.com` took 0.4 to 0.7 s in all 30
+  fetches. In six paired runs of a full `apt-get update` and the two `bind9`
+  installs, the default sources took 11 to 51 s (median 37 s, three runs over
+  40 s) and the Azure mirror 8 to 71 s (median 11 s, one run over 30 s).
+- Three interleaved rounds of the two scenarios on the default sources and on
+  the Azure mirror:
+
+  | Scenario | Sources | Seconds | Install tasks (seconds) |
+  | :--- | :--- | :--- | :--- |
+  | `bind9/secondary` | default | 347, 327, 370 | 57, 48, 61 |
+  | `bind9/secondary` | Azure mirror | 316, 294, 317 | 18, 17, 17 |
+  | `cd_agent/default` | default | 254, 256, 266 | 37, 33, 43 |
+  | `cd_agent/default` | Azure mirror | 273, 259, 268 | 54, 35, 61 |
+
+  `bind9/secondary` gained 39 s on average, all of it in its two fixture
+  installs, in every round. `cd_agent` did not: its package install took 19 to
+  45 s on the mirror and 17 to 25 s on the default sources, and its
+  `unattended-upgrades` install took 16 to 17 s on both. The mirror's
+  `-updates` index was 3 hours older than the archive's when read; its
+  `-security` and `-backports` were identical.
+- `molecule_helpers`' `python3-cryptography` task installs nothing, since the
+  image has the package; its 8 s in CI is the index update alone. Most role
+  tasks that install (`tailscale_node`, `docker`, `apt`, `qemu_guest_agent`,
+  `cd_agent`, `seaweedfs_bucket`) set `update_cache` as well.
+- Scenarios run twice each in a hosted session, on the current image and on
+  one with the index kept, interleaved:
+
+  | Scenario | Image | Seconds | Install tasks (seconds) |
+  | :--- | :--- | :--- | :--- |
+  | `bind9/secondary` | current | 385, 316 | 73, 21 |
+  | `bind9/secondary` | index kept | 325, 332 | 21, 22 |
+  | `cd_agent/default` | current | 259, 288 | 31, 67 |
+  | `cd_agent/default` | index kept | 262, 276 | 37, 53 |
+
+  The same image varied by 30 to 70 s between runs, more than the images
+  differ, and the slow runs are the ones whose install tasks hit a slow
+  download (one run on the current image spent 53 s on `dnsutils` alone,
+  against 12 s with the index). The table therefore says nothing about the
+  index; each run drew its own stalls.
 - The helpers `dind_storage_driver.yaml` and `install_docker_api_requests.yaml`
   set `update_cache` on packages the image already has, but only `docker`'s
   scenario runs them. They cost the prebuilt scenarios nothing.
@@ -109,45 +159,72 @@ inspection found none outside `bind9`.
    behaves; removes two installs from the scenarios that use them. The cost is
    one more place to keep in step with the fixtures that need them.
 2. **Bake `systemd-resolved` with its default configuration as well.** Removes
-   the largest `bind9` prepare task. Every scenario container then runs the
+   the second install of `bind9`'s prepare. Every scenario container then runs the
    daemon and holds a listener on the loopback address of port 53, so a
    scenario that binds that port, or asserts on listeners or on the system
    state, can change outcome. The spike found no effect on resolution.
 3. **Leave `systemd-resolved` in `bind9`'s prepare** and bake the others only.
    Keeps the image's behavior as it is; the `bind9` prepare stays the slowest.
-4. **A separate image for `bind9`**, built from the shared one with
-   `dnsutils` and `systemd-resolved` added. `bind9` is the only scenario that
-   needs the resolver, and its two scenarios (`default` and `secondary`) would
-   be the image's only users, so no other scenario's container changes. The
-   stub listener stays on, so the role's task that turns it off still has
-   something to change. The cost is a second image to keep: its own build
-   workflow and smoke test, a digest pin and a Renovate rule for it, and an
-   entry in the provenance check, all of which the shared image has today.
-5. **Keep the apt index in the image** so the first `apt` task skips the
-   update. Costs image size, and the index goes stale between weekly builds: a
-   package whose entry moved fails to download until the task refreshes it.
-6. **An apt cache or mirror for CI.** The only option that speeds the installs
-   a role under test makes. It is a service to run, and worth weighing only if
-   the per-task CI timings show `apt` dominating.
+4. **A second tag of `molecule-dind` for `bind9`** (`molecule-dind:bind9`),
+   built from the shared one with `dnsutils` and `systemd-resolved` added.
+   `bind9` is the only scenario that needs the resolver, and its two scenarios
+   (`default` and `secondary`) would be the only users, so no other
+   scenario's container changes. The stub listener stays on, so the role's task
+   that turns it off still has something to change. The repository stays one:
+   the Renovate rule already takes any tag and the provenance entry is keyed by
+   the repository, so neither changes. What it adds is a Dockerfile target, a
+   build step and a second reference in `ci.images.registry`, which models one
+   reference for an image today, and a digest pin per tag in the scenarios that
+   use it.
+5. **Keep the apt index in the image.** Measured on a build with the index
+   (44 MB on 2.1 GB): `apt-get update` fetched 74 kB in 1 to 2 s where it took
+   4 to 40 s, so the first `apt` task of every scenario, and every role task
+   that sets `update_cache`, skips the index transfer, and with it most of
+   its chances of drawing a slow download. It changes no container's behavior
+   and leaves the role's own install in place, so it reaches the installs
+   options 1 to 4 cannot. Package downloads stay as they are. The index goes
+   stale between weekly builds, but a task that sets `update_cache` fetches only
+   the difference; a task without it that needs a package whose entry moved
+   fails until something refreshes it.
+6. **An apt cache for sessions.** A service to run; worth weighing only if
+   the downloads still matter once options 5 and 7 are in place.
+7. **Point the image's Ubuntu sources at `azure.archive.ubuntu.com`.** One edit
+   to `/etc/apt/sources.list.d/ubuntu.sources` in the Dockerfile. Every
+   `apt` task of every scenario then fetches from the mirror that showed no
+   slow download in 30 fetches, the role installs included, without baking any
+   package. No role or scenario reads or rewrites that file (the tailscale files
+   are separate entries), so no role's logic changes. What changes is which
+   server answers, and a mirror can lag the archive. Measured at scenario
+   level it saved 39 s on `bind9/secondary` and nothing on `cd_agent`, and one of
+   six paired `apt` runs stalled on the mirror too.
 
 ## What has to be checked first
 
-- **Where CI's time goes.** One `molecule-timings` run with
-  `ansible.posix.profile_tasks` enabled gives per-task numbers for CI. If `apt`
-  is a small share there, options 1 to 5 are not worth an image change.
+- **Why `cd_agent` did not gain from option 7.** Its package install took
+  19 to 45 s on the mirror and 17 to 25 s on the default sources; the cause is
+  not known.
+- **Whether the stall is the network and not the server.** One of six runs
+  stalled on the mirror; a download from a host that is not Ubuntu's would
+  show whether the path from the session is the cause.
 - **The six scenarios the session could not run.** Run
   `backup_agent` (`default`, `docker_api_rules`), `step_ca_cert/default` and
   `tailscale_node` (`default`, `drift`, `client_node`) where the network and
   IPv6 work (CI), on the baked image and the current one, before option 2 is
   chosen.
-- **Whether option 4 is worth its upkeep.** Count what a second image adds to
-  the build, the smoke test, the digest rules and the provenance check, against
-  the roughly three minutes `bind9`'s prepare spends on installs in the
-  measured run, once the CI profile says what that is in CI.
+- **Whether option 4 is worth its upkeep.** Count what a second tag adds (the
+  Dockerfile target, the build step, the second reference in
+  `ci.images.registry`, the digest pin in the two `bind9` scenarios) against
+  the 48 to 61 s per `bind9` run that the two installs took on the default
+  sources.
 
 ## Leaning
 
-Option 1, if the CI profile shows an `apt` share worth removing. Option 2 on
-top of it only if the full-suite comparison passes without overrides; a
-scenario that fails under it moves the question to option 3, or to option 4 if
-the saving on `bind9` still justifies a second image.
+The one cost that repeats is `bind9`'s prepare: its two installs took 48 to 61 s
+on the default sources in three runs of three, against 17 to 18 s on the
+mirror and 21 to 22 s with the index kept in two runs. Option 4 removes them
+whichever way the downloads go, and leaves the shared image as it is, so it
+comes first; option 5 is a cheap addition that shortens the first `apt` task of
+every scenario. Option 7 is mixed (a gain on `bind9`, none on `cd_agent`, and an
+older `-updates` index), so it is not chosen on this evidence. Options 1 to 3
+only if option 4's upkeep is not worth it; option 2 only if the full-suite
+comparison passes without overrides.

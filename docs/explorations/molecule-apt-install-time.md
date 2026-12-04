@@ -198,33 +198,53 @@ inspection found none outside `bind9`.
    level it saved 39 s on `bind9/secondary` and nothing on `cd_agent`, and one of
    six paired `apt` runs stalled on the mirror too.
 
-## What has to be checked first
+## Outcome
 
-- **Why `cd_agent` did not gain from option 7.** Its package install took
-  19 to 45 s on the mirror and 17 to 25 s on the default sources; the cause is
-  not known.
-- **Whether the stall is the network and not the server.** One of six runs
-  stalled on the mirror; a download from a host that is not Ubuntu's would
-  show whether the path from the session is the cause.
-- **The six scenarios the session could not run.** Run
-  `backup_agent` (`default`, `docker_api_rules`), `step_ca_cert/default` and
-  `tailscale_node` (`default`, `drift`, `client_node`) where the network and
-  IPv6 work (CI), on the baked image and the current one, before option 2 is
-  chosen.
-- **Whether option 4 is worth its upkeep.** Count what a second tag adds (the
-  Dockerfile target, the build step, the second reference in
-  `ci.images.registry`, the digest pin in the two `bind9` scenarios) against
-  the 48 to 61 s per `bind9` run that the two installs took on the default
-  sources.
+What each option became, and what was measured on the way.
 
-## Leaning
-
-The one cost that repeats is `bind9`'s prepare: its two installs took 48 to 61 s
-on the default sources in three runs of three, against 17 to 18 s on the
-mirror and 21 to 22 s with the index kept in two runs. Option 4 removes them
-whichever way the downloads go, and leaves the shared image as it is, so it
-comes first; option 5 is a cheap addition that shortens the first `apt` task of
-every scenario. Option 7 is mixed (a gain on `bind9`, none on `cd_agent`, and an
-older `-updates` index), so it is not chosen on this evidence. Options 1 to 3
-only if option 4's upkeep is not worth it; option 2 only if the full-suite
-comparison passes without overrides.
+- **Where the time goes.** In CI, `apt` installs are about 4% of summed scenario
+  time and the installs only a fixture needs 1.3%; creating and removing each
+  scenario's container is 19%, and most of that is the first scenario of each
+  leg pulling the 2.1 GB image on a runner that has never had it (a median 26 s
+  against 5.5 s for the scenarios after it). In a hosted session the cost is
+  in single downloads, which either finish in about a second or stall for 12 to
+  26 s: 7 of 30 fetches from `archive.ubuntu.com`, with no difference between a
+  first fetch and a repeat.
+- **Options 1 to 3, bake the fixture packages.** `python3-cryptography` is in
+  the image already, so the lldap helper's task installed nothing and paid for
+  the whole apt index with `update_cache`; the task is gone and the image's
+  smoke test imports the library. `dnsutils` and `systemd-resolved` are not in
+  the general image, since `systemd-resolved` runs in every container that has
+  it. Nothing else a fixture installs is worth baking: `rclone` and `gnupg2`
+  are one scenario and about 15 s, and `rclone` in the image would let
+  `cd_agent`'s check for its own downloaded one pass without it.
+- **Option 4, a second tag.** Done: `molecule-dind:bind9` carries the two
+  packages with the stub listener on, the general image is
+  `molecule-dind:general`, scenarios pin the tag they need and `latest` is no
+  longer published. The `bind9` scenarios pass the full sequence on it, and the
+  role's stub-listener task reports `changed` on the first converge.
+- **Option 5, keep the apt index in the image.** Not taken. `apt-get update`
+  fell from 4 to 40 s to 1 to 2 s, but scenario runs on it differed from runs on
+  the current image by less than runs of one image differ from each other, and
+  it adds 44 MB to an image whose cold pull is already a cost.
+- **Option 6, an apt cache for sessions.** Done, as a Squid container in
+  intercept mode and one `iptables` redirect that `cloud_session.prepare` sets
+  up, so no image or scenario changes. A repeat `apt-get update` takes about
+  2.3 s and the two `bind9` installs 4.5 s; `cd_agent`'s package install went
+  from 38 s cold to 13 s warm. Only the Ubuntu archive is stored: HTTPS
+  downloads, such as Docker's and Tailscale's apt repositories, are not seen.
+- **Option 7, a different mirror.** Not taken. `azure.archive.ubuntu.com` had no
+  slow download in 30 fetches, but at scenario level it saved 39 s on
+  `bind9/secondary` and nothing on `cd_agent`, one of six paired `apt` runs
+  stalled on it too, and its `-updates` index was 3 hours behind the archive's.
+- **The six scenarios the session could not run on a baked image** are not
+  needed: the choice that depended on them, baking `systemd-resolved` into
+  every container, was not taken.
+- **What is left, and not this question.** The base image is 1.64 GB of the
+  2.1 GB: about 470 MB is `pip install ansible` and about 330 MB a C toolchain.
+  Molecule's Docker driver connects to an instance with
+  `community.docker.docker` and runs the controller's Ansible, so an instance
+  needs `python3` and not Ansible, and nothing in the roles or scenarios runs
+  Ansible inside one. A smaller base would shorten each leg's cold pull; the
+  layers of the current base cannot be removed from our Dockerfile, so it means
+  building from `ubuntu:26.04`.

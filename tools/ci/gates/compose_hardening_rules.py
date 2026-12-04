@@ -259,6 +259,9 @@ def check(root: Path, exceptions: Exceptions = EXCEPTIONS) -> list[Violation]:
 
 
 def main() -> int:
+    if not scoped_files(REPO_ROOT):
+        print("::error::no compose file is in scope, so nothing was checked", file=sys.stderr)
+        return 1
     violations = check(REPO_ROOT)
     for violation in violations:
         where = f"{violation.path}: {violation.service}" if violation.service else violation.path

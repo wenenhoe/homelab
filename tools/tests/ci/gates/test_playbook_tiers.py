@@ -59,5 +59,14 @@ def test_a_registry_that_is_not_a_mapping_is_refused(root):
     assert rules(["a.yaml"], PLAYBOOKS, root) == [(tiers.REGISTRY, "shape")]
 
 
+def test_main_fails_when_there_is_no_playbook(tmp_path, monkeypatch, capsys):
+    (tmp_path / tiers.PLAYBOOKS_DIR).mkdir(parents=True)
+    (tmp_path / tiers.REGISTRY).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / tiers.REGISTRY).write_text("", encoding="utf-8")
+    monkeypatch.setattr(tiers, "REPO_ROOT", tmp_path)
+    assert tiers.main() == 1
+    assert "nothing was checked" in capsys.readouterr().err
+
+
 def test_the_real_registry_covers_every_playbook():
     assert tiers.main() == 0

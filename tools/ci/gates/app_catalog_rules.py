@@ -369,7 +369,11 @@ def validate(catalog: Catalog, inventory: BackupInventory | None = None, open_ro
 
 def main() -> int:
     try:
-        violations = validate(load_catalog(CATALOG_PATH), load_backup_inventory(), OPEN_ROUTES)
+        catalog = load_catalog(CATALOG_PATH)
+        if not catalog:
+            print(f"::error::{CATALOG_RELATIVE} has no apps, so nothing was checked", file=sys.stderr)
+            return 1
+        violations = validate(catalog, load_backup_inventory(), OPEN_ROUTES)
     except CatalogError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1

@@ -72,6 +72,9 @@ def main() -> int:
     except (OSError, tomllib.TOMLDecodeError) as exc:
         print(f"{REGISTRY}: {exc}", file=sys.stderr)
         return 1
+    if not playbooks:
+        print(f"{PLAYBOOKS_DIR}: holds no playbook, so nothing was checked", file=sys.stderr)
+        return 1
     violations = check(entries, playbooks)
     for violation in violations:
         print(f"{violation.name}: {violation.rule}: {violation.message}", file=sys.stderr)

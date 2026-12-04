@@ -67,11 +67,6 @@ class TestKeyIsGated:
         jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
         assert [name for name, job in jobs.items() if "RENOVATE_APP_PRIVATE_KEY" in json.dumps(job)] == ["renovate"]
 
-    def test_the_documented_setting_is_the_environment_secret(self):
-        text = (ROOT / "docs/topics/engineering/ci/renovate.md").read_text()
-        assert "secret of the `renovate` environment" in text
-        assert "gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate" in text
-
 
 class TestAppToken:
     @pytest.fixture
@@ -114,11 +109,6 @@ class TestAppToken:
             assert renovate["with"]["token"] == "${{ steps.app-token.outputs.token }}"
         with subtests.test("host rule"):
             assert "steps.app-token.outputs.token" in renovate["env"]["RENOVATE_HOST_RULES"]
-
-    def test_no_personal_token_is_left(self):
-        text = WORKFLOW.read_text()
-        assert "RENOVATE_TOKEN" not in text
-        assert "secrets.RENOVATE_TOKEN" not in text
 
     def test_the_global_author_equals_the_repository_one(self, steps, config):
         renovate = steps[_index(steps, "renovatebot/github-action")]

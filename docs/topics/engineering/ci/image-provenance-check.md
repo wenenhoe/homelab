@@ -69,7 +69,7 @@ verify` itself refuses an identity without an issuer in keyless mode.
 
 ## The repository's own images
 
-Each `build-*-image.yml` attests the digest it pushes with `actions/attest`, pinned to a commit, naming the image without a tag, and pushes the attestation to the registry. Only the build job holds `id-token: write` and `attestations: write`. [`test_provenance_build_workflows.py`](../../../../tools/tests/ci/provenance/test_provenance_build_workflows.py) holds the permissions, the action's pin and each subject.
+Each `build-*-image.yml` attests the digest it pushes with `actions/attest`, pinned to a commit, naming the image without a tag, and pushes the attestation to the registry. Only the build job holds `id-token: write` and `attestations: write`. [`test_provenance_build_workflows.py`](../../../../tools/tests/ci/provenance/test_provenance_build_workflows.py) holds the permissions and each subject; the `zizmor` hook holds the action's pin.
 
 The compose pins for `caddy-digitalocean`, `gatus` and `wastebin` and the `molecule-dind` image pin attested digests, so their entries are *attested* for `wenenhoe/homelab`. A pin to a digest built before the workflow attested fails.
 

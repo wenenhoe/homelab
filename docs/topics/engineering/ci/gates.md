@@ -91,7 +91,7 @@ It also checks the catalog against the inventory, read as plain YAML ([ADR 0068 
 - Every cloud target named is a key of `cloud_sync_targets` in `host_vars/storage.yaml`.
 - Every managed host running a backed-up app has its own `seaweedfs-s3-access-key-<host>` and `seaweedfs-s3-secret-key-<host>` in the secret catalog, scoped to `hosts/<host>`, and the `seaweedfs_s3_access_key` and `seaweedfs_s3_secret_key` host variables taken from them.
 
-The hook runs when the catalog or an inventory file it reads changes. It cannot import Ansible code, so `ansible/tests/test_backup_plan.py` holds its list of backup settings and its derivation of backup hosts equal to Ansible's. `ansible/tests/test_backup_plan_invariants.py` fails if a role, template or playbook reads an app's `backup` block or `backup_defaults` instead of `backup_plan`, or uses a name ADR 0068 retired.
+The hook runs when the catalog or an inventory file it reads changes. It cannot import Ansible code, so `ansible/tests/test_backup_plan.py` holds its list of backup settings and its derivation of backup hosts equal to Ansible's. `ansible/tests/test_backup_plan_invariants.py` fails if a role, template or playbook reads an app's `backup` block or `backup_defaults` instead of `backup_plan`.
 
 ## Compose hardening rules
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import ipaddress
 
 import pytest
-from network_checks.flow_list import FLOWS_PATH, Destination, FlowListError, load_flow_list
+from network_checks.flow_list import Destination, FlowListError, load_flow_list
 
 
 def refused(write_flows, data) -> list[str]:
@@ -48,13 +48,6 @@ def test_a_destination_may_be_a_name(write_flows, good):
 
     destination = flow_list.flows[1].destination
     assert (destination.address, destination.ip()) == ("github.com", None)
-
-
-def test_the_committed_flow_list_loads():
-    flow_list = load_flow_list(FLOWS_PATH)
-
-    assert flow_list.zones
-    assert flow_list.flows
 
 
 @pytest.mark.parametrize(

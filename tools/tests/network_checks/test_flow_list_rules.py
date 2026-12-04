@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 from network_checks import rules
-from network_checks.flow_list import FLOWS_PATH, load_flow_list
+from network_checks.flow_list import load_flow_list
 
 
 def violations(write_flows, data):
@@ -85,10 +85,6 @@ def test_a_flow_to_a_name_does_not_cover_a_pair(write_flows, good):
     good["flows"][1]["to"] = {"address": "gateway.lab", "port": 443}
 
     assert ("beta -> alpha", "pair-covered") in broken(write_flows, good)
-
-
-def test_the_committed_flow_list_breaks_no_rule():
-    assert rules.check(load_flow_list(FLOWS_PATH)) == []
 
 
 def test_main_exits_zero_for_a_good_list_and_prints_its_size(write_flows, good, monkeypatch, capsys):

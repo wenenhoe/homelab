@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
+import shlex
 import shutil
 import socket
 import sys
@@ -11,6 +13,7 @@ from pathlib import Path
 from unittest.mock import create_autospec
 
 import pytest
+from network_checks import scratch_canaries
 from scratch_run import gateway_steps
 from scratch_run import qemu as qemu_module
 from scratch_run.engine import EXIT_OK, run
@@ -627,23 +630,37 @@ def test_the_seed_disk_is_the_one_first_boot_sh_answers_the_importer_with():
     assert f"seed_disk=${{SEED_DISK:-{SEED_DISK}}}" in read("tofu/modules/proxmox_opnsense_vm/first_boot/first_boot.sh")
 
 
-def test_every_flag_the_importer_is_given_is_one_it_takes():
-    importer = read("tofu/modules/proxmox_opnsense_vm/first_boot/import_seed.py")
-    for flag in ("--socket", "--seed-disk", "--log", "--result", "--cert-out", "--boot-timeout", "--step-timeout"):
-        assert f'"{flag}"' in importer
+def test_every_flag_the_importer_is_given_is_one_it_takes(machine, rehearsal):
+    backend(machine).up(rehearsal)
+    argv = machine.runner.calls[first(machine, "import_seed.py")][0]
+    given = {word for word in argv if word.startswith("--")}
+    importer = ast.parse(read("tofu/modules/proxmox_opnsense_vm/first_boot/import_seed.py"))
+    calls = [node for node in ast.walk(importer) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+    taken = {call.args[0].value for call in calls if call.func.attr == "add_argument"}
+    assert given
+    assert given <= taken
 
 
 def test_every_variable_the_update_is_given_is_one_the_script_reads():
-    script = read("tofu/scratch/opnsense/update_gateway.sh")
-    for variable in ("SERIAL_SOCKET", "ALLOW_LATEST", "UPDATE_TIMEOUT", "UP_TIMEOUT", "DOWN_TIMEOUT", "UP_PROBE_TIMEOUT"):
-        assert variable in script
+    lines = [line for line in read("tofu/scratch/opnsense/update_gateway.sh").splitlines() if not line.lstrip().startswith("#")]
+    variables = ("SERIAL_SOCKET", "ALLOW_LATEST", "UPDATE_TIMEOUT", "UP_TIMEOUT", "DOWN_TIMEOUT", "UP_PROBE_TIMEOUT")
+    assert [name for name in variables if not any(re.search(rf"\$\{{{name}[:}}]", line) for line in lines)] == []
 
 
-def test_the_canaries_script_takes_the_commands_the_backend_gives_it():
-    usage = read("tools/network_checks/scratch_canaries.py")
-    for command in (
-        "scratch_canaries.py up PLAN.json BRIDGE STATE_DIR AUTHORIZED_KEY.pub",
-        "scratch_canaries.py down",
-        "scratch_canaries.py relay STATE_DIR HOST PORT",
-    ):
-        assert command in usage
+def test_the_canaries_script_takes_the_commands_the_backend_gives_it(machine, rehearsal, monkeypatch):
+    made = backend(machine)
+    made.flows((), ())
+    made.down()
+    runner = machine.runner.calls[first(machine, "network_checks.runner")][0]
+    ssh = shlex.split(runner[runner.index("--ssh-command") + 1])
+    (proxy,) = [word.removeprefix("ProxyCommand=") for word in ssh if word.startswith("ProxyCommand=")]
+    commands = [argv for argv, _, _ in machine.runner.calls if str(made.canaries_script) in argv] + [shlex.split(proxy)]
+    fakes = {name: create_autospec(getattr(scratch_canaries, name), return_value=0) for name in ("up", "teardown", "relay")}
+    for name, fake in fakes.items():
+        monkeypatch.setattr(scratch_canaries, name, fake)
+    monkeypatch.setattr(scratch_canaries.os, "geteuid", create_autospec(scratch_canaries.os.geteuid, return_value=0))
+
+    assert [scratch_canaries.main(argv[argv.index(str(made.canaries_script)) :]) for argv in commands] == [0, 0, 0]
+    fakes["up"].assert_called_once_with(str(machine.out / "plan.json"), BRIDGE, str(machine.out / "canaries"), f"{made.key}.pub", True)
+    fakes["teardown"].assert_called_once_with()
+    fakes["relay"].assert_called_once_with(str(machine.out / "canaries"), "%h", "%p")

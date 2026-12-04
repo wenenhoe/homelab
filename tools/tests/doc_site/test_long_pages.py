@@ -243,6 +243,36 @@ def test_a_page_with_only_prose_is_as_wide_as_the_reading_measure(tree, tmp_path
             browser.close()
 
 
+# The width of the document's first paragraph, of the reading measure in its font, and of the document around it.
+PROSE = """() => {
+  const doc = document.querySelector('.doc'), text = doc.querySelector(':scope > p'), probe = text.appendChild(document.createElement('div'));
+  probe.style.width = '72ch';
+  const measure = probe.getBoundingClientRect().width;
+  probe.remove();
+  return [text.getBoundingClientRect().width, measure, doc.getBoundingClientRect().width];
+}"""
+
+
+@needs_chrome
+def test_prose_keeps_the_reading_measure_on_a_page_widened_by_a_table(tree, tmp_path):
+    pytest.importorskip("playwright")
+    from playwright.sync_api import sync_playwright
+
+    built(tree, network="# Wide\n\n" + "words " * 60 + "\n" + WIDE_TABLE)
+    out = tmp_path / "site"
+    site.write(out, tree)
+    with layout.serving(out) as base, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome")
+        try:
+            page = browser.new_page(viewport={"width": 1920, "height": 800})
+            page.goto(f"{base}/topics/infra/network/")
+            text, measure, doc = page.evaluate(PROSE)
+            assert text == pytest.approx(measure, abs=1)
+            assert doc > text + 50
+        finally:
+            browser.close()
+
+
 KEYED = "# Keys\n\n| Name | Does |\n| --- | --- |\n| `an_identifier_of_some_length` | " + "words " * 60 + "|\n"
 # The number of lines the first code span of a table takes.
 KEY_LINES = "() => document.querySelector('.doc td code').getClientRects().length"

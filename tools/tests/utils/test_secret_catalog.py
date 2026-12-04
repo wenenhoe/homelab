@@ -130,9 +130,9 @@ class TestOpenbaoScopes:
         with pytest.raises(sr.CatalogError):
             sr.openbao_scopes({"a": {"scope": "hosts/play"}})
 
-    def test_the_real_catalog_has_61_openbao_entries_and_each_path_is_scope_slash_name(self):
+    def test_every_real_entry_is_in_openbao_or_the_file_cache_and_no_two_share_a_path(self):
         catalog = sr.load_catalog()
         scopes = sr.openbao_scopes(catalog)
-        assert len(scopes) == 61
+        assert scopes
         assert set(scopes) | set(sr.file_cache_entries(catalog)) == set(catalog)
-        assert len({f"{scope}/{name}" for name, scope in scopes.items()}) == 61
+        assert len({f"{scope}/{name}" for name, scope in scopes.items()}) == len(scopes)

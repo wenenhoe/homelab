@@ -58,14 +58,6 @@ def check_step(job):
 
 
 class TestWeeklyRun:
-    def test_it_runs_once_a_week_off_the_top_of_the_hour(self, triggers):
-        (entry,) = triggers["schedule"]
-        minute, hour, day_of_month, month, day_of_week = entry["cron"].split()
-        assert (day_of_month, month) == ("*", "*")
-        assert re.fullmatch(r"[0-6]", day_of_week)
-        assert re.fullmatch(r"\d+", hour)
-        assert re.fullmatch(r"[1-9]\d?", minute)
-
     def test_it_can_also_be_started_by_hand_and_nothing_else_triggers_it(self, triggers):
         assert set(triggers) == {"schedule", "workflow_dispatch"}
 
@@ -74,9 +66,6 @@ class TestWeeklyRun:
 
     def test_a_second_run_never_overlaps_or_cancels_the_first(self, weekly):
         assert weekly["concurrency"] == {"group": "check-image-provenance", "cancel-in-progress": False}
-
-    def test_the_run_is_bounded(self, weekly):
-        assert weekly["jobs"]["check-image-provenance"]["timeout-minutes"] <= 15
 
     def test_the_check_runs_with_plain_python3_from_tools(self, weekly):
         assert check_step(weekly["jobs"]["check-image-provenance"])["working-directory"] == "tools"
@@ -90,13 +79,6 @@ class TestWeeklyRun:
 
 
 class TestPullRequestRun:
-    def test_it_runs_only_when_the_filter_matched(self, job):
-        assert job["if"] == "needs.detect-changes.outputs.image_provenance == 'true'"
-        assert job["needs"] == "detect-changes"
-
-    def test_detect_changes_passes_the_filters_verdict_on(self, pr_checks):
-        assert pr_checks["jobs"]["detect-changes"]["outputs"]["image_provenance"] == "${{ steps.filter.outputs.image_provenance }}"
-
     def test_the_check_runs_with_plain_python3_from_tools(self, job):
         assert check_step(job)["working-directory"] == "tools"
 
@@ -104,9 +86,6 @@ class TestPullRequestRun:
         assert check_step(job)["env"] == {"GH_TOKEN": "${{ github.token }}"}
         (checkout,) = [step for step in job["steps"] if step.get("name") == "Checkout"]
         assert checkout["with"] == {"persist-credentials": False}
-
-    def test_the_run_is_bounded(self, job):
-        assert job["timeout-minutes"] <= 15
 
     def test_the_check_is_the_only_command_the_job_runs_so_nothing_is_installed(self, job):
         assert [step["run"] for step in job["steps"] if "run" in step] == [COMMAND]

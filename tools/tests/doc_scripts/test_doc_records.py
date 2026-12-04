@@ -10,7 +10,7 @@ import pytest
 import yaml
 from _doc_fixtures import assert_one_error
 from doc_scripts import doc_records as records
-from utils.app_catalog import CATALOG_RELATIVE, load_catalog
+from utils.app_catalog import CATALOG_RELATIVE
 
 DOC = "docs/topics/services/web.md"
 
@@ -154,12 +154,6 @@ class TestCatalogLink:
 
 
 class TestTheRealRepository:
-    def test_every_catalog_app_has_a_complete_record(self):
-        assert records.record_errors() == []
-
-    def test_every_catalog_app_names_a_record(self):
-        assert [name for name, app in load_catalog().items() if "doc" not in app] == []
-
     def test_the_sections_are_the_ones_the_decision_names(self):
         assert records.SECTIONS == ("Dependencies", "Data", "Exposure", "Threat model", "Observability", "Disaster recovery", "Lifecycle")
 

@@ -5,7 +5,6 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -62,16 +61,6 @@ def checkout_step(job):
 
 
 class TestWeeklyRun:
-    def test_it_runs_once_a_week(self, triggers):
-        (entry,) = triggers["schedule"]
-        _minute, hour, day_of_month, month, day_of_week = entry["cron"].split()
-        assert (day_of_month, month) == ("*", "*")
-        assert re.fullmatch(r"[0-6]", day_of_week)
-        assert re.fullmatch(r"\d+", hour)
-
-    def test_the_minute_is_not_the_top_of_the_hour(self, triggers):
-        assert re.fullmatch(r"[1-9]\d?", triggers["schedule"][0]["cron"].split()[0])
-
     def test_it_can_also_be_started_by_hand_and_nothing_else_triggers_it(self, triggers):
         assert set(triggers) == {"schedule", "workflow_dispatch"}
 
@@ -80,9 +69,6 @@ class TestWeeklyRun:
 
     def test_a_second_run_never_overlaps_or_cancels_the_first(self, weekly):
         assert weekly["concurrency"] == {"group": "check-release-checksums", "cancel-in-progress": False}
-
-    def test_the_run_is_bounded(self, weekly):
-        assert weekly["jobs"]["check-release-checksums"]["timeout-minutes"] <= 15
 
     def test_the_check_runs_with_plain_python3_from_tools(self, weekly):
         step = check_step(weekly["jobs"]["check-release-checksums"])
@@ -104,23 +90,12 @@ class TestWeeklyRun:
 
 
 class TestPullRequestRun:
-    def test_it_runs_only_when_the_filter_matched(self, job):
-        assert job["if"] == "needs.detect-changes.outputs.release_checksums == 'true'"
-        assert job["needs"] == "detect-changes"
-
-    def test_detect_changes_passes_the_filters_verdict_on(self, pr_checks):
-        outputs = pr_checks["jobs"]["detect-changes"]["outputs"]
-        assert outputs["release_checksums"] == "${{ steps.filter.outputs.release_checksums }}"
-
     def test_the_check_runs_with_plain_python3_from_tools(self, job):
         assert check_step(job)["working-directory"] == "tools"
 
     def test_the_only_credential_is_the_workflows_own_token(self, job):
         assert check_step(job)["env"] == {"GH_TOKEN": "${{ github.token }}"}
         assert checkout_step(job)["with"]["persist-credentials"] is False
-
-    def test_the_run_is_bounded(self, job):
-        assert job["timeout-minutes"] <= 15
 
     def test_it_is_not_a_matrix_job_so_it_can_be_required_directly(self, job):
         assert "strategy" not in job

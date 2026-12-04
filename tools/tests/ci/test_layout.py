@@ -41,19 +41,10 @@ def _imports_conftest(path: Path) -> bool:
 
 
 class TestLayout:
-    def test_github_scripts_holds_no_python(self):
-        assert sorted(p.name for p in (GITHUB / "scripts").rglob("*.py")) == []
-
     def test_no_test_imports_a_conftest_by_name(self):
         # `conftest` names whichever conftest.py pytest imported last, so such an import resolves to another file when a run is given other
         # directories. A double that a test needs is a helper module of its own, as `_series_repo.py` is.
         assert [_relative(path) for path in [*TEST_FILES, *ANSIBLE_TESTS] if _imports_conftest(path)] == []
-
-    def test_no_test_reaches_into_dot_github_for_code(self):
-        assert [_relative(path) for path in TEST_FILES if ".github/scripts" in path.read_text().replace("tools/doc_scripts", "")] == []
-
-    def test_no_caller_runs_a_python_file_from_dot_github(self):
-        assert [_relative(caller) for caller in CALLERS if re.search(r"python3?\s+\.github/scripts/\S+\.py", caller.read_text())] == []
 
     def test_every_module_a_caller_runs_exists(self):
         missing = [

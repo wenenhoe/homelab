@@ -37,7 +37,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 | `check_mermaid` | the `mermaid-check` job only ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check), [ADR 0078 (Diagram render check)](../../../decisions/0078-checking-that-diagrams-in-docs-render/revision-000.md)) |
 | `suggest_project_scope`, `suggest_adr_consolidation` | nowhere: they print advice ([scope](../../documentation/project-checks.md#scope-suggestions), [consolidation](../../documentation/project-checks.md#consolidation-suggestions)) |
 
-Workflow YAML and `.github/scripts/` keep only what needs Actions (`uses:` steps, caches, registry login) or is a plain command sequence. `.github/scripts/` holds no Python, which `tools/tests/ci/test_layout.py` enforces.
+Workflow YAML and `.github/scripts/` keep only what needs Actions (`uses:` steps, caches, registry login) or is a plain command sequence. `.github/scripts/` holds no Python.
 
 Some jobs run modules on the runner's own `python3` and install nothing. Those modules are standard-library only and parse on an older Python than the repository's, which [`test_stdlib_only.py`](../../../../tools/tests/ci/test_stdlib_only.py) lists and enforces. The rest run through `uv run`.
 

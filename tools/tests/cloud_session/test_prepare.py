@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import ast
 import dataclasses
 import json
 import subprocess
-import sys
 from pathlib import Path
 from unittest.mock import create_autospec
 
@@ -240,14 +238,6 @@ def test_the_preparation_drops_the_tracking_ref_with_the_other_steps(checkout: p
 
     assert any("its tracking ref was dropped" in line for line in report)
     assert not tracking_ref_exists(checkout)
-
-
-def test_it_imports_only_the_standard_library() -> None:
-    tree = ast.parse(Path(prepare.__file__).read_text(), feature_version=(3, 12))
-    imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
-    imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
-
-    assert {name.split(".")[0] for name in imported} <= sys.stdlib_module_names
 
 
 class TestStartDocker:

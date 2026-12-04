@@ -1,10 +1,9 @@
-"""The CI modules workflows run on the runner's own python3 stay standard-library only.
+"""Modules run by a python3 with nothing installed stay standard-library only.
 
-Those jobs install no dependencies: the build workflows resolve tags in jobs
-that hold a package-write token, the boot test and the Renovate check run in
-jobs with nothing else to set up, and a pre-commit hook runs check-pins with
-no extra packages. So these files may import only the standard library and
-each other, and must parse on an older Python than the repo's own.
+Those are the runner's own python3 in CI jobs that install no dependencies,
+a hosted session before its environment exists, and a node or canary a file is
+copied to. They may import only the standard library and their own package,
+and must parse on the older Python found there.
 
 Run via `uv run pytest tools/tests/ -v`.
 """
@@ -18,8 +17,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CI = REPO_ROOT / "tools/ci"
-DOC_SCRIPTS = REPO_ROOT / "tools/doc_scripts"
+TOOLS = REPO_ROOT / "tools"
 BARE_PYTHON = (
     "__init__.py",
     "json5.py",
@@ -62,6 +60,7 @@ BARE_PYTHON = (
 
 # The doc_scripts modules a job runs on the runner's own python3, with no dependencies installed.
 BARE_DOC_SCRIPTS = ("check_mermaid.py",)
+PROGRESS_LOG = tuple(sorted(path.name for path in (TOOLS / "progress_log").glob("*.py")))
 
 
 def _imported_modules(tree: ast.AST) -> list[str]:
@@ -74,23 +73,42 @@ def _imported_modules(tree: ast.AST) -> list[str]:
     return modules
 
 
-def _imports_outside(directory: Path, names: tuple[str, ...], own: set[str]) -> list[str]:
-    """`name imports module` for each import that a runner's own python3 would not find; no name to read fails."""
+def _imports_outside(directory: Path, names: tuple[str, ...], own: set[str], python: tuple[int, int]) -> list[str]:
+    """`name imports module` for each import that a bare python3 would not find; no name to read fails.
+
+    Parsing for the older interpreter also refuses syntax it cannot read, such as `except A, B:` without parentheses.
+    """
     assert names
     return [
         f"{name} imports {module}"
         for name in names
-        for module in _imported_modules(ast.parse((directory / name).read_text(), feature_version=(3, 10)))
+        for module in _imported_modules(ast.parse((directory / name).read_text(), feature_version=python))
         if module.split(".")[0] not in sys.stdlib_module_names | own
     ]
 
 
-class TestStdlibOnly:
-    def test_imports_are_standard_library_or_ci_only(self):
-        assert _imports_outside(CI, BARE_PYTHON, {"ci"}) == []
+@pytest.mark.parametrize(
+    ("directory", "names", "own", "python"),
+    [
+        pytest.param(TOOLS / "ci", BARE_PYTHON, {"ci"}, (3, 10), id="ci"),
+        pytest.param(TOOLS / "doc_scripts", BARE_DOC_SCRIPTS, set(), (3, 10), id="doc_scripts"),
+        pytest.param(TOOLS / "progress_log", PROGRESS_LOG, {"progress_log"}, (3, 10), id="progress_log"),
+        pytest.param(TOOLS / "cloud_session", ("prepare.py", "runc_ca.py"), set(), (3, 12), id="cloud_session"),
+        # Copied alone to a node or a canary, so nothing of the repository is there to import.
+        pytest.param(TOOLS / "network_checks", ("scratch_canaries.py", "probe.py"), set(), (3, 12), id="copied_to_a_node"),
+    ],
+)
+def test_a_module_run_by_a_bare_python3_imports_only_what_is_there(directory, names, own, python):
+    assert _imports_outside(directory, names, own, python) == []
 
+
+def test_the_progress_log_has_modules_to_check():
+    assert len(PROGRESS_LOG) >= 5
+
+
+class TestStdlibOnly:
     def test_every_listed_file_exists(self):
-        assert [name for name in BARE_PYTHON if not (CI / name).is_file()] == []
+        assert [name for name in BARE_PYTHON if not (TOOLS / "ci" / name).is_file()] == []
 
     @pytest.mark.parametrize(
         ("workflow", "module"),
@@ -115,8 +133,3 @@ class TestStdlibOnly:
         text = (REPO_ROOT / ".github/workflows" / workflow).read_text()
         assert f"python3 -m {module}" in text
         assert f"uv run python -m {module}" not in text
-
-
-class TestDocScriptsStdlibOnly:
-    def test_imports_are_standard_library_only(self):
-        assert _imports_outside(DOC_SCRIPTS, BARE_DOC_SCRIPTS, set()) == []

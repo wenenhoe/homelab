@@ -7,9 +7,12 @@ on:  # yamllint disable-line rule:truthy
     # Dockerfile is meant to mirror (see the Dockerfile's own top comment),
     # so a change there should at least force a rebuild even though nothing
     # re-checks the two stayed in sync. Filters the push trigger only.
+    # tools/ci/images/registry.py is included as well: it lists the tags this
+    # build pushes, so a change to them has to publish the new ones.
     paths:
       - 'docker/molecule-dind/Dockerfile'
       - 'ansible/roles/docker/tasks/main.yaml'
+      - 'tools/ci/images/registry.py'
   schedule:
     # Weekly, same slot as build-caddy-image.yml's schedule trigger — see
     # that workflow for why a schedule is needed alongside the push

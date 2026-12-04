@@ -30,6 +30,7 @@ Everything runs on one Proxmox host: 6-core i5-9400, 32GB RAM, an NVMe boot/VM d
 
 ```text
 .
+├── .claude/                 # Claude Code settings and the read-only `repo-reader` subagent
 ├── .config/                 # Tool configs (lint/format/pre-commit)
 ├── .github/                 # CI workflows, PR-check scripts, Renovate config
 ├── ansible/                 # All automation: playbooks, inventory, roles
@@ -66,7 +67,7 @@ That sets up the Python environment, the Ansible collections and the git hooks. 
 | | Provision a VM with OpenTofu | [`vm-provisioning.md`](docs/topics/infra/vm-provisioning.md) |
 | | Rebuild a host from the repo and its backups | [`rebuild-runbook.md`](docs/topics/disaster-recovery/rebuild-runbook.md) |
 | | Work with secrets | [`secrets.md`](docs/topics/security/secrets.md) · [`secrets-rotation.md`](docs/topics/security/secrets-rotation.md) |
-| Develop | Run or write tests | [`molecule-testing.md`](docs/topics/testing/molecule-testing.md) · [`conventions.md`](docs/topics/engineering/conventions.md) |
+| Develop | Run or write tests | [`ansible-tests.md`](docs/topics/testing/ansible-tests.md) · [`python-tests.md`](docs/topics/testing/python-tests.md) · [`shell-tests.md`](docs/topics/testing/shell-tests.md) · [`conventions.md`](docs/topics/engineering/conventions.md) |
 | | Know what the pre-commit hooks check | [`pre-commit.md`](docs/topics/engineering/pre-commit.md) |
 | | Understand CI | [`ci/pipeline.md`](docs/topics/engineering/ci/pipeline.md) |
 | Understand | See the fleet on one page | [`system-overview.md`](docs/architecture/system-overview.md) |
@@ -75,7 +76,7 @@ That sets up the Python environment, the Ansible collections and the git hooks. 
 | | Know why a design was chosen | [decisions](docs/decisions/README.md) · [find one by number](https://wenenhoe.github.io/homelab/decision-index/#by-number) |
 | Contribute | See what is planned or in flight | [`project-planning.md`](https://wenenhoe.github.io/homelab/project-planning/) · [how projects work](docs/projects/README.md) |
 | | Work out where a new doc goes | [`docs/README.md`](docs/README.md) |
-| | Start as an agent | [`AGENTS.md`](AGENTS.md) |
+| | Start as an agent | [`AGENTS.md`](AGENTS.md) · [`hosted-sessions.md`](docs/topics/engineering/hosted-sessions.md) for a Claude Code cloud session and its subagent |
 | Browse | Topic docs ([all](docs/topics/README.md)), by area | [deploy](docs/topics/README.md#deploy) · [infra](docs/topics/README.md#infra) · [services](docs/topics/README.md#services) · [security](docs/topics/README.md#security) · [disaster recovery](docs/topics/README.md#disaster-recovery) · [monitoring](docs/topics/README.md#monitoring) · [records](docs/topics/README.md#records) · [documentation](docs/topics/README.md#documentation) · [testing](docs/topics/README.md#testing) · [engineering](docs/topics/README.md#engineering) |
 | | Decisions ([all](https://wenenhoe.github.io/homelab/decision-index/)), by area | [Deployment & platform](https://wenenhoe.github.io/homelab/decision-index/#deployment--platform) · [Ingress, TLS & PKI](https://wenenhoe.github.io/homelab/decision-index/#ingress-tls--pki) · [Secrets store](https://wenenhoe.github.io/homelab/decision-index/#secrets-store) · [Cloud credentials](https://wenenhoe.github.io/homelab/decision-index/#cloud-credentials) · [Backup & recovery](https://wenenhoe.github.io/homelab/decision-index/#backup--recovery) · [Monitoring & alerting](https://wenenhoe.github.io/homelab/decision-index/#monitoring--alerting) · [Repository & tooling](https://wenenhoe.github.io/homelab/decision-index/#repository--tooling) · [Security & hardening](https://wenenhoe.github.io/homelab/decision-index/#security--hardening) · [Documentation & process](https://wenenhoe.github.io/homelab/decision-index/#documentation--process) |
 

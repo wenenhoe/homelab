@@ -85,6 +85,9 @@ jobs:
     name: measure (${{ matrix.shard.name }})
     runs-on: ubuntu-26.04
     timeout-minutes: 45
+    env:
+      # The lines of a scenario's molecule.yml that name its platform image.
+      PLATFORM_IMAGE: '^\s*image:\s*(ghcr\.io/wenenhoe/molecule-dind|geerlingguy/docker-[a-z0-9]+-ansible)\S*@sha256:[0-9a-f]{64}'
     strategy:
       fail-fast: false
       matrix:
@@ -95,10 +98,34 @@ jobs:
         with:
           persist-credentials: false
 
+      # The first scenario of a leg waits about 26 s for a runner that has
+      # never pulled the image, and that wait lands in its timing, so the
+      # pull starts here and overlaps the setup below. Errors are not
+      # fatal: the step after the setup pulls again and molecule pulls
+      # whatever is still missing.
+      - name: Start pulling the scenario images — ${{ matrix.shard.name }}
+        env:
+          MATRIX_ROLE: ${{ matrix.shard.role }}
+        run: |
+          while read -r image; do
+            nohup docker pull --quiet "$image" > /dev/null 2>&1 &
+          done < <(grep -rhoE "$PLATFORM_IMAGE" "ansible/roles/$MATRIX_ROLE/molecule" | sed -E 's/^\s*image:\s*//' | sort -u)
+
       - name: Setup uv + Ansible Galaxy collections
         uses: ./.github/actions/setup-uv-ansible
         with:
           install-galaxy-collections: "true"
+
+      # Waits for what the step above started to finish, so no scenario's
+      # timing includes the pull. Nothing to do when the images are
+      # already there.
+      - name: Finish pulling the scenario images — ${{ matrix.shard.name }}
+        env:
+          MATRIX_ROLE: ${{ matrix.shard.role }}
+        run: |
+          while read -r image; do
+            docker pull --quiet "$image" > /dev/null || echo "::warning::could not pull $image; molecule pulls it when the scenario starts"
+          done < <(grep -rhoE "$PLATFORM_IMAGE" "ansible/roles/$MATRIX_ROLE/molecule" | sed -E 's/^\s*image:\s*//' | sort -u)
 
       # The pull request's molecule run, but one scenario at a time, since -j
       # refuses to write timings, and with the timings written to a file. An empty scenarios list runs every scenario.

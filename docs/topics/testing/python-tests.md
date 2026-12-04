@@ -164,7 +164,7 @@ Two things a run cannot see: code that a test runs in a separate process, which 
 [`test_test_style.py`](../../../tools/tests/ci/test_test_style.py) runs over every test file and fails on:
 
 - a test function with no assertion, no `pytest.raises` or `warns`, and no call to a helper named `assert*`, `check*`, `verify*` or `expect*`, and no `subtests` case that holds one;
-- an edit to `sys.path` in a test file, since the import roots are declared in `pyproject.toml`;
+- an edit to `sys.path` in any Python file under the test directories, since the import roots are declared in `pyproject.toml`;
 - a `TestCase` subclass or a `subTest`.
 
 [`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on a test that imports `conftest` by name. `empty_parameter_set_mark` in `[tool.pytest]` fails the collection of a parametrized test whose list is empty, which pytest would otherwise report as a skip. What a script cannot decide stays with review: whether an assertion is on an outcome the code decides, whether a double is bound to the real interface, whether a case is on the edge, and whether a check over files [proves it found some](#building-a-test-and-keeping-the-suite-small).

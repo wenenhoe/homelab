@@ -89,6 +89,8 @@ pythonpath = [
     "tofu/modules/proxmox_opnsense_vm/first_boot",
     "tofu/modules/proxmox_opnsense_vm/seed",
     "tofu/scratch/opnsense/acceptance",
+    # tools/tests/doc_site builds its tree from this directory's helpers.
+    "tools/tests/doc_scripts",
 ]
 strict = true
 # A parametrize list read from the tree that comes back empty would otherwise be one skipped test.

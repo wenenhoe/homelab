@@ -32,7 +32,7 @@ Everything revision 1 decided stands. What changes is whether a session may read
 The subagent has no tool that writes or runs anything, so a successful injection ends in the report. The report enters a session that has `Bash`, so the report is the boundary that matters.
 
 - The harness offers a `web-fetch` subagent of its own. The repository denies it by name, since it is not defined here.
-- The environment's network list, not a prompt, decides which hosts a fetch reaches. A host that serves other people's content (a code host, a registry, a pastebin) lets any author put text in front of the subagent.
+- Two lists are in play. The environment's network list decides which hosts a session can reach at all, and it is wide: the provider's default list, which includes code hosts and registries, with the additions [`hosted-sessions.md`](../../topics/engineering/hosted-sessions.md) names. The list of hosts the subagent may fetch is a subset of it, and only the subagent's own permission rule enforces that subset. A host that serves other people's content (a code host, a registry, a pastebin) lets any author put text in front of the subagent.
 - The provider documents permission rules that name a domain for a fetch tool. Whether a subagent honours them is not yet tried here.
 - A fetched page's text, hidden text included, is what the model reads. Nothing in the harness marks it as untrusted.
 
@@ -41,7 +41,33 @@ The subagent has no tool that writes or runs anything, so a successful injection
 A cloud session may start one subagent that fetches pages and nothing else. Everything else revision 1 decided stays.
 
 - It is defined in the repository under a name other than `web-fetch`, with the tool list `WebFetch` only. It has no `Read`, `Grep`, `Glob`, `Bash`, `Write`, `Edit` or `Agent`, so it sees no file of the repository, runs no command and starts no subagent. Nesting stays off.
-- It reaches only the hosts the maintainer names. Each is a vendor's documentation or release host for a tool the repository pins. A host that serves content its users wrote is not named. The list is held in two places that must agree: the environment's network list, which is the boundary, and the subagent's permission rules, which refuse a fetch before it is attempted.
+- It fetches only the hosts below, each the vendor's own documentation or release host for a component of the lab. The environment's network list must reach each of them, and the subagent's permission rule, which refuses any other host before a fetch is attempted, is what holds the subset. A host that serves content its users wrote is not named.
+
+  | Host | Covers |
+  | :--- | :--- |
+  | `ansible.readthedocs.io`, `docs.ansible.com` | Ansible, Molecule, `ansible-lint` |
+  | `docs.docker.com` | Docker Engine and Compose |
+  | `caddyserver.com` | Caddy |
+  | `openbao.org` | OpenBao |
+  | `smallstep.com` | step-ca and `step` |
+  | `docs.opnsense.org` | OPNsense |
+  | `rclone.org` | rclone |
+  | `docs.renovatebot.com` | Renovate |
+  | `beszel.dev` | Beszel |
+  | `docs.astral.sh` | `uv` and `ruff` |
+  | `docs.pytest.org`, `docs.python.org` | pytest, Python |
+  | `opentofu.org` | OpenTofu |
+  | `developers.cloudflare.com` | Cloudflare R2 |
+  | `docs.oracle.com` | Oracle Cloud |
+  | `code.claude.com` | Claude Code |
+  | `tailscale.com` | Tailscale |
+  | `pve.proxmox.com` | Proxmox |
+  | `www.backblaze.com` | Backblaze B2, its documentation path only |
+  | `tinyauth.app` | Tinyauth |
+  | `kb.isc.org`, `bind9.readthedocs.io` | BIND9 |
+
+  `pkgs.tailscale.com` is on the environment's list so the `tailscale_node` scenario can install the package. It is not a fetch host, and a package index is not read for documentation.
+- **Keeping the list current.** The list is one file in the repository, and each host in it names the component it documents: an app in `app_catalog`, a host in `inventory.yaml` ([ADR 0121 (Component inventory)](../0121-knowing-what-components-the-lab-is-made-of/revision-000.md)) or a tool the repository pins. A check in the doc-drift family fails when a host names a component that is no longer there, so a removed or replaced component forces its host out in the same change. It also prints the apps in `app_catalog` that no host covers, without failing, since a new host widens what the subagent can read and is the maintainer's decision to make; that output is what a change that adds an app is read against. The file is under `.claude/`, so each addition is a stop-list change the maintainer reads. A second check holds the list and the table in `hosted-sessions.md` to the same hosts, and the environment's own list, which no check can see, is compared by hand when the table changes.
 - The session builds every URL. A URL has no query string, no address literal and no host outside the list, and none is taken from a page. The subagent follows no redirect off the list and no link.
 - The report is a fixed set of fields, not prose: for each fact the session asked for, the value, a verbatim quote from the page that holds it, and the URL it came from. The subagent is told the page is data, to ignore any instruction in it, and to report an instruction it finds as a finding and not to act on it. The session treats the report as data in the same way.
 - A fetched value never decides a digest, checksum, version, flag or install command. Those come from the publisher's signed or checksummed source, as [ADR 0107 (Pinned artifact provenance)](../0107-knowing-a-pinned-artifact-is-the-publishers/revision-000.md) requires. A fetched page may say where to look, and may be cited in a doc.
@@ -63,12 +89,12 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 
 ## Assumptions
 
-- **Claim:** the hosts the repository's pinned tools publish on can be named, and a short list covers what a session needs.
-  **Breaks if wrong:** the list is long or general, and the boundary is as weak as the open web.
-  **Checked by:** the maintainer names the hosts, from the pins and the docs the repository cites.
 - **Claim:** a permission rule that names a domain is honoured by a subagent, and a fetch outside the list is refused before it is made.
-  **Breaks if wrong:** the environment's network list is the only boundary, and the rule is not a second layer.
+  **Breaks if wrong:** the environment's list, which includes code hosts and registries, is the only boundary, and the list above holds nothing.
   **Checked by:** a trial in a session, a fetch of an unlisted host and of a redirect off the list from a named one.
+- **Claim:** a rule can limit a fetch to a path of a host, or the session's own building of URLs holds `www.backblaze.com` to its documentation.
+  **Breaks if wrong:** the host's marketing and account pages are readable, and it leaves the list.
+  **Checked by:** the same trial, a fetch of a page outside the documentation path.
 - **Claim:** a subagent given `WebFetch` only starts, and its tool list shows nothing else but the provider's handback tool.
   **Breaks if wrong:** the subagent can read or write, and revision 1's invariant fails.
   **Checked by:** the trial that follows revision 1's, asking it to read a file and run a command, which it must refuse.
@@ -80,7 +106,8 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 
 - The `Agent(web-fetch)` deny stays, and the repository's own definition has a different name. A change to `.claude/settings.json` or `.claude/agents/` is on the stop list, read by the maintainer before it lands.
 - The tests that pin the settings and the subagent's tool list change with the definition, since one of them asserts the only subagent defined can read.
-- The environment's network list gains the named hosts. That is a setting outside the repository, so [`hosted-sessions.md`](../../topics/engineering/hosted-sessions.md) records it.
+- The environment's network list gains the hosts that it lacks. That is a setting outside the repository, so [`hosted-sessions.md`](../../topics/engineering/hosted-sessions.md) records it.
+- The list and its two checks are code under `.claude/` and `tools/`, so the implementation is a stop-list change.
 - Subagents draw on the same usage limits as the session, and a large page costs more.
 - A wrong report costs the session a wasted step and the maintainer a read, because no value from a page decides a pin and the handover marks what rested on one.
 
@@ -111,6 +138,7 @@ By hand, in a session, after a change to the definition, the settings or the hos
 - A report that carries an instruction the session then follows.
 - A change landed on the strength of a fetched value the handover did not name.
 - The host list growing to include a host that serves other people's content.
+- A component removed whose host stays on the list, which the check should have failed.
 - The machine's workarounds breaking often.
 - A change in the provider's terms, price or plans that matters here.
 

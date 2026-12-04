@@ -29,6 +29,15 @@ Test a behavior once, at the lowest layer that shows it. A scenario does not rep
 
 A new role lists its contract before its scenarios: bad input, a fresh run, a second run, a rerun after a partial failure, removal, a dependency that is down, check mode. Scenarios assert behavior, not file layout or message text.
 
+## Rules shared with Python tests
+
+These hold for a scenario as well as for a pytest module:
+
+- **What gets a test** ([copied values and finished migrations do not](python-tests.md#what-a-test-of-a-decision-covers)). A value the scenario's own fixture sets is not a copy.
+- **A check another one already owns is redundant** ([when to remove it](python-tests.md#when-a-test-is-redundant)).
+- **A new check is seen to fail**, and a search shows it found something ([how](python-tests.md#building-a-test-and-keeping-the-suite-small)).
+- **A check that something is absent from output needs a control.** `not in`, `is not search` and a filtered list of length 0 also pass on empty output, the wrong file or a mistyped pattern. Assert, in the same scenario, that the searched output holds something it should: a line written the way the pattern writes it, or, for a marker the scenario planted itself, a line the file always has.
+
 ## Filter plugins
 
 A rule belongs in `ansible/filter_plugins/` when all of these hold:

@@ -52,6 +52,7 @@
     - name: Assert on it
       ansible.builtin.assert:
         that:
+          - "'BACKUP_SOURCES=/backup/happy_app_solo_nostop' in (backup_agent_schedule_raw.content | b64decode)"
           - "'BACKUP_STOP_DURING_BACKUP_LABEL=' not in (backup_agent_schedule_raw.content | b64decode)"
 
     - name: Confirm backup-agent is running and no dockerproxy container exists at all

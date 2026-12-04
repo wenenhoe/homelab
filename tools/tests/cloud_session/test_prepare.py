@@ -25,6 +25,12 @@ def _no_real_machine(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(prepare, "Machine", refuse)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_apt_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The apt proxy starts a container and changes the host's nat table, which a test of the preparation must not do."""
+    monkeypatch.setattr(prepare.apt_proxy, "start", create_autospec(prepare.apt_proxy.start, return_value="apt proxy stubbed"))
+
+
 @pytest.fixture
 def machine(tmp_path: Path) -> prepare.Machine:
     (tmp_path / "bundle.crt").write_text("bundle\n")
@@ -316,3 +322,12 @@ def test_the_daemon_is_told_whether_the_wrapper_was_installed(machine: prepare.M
     prepare.prepare(machine, None)
 
     start.assert_called_once_with(machine, False)
+
+
+def test_the_apt_proxy_is_started_after_the_daemon_and_its_failure_is_reported(machine: prepare.Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(prepare, "start_docker", create_autospec(prepare.start_docker, return_value="dockerd started"))
+    prepare.apt_proxy.start.side_effect = RuntimeError("no port")
+
+    report = prepare.prepare(machine, None)
+
+    assert report[-2:] == ["dockerd started", "FAILED to start the apt proxy: no port"]

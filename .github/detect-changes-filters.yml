@@ -114,6 +114,7 @@ image_provenance:
   - 'docker/**'
   - 'ansible/**'
   - 'tools/doc_scripts/check_mermaid.py'
+  - 'tools/cloud_session/apt_proxy.py'
   - '.github/scripts/seed-lldap-ci-cert.sh'
   - '.github/workflows/renovate.yml'
   - 'tools/openbao_utils/scripts/snapshot-push.sh'

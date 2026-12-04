@@ -137,6 +137,7 @@ class Image:
     context: str  # repo-relative build context, holding the Dockerfile
     source: TagSource
     variants: tuple[str, ...] = ()  # more tags of the same name, each the Dockerfile stage of that name
+    also_tagged: tuple[str, ...] = ()  # more tags the base build pushes, pointing at the same image
 
     def dockerfile(self, root: Path) -> Path:
         return root / self.context / "Dockerfile"
@@ -148,7 +149,7 @@ IMAGES: dict[str, Image] = {
         Image("caddy", "caddy-digitalocean", "docker/caddy", final_from("caddy")),
         Image("wastebin", "wastebin", "docker/wastebin", from_image("quxfoo/wastebin")),
         Image("gatus", "gatus", "docker/gatus", from_image("twinproduction/gatus", tag_prefix="v")),
-        Image("molecule-dind", "molecule-dind", "docker/molecule-dind", constant("latest"), variants=("bind9",)),
+        Image("molecule-dind", "molecule-dind", "docker/molecule-dind", constant("general"), variants=("bind9",), also_tagged=("latest",)),
     )
 }
 
@@ -174,7 +175,7 @@ def resolve_version(root: Path, image: Image) -> str:
 
 def refs(root: Path, image: Image) -> list[str]:
     """Every reference the build publishes."""
-    return [f"{REGISTRY}/{image.name}:{resolve_version(root, image)}"]
+    return [f"{REGISTRY}/{image.name}:{tag}" for tag in (resolve_version(root, image), *image.also_tagged)]
 
 
 def variant_ref(image: Image, variant: str) -> str:

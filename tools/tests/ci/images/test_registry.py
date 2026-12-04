@@ -149,12 +149,16 @@ class TestRefs:
     def test_the_image_name_is_not_the_directory_name(self, tree):
         assert reg.refs(tree.root, reg.IMAGES["caddy"]) == ["ghcr.io/wenenhoe/caddy-digitalocean:2.11.4"]
 
-    def test_a_constant_tag_is_published_as_given(self, tree):
-        assert reg.refs(tree.root, reg.IMAGES["molecule-dind"]) == ["ghcr.io/wenenhoe/molecule-dind:latest"]
+    def test_a_constant_tag_is_published_as_given_with_the_tags_it_also_carries(self, tree):
+        assert reg.refs(tree.root, reg.IMAGES["molecule-dind"]) == ["ghcr.io/wenenhoe/molecule-dind:general", "ghcr.io/wenenhoe/molecule-dind:latest"]
 
     def test_a_variant_is_published_under_its_own_tag_beside_the_base_tag(self, tree):
         image = reg.IMAGES["molecule-dind"]
-        assert reg.published_refs(tree.root, image) == ["ghcr.io/wenenhoe/molecule-dind:latest", "ghcr.io/wenenhoe/molecule-dind:bind9"]
+        assert reg.published_refs(tree.root, image) == [
+            "ghcr.io/wenenhoe/molecule-dind:general",
+            "ghcr.io/wenenhoe/molecule-dind:latest",
+            "ghcr.io/wenenhoe/molecule-dind:bind9",
+        ]
 
     def test_an_image_without_variants_publishes_only_its_base_tag(self, tree):
         assert reg.published_refs(tree.root, reg.IMAGES["gatus"]) == reg.refs(tree.root, reg.IMAGES["gatus"])
@@ -260,6 +264,11 @@ class TestCheckPins:
         (error,) = reg.check_pins(tree.root)
         assert fragment in error
 
+    @pytest.mark.parametrize("tag", ["general", "latest"])
+    def test_a_scenario_may_pin_the_base_tag_or_one_the_base_build_also_pushes(self, tree, tag):
+        tree.write("ansible/roles/r/molecule/default/molecule.yml", f"    image: ghcr.io/wenenhoe/molecule-dind:{tag}{DIGEST}\n")
+        assert reg.check_pins(tree.root) == []
+
     def test_a_scenario_may_pin_a_variants_tag(self, tree):
         tree.write("ansible/roles/r/molecule/default/molecule.yml", f"    image: ghcr.io/wenenhoe/molecule-dind:bind9{DIGEST}\n")
         assert reg.check_pins(tree.root) == []
@@ -329,6 +338,11 @@ class TestCli:
         code, out = run_main("tags", "gatus")
         assert code == 0
         assert out.splitlines() == ["version=5.37.0", "tags=ghcr.io/wenenhoe/gatus:5.37.0"]
+
+    def test_tags_of_an_image_with_an_extra_tag_name_both(self, run_main):
+        code, out = run_main("tags", "molecule-dind")
+        assert code == 0
+        assert out.splitlines() == ["version=general", "tags=ghcr.io/wenenhoe/molecule-dind:general,ghcr.io/wenenhoe/molecule-dind:latest"]
 
     def test_tags_of_a_variant_are_its_own_ref_only(self, run_main):
         code, out = run_main("tags", "molecule-dind", "--variant", "bind9")

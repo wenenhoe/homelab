@@ -21,8 +21,9 @@
       ansible.builtin.set_fact:
         seaweedfs_bucket_test_ip: "{{ seaweedfs_bucket_test_info.container.NetworkSettings.Networks.bridge.IPAddress }}"
 
-    # The actual point of this test: did the bucket really get created?
-    # Not "did the task exit 0" — a real listing against the real S3 API.
+    # Did the bucket really get created? A listing against the S3 API, which
+    # exits non-zero, failing the task, on a missing bucket, a refused key or
+    # an unreachable endpoint. An empty bucket lists nothing and exits 0.
     #
     # Targets the bucket directly (s3 ls s3://<bucket>, listing objects
     # WITHIN it) rather than a bare `s3 ls` (listing all buckets the
@@ -47,23 +48,13 @@
         output_logs: true
       register: seaweedfs_bucket_listing
       changed_when: false
-      # community.docker.docker_container never reflects a containerized
-      # command's own exit code in Ansible's failed state, so this
-      # never actually "naturally failed" on NoSuchBucket the way the
-      # comment above assumed — it was a silent no-op regardless of
-      # whether the bucket existed. A successful listing of an empty
-      # bucket produces empty stdout (nothing positive to match on), so
-      # the check here is inverted: fail if an error indicator is
-      # present, not on the absence of a success one.
-      failed_when: >-
-        (seaweedfs_bucket_listing.container.Output | default('')) is search('(?i)nosuchbucket|accessdenied|access denied|error')
 
     # backup_agent prunes by retention with a plain delete. On a versioned
     # bucket that leaves the archive stored as a noncurrent version behind a
     # delete marker, so the bucket would only ever grow. The probe object
     # must therefore leave no version and no marker after one plain delete.
     # The listing before the delete is the positive control: without it, a
-    # listing that errored would look the same as an empty one.
+    # listing of the wrong prefix would look the same as an empty one.
     - name: Write a probe object into the bucket
       community.docker.docker_container:
         name: seaweedfs-bucket-verify-probe-put

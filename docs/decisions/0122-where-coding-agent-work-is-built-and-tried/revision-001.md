@@ -7,7 +7,7 @@ short: "Where coding-agent work runs"
 solution: "Claude Code cloud sessions as before, with subagents that can only read, for named kinds of work"
 summary: "Where a coding agent can run a change before delivering it, without being able to alter what reaches main."
 topic: security-hardening
-status: working
+status: accepted
 supersedes: 0
 related: [ADR-0050, ADR-0051, ADR-0055, ADR-0096, ADR-0112]
 ---
@@ -27,6 +27,7 @@ Everything revision 0 decided about the machine stands: a disposable provider vi
 - In a trial, the denies of `Agent(general-purpose)`, `Agent(Explore)` and `Agent(Plan)` were refused by name from the project settings, and the repository's own subagent started. The provider documents the deny form of the rule and no allow form.
 - In the same trial a subagent with `Read`, `Grep` and `Glob` made no file and ran no command when asked to, and the working tree stayed clean. Its tool list also showed `SubagentHandback`, which its definition does not name, and the three tools take an optional `_host` parameter that selects an attached machine, of which a session has none.
 - The nesting depth is read from the repository's settings. At a depth of one a subagent that was defined with the `Agent` tool was not offered it, and at two it started a subagent.
+- Six questions of different kinds were put to the subagent: a list across files, an absence, a count, a reading of a saved check log, a comparison of headings, and a stale-doc search that read a successor revision. None had an invented citation, and what it said it had not read was accurate. One cited line was off by one. A report is still checked before it is relied on.
 - A subagent starts in the session's working directory and shares its files. It can start subagents of its own, up to three layers down, unless nesting is turned off.
 - Its requests count toward the account's usage limits, and its result returns to the session as text.
 - Review of a finished series, sweeps of the repository for a term, comparisons across projects' scopes and reading long check output are work that edits nothing and is done one step at a time today.
@@ -39,6 +40,7 @@ A cloud session may start subagents that cannot change anything. Everything else
 - The subagents are defined in the repository with a tool list of `Read`, `Grep` and `Glob`. They have no `Bash`, `Write`, `Edit` or `Agent`, so they cannot write a file, run a command or start another subagent.
 - A session starts only those subagents. The general-purpose subagent, which inherits every tool, is not available.
 - Nesting is off.
+- The definition sets no model, so a subagent runs on the session's. The trials ran that way, and a call can override a definition's model, so a definition cannot enforce a choice. The model changes cost and accuracy, not what a subagent can do.
 - They are used for work that edits nothing: sweeps for a term, comparing the `allowed_paths` of building projects, finding docs a superseded revision leaves stale, an independent review of a finished series against its acceptance criteria, and reading check output saved to a file for its failures.
 - A report cites a file and line for each claim. The session checks a claim before relying on it or passing it on, and what it hands the maintainer says which findings came from a subagent.
 - The session alone edits, commits and delivers. Subagents write nothing, so a series still has one writer.
@@ -51,12 +53,6 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 - **Subagents that write, each in its own worktree on its own branch, on stages of projects with disjoint scopes.** Lost for now. At the time of writing, 15 of the 21 pairs of the seven building projects have disjoint scopes, and the largest set of mutually disjoint ones is four, so the gain is small. The cost is a rule for who orders the commits and who delivers, since the series flow and its stop hook assume one author in one checkout; a disjointness check of `allowed_paths` before a fan-out, with every widening collected first; the author, committer and trailer set for each worker's commits; a limit on concurrent Docker work, since a session has one machine and one daemon; and a worktree that starts from the default branch and not from the session's `HEAD`.
 - **Subagents for everything, including decision and stop-list edits.** An agent's permitted decision edits are limited by [the decisions README](../README.md), and a stop-list change is read by the maintainer whoever wrote it.
 - **Subagents that inherit every tool, limited to reading by instruction.** The tools are what a subagent can do, and an instruction is what it is asked to do.
-
-## Assumptions
-
-- **Claim:** A subagent's citations are accurate often enough to be worth checking, not redoing.
-  **Breaks if wrong:** Checking a report costs as much as the work it saved.
-  **Checked by:** Five questions of different kinds, each answered by the agent and by a script that does not use it: a list across files, an absence, a count, a reading of a saved check log, and a review of a finished series. It holds if no citation is invented, every cited line supports its claim, and a list has nothing missing or added. One sample has passed, a list across files.
 
 ## Consequences
 
@@ -91,6 +87,7 @@ By hand, in a session: the refused writes are tried again, on a scratch reposito
 - Sessions delivering changes they never ran.
 - A change in the provider's terms, price or plans that matters here.
 - A subagent that writes or runs a command despite its tool list.
+- A pinned or cheaper model chosen for subagents, which needs the citation questions run again first.
 - Review work held up by one session doing it step by step while three or more building projects have disjoint scopes.
 
 ## Revision notes

@@ -20,7 +20,9 @@ its image, is left alone; a Dockerfile with no registry entry is an error.
 `build-check` builds it as local/<app>:pr-check without pushing, then runs
 .github/image-smoke-tests/<app>.sh against the result. Every Dockerfile
 needs a smoke test: a new one without it fails here instead of being built
-and never exercised.
+and never exercised. An image with variants has each built from its Dockerfile
+stage, as local/<app>-<variant>:pr-check, and the smoke test run again with the
+variant's name after the reference.
 
 Subcommands (from tools/: python -m ci.images.build ...):
   shadow-tag <app> <deployed-compose-file>
@@ -82,7 +84,15 @@ def build_check(root: Path, app: str, runner: Runner = run) -> int:
     code = runner(["docker", "build", "--tag", local, image.context], root, False).returncode
     if code != 0:
         return code
-    return runner(["bash", smoke, local], root, False).returncode
+    code = runner(["bash", smoke, local], root, False).returncode
+    for variant in image.variants:
+        if code != 0:
+            return code
+        local = f"local/{app}-{variant}:pr-check"
+        code = runner(["docker", "build", "--target", variant, "--tag", local, image.context], root, False).returncode
+        if code == 0:
+            code = runner(["bash", smoke, local, variant], root, False).returncode
+    return code
 
 
 def main(argv: list[str] | None = None, runner: Runner = run) -> int:

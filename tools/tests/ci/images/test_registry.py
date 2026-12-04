@@ -9,6 +9,7 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -136,7 +137,7 @@ def tree(root):
     tree.write("docker/wastebin/compose.yaml.j2", "services:\n  w:\n    image: ghcr.io/wenenhoe/wastebin:3.7.2\n")
     tree.write("docker/gatus/Dockerfile", "FROM busybox:1.38.0 AS d\nFROM twinproduction/gatus:v5.37.0\n")
     tree.write("docker/gatus/compose.yaml", "services:\n  g:\n    image: ghcr.io/wenenhoe/gatus:5.37.0\n")
-    tree.write("docker/molecule-dind/Dockerfile", "FROM geerlingguy/x:latest\n")
+    tree.write("docker/molecule-dind/Dockerfile", "FROM geerlingguy/x:latest AS general\nFROM general AS bind9\nFROM general\n")
     tree.write("ansible/roles/r/molecule/default/molecule.yml", "platforms:\n  - name: x\n    image: ghcr.io/wenenhoe/molecule-dind:latest\n")
     return tree
 
@@ -150,6 +151,17 @@ class TestRefs:
 
     def test_a_constant_tag_is_published_as_given(self, tree):
         assert reg.refs(tree.root, reg.IMAGES["molecule-dind"]) == ["ghcr.io/wenenhoe/molecule-dind:latest"]
+
+    def test_a_variant_is_published_under_its_own_tag_beside_the_base_tag(self, tree):
+        image = reg.IMAGES["molecule-dind"]
+        assert reg.published_refs(tree.root, image) == ["ghcr.io/wenenhoe/molecule-dind:latest", "ghcr.io/wenenhoe/molecule-dind:bind9"]
+
+    def test_an_image_without_variants_publishes_only_its_base_tag(self, tree):
+        assert reg.published_refs(tree.root, reg.IMAGES["gatus"]) == reg.refs(tree.root, reg.IMAGES["gatus"])
+
+    def test_a_variant_the_image_does_not_have_is_an_error(self, tree):
+        with pytest.raises(reg.ImageError, match=r"gatus has no variant 'bind9' \(variants: none\)"):
+            reg.variant_ref(reg.IMAGES["gatus"], "bind9")
 
     def test_error_names_the_image_and_file(self, tree):
         tree.write("docker/wastebin/Dockerfile", "FROM busybox:1.38.0\n")
@@ -248,6 +260,10 @@ class TestCheckPins:
         (error,) = reg.check_pins(tree.root)
         assert fragment in error
 
+    def test_a_scenario_may_pin_a_variants_tag(self, tree):
+        tree.write("ansible/roles/r/molecule/default/molecule.yml", f"    image: ghcr.io/wenenhoe/molecule-dind:bind9{DIGEST}\n")
+        assert reg.check_pins(tree.root) == []
+
     def test_a_compose_pin_may_lag_the_dockerfile_until_its_tag_is_published(self, tree):
         tree.write("docker/caddy/Dockerfile", "FROM caddy:2.12.0-builder AS builder\nFROM caddy:2.12.0\n")
         assert reg.check_pins(tree.root) == []
@@ -314,6 +330,14 @@ class TestCli:
         assert code == 0
         assert out.splitlines() == ["version=5.37.0", "tags=ghcr.io/wenenhoe/gatus:5.37.0"]
 
+    def test_tags_of_a_variant_are_its_own_ref_only(self, run_main):
+        code, out = run_main("tags", "molecule-dind", "--variant", "bind9")
+        assert code == 0
+        assert out.splitlines() == ["version=bind9", "tags=ghcr.io/wenenhoe/molecule-dind:bind9"]
+
+    def test_tags_of_a_variant_the_image_lacks_fails_the_job(self, run_main):
+        assert run_main("tags", "gatus", "--variant", "bind9")[0] == 1
+
     def test_tags_for_an_unresolvable_image_fails_the_job(self, tree, run_main):
         tree.write("docker/wastebin/Dockerfile", "FROM busybox:1\n")
         assert run_main("tags", "wastebin")[0] == 1
@@ -332,3 +356,14 @@ class TestRealTree:
         for key, image in reg.IMAGES.items():
             with subtests.test(image=key):
                 assert reg.refs(reg.REPO_ROOT, image)
+
+    def test_every_variant_is_a_stage_of_its_dockerfile_and_the_last_stage_builds_the_base_image(self, subtests):
+        for key, image in reg.IMAGES.items():
+            if not image.variants:
+                continue
+            with subtests.test(image=key):
+                text = image.dockerfile(reg.REPO_ROOT).read_text()
+                stages = [m.group(1) for m in re.finditer(r"^FROM\s+\S+\s+AS\s+(\S+)\s*$", text, re.IGNORECASE | re.MULTILINE)]
+                assert set(image.variants) <= set(stages)
+                last = [line for line in text.splitlines() if line.upper().startswith("FROM ")][-1]
+                assert " AS " not in last.upper()

@@ -16,7 +16,7 @@
 # that installation from a clean image — baking Docker in here would make
 # that test tautological.
 # hadolint ignore=DL3007 # test scaffolding, not a deployed app — see top-of-file comment.
-FROM geerlingguy/docker-ubuntu2604-ansible:latest@sha256:93834d97d0597ac0f4e8a2c499f805f36c0df3c09305ae8d7a08197368e70c2c
+FROM geerlingguy/docker-ubuntu2604-ansible:latest@sha256:93834d97d0597ac0f4e8a2c499f805f36c0df3c09305ae8d7a08197368e70c2c AS general
 
 # hadolint ignore=DL3008 # mirrors ansible/roles/docker's own unpinned apt installs — see top-of-file comment.
 RUN apt-get update \
@@ -58,3 +58,21 @@ RUN apt-get update \
 # CLI flag).
 RUN mkdir -p /etc/docker \
     && printf '{\n  "storage-driver": "fuse-overlayfs"\n}\n' > /etc/docker/daemon.json
+
+# The image for bind9's scenarios, published as the `bind9` tag: the general
+# image plus what their prepare would install on every run, `dnsutils` for the
+# verify's dig query and `systemd-resolved` for the stub listener the role's
+# task turns off. Its configuration is left as the package installs it, with
+# the stub listener on, so that task still has something to change. The apt
+# index is stripped as in the general image.
+FROM general AS bind9
+# hadolint ignore=DL3008 # same unpinned installs the bind9 scenario's prepare made.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        dnsutils \
+        systemd-resolved \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Last, so a build with no --target makes the general image.
+FROM general

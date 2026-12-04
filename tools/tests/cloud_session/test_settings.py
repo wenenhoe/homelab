@@ -19,7 +19,17 @@ def test_no_session_link_is_added_to_a_commit() -> None:
 
 
 @pytest.mark.parametrize(
-    "rule", ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(git push *)", "Bash(gh *)", "mcp__github__*", "mcp__claude-code-remote__*"]
+    "rule",
+    [
+        "Agent(general-purpose)",
+        "Agent(Explore)",
+        "Agent(Plan)",
+        "Agent(web-fetch)",
+        "Bash(git push *)",
+        "Bash(gh *)",
+        "mcp__github__*",
+        "mcp__claude-code-remote__*",
+    ],
 )
 def test_the_tool_call_is_denied(rule: str) -> None:
     assert rule in SETTINGS["permissions"]["deny"]

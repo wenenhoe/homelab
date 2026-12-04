@@ -11,6 +11,7 @@
       "Agent(general-purpose)",
       "Agent(Explore)",
       "Agent(Plan)",
+      "Agent(web-fetch)",
       "Bash(git push *)",
       "Bash(gh *)",
       "mcp__github__*",

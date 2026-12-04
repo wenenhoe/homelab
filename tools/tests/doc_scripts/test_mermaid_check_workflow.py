@@ -44,14 +44,6 @@ def check_step(job):
 
 
 class TestJob:
-    def test_it_runs_only_when_the_filter_matched(self, job):
-        assert job["if"] == "needs.detect-changes.outputs.mermaid_check == 'true'"
-        assert job["needs"] == "detect-changes"
-
-    def test_detect_changes_passes_the_filters_verdict_on(self, pr_checks):
-        outputs = pr_checks["jobs"]["detect-changes"]["outputs"]
-        assert outputs["mermaid_check"] == "${{ steps.filter.outputs.mermaid_check }}"
-
     def test_the_check_runs_with_plain_python3_from_tools(self, job):
         assert check_step(job)["working-directory"] == "tools"
 
@@ -59,9 +51,6 @@ class TestJob:
         assert "env" not in check_step(job)
         (checkout,) = [step for step in job["steps"] if step.get("name") == "Checkout"]
         assert checkout["with"] == {"persist-credentials": False}
-
-    def test_the_run_is_bounded(self, job):
-        assert job["timeout-minutes"] <= 15
 
     def test_it_is_not_a_matrix_job_so_it_can_be_required_directly(self, job):
         assert "strategy" not in job

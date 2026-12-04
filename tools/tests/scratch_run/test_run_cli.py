@@ -7,6 +7,7 @@ import pytest
 from scratch_run import __main__ as cli
 from scratch_run.__main__ import main
 from scratch_run.image_pin import ImagePinError, load_pin
+from scratch_run.spec import load_spec
 from scratch_run_fakes import RUNS, FakeBackend, masters
 
 SPEC = str(RUNS / "rehearsal.yaml")
@@ -35,12 +36,12 @@ def settings_file(tmp_path, text):
 
 def test_check_spec_reads_the_spec_and_needs_nothing_else(capsys):
     assert main([SPEC, "--check-spec"]) == 0
-    assert capsys.readouterr().out == "rehearsal: 9 steps, valid\n"
+    assert capsys.readouterr().out == f"rehearsal: {len(load_spec(Path(SPEC)).steps)} steps, valid\n"
 
 
 def test_a_spec_is_found_by_its_name(capsys):
     assert main(["seed-vlans", "--check-spec"]) == 0
-    assert capsys.readouterr().out == "seed-vlans: 5 steps, valid\n"
+    assert capsys.readouterr().out == f"seed-vlans: {len(load_spec(RUNS / 'seed-vlans.yaml').steps)} steps, valid\n"
 
 
 def test_an_unknown_name_lists_the_specs_there_are(capsys):

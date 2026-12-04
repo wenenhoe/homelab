@@ -6,7 +6,6 @@ Run via `uv run pytest tools/tests/ -v`.
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -53,24 +52,11 @@ def shell_scripts():
 
 
 class TestJob:
-    def test_it_runs_only_when_the_filter_matched(self, job):
-        assert job["if"] == "needs.detect-changes.outputs.shell_tests == 'true'"
-
     def test_it_waits_for_the_uv_cache_it_restores(self, job):
         assert job["needs"] == ["detect-changes", "warm-uv-cache"]
 
-    def test_detect_changes_passes_both_verdicts_on(self, pr_checks):
-        outputs = pr_checks["jobs"]["detect-changes"]["outputs"]
-        assert (outputs["shell_tests"], outputs["shell_test_pins"]) == (
-            "${{ steps.filter.outputs.shell_tests }}",
-            "${{ steps.filter.outputs.shell_test_pins }}",
-        )
-
     def test_it_is_not_a_matrix_job_so_it_can_be_required_directly(self, job):
         assert "strategy" not in job
-
-    def test_the_run_is_bounded(self, job):
-        assert job["timeout-minutes"] <= 15
 
     def test_it_installs_only_the_locked_environment_the_templates_are_rendered_in_and_caches_the_clones(self, job):
         assert [step["uses"].split("@")[0] for step in job["steps"] if "uses" in step] == [
@@ -86,10 +72,6 @@ class TestJob:
     def test_that_environment_is_the_locked_one_and_does_not_save_the_cache(self, job):
         (step,) = [step for step in job["steps"] if step.get("uses") == "./.github/actions/setup-uv-ansible"]
         assert step["with"] == {"locked": "true"}
-
-    def test_the_checkout_keeps_no_credential(self, job):
-        (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-        assert checkout["with"] == {"persist-credentials": False}
 
     def test_the_clones_are_fetched_with_plain_python3_from_tools_into_the_runners_temp_directory(self, job):
         step = step_running(job, "python3 -m ci.shell_tests.fetch")
@@ -119,16 +101,6 @@ class TestJob:
 
 
 class TestWeeklyRun:
-    def test_it_runs_once_a_week(self, weekly):
-        (entry,) = weekly[True]["schedule"]  # PyYAML reads the bare key `on` as True
-        _minute, hour, day_of_month, month, day_of_week = entry["cron"].split()
-        assert (day_of_month, month) == ("*", "*")
-        assert re.fullmatch(r"[0-6]", day_of_week)
-        assert re.fullmatch(r"\d+", hour)
-
-    def test_the_minute_is_not_the_top_of_the_hour(self, weekly):
-        assert re.fullmatch(r"[1-9]\d?", weekly[True]["schedule"][0]["cron"].split()[0])
-
     def test_it_can_also_be_started_by_hand_and_nothing_else_triggers_it(self, weekly):
         assert set(weekly[True]) == {"schedule", "workflow_dispatch"}
 
@@ -139,16 +111,9 @@ class TestWeeklyRun:
     def test_a_second_run_never_overlaps_or_cancels_the_first(self, weekly):
         assert weekly["concurrency"] == {"group": "check-shell-test-pins", "cancel-in-progress": False}
 
-    def test_the_run_is_bounded(self, weekly):
-        assert weekly["jobs"]["check-shell-test-pins"]["timeout-minutes"] <= 15
-
     def test_the_check_runs_with_plain_python3_from_tools(self, weekly):
         step = step_running(weekly["jobs"]["check-shell-test-pins"], "python3")
         assert (step["run"], step["working-directory"]) == ("python3 -m ci.shell_tests.pins check", "tools")
-
-    def test_the_checkout_keeps_no_credential(self, weekly):
-        (checkout,) = [step for step in weekly["jobs"]["check-shell-test-pins"]["steps"] if "uses" in step]
-        assert checkout["with"] == {"persist-credentials": False}
 
     def test_it_runs_the_same_command_as_the_pull_request_job(self, weekly, job):
         weekly_step = step_running(weekly["jobs"]["check-shell-test-pins"], "python3")

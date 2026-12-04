@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+import shutil
 
+import pytest
 from _doc_fixtures import revision
-from doc_site import site
+from doc_site import layout, site
 
 
 def index(tree) -> str:
@@ -66,9 +68,30 @@ def test_a_topic_row_has_the_short_name_before_the_problem_and_the_solution(tree
     assert "<th>Decision</th><th>Problem</th><th>Current solution</th>" in html
 
 
-def test_the_stylesheet_hides_a_panel_only_by_selectors_and_shows_every_group_while_filtering():
-    css = (site.PACKAGE / "assets/site.css").read_text(encoding="utf-8")
-    assert ".tab>.panel{" in css and "display:none" in css[css.index(".tab>.panel{") :][:120]
-    assert ".tabs.filtering>.tab>.panel{display:block}" in css
-    script = (site.PACKAGE / "assets/site.js").read_text(encoding="utf-8")
-    assert "filtering" in script
+# Which topic panels are drawn, in page order.
+SHOWN = "() => [...document.querySelectorAll('.tabs > .tab > .panel')].map((panel) => getComputedStyle(panel).display !== 'none')"
+
+
+@pytest.mark.skipif(shutil.which("google-chrome") is None, reason="the pages are measured in the installed Google Chrome")
+def test_one_topic_group_is_shown_at_a_time_and_every_matching_group_while_filtering(tree, tmp_path):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from doc_site import chrome
+
+    revision(tree, "0003-c", 0, topic="deployment-platform", status="accepted")
+    out = tmp_path / "site"
+    site.write(out, tree)
+    with layout.serving(out) as base, sync_api.sync_playwright() as playwright:
+        browser = chrome.launch(playwright)
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(f"{base}/decision-index/")
+            assert page.evaluate(SHOWN) == [True, False]
+            # "000" is in every row's number, so both groups match.
+            page.fill("#q", "000")
+            assert page.evaluate(SHOWN) == [True, True]
+            page.fill("#q", "no row says this")
+            assert page.evaluate(SHOWN) == [False, False]
+            page.fill("#q", "")
+            assert page.evaluate(SHOWN) == [True, False]
+        finally:
+            browser.close()

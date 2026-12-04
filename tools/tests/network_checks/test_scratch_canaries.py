@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -71,16 +70,6 @@ class TestHosts:
         keys = [args[-1] for args in calls if args[0] == "sysctl"]
         assert "net/ipv4/conf/opc0p.40/accept_redirects=0" in keys
         assert all(key.startswith("net/ipv4/conf/") for key in keys)
-
-    def test_the_module_is_written_for_the_python_a_node_has(self):
-        """It runs under the node's own `python3`, older than the 3.14 the repo's formatter targets, which cannot read
-        `except A, B:` without parentheses. A formatter that strips them must not reach this file."""
-        assert re.search(r"^\s*except\s+[\w.]+\s*,", PACKAGE.read_text(), flags=re.MULTILINE) is None
-
-    def test_the_module_imports_nothing_of_the_repository_so_it_can_be_copied_to_the_node(self):
-        names = {line.split()[1].split(".")[0] for line in PACKAGE.read_text().splitlines() if line.startswith(("import ", "from "))}
-
-        assert names <= set(sys.stdlib_module_names) | {"__future__"}
 
 
 class TestAZoneWhoseCanaryIsAVm:

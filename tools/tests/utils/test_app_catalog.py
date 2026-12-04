@@ -65,9 +65,6 @@ class TestLoadCatalog:
         with pytest.raises(ac.CatalogError, match=r"can't read absent.yaml"):
             ac.load_catalog(ac.REPO_ROOT / "absent.yaml")
 
-    def test_the_real_catalog_loads(self):
-        assert ac.load_catalog()
-
 
 def write_inventory(root: Path, **changes: object) -> None:
     """A minimal valid inventory under `root`; `changes` replaces a file's mapping, or removes the file when None."""

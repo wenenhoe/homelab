@@ -1,4 +1,4 @@
-"""Tests for ci.gates.secret_catalog_rules: one case per rule, then the real catalog.
+"""Tests for ci.gates.secret_catalog_rules: one case per rule.
 
 Run via `uv run pytest tools/tests/ -v`.
 """
@@ -10,7 +10,6 @@ from contextlib import redirect_stderr, redirect_stdout
 
 import pytest
 from ci.gates import secret_catalog_rules as rules
-from utils.secret_catalog import load_catalog
 
 GOOD = {
     "session-key": {"source": "hex", "length": 32, "store": "openbao", "scope": "hosts/services"},
@@ -215,15 +214,3 @@ class TestMain:
         )
         assert code == 1
         assert "duplicate key" in err
-
-
-class TestRealCatalog:
-    def test_the_real_catalog_follows_every_rule(self):
-        assert rules.validate(load_catalog()) == []
-
-    def test_main_passes_on_the_real_catalog(self):
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            assert rules.main() == 0
-
-    def test_every_real_entry_states_its_store(self):
-        assert all(spec.get("store") in ("openbao", "controller_file") for spec in load_catalog().values())

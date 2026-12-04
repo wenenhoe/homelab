@@ -5,7 +5,6 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -15,7 +14,6 @@ from ci.images.registry import IMAGES, REGISTRY
 REPO_ROOT = Path(__file__).resolve().parents[4]
 WORKFLOWS = REPO_ROOT / ".github/workflows"
 JOB_PERMISSIONS = {"attestations": "write", "contents": "read", "id-token": "write", "packages": "write"}
-BY_COMMIT = re.compile(r"^actions/attest@[0-9a-f]{40}$")
 
 
 def _workflow(key):
@@ -41,10 +39,6 @@ class TestBuildWorkflowAttests:
 
     def test_the_workflow_as_a_whole_stays_read_only(self, key):
         assert _workflow(key)["permissions"] == {"contents": "read"}
-
-    def test_the_attest_action_is_pinned_to_a_commit(self, key):
-        (index,) = _steps(_job(key), "Attest the pushed digest")
-        assert BY_COMMIT.match(_job(key)["steps"][index]["uses"].split(" ")[0])
 
     def test_it_attests_the_digest_the_build_step_pushed(self, key):
         job = _job(key)

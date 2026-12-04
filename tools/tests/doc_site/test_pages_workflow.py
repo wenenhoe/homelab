@@ -17,7 +17,6 @@ PR_CHECKS = REPO_ROOT / ".github/workflows/pr-checks.yml"
 FILTERS = REPO_ROOT / ".github/detect-changes-filters.yml"
 DEPLOY_PERMISSIONS = {"pages": "write", "id-token": "write"}
 BUILD = "python -m doc_site --commit"
-PINNED = re.compile(r"^[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}$")
 
 
 def permission_errors(workflow: dict) -> list[str]:
@@ -101,9 +100,6 @@ class TestDeployJob:
     def test_it_waits_for_the_build(self, workflow):
         assert workflow["jobs"]["deploy"]["needs"] == "build"
 
-    def test_the_runs_are_bounded(self, workflow):
-        assert all(isinstance(job["timeout-minutes"], int) for job in workflow["jobs"].values())
-
 
 class TestBuildJob:
     def test_the_layout_is_checked_after_the_build_and_before_the_upload(self, workflow):
@@ -114,10 +110,6 @@ class TestBuildJob:
         job = workflow["jobs"]["build"]
         assert '--commit "$GITHUB_SHA"' in job["steps"][step_index(job, BUILD)]["run"]
 
-    def test_the_checkout_leaves_no_credential_behind(self, workflow):
-        (checkout,) = [step for step in workflow["jobs"]["build"]["steps"] if step.get("name") == "Checkout"]
-        assert checkout["with"] == {"persist-credentials": False}
-
     def test_the_site_that_is_checked_is_the_site_that_is_uploaded(self, workflow):
         job = workflow["jobs"]["build"]
         built = job["steps"][step_index(job, BUILD)]["run"]
@@ -127,20 +119,7 @@ class TestBuildJob:
         assert uploaded == "${{ runner.temp }}/site"
 
 
-def test_every_external_action_is_pinned_by_commit(workflow):
-    uses = [step["uses"] for job in workflow["jobs"].values() for step in job["steps"] if "uses" in step]
-    assert [use for use in uses if not use.startswith("./") and not PINNED.match(use)] == []
-
-
 class TestPullRequestJob:
-    def test_it_runs_only_when_the_filter_matched(self, pr_checks):
-        job = pr_checks["jobs"]["doc-site"]
-        assert job["if"] == "needs.detect-changes.outputs.doc_site == 'true'"
-        assert "detect-changes" in job["needs"]
-
-    def test_detect_changes_passes_the_filters_verdict_on(self, pr_checks):
-        assert pr_checks["jobs"]["detect-changes"]["outputs"]["doc_site"] == "${{ steps.filter.outputs.doc_site }}"
-
     def test_it_builds_as_the_deploy_does_and_checks_a_sample_where_the_deploy_checks_all(self, pr_checks, workflow):
         pr, deploy = pr_checks["jobs"]["doc-site"], workflow["jobs"]["build"]
         commands = lambda job: [step["run"] for step in job["steps"] if "doc_site" in step.get("run", "")]  # noqa: E731

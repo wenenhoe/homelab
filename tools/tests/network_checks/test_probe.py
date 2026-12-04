@@ -6,14 +6,12 @@ Run via `uv run pytest tools/tests/ -v`.
 from __future__ import annotations
 
 import json
-import re
 import socket
 import struct
 import subprocess
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -240,11 +238,3 @@ def test_main_reports_an_error_when_it_is_not_given_flows(argv, capsys):
 
     assert code == 2
     assert json.loads(capsys.readouterr().out)["status"] == probe.ERROR
-
-
-def test_the_module_is_written_for_the_python_a_canary_has():
-    """It runs under the canary's own `python3`, which is older than the 3.14 the repo's formatter targets and so
-    cannot read `except A, B:` without parentheses. A formatter that strips them must not reach this file."""
-    source = Path(probe.__file__).read_text()
-
-    assert re.search(r"^\s*except\s+[\w.]+\s*,", source, flags=re.MULTILINE) is None

@@ -241,7 +241,7 @@ The check cannot see a layout that measures well and reads badly, such as words 
 | `deploy` | `pages: write`, `id-token: write`, no `contents` | runs no repository code; deploys in the `github-pages` environment |
 
 - One run goes at a time and one waits; a newer one replaces the waiting one, and a started run is never cancelled mid-deployment.
-- [`test_pages_workflow.py`](../../../tools/tests/doc_site/test_pages_workflow.py) fails `contents: write`, other deploy permissions, a layout check not between build and upload, and an unpinned action.
+- [`test_pages_workflow.py`](../../../tools/tests/doc_site/test_pages_workflow.py) fails `contents: write`, other deploy permissions, and a layout check not between build and upload. The `zizmor` hook fails an unpinned action.
 - Two settings live on GitHub, not in the workflow: the Pages source is GitHub Actions, and the `github-pages` environment accepts only `main`.
 
 On a pull request, the `doc-site` job of `pr-checks.yml` runs the same build when the renderer, the generator or what they read changed, which includes every doc ([change scoping](../engineering/ci/change-scoping.md)). It checks the sample plus the changed documents, or every page when the renderer changed. It deploys nothing. A fault on a page it does not open is caught by the deploy's full check.

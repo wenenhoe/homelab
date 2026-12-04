@@ -1,22 +1,66 @@
-# Pre-bakes what molecule_helpers/playbooks/prepare_dind.yml otherwise
-# installs fresh on every Molecule run: Docker Engine, the fuse-overlayfs
-# storage driver, and python3-requests. Mirrors, but does not invoke,
-# ansible/roles/docker/tasks/main.yaml — that role also enables+starts the
-# systemd unit, which needs a running init system `docker build` doesn't
-# have. Update both files together if the docker role's package list or
-# apt-repo setup changes. A test keeps the key fingerprint below equal to the
-# role's; the rest of the drift has no automated check yet.
+# Three images from one file, published as tags of ghcr.io/wenenhoe/molecule-dind.
+#
+# base: a systemd container for Molecule to run a role against, with python3 for
+# the modules the controller's Ansible runs in it over `docker exec` and nothing
+# else: no Ansible (nothing runs one in an instance, the controller's does
+# every playbook), no compiler and no Docker. The scenarios that test a role's
+# own install (docker, apt, cd_agent, host_hardening, qemu_guest_agent,
+# tailscale_node) run on it, since anything baked into it would make that test
+# tautological. Its setup follows geerlingguy/docker-ubuntu2604-ansible, which
+# it replaces: systemd as the command, no udev or getty units, the initctl
+# stand-in that `service` needs, and a UTF-8 locale.
+#
+# general: base plus what molecule_helpers/playbooks/prepare_dind.yml otherwise
+# installs fresh on every Molecule run (Docker Engine, the fuse-overlayfs
+# storage driver, python3-requests) and the libraries the shared fixtures'
+# community.crypto and community.docker tasks import on the instance. Mirrors,
+# but does not invoke, ansible/roles/docker/tasks/main.yaml: that role also
+# enables+starts the systemd unit, which needs a running init system
+# `docker build` doesn't have. Update both files together if the docker role's
+# package list or apt-repo setup changes. A test keeps the key fingerprint
+# below equal to the role's; the rest of the drift has no automated check yet.
 #
 # docker-ce's postinst enables the unit via debian's systemd triggers
 # regardless of whether systemd is PID 1 at install time, so an explicit
 # `systemctl enable` isn't needed here — verify with
 # `systemctl is-enabled docker` after boot (see docs/molecule-dind-image.md).
 #
-# NOT used by ansible/roles/docker's own Molecule scenario, which tests
-# that installation from a clean image — baking Docker in here would make
-# that test tautological.
-# hadolint ignore=DL3007 # test scaffolding, not a deployed app — see top-of-file comment.
-FROM geerlingguy/docker-ubuntu2604-ansible:latest@sha256:93834d97d0597ac0f4e8a2c499f805f36c0df3c09305ae8d7a08197368e70c2c AS general
+# bind9: general plus the two packages bind9's scenarios need.
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS base
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# hadolint ignore=DL3008 # test scaffolding: unpinned like the installs in the stages below.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        apt-utils \
+        ca-certificates \
+        iproute2 \
+        locales \
+        python3 \
+        python3-apt \
+        python3-yaml \
+        rsyslog \
+        sudo \
+        systemd \
+        systemd-cron \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
+
+# hadolint ignore=SC2016 # $ModLoad is rsyslog's directive, not a shell variable.
+RUN sed -i 's/^\($ModLoad imklog\)/#\1/' /etc/rsyslog.conf \
+    && locale-gen en_US.UTF-8
+
+COPY initctl_faker /initctl_faker
+RUN chmod +x /initctl_faker \
+    && rm -f /sbin/initctl \
+    && ln -s /initctl_faker /sbin/initctl \
+    && rm -f /lib/systemd/system/systemd*udev* /lib/systemd/system/getty.target
+
+VOLUME [/sys/fs/cgroup /tmp /run]
+CMD ["/lib/systemd/systemd"]
+
+FROM base AS general
 
 # hadolint ignore=DL3008 # mirrors ansible/roles/docker's own unpinned apt installs — see top-of-file comment.
 RUN apt-get update \
@@ -26,6 +70,7 @@ RUN apt-get update \
         gpg \
         python3-debian \
         python3-requests \
+        python3-cryptography \
         fuse-overlayfs \
     && install -m 0755 -d /etc/apt/keyrings \
     && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /tmp/docker.asc \

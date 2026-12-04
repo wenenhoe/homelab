@@ -176,25 +176,26 @@ forces `fuse-overlayfs` through a systemd drop-in), and `apt` keeps a minimal on
 
 ### Pre-baked DinD image
 
-`ghcr.io/wenenhoe/molecule-dind` (`docker/molecule-dind/Dockerfile`) is
-the `geerlingguy/docker-ubuntu2604-ansible` base with Docker Engine,
-`fuse-overlayfs`, and `python3-requests` already installed, so scenarios
-on it skip all three `apt` installs `prepare_dind.yml` otherwise does on
-every run. They use `prepare_dind_prebuilt.yml` (coverage reset only)
-and `converge.yml` installs nothing Docker-related, relying on the daemon
-systemd starts at container boot.
+`ghcr.io/wenenhoe/molecule-dind` (`docker/molecule-dind/Dockerfile`) is three images, built
+from `ubuntu:26.04` and published as tags of one repository:
 
-Every scenario on this image names it as `:general@sha256:…` (or `:bind9@sha256:…`, below), the digest of a build
+| Tag | What it is |
+| :--- | :--- |
+| `base` | A systemd container with `python3` and nothing else: no Ansible, no compiler, no Docker. Anything baked into it would make a test of a role's own install tautological, so those scenarios run on it. |
+| `general` | `base` with Docker Engine, `fuse-overlayfs`, `python3-requests` and `python3-cryptography`, so scenarios on it skip the `apt` installs `prepare_dind.yml` otherwise does on every run. They use `prepare_dind_prebuilt.yml` (coverage reset only), and `converge.yml` installs nothing Docker-related, relying on the daemon systemd starts at container boot. |
+| `bind9` | `general` with `dnsutils` and `systemd-resolved`, the two packages `bind9`'s scenarios otherwise install on every run. It is a separate tag because `systemd-resolved` runs in every container that has it, so no other scenario's container carries it. The package is left as it installs, with the stub listener on, so the role's own task that turns it off still has something to change. |
+
+No image carries Ansible. Every playbook of every scenario is run by the controller's
+Ansible, which reaches an instance with `docker exec` and runs each module with the
+instance's `python3`, so an instance needs that interpreter and not an Ansible of its own.
+The Docker in `general` is a second daemon, inside the instance: the one the role under
+test manages, as it would on a real server.
+
+Every scenario on these images names one as `:<tag>@sha256:…`, the digest of a build
 whose workflow attested it. A regex manager in `.github/renovate.json5` moves
 the digest in all the scenarios together after each weekly rebuild, and the
-[provenance check](../engineering/ci/image-provenance-check.md) verifies it.
-
-The image also publishes a `bind9` tag, built from the same Dockerfile as the `bind9` stage: the
-general image plus `dnsutils` and `systemd-resolved`, the two packages `bind9`'s scenarios otherwise
-install on every run. It is a separate tag, and not part of `general`, because `systemd-resolved`
-runs in every container that has it, so no other scenario's container carries it. The package is left
-as it installs, with the stub listener on, so the role's own task that turns it off still has something
-to change. A scenario names a variant's tag in place of `general`, with its digest the same way.
+[provenance check](../engineering/ci/image-provenance-check.md) verifies it. A scenario that
+needs `bind9` names its tag in place of `general`, with its digest the same way.
 
 `docker`'s scenario never uses it: it tests that installation from a clean base. `bind9` does, on its
 `bind9` tag, keeping its systemd drop-in. Every other DinD scenario is on it. To move one, change `image:` and the `prepare:`

@@ -137,7 +137,7 @@ def tree(root):
     tree.write("docker/wastebin/compose.yaml.j2", "services:\n  w:\n    image: ghcr.io/wenenhoe/wastebin:3.7.2\n")
     tree.write("docker/gatus/Dockerfile", "FROM busybox:1.38.0 AS d\nFROM twinproduction/gatus:v5.37.0\n")
     tree.write("docker/gatus/compose.yaml", "services:\n  g:\n    image: ghcr.io/wenenhoe/gatus:5.37.0\n")
-    tree.write("docker/molecule-dind/Dockerfile", "FROM geerlingguy/x:latest AS general\nFROM general AS bind9\nFROM general\n")
+    tree.write("docker/molecule-dind/Dockerfile", "FROM ubuntu:26.04 AS base\nFROM base AS general\nFROM general AS bind9\nFROM general\n")
     tree.write("ansible/roles/r/molecule/default/molecule.yml", "platforms:\n  - name: x\n    image: ghcr.io/wenenhoe/molecule-dind:general\n")
     return tree
 
@@ -154,7 +154,11 @@ class TestRefs:
 
     def test_a_variant_is_published_under_its_own_tag_beside_the_base_tag(self, tree):
         image = reg.IMAGES["molecule-dind"]
-        assert reg.published_refs(tree.root, image) == ["ghcr.io/wenenhoe/molecule-dind:general", "ghcr.io/wenenhoe/molecule-dind:bind9"]
+        assert reg.published_refs(tree.root, image) == [
+            "ghcr.io/wenenhoe/molecule-dind:general",
+            "ghcr.io/wenenhoe/molecule-dind:base",
+            "ghcr.io/wenenhoe/molecule-dind:bind9",
+        ]
 
     def test_an_image_without_variants_publishes_only_its_base_tag(self, tree):
         assert reg.published_refs(tree.root, reg.IMAGES["gatus"]) == reg.refs(tree.root, reg.IMAGES["gatus"])
@@ -263,10 +267,11 @@ class TestCheckPins:
     def test_a_scenario_pinning_a_tag_the_build_no_longer_pushes_is_an_error(self, tree):
         tree.write("ansible/roles/r/molecule/default/molecule.yml", f"    image: ghcr.io/wenenhoe/molecule-dind:latest{DIGEST}\n")
         (error,) = reg.check_pins(tree.root)
-        assert "uses ghcr.io/wenenhoe/molecule-dind:latest, but the published tags are ['bind9', 'general']" in error
+        assert "uses ghcr.io/wenenhoe/molecule-dind:latest, but the published tags are ['base', 'bind9', 'general']" in error
 
-    def test_a_scenario_may_pin_a_variants_tag(self, tree):
-        tree.write("ansible/roles/r/molecule/default/molecule.yml", f"    image: ghcr.io/wenenhoe/molecule-dind:bind9{DIGEST}\n")
+    @pytest.mark.parametrize("tag", ["base", "bind9"])
+    def test_a_scenario_may_pin_a_variants_tag(self, tree, tag):
+        tree.write("ansible/roles/r/molecule/default/molecule.yml", f"    image: ghcr.io/wenenhoe/molecule-dind:{tag}{DIGEST}\n")
         assert reg.check_pins(tree.root) == []
 
     def test_a_compose_pin_may_lag_the_dockerfile_until_its_tag_is_published(self, tree):

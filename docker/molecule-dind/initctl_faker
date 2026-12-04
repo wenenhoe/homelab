@@ -1,0 +1,25 @@
+#!/bin/sh
+# Stands in for upstart's initctl in a container that runs systemd, so scripts
+# and packages that call it reach `service` instead.
+ALIAS_CMD="$(echo "$0" | sed -e 's?/sbin/??')"
+
+case "$ALIAS_CMD" in
+    start|stop|restart|reload|status)
+        exec service "$1" "$ALIAS_CMD"
+        ;;
+esac
+
+case "$1" in
+    list )
+        exec service --status-all
+        ;;
+    reload-configuration )
+        exec service "$2" restart
+        ;;
+    start|stop|restart|reload|status)
+        exec service "$2" "$1"
+        ;;
+    \?)
+        exit 0
+        ;;
+esac

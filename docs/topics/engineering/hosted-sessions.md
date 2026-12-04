@@ -26,13 +26,19 @@ These are set on the account and the [cloud environment](https://code.claude.com
 | Setting | Effect |
 | :--- | :--- |
 | `attribution.sessionUrl` is `false` | No session link in a commit or pull request, as [the commit form](conventions.md#commits) asks |
-| `Agent` is denied | A session starts no subagents |
+| The built-in subagents are denied (`general-purpose`, `Explore` and `Plan`), and nesting is set to one layer | A session starts only the subagents [`.claude/agents/`](../../../.claude/agents/repo-reader.md) defines, and they start none ([read-only subagents](#read-only-subagents)) |
 | `git push` and `gh` are denied | The commands a session would reach the remote with are refused |
 | The `github` and `claude-code-remote` MCP servers are denied | Their tools, which write to GitHub or start and schedule sessions, are not offered; reading GitHub through them goes too |
 | A `SessionStart` hook | Prepares Docker, in a cloud session only |
 | A `Stop` hook | Asks once, when a reply ends, for a delivery of commits no series was recorded for ([the record and the stop hook](delivering-a-series.md#the-record-and-the-stop-hook)) |
 
 A deny rule matches the command as written, so it guides a session and is [not a security boundary](https://code.claude.com/docs/en/permissions): `git -C . push` is not matched. A server is denied by name, so one that is added or renamed is not covered.
+
+## Read-only subagents
+
+`repo-reader` has the tools `Read`, `Grep` and `Glob` and nothing else, so it writes no file and runs no command. `Explore` and `Plan` are denied because they carry `Bash`, and `general-purpose` because it carries every tool. A session uses it for work that edits nothing: sweeps for a term, comparing the `allowed_paths` of building projects, stale docs after a supersession, an independent read of a finished series against its acceptance criteria, and a check log saved to a file. Each claim in its report cites a file and line, and the session checks one before relying on it or passing it on, and says in its handover which findings came from a subagent. A subagent's requests count toward the account's usage limits. The session alone edits, commits and delivers.
+
+The deny rules name the built-in subagents because the provider documents the deny form of the `Agent(name)` rule and not an allow form. A subagent added at the user level or by a plugin is not denied, so a session started with one is not covered by this page.
 
 ## What the hook prepares
 

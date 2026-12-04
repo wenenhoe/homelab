@@ -18,9 +18,22 @@ def test_no_session_link_is_added_to_a_commit() -> None:
     assert SETTINGS["attribution"] == {"sessionUrl": False}
 
 
-@pytest.mark.parametrize("rule", ["Agent", "Bash(git push *)", "Bash(gh *)", "mcp__github__*", "mcp__claude-code-remote__*"])
+@pytest.mark.parametrize(
+    "rule", ["Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Bash(git push *)", "Bash(gh *)", "mcp__github__*", "mcp__claude-code-remote__*"]
+)
 def test_the_tool_call_is_denied(rule: str) -> None:
     assert rule in SETTINGS["permissions"]["deny"]
+
+
+def test_a_subagent_cannot_start_another() -> None:
+    assert SETTINGS["env"]["CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"] == "1"
+
+
+def test_the_only_subagent_the_repository_defines_can_only_read() -> None:
+    (definition,) = (REPO_ROOT / ".claude/agents").glob("*.md")
+    frontmatter = yaml.safe_load(definition.read_text().split("---")[1])
+
+    assert frontmatter["tools"] == "Read, Grep, Glob"
 
 
 def test_a_change_to_the_settings_runs_these_tests() -> None:

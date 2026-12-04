@@ -206,7 +206,7 @@ Only `main` publishes: the build job has `if: github.ref == 'refs/heads/main'`. 
 | `caddy` | `caddy-digitalocean` | the final stage's Caddy version |
 | `wastebin` | `wastebin` | the upstream wastebin version |
 | `gatus` | `gatus` | the upstream Gatus version without its leading `v` |
-| `molecule-dind` | `molecule-dind` | `general` (also pushed as `latest`, the same image), and `bind9`, a variant built from the Dockerfile's stage of that name |
+| `molecule-dind` | `molecule-dind` | `general`, and `bind9`, a variant built from the Dockerfile's stage of that name |
 
 A tag rule fails unless the Dockerfile has exactly one match that looks like a version (`latest` aside). An image may also list variants: more tags of the same name, each built from the Dockerfile stage of that name, which `check-image-pins` reads as published. The tools here are stdlib-only Python on the runner's `python3`, which a test enforces, so the build jobs, which hold a package-write token, install nothing.
 

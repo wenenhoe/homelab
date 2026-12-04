@@ -47,6 +47,24 @@ Each leg runs `molecule-test-all.sh` with `MOLECULE_TIMINGS_FILE` set, which wri
 
 A leg whose scenarios all passed alone is then run again with `-j 4`, as a pull request runs it, with `MOLECULE_WALL_FILE` set. That writes one row for the whole run (role, scenarios, jobs, seconds, result) to a `.wall` file in the same artifact. `ci.timing.merge` records it as one of the role's `legs`, next to the per-scenario seconds, when the role is recorded. A leg that failed, ran a scenario the role was not timed on alone, or was timed twice is reported and left out; the role is still recorded, since its per-scenario times do not depend on it. Only the whole leg is recorded, not each scenario's time beside the others, which changes with whichever three it ran beside.
 
+## Which tasks are slow
+
+The per-scenario run of each leg has `ansible.posix.profile_tasks` on, so the log of a leg ends each playbook with a TASKS RECAP of its slowest tasks (50 at most, per playbook). `ci.timing.profile` reads that log and puts the 40 slowest tasks of the leg, summed over the playbooks of a scenario, in the job summary under "Slowest tasks". The `-j 4` run leaves the callback off, so a leg's recorded whole time is still the pull request's.
+
+The callback list comes from `MOLECULE_CALLBACKS` in [`.config/molecule/config.yml`](../../../.config/molecule/config.yml), which is `molecule_coverage` when unset. Set it to `molecule_coverage,ansible.posix.profile_tasks` to get the same recap locally, and `PROFILE_TASKS_TASK_OUTPUT_LIMIT` to change how many tasks a recap lists:
+
+```sh
+# from ansible/
+MOLECULE_CALLBACKS=molecule_coverage,ansible.posix.profile_tasks uv run ./scripts/molecule-test-all.sh "$role" > profile.log
+```
+
+```sh
+# from tools/
+uv run python -m ci.timing.profile ../ansible/profile.log --top 20
+```
+
+A recap names the task, not its module, so which of the slow tasks are `apt` installs is read from the names.
+
 ## The report
 
 `ci.timing.report` writes a table to the job summary and, when anything should change, `molecule-shards.proposed.yml` to the `molecule-timings` artifact (kept 30 days), next to `state.json`. For each measured role it packs the scenarios longest first into the least loaded shard, in the fewest shards whose slowest leg is estimated to fit the target of 5 minutes a leg, and reports the role when:

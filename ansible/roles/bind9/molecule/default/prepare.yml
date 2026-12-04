@@ -57,27 +57,11 @@
       ansible.builtin.systemd:
         daemon_reload: true
 
-    - name: Install dnsutils
-      ansible.builtin.apt:
-        name: dnsutils
-        state: present
-        update_cache: true
-      # for verify.yml's live dig query against the running bind9 server.
-      # update_cache here because this is the first apt task in the play
-      # now that fuse-overlayfs is baked into the image — the image's
-      # own apt package lists are deliberately stripped at build time
-      # (docker/molecule-dind/Dockerfile), so nothing else refreshes them.
-
-    - name: Ensure systemd-resolved is installed
-      ansible.builtin.apt:
-        name: systemd-resolved
-        state: present
-      # Real Ubuntu server installs run this by default - the geerlingguy
-      # test image doesn't ship it active, likely because containers
-      # normally have Docker manage /etc/resolv.conf directly instead.
-      # bind9's own "Disable systemd-resolved DNS Stub Listener" task
-      # needs /etc/systemd/resolved.conf to actually exist.
-
+    # dnsutils (for verify.yml's live dig query) and systemd-resolved are in
+    # the image's bind9 tag, left as the packages install them: the stub
+    # listener is on, so bind9's own "Disable systemd-resolved DNS Stub
+    # Listener" task has something to change and needs /etc/systemd/resolved.conf
+    # to exist.
     - name: Ensure systemd-resolved is enabled and started
       ansible.builtin.systemd:
         name: systemd-resolved

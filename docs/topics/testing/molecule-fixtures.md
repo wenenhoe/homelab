@@ -196,8 +196,8 @@ runs in every container that has it, so no other scenario's container carries it
 as it installs, with the stub listener on, so the role's own task that turns it off still has something
 to change. A scenario names a variant's tag in place of `latest`, with its digest the same way.
 
-`docker`'s scenario never uses it: it tests that installation from a clean base. `bind9` does, keeping
-its systemd drop-in. Every other DinD scenario is on it. To move one, change `image:` and the `prepare:`
+`docker`'s scenario never uses it: it tests that installation from a clean base. `bind9` does, on its
+`bind9` tag, keeping its systemd drop-in. Every other DinD scenario is on it. To move one, change `image:` and the `prepare:`
 playbook in `molecule.yml`, then delete the Docker install tasks from `converge.yml` (including
 `install_docker_api_requests.yaml`).
 

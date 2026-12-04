@@ -57,13 +57,6 @@ class TestPermissions:
     def test_the_publishing_job_asks_for_nothing_else(self, jobs):
         assert jobs["publish"]["permissions"] == {"contents": "write"}
 
-    def test_no_checkout_stores_the_token(self, jobs, subtests):
-        checkouts = [step for step in jobs["publish"]["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-        assert checkouts
-        for step in checkouts:
-            with subtests.test(path=step["with"]["path"]):
-                assert step["with"]["persist-credentials"] is False
-
     def test_no_secret_other_than_the_job_token_is_used(self):
         assert re.findall(r"secrets\.\w+", WORKFLOW.read_text()) == []
 

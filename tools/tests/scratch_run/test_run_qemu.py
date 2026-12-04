@@ -610,6 +610,7 @@ def test_a_command_given_standard_input_gets_it_and_one_that_closes_early_does_n
 
 
 # --- the layout the script states and the files this backend answers to
+# The shell scripts are matched as text: running one needs a node, and nothing here parses bash.
 def read(path: str) -> str:
     return (REPO / path).read_text()
 

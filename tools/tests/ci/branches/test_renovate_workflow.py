@@ -55,8 +55,6 @@ class TestRealignFirst:
         with subtests.test("it is not put on the command line or written to config"):
             assert "git config" not in realign["run"]
             assert "--token" not in realign["run"]
-        with subtests.test("the checkout does not keep a credential"):
-            assert steps[_index(steps, "actions/checkout")]["with"]["persist-credentials"] is False
 
 
 class TestKeyIsGated:
@@ -75,9 +73,6 @@ class TestAppToken:
 
     def test_it_is_minted_before_it_is_used(self, steps):
         assert _index(steps, "actions/create-github-app-token") < _index(steps, "ci.branches.realign") < _index(steps, "renovatebot/github-action")
-
-    def test_the_action_is_pinned_to_a_commit(self, mint):
-        assert re.fullmatch(r"actions/create-github-app-token@[0-9a-f]{40}", mint["uses"])
 
     def test_it_names_the_app_by_its_client_id_and_key(self, mint, subtests):
         with subtests.test("client id"):

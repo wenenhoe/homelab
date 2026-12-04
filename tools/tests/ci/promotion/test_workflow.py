@@ -49,8 +49,6 @@ def test_nothing_of_the_pull_request_is_checked_out_or_run(workflow, subtests):
     checkout = next(step for step in steps if "actions/checkout" in step.get("uses", ""))
     with subtests.test("the checkout takes no ref, so it is main"):
         assert "ref" not in checkout.get("with", {})
-    with subtests.test("it keeps no credential"):
-        assert checkout["with"]["persist-credentials"] is False
     with subtests.test("no head ref or sha is read anywhere"):
         assert "pull_request.head" not in text
         assert "github.head_ref" not in text

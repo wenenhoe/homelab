@@ -25,6 +25,7 @@ The protocol defaults to `tcp` for `connect` and `udp` for `ntp`; a `dns` flow s
 
 `network_checks.flow_list` refuses a file whose shape is wrong, and `network_checks.rules` one that contradicts itself. The `check-flow-list` hook runs both ([`gates.md`](../engineering/ci/gates.md#flow-list-rules)):
 
+- The list has at least one zone and one flow.
 - Ids are unique, and every flow comes from a declared zone.
 - Every zone has an allow flow from its canary, so a dead canary cannot make its denies pass.
 - A deny's control is an allow flow to the same destination, port and kind.

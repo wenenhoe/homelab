@@ -8,6 +8,7 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -44,7 +45,7 @@ def test_the_write_permission_is_the_one_job_s_alone(workflow, subtests):
 
 
 def test_nothing_of_the_pull_request_is_checked_out_or_run(workflow, subtests):
-    text = WORKFLOW.read_text()
+    text = json.dumps(workflow)
     steps = workflow["jobs"]["checklist"]["steps"]
     checkout = next(step for step in steps if "actions/checkout" in step.get("uses", ""))
     with subtests.test("the checkout takes no ref, so it is main"):

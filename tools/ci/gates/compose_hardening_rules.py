@@ -4,9 +4,10 @@
 Each service sets `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]`
 (container-hardening.md). Anything that widens a container beyond that is an
 exception, and an exception needs a line in EXCEPTIONS with the reason: a
-`cap_add` capability, `privileged`, a host `network_mode`, `pid`, `ipc`, `uts`
-or `userns_mode`, `devices`, a mount of the Docker socket, or a `security_opt`
-value other than the one above. The list also fails on an entry nothing uses
+`cap_add` capability, `privileged`, a host `network_mode`, `pid`, `ipc`, `uts`,
+`userns_mode` or `cgroup`, `devices`, `device_cgroup_rules`, `gpus`,
+`volumes_from`, `use_api_socket`, a mount of the Docker socket, or a
+`security_opt` value other than the one above. The list also fails on an entry nothing uses
 any more, so it cannot keep a reason for something that is gone.
 
 In scope: the compose files under docker/ and the compose templates of Ansible
@@ -42,10 +43,12 @@ SCOPE_GLOBS = (
 )
 
 NO_NEW_PRIVILEGES = ("no-new-privileges:true", "no-new-privileges=true")
-HOST_NAMESPACES = ("network_mode", "pid", "ipc", "uts", "userns_mode")
+HOST_NAMESPACES = ("network_mode", "pid", "ipc", "uts", "userns_mode", "cgroup")
+# Keys that widen a container by being set at all.
+WIDENING_KEYS = ("devices", "device_cgroup_rules", "gpus", "volumes_from", "use_api_socket")
 
 # file -> service -> setting -> why the service needs it. A setting is `cap_add:<CAPABILITY>`, `privileged`,
-# `<key>:host` for a host namespace, `devices`, `docker-socket` or `security_opt:<value>`. What each
+# `<key>:host` for a host namespace, a key of WIDENING_KEYS, `docker-socket` or `security_opt:<value>`. What each
 # capability is for: docs/topics/deploy/container-hardening.md.
 Exceptions = dict[str, dict[str, dict[str, str]]]
 EXCEPTIONS: Exceptions = {
@@ -187,8 +190,7 @@ def _widenings(service: dict[str, object]) -> list[str]:
     for key in HOST_NAMESPACES:
         if str(service.get(key)).strip().lower() == "host":
             found.append(f"{key}:host")
-    if service.get("devices"):
-        found.append("devices")
+    found.extend(key for key in WIDENING_KEYS if service.get(key))
     if any(_mounts_socket(volume) for volume in service.get("volumes") or []):
         found.append("docker-socket")
     found.extend(f"security_opt:{option}" for option in service.get("security_opt") or [] if option not in NO_NEW_PRIVILEGES)

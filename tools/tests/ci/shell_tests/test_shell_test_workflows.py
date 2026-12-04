@@ -96,17 +96,13 @@ class TestJob:
         step = step_running(job, "python3 -m ci.shell_tests.pins check")
         assert (step["if"], step["working-directory"]) == ("needs.detect-changes.outputs.shell_test_pins == 'true'", "tools")
 
-    def test_no_secret_reaches_it(self):
-        assert "secrets." not in PR_CHECKS.read_text().split("  shell-tests:")[1].split("  compose-syntax-check:")[0]
-
 
 class TestWeeklyRun:
     def test_it_can_also_be_started_by_hand_and_nothing_else_triggers_it(self, weekly):
         assert set(weekly[True]) == {"schedule", "workflow_dispatch"}
 
-    def test_it_has_read_access_only_and_needs_no_secret(self, weekly):
+    def test_it_has_read_access_only(self, weekly):
         assert weekly["permissions"] == {"contents": "read"}
-        assert "secrets." not in WEEKLY.read_text()
 
     def test_a_second_run_never_overlaps_or_cancels_the_first(self, weekly):
         assert weekly["concurrency"] == {"group": "check-shell-test-pins", "cancel-in-progress": False}

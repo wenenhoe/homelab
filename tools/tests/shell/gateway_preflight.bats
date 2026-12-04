@@ -97,6 +97,9 @@ calls_to_marker() {
   run calls_to tofu
   assert_output --regexp "^tofu -chdir=[^ ]+/tofu plan -input=false -var-file=$HOME/.config/tofu/credentials.tfvars -out=[^ ]+/plan
 tofu -chdir=[^ ]+/tofu show -json [^ ]+/plan$"
+  # The line the not-asked cases refuse, shown here to be the one the query records.
+  run calls_to python3
+  assert_line "python3 -m rebuild_check.dns"
 }
 
 @test "before: a plan that changes something fails with what it changes, and the other checks still run" {

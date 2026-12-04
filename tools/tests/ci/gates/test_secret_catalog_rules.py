@@ -201,6 +201,10 @@ class TestMain:
         assert "[description-required]" in err
         assert "2 rule violation(s)" in err
 
+    def test_fails_on_a_catalog_with_no_entries(self, run_main):
+        code, _, err = run_main("secret_catalog: {}\n")
+        assert (code, "no entries" in err) == (1, True)
+
     def test_fails_on_an_unreadable_catalog(self, run_main):
         code, _, err = run_main(None)
         assert code == 1

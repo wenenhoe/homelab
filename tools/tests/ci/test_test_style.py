@@ -16,6 +16,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TEST_FILES = sorted([*(REPO_ROOT / "tools/tests").rglob("test_*.py"), *(REPO_ROOT / "ansible/tests").rglob("test_*.py")])
+PYTHON_FILES = sorted([*(REPO_ROOT / "tools/tests").rglob("*.py"), *(REPO_ROOT / "ansible/tests").rglob("*.py")])
 # A call whose name starts so is a check: a helper that asserts for its test, or a mock's assert_called_once_with.
 CHECK_PREFIXES = ("assert", "_assert", "check", "verify", "expect")
 CHECK_CALLS = {"raises", "warns", "fail", "skip", "xfail"}
@@ -128,21 +129,23 @@ class TestTheRules:
         assert unittest_style(source) == found
 
 
-def _offenders(check) -> list[str]:
+def _offenders(check, paths=TEST_FILES) -> list[str]:
     """`path: what` for each test file the check finds fault with; one test per rule, so a failure lists every file at once."""
-    return [f"{_relative(path)}: {found}" for path in TEST_FILES if (found := check(path.read_text()))]
+    return [f"{_relative(path)}: {found}" for path in paths if (found := check(path.read_text()))]
 
 
 class TestEveryTestFile:
     def test_the_test_files_are_found(self):
         assert len(TEST_FILES) > 100
+        assert {path.name for path in PYTHON_FILES} > {"conftest.py"}
 
     def test_every_test_ends_in_a_check(self):
         assert _offenders(unchecked_tests) == []
 
     def test_no_file_edits_an_import_path(self):
         # `[tool.pytest] pythonpath` in pyproject.toml is where a source directory is added.
-        assert _offenders(sys_path_edits) == []
+        # Helpers and conftest.py files too: an edit there changes the path for every test beside them.
+        assert _offenders(sys_path_edits, PYTHON_FILES) == []
 
     def test_no_file_is_unittest_style(self):
         assert _offenders(unittest_style) == []

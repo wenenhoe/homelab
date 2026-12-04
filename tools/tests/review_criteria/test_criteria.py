@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import re
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from markdown_it import MarkdownIt
 from review_criteria import __main__ as cli
 from review_criteria import criteria as c
 
@@ -229,7 +231,14 @@ class TestAgainstGit:
 class TestDocumentedTable:
     def test_the_doc_lists_every_criterion_with_its_kind(self):
         doc = (REPO_ROOT / "docs/topics/security/policy/pr-review.md").read_text()
-        rows = re.findall(r"^\| (R\d|r\d) \| (major|minor) \|", doc, re.MULTILINE)
+        tokens = MarkdownIt().enable("table").parse(doc)
+        cells = [[]]
+        for token, following in pairwise(tokens):
+            if token.type == "tr_open":
+                cells.append([])
+            elif token.type == "td_open":
+                cells[-1].append(following.content)
+        rows = [(row[0], row[1]) for row in cells if row and re.fullmatch(r"[Rr]\d", row[0])]
         assert rows == [(criterion.id, criterion.kind) for criterion in c.CRITERIA]
 
     def test_the_thresholds_in_the_doc_match_the_code(self):

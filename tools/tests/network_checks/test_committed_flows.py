@@ -38,6 +38,7 @@ def test_every_canary_is_at_host_part_08_of_its_zone(flow_list):
 
 
 def test_the_tofu_canaries_sit_at_the_addresses_the_flow_list_declares(flow_list):
+    # HCL has no parser among the dependencies, so the text is matched.
     block = re.search(r"canary_vm_ids = \{(.*?)\}", CANARIES_TF.read_text(), re.DOTALL)
     assert block is not None
     vm_ids = {name: int(vm_id) for name, vm_id in re.findall(r"(\w+)\s*=\s*(\d+)", block.group(1))}

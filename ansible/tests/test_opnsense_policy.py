@@ -89,6 +89,7 @@ def zone_network(defaults: dict, alias: str) -> ipaddress.IPv4Network | None:
 def tofu_vm_addresses() -> dict[str, str]:
     """Each VM in tofu/main.tf by name, with the address its VMID gives it: `192.168.<(vmid // 50) * 5>.<vmid % 50>`."""
     addresses = {}
+    # HCL has no parser among the dependencies, so the text is matched.
     for match in re.finditer(r'module "\w+" \{(.*?)\n\}', (REPO / "tofu/main.tf").read_text(), re.DOTALL):
         vm_id = re.search(r"^\s*vm_id\s*=\s*(\d+)\s*$", match.group(1), re.MULTILINE)
         name = re.search(r'^\s*name\s*=\s*"([^"]+)"\s*$', match.group(1), re.MULTILINE)

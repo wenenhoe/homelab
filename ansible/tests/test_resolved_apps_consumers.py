@@ -31,6 +31,7 @@ CONSUMER_GLOBS = (
 )
 SCENARIO_GLOBS = ("roles/*/molecule/*/converge.yml", "roles/*/molecule/*/verify.yml", "roles/*/molecule/*/prepare.yml")
 
+# The reads are matched in the text: Jinja inside YAML has no parser here that lists the variables a file reads.
 # A read of the variable in Jinja: piped, indexed or printed. `item.compose_apps`
 # is a scenario's data for an `add_host` loop, not a read of a host's variable.
 COMPOSE_APPS_READ = re.compile(r"(?<!item\.)(?<![\w.])compose_apps\s*(\||\[|\}\})|hostvars\[[^\]]+\]\.compose_apps|\bhv\.compose_apps")
@@ -74,6 +75,21 @@ def _tasks_with(path: Path, module: str):
                 for key in (module, f"ansible.builtin.{module}"):
                     if key in node:
                         yield node, node[key]
+
+
+def _parsed(path: Path) -> list:
+    """Every mapping key and string value in a YAML file, so a comment is not taken for either."""
+    found = []
+    for node in _walk(list(yaml.safe_load_all(path.read_text()))):
+        if isinstance(node, dict):
+            found.extend(node)
+        elif isinstance(node, str):
+            found.append(node)
+    return found
+
+
+def _mentions(path: Path, text: str) -> bool:
+    return any(text in str(item) for item in _parsed(path))
 
 
 def test_the_scan_finds_the_files_it_is_meant_to_guard():
@@ -128,13 +144,13 @@ def test_a_scenario_host_built_with_add_host_carries_its_own_resolved_apps():
 
 
 def _scenarios_using_the_stand_in():
-    return [path for path in _files(SCENARIO_GLOBS) if path.name == "converge.yml" and "resolve_compose_apps.yaml" in path.read_text()]
+    return [path for path in _files(SCENARIO_GLOBS) if path.name == "converge.yml" and _mentions(path, "resolve_compose_apps.yaml")]
 
 
 def _defines_a_catalog(converge: Path) -> bool:
     scenario = converge.parent
     sources = [converge, *(p for p in scenario.rglob("*") if p.is_file() and {"host_vars", "group_vars"} & set(p.relative_to(scenario).parts))]
-    return any(re.search(r"^\s*app_catalog\s*:", source.read_text(), re.M) for source in sources)
+    return any("app_catalog" in _parsed(source) for source in sources)
 
 
 def test_a_scenario_using_the_stand_in_defines_its_own_catalog():
@@ -222,14 +238,14 @@ def test_the_backup_plan_stand_in_is_the_definition_in_group_vars():
 
 
 def _reader_converges(containing: str) -> list[Path]:
-    paths = [p for p in _reader_scenario_files() if p.name == "converge.yml" and containing in p.read_text()]
+    paths = [p for p in _reader_scenario_files() if p.name == "converge.yml" and _mentions(p, containing)]
     assert paths, f"no reader scenario mentions {containing}"
     return paths
 
 
 def test_a_reader_scenario_that_resolves_its_apps_works_out_its_plan_too():
     paths = _reader_converges("resolve_compose_apps.yaml")
-    assert [_rel(path) for path in paths if "resolve_backup_plan.yaml" not in path.read_text()] == []
+    assert [_rel(path) for path in paths if not _mentions(path, "resolve_backup_plan.yaml")] == []
 
 
 def test_a_reader_scenario_host_carries_the_plan_its_apps_would_give_it():

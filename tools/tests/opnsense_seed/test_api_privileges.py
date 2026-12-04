@@ -14,6 +14,7 @@ from pathlib import Path
 
 import patch_config
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 PATTERNS = json.loads((Path(__file__).with_name("acl_patterns.json")).read_text())
@@ -31,9 +32,8 @@ MODULE_PATHS = {
     "dhcp_reservation": ["api/kea/dhcpv4/get", "api/kea/service/reconfigure"],
     "dnsmasq_general": ["api/dnsmasq/settings/get", "api/dnsmasq/service/reconfigure"],
 }
-MODULE = re.compile(r"^\s+oxlorg\.opnsense\.(\w+):", re.MULTILINE)
-# `list` reads whatever its target module manages, so the target is the module whose paths count.
-LIST_TARGET = re.compile(r"^\s+oxlorg\.opnsense\.list:\s*\n\s+target: (\w+)", re.MULTILINE)
+COLLECTION = "oxlorg.opnsense."
+# The paths are read out of the text, since they sit inside Jinja and shell that nothing here parses.
 # Paths a script builds from a function argument: `get core/firmware/upgradestatus`.
 CALL = re.compile(r"(?:\bget|\bpost) ((?:core|diagnostics|firewall|kea|dnsmasq)/[\w/]+)")
 LITERAL = re.compile(r"/api/([\w/]+)")
@@ -54,7 +54,19 @@ def called_paths() -> list[tuple[Path, str]]:
 
 
 def modules_called(text: str) -> set[str]:
-    return (set(MODULE.findall(text)) - {"list"}) | set(LIST_TARGET.findall(text))
+    """The collection's modules that tasks call; `list` reads whatever its target module manages, so the target is what counts."""
+    found, pending = set(), [yaml.safe_load(text)]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if str(key).startswith(COLLECTION):
+                    name = key.removeprefix(COLLECTION)
+                    found.add(value["target"] if name == "list" else name)
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    return found
 
 
 def role_modules() -> set[str]:
@@ -106,7 +118,7 @@ def test_a_module_the_role_starts_calling_is_found_even_when_it_is_asked_through
 
 
 def test_the_module_defaults_group_and_prose_naming_the_collection_are_not_taken_for_a_module_call():
-    text = "  module_defaults:\n    group/oxlorg.opnsense.all:\n      api_key: x\n- name: List the installed oxlorg.opnsense collection\n"
+    text = "- module_defaults:\n    group/oxlorg.opnsense.all:\n      api_key: x\n- name: List the installed oxlorg.opnsense collection\n"
     assert modules_called(text) == set()
 
 

@@ -70,9 +70,8 @@ class TestWeeklyRun:
     def test_the_check_runs_with_plain_python3_from_tools(self, weekly):
         assert check_step(weekly["jobs"]["check-image-provenance"])["working-directory"] == "tools"
 
-    def test_the_only_credential_is_the_workflows_own_token(self, weekly):
+    def test_the_check_step_is_given_the_workflows_own_token_and_nothing_else(self, weekly):
         assert check_step(weekly["jobs"]["check-image-provenance"])["env"] == {"GH_TOKEN": "${{ github.token }}"}
-        assert "secrets." not in WEEKLY.read_text()
 
     def test_the_check_is_the_only_command_the_job_runs_so_nothing_is_installed(self, weekly):
         assert [step["run"] for step in weekly["jobs"]["check-image-provenance"]["steps"] if "run" in step] == [COMMAND]

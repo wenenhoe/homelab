@@ -76,23 +76,32 @@ package is present. This answers the `bind9` role question and the `bind9` part
 of option 2 only.
 
 The full suite then ran on that image (`-j 4`, every role). 66 scenarios
-passed and 9 failed: `backup_agent` (`default`, `docker_api_rules`),
-`lldap_bootstrap/default`, `step_ca_cert/default`, `tailscale_node` (`client_node`,
-`default`, `drift`), `tinyauth/default` and `tinyauth_ca_trust/default`. The six
-roles that failed were run again on the current image, and every scenario
-that ran there failed with the same error: the host `pkgs.tailscale.com` does
-not resolve from the session, a `backup_agent` download fails the same way, and
-the `lldap-test` container is paused when the scenarios that start it wait on
-it. The `docker` scenario, which stays on the bare base image, passed. No
-scenario failed only with the package. The scenarios past a role's first
-failure, such as `backup_agent/varying_cron`, ran on the baked image only
-because `-j` finishes what is already started; they passed.
+passed and 9 failed. The six roles that failed were run again on the current
+image, and every scenario that ran there failed the same way, so none failed
+only with the package. The `docker` scenario, which stays on the bare base
+image, passed. The causes, from the session that ran them:
 
-The limit is that the session cannot reach what those nine need, so they say
-nothing about the package: they are not shown to pass with it. A search of the
-other scenarios' playbooks, verify files and the shared `molecule_helpers` role
-for port 53, `is-system-running`, listener or socket inspection found none
-outside `bind9`, which is the only reading available for the nine.
+- **No IPv6 in the session's kernel.** lldap binds `[::]` and exits with
+  "Address family not supported by protocol", which the scenarios report as
+  the `lldap-test` container being paused. This took out `lldap_bootstrap`,
+  `tinyauth` and `tinyauth_ca_trust`; `backup_agent/docker_api_rules` and
+  `tailscale_node/client_node` fail on the same missing IPv6 (haproxy cannot
+  bind `:::2375`; `sysctl net.ipv6.conf.all.forwarding`). With lldap's
+  `LLDAP_LDAP_HOST` and `LLDAP_HTTP_HOST` set to `0.0.0.0` for the run, the
+  three lldap scenarios pass on both images.
+- **DNS.** `tailscale_node/default` and `drift` download from
+  `pkgs.tailscale.com`, which the scenario containers cannot resolve there.
+- **Idempotence.** `backup_agent/default` (task "Deploy backup-agent") and
+  `step_ca_cert/default` (the compose deploy of lldap and the restart it owes)
+  fail the idempotence run on both images. The cause is not known; for
+  `step_ca_cert` it may be the same lldap exit.
+
+Six scenarios are therefore not shown to pass with the package. The
+scenarios past a role's first failure, such as `backup_agent/varying_cron`,
+ran on the baked image only because `-j` finishes what is already started; they
+passed. A search of the other scenarios' playbooks, verify files and the shared
+`molecule_helpers` role for port 53, `is-system-running`, listener or socket
+inspection found none outside `bind9`.
 
 ## Options
 
@@ -126,10 +135,11 @@ outside `bind9`, which is the only reading available for the nine.
 - **Where CI's time goes.** One `molecule-timings` run with
   `ansible.posix.profile_tasks` enabled gives per-task numbers for CI. If `apt`
   is a small share there, options 1 to 5 are not worth an image change.
-- **The nine scenarios the session could not run.** Run `backup_agent`,
-  `lldap_bootstrap`, `step_ca_cert`, `tailscale_node`, `tinyauth` and
-  `tinyauth_ca_trust` where the network and the lldap container work (CI), on
-  the baked image and the current one, before option 2 is chosen.
+- **The six scenarios the session could not run.** Run
+  `backup_agent` (`default`, `docker_api_rules`), `step_ca_cert/default` and
+  `tailscale_node` (`default`, `drift`, `client_node`) where the network and
+  IPv6 work (CI), on the baked image and the current one, before option 2 is
+  chosen.
 - **Whether option 4 is worth its upkeep.** Count what a second image adds to
   the build, the smoke test, the digest rules and the provenance check, against
   the roughly three minutes `bind9`'s prepare spends on installs in the

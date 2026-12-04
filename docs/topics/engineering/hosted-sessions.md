@@ -12,7 +12,7 @@ A session takes one task, and a series has one writer: stop one session before a
 
 These are set on the account and the [cloud environment](https://code.claude.com/docs/en/cloud-environments), and no file here can set them.
 
-- **Network access** is Custom, keeping the default list, with `pkg-containers.githubusercontent.com` (where `ghcr.io` serves image layers) and `galaxy.ansible.com` added.
+- **Network access** is Custom, keeping the default list, with `pkg-containers.githubusercontent.com` (where `ghcr.io` serves image layers), `galaxy.ansible.com` and `pkgs.tailscale.com` (the `tailscale_node` scenario installs the package from it) added.
 - **Setup script** and **environment variables** are empty.
 - **GitHub** is connected without the Claude GitHub App on the repository, and not with `/web-setup`, which sends the local `gh` token.
 - No connectors, no scheduled or triggered sessions, and one repository to a session: with several, the repository's settings and hooks are not read.

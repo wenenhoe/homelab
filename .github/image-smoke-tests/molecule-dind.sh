@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Smoke test for docker/molecule-dind/Dockerfile: what it pre-bakes so
 # Molecule scenarios skip installing it — Docker Engine, python3-requests,
-# fuse-overlayfs, and the fuse-overlayfs daemon.json default. The image's
-# own default command is systemd, so the entrypoint is overridden.
+# fuse-overlayfs, and the fuse-overlayfs daemon.json default — and the
+# cryptography library the lldap helper's community.crypto tasks import.
+# The image's own default command is systemd, so the entrypoint is overridden.
 # The `bind9` variant carries what bind9's scenarios need on top, and the
 # general image must not, since systemd-resolved changes every container
 # that has it.
@@ -16,6 +17,7 @@ docker run --rm --entrypoint sh "$1" -c '
   docker --version
   dockerd --version
   python3 -c "import requests"
+  python3 -c "import cryptography"
   command -v fuse-overlayfs
   grep -q fuse-overlayfs /etc/docker/daemon.json
 '

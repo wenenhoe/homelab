@@ -38,16 +38,10 @@
 # community.crypto's modules run on the molecule instance's own Python
 # interpreter (this role runs with become: true against the instance
 # itself, not localhost — see the callers' converge.yml plays), and
-# need the cryptography library importable there. Same shape of
-# per-target dependency amazon.aws.s3_bucket has on boto3/botocore — see
-# ansible/roles/seaweedfs_bucket/tasks/main.yaml's own version of this
-# task and comment.
-- name: Ensure the cryptography library is available for community.crypto
-  ansible.builtin.apt:
-    name: python3-cryptography
-    state: present
-    update_cache: true
-    cache_valid_time: 3600
+# need the cryptography library importable there. The molecule-dind image
+# has it, which its smoke test checks, so nothing is installed here: an
+# install with update_cache downloads the whole apt index to find the
+# package already present.
 
 # Self-signed, 1-day validity, matching seed-lldap-ci-cert.sh's own
 # reasoning: this only needs to satisfy lldap's own "some cert must be

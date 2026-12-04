@@ -26,7 +26,7 @@ These are set on the account and the [cloud environment](https://code.claude.com
 | Setting | Effect |
 | :--- | :--- |
 | `attribution.sessionUrl` is `false` | No session link in a commit or pull request, as [the commit form](conventions.md#commits) asks |
-| The built-in subagents are denied (`general-purpose`, `Explore` and `Plan`), and nesting is set to one layer | A session starts only the subagents [`.claude/agents/`](../../../.claude/agents/repo-reader.md) defines, and they start none ([read-only subagents](#read-only-subagents)) |
+| The subagents the harness offers are denied (`general-purpose`, `Explore`, `Plan` and `web-fetch`), and nesting is set to one layer | A session starts only the subagents [`.claude/agents/`](../../../.claude/agents/repo-reader.md) defines, and they start none ([read-only subagents](#read-only-subagents)) |
 | `git push` and `gh` are denied | The commands a session would reach the remote with are refused |
 | The `github` and `claude-code-remote` MCP servers are denied | Their tools, which write to GitHub or start and schedule sessions, are not offered; reading GitHub through them goes too |
 | A `SessionStart` hook | Prepares Docker, in a cloud session only |
@@ -36,9 +36,9 @@ A deny rule matches the command as written, so it guides a session and is [not a
 
 ## Read-only subagents
 
-`repo-reader` has the tools `Read`, `Grep` and `Glob` and nothing else, so it writes no file and runs no command. `Explore` and `Plan` are denied because they carry `Bash`, and `general-purpose` because it carries every tool. A session uses it for work that edits nothing: sweeps for a term, comparing the `allowed_paths` of building projects, stale docs after a supersession, an independent read of a finished series against its acceptance criteria, and a check log saved to a file. Each claim in its report cites a file and line, and the session checks one before relying on it or passing it on, and says in its handover which findings came from a subagent. A running subagent also lists `SubagentHandback`, which its definition does not name, and its three tools take an optional `_host` parameter that selects an attached machine, of which a session has none. A subagent's requests count toward the account's usage limits. The session alone edits, commits and delivers.
+`repo-reader` has the tools `Read`, `Grep` and `Glob` and nothing else, so it writes no file and runs no command. `Explore` and `Plan` are denied because they carry `Bash`, `general-purpose` because it carries every tool, and `web-fetch` because it carries `WebFetch`, which reads pages outside the repository and returns their text to the session, and [ADR 0122 (Where coding-agent work runs)](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-001.md) allows only subagents that read the repository. A session uses it for work that edits nothing: sweeps for a term, comparing the `allowed_paths` of building projects, stale docs after a supersession, an independent read of a finished series against its acceptance criteria, and a check log saved to a file. Each claim in its report cites a file and line, and the session checks one before relying on it or passing it on, and says in its handover which findings came from a subagent. A running subagent also lists `SubagentHandback`, which its definition does not name, and its three tools take an optional `_host` parameter that selects an attached machine, of which a session has none. A subagent's requests count toward the account's usage limits. The session alone edits, commits and delivers.
 
-The deny rules name the built-in subagents because the provider documents the deny form of the `Agent(name)` rule and not an allow form. A subagent added at the user level or by a plugin is not denied, so a session started with one is not covered by this page.
+The deny rules name the harness's subagents because the provider documents the deny form of the `Agent(name)` rule and not an allow form. A subagent added at the user level or by a plugin is not denied, so a session started with one is not covered by this page.
 
 ## What the hook prepares
 

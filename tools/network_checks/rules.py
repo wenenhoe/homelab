@@ -77,6 +77,9 @@ def main() -> int:
         for problem in exc.problems:
             print(f"{FLOWS_PATH.name}: {problem}", file=sys.stderr)
         return 1
+    if not flow_list.zones or not flow_list.flows:
+        print(f"{FLOWS_PATH.name}: needs at least one zone and one flow", file=sys.stderr)
+        return 1
     violations = check(flow_list)
     for violation in violations:
         print(f"{FLOWS_PATH.name}: {violation.name}: [{violation.rule}] {violation.message}", file=sys.stderr)

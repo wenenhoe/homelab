@@ -6,8 +6,10 @@ starts directly, so this one does. A task sets `cap_drop: [ALL]` and
 `security_opts: [no-new-privileges:true]` (container-hardening.md). Anything
 that widens the container beyond that is an exception, and an exception needs a
 line in EXCEPTIONS with the reason: a `capabilities` entry, `privileged`, a host
-`network_mode`, `pid_mode`, `ipc_mode`, `uts` or `userns_mode`, `devices`, a
-mount of the Docker socket, or a `security_opts` value other than the one above.
+`network_mode`, `pid_mode`, `ipc_mode`, `uts`, `userns_mode` or
+`cgroupns_mode`, `devices`, `device_cgroup_rules`, `device_requests`,
+`volumes_from`, a mount of the Docker socket, or a `security_opts` value other
+than the one above.
 The list also fails on an entry nothing uses any more, so it cannot keep a
 reason for something that is gone.
 
@@ -15,7 +17,8 @@ In scope: the playbooks and the tasks and handlers of Ansible roles. A task
 whose `state` is `absent` creates nothing and is skipped; Molecule scenarios and
 the `molecule_helpers` role are test platforms and are not in scope. A
 `command` or `shell` task that runs `docker run` is refused, since it would
-start a container this check cannot read.
+start a container this check cannot read. So is `action` or `local_action`
+naming one of these modules: write the module as the task's key.
 
 Task files are read as YAML, so a Jinja value is a quoted string. A parameter
 that is only a Jinja expression cannot be judged and is refused: write the
@@ -59,14 +62,17 @@ SHELL_MODULES = (
     "shell",
 )
 
+INDIRECT_KEYS = ("action", "local_action")
 NO_NEW_PRIVILEGES = ("no-new-privileges:true", "no-new-privileges=true")
 # module parameter -> the name the compose gate gives the same setting
-HOST_NAMESPACES = {"network_mode": "network_mode", "pid_mode": "pid", "ipc_mode": "ipc", "uts": "uts", "userns_mode": "userns_mode"}
+HOST_NAMESPACES = {"network_mode": "network_mode", "pid_mode": "pid", "ipc_mode": "ipc", "uts": "uts", "userns_mode": "userns_mode", "cgroupns_mode": "cgroup"}
+# Parameters that widen a container by being set at all.
+WIDENING_KEYS = ("devices", "device_cgroup_rules", "device_requests", "volumes_from")
 TRUE_WORDS = ("true", "yes", "on", "1")
 
 # file -> task name -> setting -> why the task needs it. The task name is the text in the file, Jinja included.
 # A setting is `cap_add:<CAPABILITY>` for each `capabilities` entry, `privileged`, `<key>:host` for a host namespace,
-# `devices`, `docker-socket` or `security_opt:<value>`, the names ci.gates.compose_hardening_rules uses. What each
+# a key of WIDENING_KEYS, `docker-socket` or `security_opt:<value>`, the names ci.gates.compose_hardening_rules uses. What each
 # capability is for: docs/topics/deploy/container-hardening.md.
 Exceptions = dict[str, dict[str, dict[str, str]]]
 EXCEPTIONS: Exceptions = {
@@ -183,7 +189,7 @@ def _tasks(node: object) -> Iterator[dict[str, object]]:
     """Every mapping at any depth (block, rescue, always, handlers) that holds a module key this check reads."""
     if isinstance(node, dict):
         modules = (*MODULE_NAMES, *SHELL_MODULES)
-        if any(key in node for key in modules):
+        if any(key in node for key in modules) or _indirect(node):
             yield node
         for key, value in node.items():
             # a module's own parameters (docker_container's `command`) are not tasks
@@ -198,6 +204,16 @@ def _module(task: dict[str, object], names: tuple[str, ...]) -> tuple[str, objec
     for name in names:
         if name in task:
             return name, task[name]
+    return None
+
+
+def _indirect(task: dict[str, object]) -> str | None:
+    """The `action` or `local_action` key of a task that names a module this check reads, which hides its parameters."""
+    for key in INDIRECT_KEYS:
+        value = task.get(key)
+        named = value.get("module") if isinstance(value, dict) else value
+        if isinstance(named, str) and named.split(maxsplit=1)[:1] and named.split()[0] in (*MODULE_NAMES, *SHELL_MODULES):
+            return key
     return None
 
 
@@ -253,8 +269,7 @@ def _widenings(params: dict[str, object]) -> list[str]:
     for key, name in HOST_NAMESPACES.items():
         if str(params.get(key)).strip().lower() == "host":
             found.append(f"{name}:host")
-    if params.get("devices"):
-        found.append("devices")
+    found.extend(key for key in WIDENING_KEYS if params.get(key))
     if _mounts_socket(params.get("volumes"), params.get("mounts")):
         found.append("docker-socket")
     found.extend(f"security_opt:{option}" for option in params.get("security_opts") or [] if option not in NO_NEW_PRIVILEGES)
@@ -272,7 +287,7 @@ def _check_task(path: str, name: str, params: dict[str, object], exceptions: Exc
         if _list_of_text(params.get(key)) is None:
             fail("jinja", f"`{key}` must be a literal list of names; this check cannot judge a template or another shape")
             unjudgeable = True
-    for key in ("privileged", "devices", "volumes", "mounts", *HOST_NAMESPACES):
+    for key in ("privileged", *WIDENING_KEYS, "volumes", "mounts", *HOST_NAMESPACES):
         if _is_jinja(params.get(key)):
             fail("jinja", f"`{key}` is only a template; this check cannot judge it, so write the literal value")
             unjudgeable = True
@@ -305,6 +320,9 @@ def check_text(path: str, text: str, exceptions: Exceptions, used: set[tuple[str
         for task in _tasks(document):
             raw = task.get("name")
             label = raw if isinstance(raw, str) else ""
+            if indirect := _indirect(task):
+                found.append(Violation(path, label, "indirect-module", f"`{indirect}` hides the module's parameters; write the module as the task's key"))
+                continue
             shell = _module(task, SHELL_MODULES)
             if shell and _runs_docker(_command_text(shell[1])):
                 found.append(

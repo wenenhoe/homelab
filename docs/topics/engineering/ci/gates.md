@@ -52,6 +52,7 @@ Do not run these fixtures on the controller: they write into the real secret cac
 
 | Key | Rule |
 | :--- | :--- |
+| the catalog | has at least one entry |
 | entry name | kebab-case |
 | any | no unknown key |
 | `source` | `hex`, `uuid4` or `manual` |
@@ -95,7 +96,7 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 
 ## Compose hardening rules
 
-`ci.gates.compose_hardening_rules` keeps the [container hardening](../../deploy/container-hardening.md) baseline. Every service in a production compose file sets `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]` (`=true` counts too). Anything wider needs an entry with its reason in the module's `EXCEPTIONS`: each `cap_add` capability, `privileged`, a host `network_mode`, `pid`, `ipc`, `uts` or `userns_mode`, `devices`, a Docker socket mount, and any other `security_opt`. An entry is keyed by file, service and setting (`cap_add:CHOWN`, `network_mode:host`, `docker-socket`), and one nothing uses any more fails.
+`ci.gates.compose_hardening_rules` keeps the [container hardening](../../deploy/container-hardening.md) baseline. Every service in a production compose file sets `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]` (`=true` counts too). Anything wider needs an entry with its reason in the module's `EXCEPTIONS`: each `cap_add` capability, `privileged`, a host `network_mode`, `pid`, `ipc`, `uts`, `userns_mode` or `cgroup`, `devices`, `device_cgroup_rules`, `gpus`, `volumes_from`, `use_api_socket`, a Docker socket mount, and any other `security_opt`. An entry is keyed by file, service and setting (`cap_add:CHOWN`, `network_mode:host`, `docker-socket`), and one nothing uses any more fails.
 
 | Scope | Detail |
 | :--- | :--- |
@@ -107,15 +108,15 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 
 ## docker_container rules
 
-`ci.gates.docker_container_rules` holds a container started with `community.docker.docker_container` to the same baseline: `cap_drop: [ALL]` exactly and `security_opts: [no-new-privileges:true]`. Exceptions are in the module's `EXCEPTIONS`, keyed by file, task name (as written, Jinja included) and setting, and a stale one fails. The settings are named as for compose; `capabilities` entries are `cap_add:<CAPABILITY>`, and `docker-socket` covers a `volumes` entry or `mounts` source naming `docker.sock`.
+`ci.gates.docker_container_rules` holds a container started with `community.docker.docker_container` to the same baseline: `cap_drop: [ALL]` exactly and `security_opts: [no-new-privileges:true]`. Exceptions are in the module's `EXCEPTIONS`, keyed by file, task name (as written, Jinja included) and setting, and a stale one fails. The settings are named as for compose (`cgroupns_mode` is `cgroup:host`, and `device_requests` keeps its own name); `capabilities` entries are `cap_add:<CAPABILITY>`, and `docker-socket` covers a `volumes` entry or `mounts` source naming `docker.sock`.
 
 | Scope | Detail |
 | :--- | :--- |
 | Read | playbooks, and every role's tasks and handlers, at any depth (`block`, `rescue`, `always`) |
 | Not read | `molecule_helpers` and Molecule scenarios; `state: absent` tasks; `docker_container_exec` and `docker_container_info` |
 | Tolerated | a tag such as `!vault`, read as text |
-| Refused | a repeated key; a task without a `name`, or two checked tasks of one name in a file; a `command` or `shell` task running `docker run` |
-| Refused as unjudgeable | `cap_drop`, `capabilities` or `security_opts` that is not a literal list; `privileged`, `devices`, `volumes`, `mounts`, a host namespace or `state` given only as a Jinja expression |
+| Refused | a repeated key; a task without a `name`, or two checked tasks of one name in a file; a `command` or `shell` task running `docker run`; `action` or `local_action` naming a module this check reads |
+| Refused as unjudgeable | `cap_drop`, `capabilities` or `security_opts` that is not a literal list; `privileged`, `devices`, `device_cgroup_rules`, `device_requests`, `volumes_from`, `volumes`, `mounts`, a host namespace or `state` given only as a Jinja expression |
 | Not covered | containers started by `command`, `shell` or `script` other than with `docker run`; `docker_compose_v2` tasks, whose compose template the compose check reads |
 
 ## Playbook tier rules

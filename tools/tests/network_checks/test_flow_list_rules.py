@@ -102,6 +102,16 @@ def test_main_exits_one_and_names_the_rule_for_a_violation(write_flows, good, mo
     assert "alpha-dns: [unique-ids]" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("emptied", [pytest.param(("zones", "flows"), id="both"), pytest.param(("flows",), id="flows")])
+def test_main_exits_one_for_a_list_with_nothing_in_it(write_flows, good, monkeypatch, capsys, emptied):
+    for key in emptied:
+        good[key] = type(good[key])()
+    monkeypatch.setattr(rules, "FLOWS_PATH", write_flows(good))
+
+    assert rules.main() == 1
+    assert "at least one zone and one flow" in capsys.readouterr().err
+
+
 def test_main_exits_one_for_a_list_the_loader_refuses(write_flows, monkeypatch, capsys):
     monkeypatch.setattr(rules, "FLOWS_PATH", write_flows("- not a mapping\n"))
 

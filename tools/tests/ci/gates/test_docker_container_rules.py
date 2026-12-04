@@ -86,6 +86,10 @@ WIDER = [
     pytest.param("    uts: host\n", "uts:host", id="host-uts"),
     pytest.param("    userns_mode: host\n", "userns_mode:host", id="host-userns"),
     pytest.param("    devices:\n      - /dev/dri:/dev/dri\n", "devices", id="devices"),
+    pytest.param("    cgroupns_mode: host\n", "cgroup:host", id="host-cgroup"),
+    pytest.param("    device_cgroup_rules:\n      - 'c 1:3 rwm'\n", "device_cgroup_rules", id="device-cgroup-rules"),
+    pytest.param("    device_requests:\n      - count: -1\n", "device_requests", id="device-requests"),
+    pytest.param("    volumes_from:\n      - other\n", "volumes_from", id="volumes-from"),
     pytest.param("    volumes:\n      - /var/run/docker.sock:/var/run/docker.sock:ro\n", "docker-socket", id="socket-in-volumes"),
     pytest.param("    volumes:\n      - '{{ sock }}:/run/docker.sock'\n", "docker-socket", id="socket-with-a-templated-source"),
     pytest.param("    mounts:\n      - type: bind\n        source: /run/docker.sock\n        target: /sock\n", "docker-socket", id="socket-in-mounts"),
@@ -196,6 +200,20 @@ class TestWhichTasksAreJudged:
 
 
 class TestShapeOfTheFile:
+    @pytest.mark.parametrize(
+        "text",
+        [
+            pytest.param("- name: A\n  action:\n    module: community.docker.docker_container\n    privileged: true\n", id="action-mapping"),
+            pytest.param("- name: A\n  local_action: community.docker.docker_container name=a privileged=true\n", id="local-action-string"),
+            pytest.param("- name: A\n  local_action:\n    module: shell\n    cmd: docker run x\n", id="local-action-shell"),
+        ],
+    )
+    def test_a_module_named_through_action_is_refused(self, text):
+        assert run(text)[0] == ["indirect-module"]
+
+    def test_an_action_parameter_of_another_module_is_left_alone(self):
+        assert run("- name: A\n  ansible.builtin.iptables:\n    action: append\n") == ([], set())
+
     def test_a_repeated_key_is_refused(self):
         assert run("- name: A\n  community.docker.docker_container:\n    name: a\n    image: x\n    image: y\n")[0] == ["unreadable"]
 

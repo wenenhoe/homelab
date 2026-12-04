@@ -101,10 +101,14 @@ def validate(catalog: Catalog) -> list[Violation]:
 
 def main() -> int:
     try:
-        violations = validate(load_catalog(CATALOG_PATH))
+        catalog = load_catalog(CATALOG_PATH)
     except CatalogError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
+    if not catalog:
+        print("::error::the secret catalog has no entries", file=sys.stderr)
+        return 1
+    violations = validate(catalog)
     for violation in violations:
         print(f"::error::{violation.name}: {violation.message} [{violation.rule}]", file=sys.stderr)
     if violations:

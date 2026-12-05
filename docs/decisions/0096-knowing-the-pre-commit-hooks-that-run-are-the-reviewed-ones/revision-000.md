@@ -25,6 +25,7 @@ What has to be true: the hook code and hook images that run at a commit are the 
 
 - **What is pinned today.** Eleven hook repositories, each by `rev:` set to a release tag. The `ansible-lint` override and the local hooks install their Python dependencies at exact versions.
 - **Three hooks run a container image**, and the image is named by the hook repository's own manifest at the pinned revision, not by the config. Read from those manifests: `dclint-docker` runs `zavoloklom/dclint` at a tag, `actionlint-docker` runs `docker.io/rhysd/actionlint` at a tag, and `hadolint-docker` runs `ghcr.io/hadolint/hadolint` with no tag at all, so the pinned `rev:` does not decide which hadolint runs.
+- **The entry override was tried.** A copy of the config gave each of the three hooks an `entry` of its image as `name:tag@sha256:<index digest>`, and for `hadolint-docker` the command `hadolint` after it, and pre-commit 4.7.0 ran it against the Docker daemon of a cloud session. Each digest is a multi-architecture image index that holds `linux/amd64` and `linux/arm64`. Over the whole repository each hook passed under the tag and under the digest. Over a file with known faults (a duplicate port in a compose file, an untagged `FROM` and an `apt-get install` without `-y` in a Dockerfile, an unknown key and a bad expression in a workflow) each hook failed under both with the same output, line for line. A wrong digest made the hook fail with exit 125 and a `not found` from the registry, so the digest in the config is what decides the image. The `ghcr.io/hadolint/hadolint:v2.15.1` tag exists and is the image the untagged name resolved to when tried, so `hadolint-docker` gets the same tag as the other two.
 - **pre-commit accepts a commit SHA as `rev:`.** It clones the repository at that commit and records it under the SHA. `ci.scan.gitleaks_range` reads the `gitleaks` rev from the config as written, so a SHA there reaches the cache lookup unchanged.
 - **How Renovate reads a pinned hook.** Run locally at the pinned Renovate version against a test config, its `pre-commit` manager reads `rev: <sha> # v6.0.0` as a dependency whose version is the SHA and ignores the comment, so it has no tag to compare against. Whether it can then keep such a pin current was not observed: the sandbox could not reach the GitHub API the lookup needs. The same run read exact-version `additional_dependencies` on a hook that states `language: python` and found newer releases on PyPI.
 - **A precedent for tag and SHA moving together.** `tools/ci/shell_tests/pins.txt` holds a repository, release tag and commit SHA on one line, and a Renovate regex manager on the `github-tags` datasource moves them as a pair, with `ci.shell_tests.pins` checking the pairing. Its comment records that where the datasource cannot supply a new tag's SHA the bump is made by hand.
@@ -52,9 +53,6 @@ What has to be true: the hook code and hook images that run at a commit are the 
 - **Claim:** The `github-tags` datasource supplies the commit SHA of every new tag in the eleven hook repositories, annotated tags included.
   **Breaks if wrong:** A pin goes stale, or a bump pull request carries a tag with no SHA and is made by hand, as the Bats pins already allow for.
   **Checked by:** A Renovate dry run with a GitHub token against the proposed config, listing the update it would make for each hook repository.
-- **Claim:** pre-commit runs a `docker_image` hook whose `entry` is overridden to a digest-pinned image followed by the manifest's command, and each of the three images behaves the same under it.
-  **Breaks if wrong:** The three hooks fail or change what they check, and the images stay on tags.
-  **Checked by:** A spike on a host with Docker running the three hooks over the repository before and after the override.
 
 ## Consequences
 
@@ -74,7 +72,7 @@ What has to be true: the hook code and hook images that run at a commit are the 
 
 ## Validation
 
-The check in Decision runs in `pre-commit-checks` on every pull request, and the Renovate dry run and the Docker spike above are what take the revision from `working` to `approved`.
+The check in Decision runs in `pre-commit-checks` on every pull request, and the Renovate dry run above is what takes the revision from `working` to `approved`.
 
 ## Reconsideration triggers
 

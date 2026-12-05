@@ -7,7 +7,7 @@ short: Adopted software licences
 solution: The repository adopts software only under an OSI-approved licence, copyleft included, except hosted services it consumes and two named pieces of software, enforced by a check when a pin changes and a weekly check of each upstream's default-branch licence file
 summary: Which licences the images, binaries, libraries, collections, hooks and actions the repository deploys or runs may carry, and how a change of licence is caught before it is adopted.
 topic: repository-tooling
-status: approved
+status: accepted
 related: [ADR-0107]
 ---
 
@@ -50,16 +50,6 @@ version carrying it is adopted.
   the wrapper's own Apache-2.0 file says nothing about it. The guest operating system of the Windows virtual
   machines is proprietary. The hosted services the repository calls are
   not software it runs at all.
-- **The Python licence has two identifiers.** A package whose metadata says
-  `PSF-2.0` or `PSF` carries the Python Software Foundation licence. OSI
-  approved it as `Python-2.0`, and SPDX's own `PSF-2.0` is not on OSI's
-  list, so the registry records such a package as `Python-2.0` beside what
-  it publishes.
-- **The checks found no licence to refuse.** `itzg/mc-backup` (at its pinned
-  tag), `docker-compose-linter`, `croniter` and curl all carry an OSI-approved
-  licence: MIT for the first three, and the curl licence, which the OSI
-  approved in April 2026 under the SPDX identifier `curl`. None needs an
-  exception.
 - **A lock file names no licence.** `uv.lock` records each package's name,
   version and hashes only, so the check reads the licence from the published
   metadata of each locked package. When this was written all 83 stated one:

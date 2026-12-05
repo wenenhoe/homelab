@@ -86,8 +86,11 @@ repos:
     rev: a6564f5d57444e123433a5c9af733e3975c77229 # v0.11.0.1-1
     hooks:
       # No files: override (unlike dclint-docker/hadolint-docker above):
-      # every script here is a real .sh with a #!/usr/bin/env bash
-      # shebang, which the default `types: [shell]` already detects.
+      # the default `types: [shell]` already selects every .sh script and
+      # also the Bats tests: identify tags a .bats file `bats` and `shell`
+      # by extension, and a .bash file `bash` and `shell`, and shellcheck
+      # 0.11.0 parses the `@test` blocks. A defect added to a .bats file
+      # or to tools/tests/shell/test_helper/harness.bash fails this hook.
       # No args either — confirmed clean (default severity, no
       # --external-sources needed: nothing here sources another file)
       # against every .sh in the repo before adding this hook.

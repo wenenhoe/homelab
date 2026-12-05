@@ -50,11 +50,25 @@ class Machine:
 
 
 def write_daemon_config(machine: Machine) -> str:
-    if machine.daemon_json.exists():
-        return f"{machine.daemon_json} exists and was left alone"
-    machine.daemon_json.parent.mkdir(parents=True, exist_ok=True)
-    machine.daemon_json.write_text(json.dumps(DAEMON_CONFIG) + "\n")
-    return "registry mirror configured"
+    """Give the daemon the registry mirror: a config of its own where the machine has none, else the mirror added to the one it has.
+
+    The other keys of the machine's config stay, and a config that already names mirrors, or is not a JSON object, is left as it is. A daemon that is
+    already running reads the file at its next start.
+    """
+    if not machine.daemon_json.exists():
+        machine.daemon_json.parent.mkdir(parents=True, exist_ok=True)
+        machine.daemon_json.write_text(json.dumps(DAEMON_CONFIG) + "\n")
+        return "registry mirror configured"
+    try:
+        existing = json.loads(machine.daemon_json.read_text())
+    except ValueError:
+        existing = None
+    if not isinstance(existing, dict):
+        return f"{machine.daemon_json} is not a JSON object and was left alone"
+    if "registry-mirrors" in existing:
+        return f"{machine.daemon_json} names registry mirrors and was left alone"
+    machine.daemon_json.write_text(json.dumps({**existing, **DAEMON_CONFIG}, indent=2) + "\n")
+    return f"registry mirror added to {machine.daemon_json}"
 
 
 def install_wrapper(machine: Machine) -> bool:

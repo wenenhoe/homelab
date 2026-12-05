@@ -15,7 +15,7 @@ flowchart LR
     end
 
     subgraph anyhost["Any app host<br/>(services / play / security / storage)"]
-        caddy["Caddy<br/>wildcard vhost per host,<br/>one handle block per app"]
+        caddy["Caddy<br/>wildcard vhost per host,<br/>one handle block per app,<br/>a second for Tinyauth's domain"]
         app[("Routed app")]
     end
 

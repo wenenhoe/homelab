@@ -15,7 +15,7 @@ The reverse proxy and TLS terminator that runs on every managed host and fronts 
 ## Exposure
 
 - Ports 80 and 443 (TCP) and 443 (UDP, HTTP/3) are published on every interface of each host. It is the only listener most apps have.
-- A wildcard virtual host serves `*.{{ caddy_domain }}` and returns 403 for any host name no route matches ([`caddy.md`](../services/caddy.md#caddyfile-generation)).
+- A wildcard virtual host serves `*.{{ caddy_domain }}` and returns 403 for any host name no route matches. The host that runs Tinyauth also serves `*.{{ lan_domain }}`, with the same 403 for every name but Tinyauth's ([`caddy.md`](../services/caddy.md#caddyfile-generation)).
 - Outbound, it calls the DNS provider's API and the certificate authority. It keeps `NET_BIND_SERVICE` only ([`adding-an-app.md`](../deploy/adding-an-app.md#container-hardening)).
 - Which routes skip Tinyauth is a catalog decision and is shown in the [coverage table](https://wenenhoe.github.io/homelab/dr-coverage/).
 

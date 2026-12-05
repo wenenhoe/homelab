@@ -17,8 +17,17 @@
     - name: Confirm the tinyauth vhost rendered correctly
       ansible.builtin.assert:
         that:
-          - "'sso.lan.localhost' in caddy_seeded_caddyfile.stdout"
+          - "'@sso host sso.lan.localhost' in caddy_seeded_caddyfile.stdout"
           - "'reverse_proxy tinyauth:3000' in caddy_seeded_caddyfile.stdout"
+
+    # The auth domain shares one wildcard certificate, so its hostname is
+    # never an exact-name site address (which would be logged to public
+    # Certificate Transparency logs on its own).
+    - name: Confirm the tinyauth domain is a wildcard site block, not an exact-name one
+      ansible.builtin.assert:
+        that:
+          - "'*.lan.localhost {' in caddy_seeded_caddyfile.stdout"
+          - caddy_seeded_caddyfile.stdout_lines | select('match', '^sso\\.lan\\.localhost') | list | length == 0
 
     - name: Confirm both routable apps rendered with correct hosts and upstreams
       ansible.builtin.assert:
@@ -91,7 +100,7 @@
     # An earlier attempt used `-H "Host: ..." https://localhost/`, which
     # only sets the HTTP-level Host header — it doesn't touch TLS SNI,
     # which curl derives from the URL's hostname. Every request sent
-    # SNI=localhost while Caddy only holds certs for sso.lan.localhost
+    # SNI=localhost while Caddy only holds certs for *.lan.localhost
     # and *.apps.localhost, so it correctly had no matching cert and sent
     # a TLS internal_error every time — a standard curl gotcha for HTTPS
     # virtual-host testing, not a Caddy/role bug. `--resolve
@@ -171,6 +180,18 @@
       retries: 10
       delay: 5
       failed_when: caddy_unmatched_route_status.stdout != '403'
+
+    - name: Request a name under the lan domain that is not tinyauth's (expect 403 - deny-all fallback)  # noqa: command-instead-of-module
+      ansible.builtin.command: >-
+        curl -sk -o /dev/null -w '%{http_code}'
+        --resolve other.lan.localhost:443:127.0.0.1
+        https://other.lan.localhost/
+      register: caddy_lan_unmatched_status
+      changed_when: false
+      until: caddy_lan_unmatched_status.stdout == '403'
+      retries: 10
+      delay: 5
+      failed_when: caddy_lan_unmatched_status.stdout != '403'
 
     - name: Request the tinyauth vhost too (expect 502 - backend doesn't exist)  # noqa: command-instead-of-module
       ansible.builtin.command: >-

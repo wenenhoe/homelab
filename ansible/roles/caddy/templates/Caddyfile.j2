@@ -27,9 +27,17 @@
 
 {% set tinyauth_apps = resolved_apps | selectattr('name', 'equalto', 'tinyauth') | list %}
 {% if tinyauth_apps %}
-{{ tinyauth_host }}.{{ lan_domain }} {
-    reverse_proxy {{ tinyauth_apps[0].upstream }} {
-        trusted_proxies 192.168.20.0/24
+*.{{ lan_domain }} {
+    @{{ tinyauth_host }} host {{ tinyauth_host }}.{{ lan_domain }}
+    handle @{{ tinyauth_host }} {
+        reverse_proxy {{ tinyauth_apps[0].upstream }} {
+            trusted_proxies 192.168.20.0/24
+        }
+    }
+
+    # Fallback for everything else (Denied)
+    handle {
+        respond "Access Denied" 403
     }
 }
 

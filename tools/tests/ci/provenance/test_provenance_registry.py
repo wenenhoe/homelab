@@ -195,21 +195,23 @@ class TestRealRegistry:
 
     def test_each_image_has_the_tier_its_publisher_offers(self):
         assert {entry.image: entry.tier for entry in ENTRIES if entry.tier is not Tier.UNSIGNED} == {
+            "ghcr.io/chrislusf/seaweedfs": Tier.ATTESTED,
             "ghcr.io/lissy93/dashy": Tier.ATTESTED,
             "ghcr.io/wenenhoe/caddy-digitalocean": Tier.ATTESTED,
             "ghcr.io/wenenhoe/gatus": Tier.ATTESTED,
             "ghcr.io/wenenhoe/molecule-dind": Tier.ATTESTED,
             "ghcr.io/wenenhoe/wastebin": Tier.ATTESTED,
+            "ghcr.io/renovatebot/renovate": Tier.SIGNED,
+            "ghcr.io/sigstore/cosign/cosign": Tier.SIGNED,
             "openbao/openbao": Tier.SIGNED,
             "smallstep/step-ca": Tier.SIGNED,
             "smallstep/step-cli": Tier.SIGNED,
             "curlimages/curl": Tier.SIGNED,
         }
 
-    def test_the_attested_image_is_attested_for_the_repository_that_builds_it(self):
-        dashy = next(entry for entry in ENTRIES if entry.image == "ghcr.io/lissy93/dashy")
-        assert isinstance(dashy, Attested)
-        assert dashy.repository == "Lissy93/dashy"
+    def test_the_attested_images_are_attested_for_the_repository_that_builds_them(self):
+        attested = {entry.image: entry.repository for entry in ENTRIES if isinstance(entry, Attested) and not entry.image.startswith("ghcr.io/wenenhoe/")}
+        assert attested == {"ghcr.io/lissy93/dashy": "Lissy93/dashy", "ghcr.io/chrislusf/seaweedfs": "seaweedfs/seaweedfs"}
 
     def test_the_signed_images_fix_the_identity_their_publisher_signs_with(self):
         signed = {entry.image: entry for entry in ENTRIES if isinstance(entry, Signed)}
@@ -223,6 +225,13 @@ class TestRealRegistry:
             "smallstep/step-ca": (SMALLSTEP, None, "https://token.actions.githubusercontent.com", None),
             "smallstep/step-cli": (SMALLSTEP, None, "https://token.actions.githubusercontent.com", None),
             "curlimages/curl": (None, None, None, f"{registry.KEYS}/curl.pub"),
+            "ghcr.io/renovatebot/renovate": (
+                "https://github.com/renovatebot/renovate/.github/workflows/build.yml@refs/heads/main",
+                None,
+                "https://token.actions.githubusercontent.com",
+                None,
+            ),
+            "ghcr.io/sigstore/cosign/cosign": ("keyless@projectsigstore.iam.gserviceaccount.com", None, "https://accounts.google.com", None),
         }
 
     def test_the_openbao_pattern_matches_a_version_tag_of_its_release_workflow_and_nothing_else(self):
@@ -254,3 +263,12 @@ class TestRealRegistry:
         for entry in own:
             with subtests.test(image=entry.image):
                 assert (entry.tier, entry.repository, entry.source_ref) == (Tier.ATTESTED, "wenenhoe/homelab", "refs/heads/main")
+
+    def test_only_an_image_with_no_pinned_digest_carries_the_unchecked_wording(self):
+        unchecked = {entry.image for entry in ENTRIES if isinstance(entry, Unsigned) and entry.reason == registry._NO_STATEMENT}
+        assert unchecked == {"hello-world"}
+
+    def test_an_image_with_attestation_manifests_and_nothing_signed_says_so(self):
+        reasons = {entry.image: entry.reason for entry in ENTRIES if isinstance(entry, Unsigned)}
+        assert reasons["ghcr.io/lldap/lldap"] == registry._ATTESTATION_MANIFESTS_ONLY
+        assert "no attestation" in reasons["ubuntu/squid"]

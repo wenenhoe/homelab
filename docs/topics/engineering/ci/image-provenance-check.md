@@ -23,6 +23,8 @@ cd tools && python3 -m ci.provenance.verify ghcr.io/wenenhoe/wastebin
 
 `cosign` runs as the image `COSIGN_IMAGE` in [`verify.py`](../../../../tools/ci/provenance/verify.py) names, digest-pinned, bumped by Renovate and [tag-checked](image-tag-check.md). It stays at version 3 or later, since version 2 misses signatures version 3 finds. The container drops every capability, caches its trust root under `/tmp` and sees nothing of the tree but a signed entry's key file, read-only. Hosts only pull the pinned digest.
 
+The cosign image is itself a signed entry, so the digest that runs the check is the one it verifies; a bad pin of it would pass. A bump of it is therefore read in review, not only by the job.
+
 What is checked, per image repository, is in
 [`tools/ci/provenance/registry.py`](../../../../tools/ci/provenance/registry.py):
 one entry per repository, holding its tier and whatever that tier trusts.

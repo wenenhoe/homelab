@@ -140,7 +140,16 @@ Entry = Attested | Signed | Unsigned
 _ACTIONS = "https://token.actions.githubusercontent.com"
 # The only ref an image built here is published from.
 _MAIN = "refs/heads/main"
+# The wording of an entry with no digest pinned, which has nothing to inspect.
 _NO_STATEMENT = "no signature or attestation from the publisher was found that ties the image to an identity this repository can fix"
+# Inspected in the registry: attestation manifests in the manifest list, and no signature tag or referrer beside the pinned digest.
+_HUB_ATTESTATION_MANIFESTS_ONLY = (
+    "its manifest list holds attestation manifests, which nothing ties to an identity, and no signature tag exists for the pinned digest"
+)
+_HUB_NO_ATTESTATION = "its manifest list holds no attestation, and no signature tag exists for the pinned digest"
+_ATTESTATION_MANIFESTS_ONLY = (
+    "its manifest list holds attestation manifests, which nothing ties to an identity, and the registry holds no signature or referrer for the pinned digest"
+)
 ENTRIES: tuple[Entry, ...] = (
     Attested(image="ghcr.io/lissy93/dashy", repository="Lissy93/dashy"),
     Signed(
@@ -157,8 +166,8 @@ ENTRIES: tuple[Entry, ...] = (
     ),
     Signed(image="curlimages/curl", key=f"{KEYS}/curl.pub"),
     Unsigned(image="ghcr.io/11notes/kms", reason="its workflow requests an attestation and GitHub holds none for the pinned digest"),
-    Unsigned(image="ghcr.io/11notes/kms-gui", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/chrislusf/seaweedfs", reason="a comment in its workflow says a signature is attached, and no signing step is in the file it is in"),
+    Unsigned(image="ghcr.io/11notes/kms-gui", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Attested(image="ghcr.io/chrislusf/seaweedfs", repository="seaweedfs/seaweedfs"),
     Unsigned(
         image="ghcr.io/henrygd/beszel/beszel", reason="it requests a BuildKit SBOM and provenance, which nothing ties to an identity, and has no signing step"
     ),
@@ -168,34 +177,41 @@ ENTRIES: tuple[Entry, ...] = (
     ),
     Unsigned(image="ghcr.io/itzg/minecraft-server", reason="its build sets provenance off and has no attestation or signing step"),
     Unsigned(image="rclone/rclone", reason="its build sets provenance off, and the pinned digest has no signature or attestation from its owner"),
-    Unsigned(image="ubuntu/squid", reason="the pinned digest's manifest list holds no attestation, and no signature is published for it"),
+    Unsigned(
+        image="ubuntu/squid",
+        reason="the pinned digest's manifest list holds four platform manifests and no attestation, and the registry holds no signature tag or referrer for it",
+    ),
     Unsigned(image="ubuntu/bind9", reason="no signing or attestation step was found, and the pinned digest has no signature or attestation from its owner"),
     Unsigned(image="quxfoo/wastebin", reason="no signing or attestation step was found, and the pinned digest has no signature or attestation from its owner"),
-    Unsigned(image="twinproduction/gatus", reason="its release workflow has no signing or attestation step"),
+    Unsigned(image="twinproduction/gatus", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
     Attested(image="ghcr.io/wenenhoe/caddy-digitalocean", repository="wenenhoe/homelab", source_ref=_MAIN),
     Attested(image="ghcr.io/wenenhoe/gatus", repository="wenenhoe/homelab", source_ref=_MAIN),
     Attested(image="ghcr.io/wenenhoe/molecule-dind", repository="wenenhoe/homelab", source_ref=_MAIN),
     Attested(image="ghcr.io/wenenhoe/wastebin", repository="wenenhoe/homelab", source_ref=_MAIN),
-    Unsigned(image="alpine", reason=_NO_STATEMENT),
-    Unsigned(image="amazon/aws-cli", reason=_NO_STATEMENT),
-    Unsigned(image="busybox", reason=_NO_STATEMENT),
-    Unsigned(image="caddy", reason=_NO_STATEMENT),
+    Unsigned(image="alpine", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="amazon/aws-cli", reason=_HUB_NO_ATTESTATION),
+    Unsigned(image="busybox", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="caddy", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="hello-world", reason=_NO_STATEMENT),
-    Unsigned(image="ubuntu", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/alam00000/bentopdf-simple", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/bluemap-minecraft/bluemap", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/imputnet/cobalt", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/itzg/mc-backup", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/librespeed/speedtest", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/lldap/lldap", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/mermaid-js/mermaid-cli/mermaid-cli", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/offen/docker-volume-backup", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/renovatebot/renovate", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/shlinkio/shlink", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/sigstore/cosign/cosign", reason="the identity its publisher signs it with is not recorded here"),
-    Unsigned(image="ghcr.io/shlinkio/shlink-web-client", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/tecnativa/docker-socket-proxy", reason=_NO_STATEMENT),
-    Unsigned(image="ghcr.io/tinyauthapp/tinyauth", reason=_NO_STATEMENT),
+    Unsigned(image="ubuntu", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/alam00000/bentopdf-simple", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/bluemap-minecraft/bluemap", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/imputnet/cobalt", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/itzg/mc-backup", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/librespeed/speedtest", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/lldap/lldap", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/mermaid-js/mermaid-cli/mermaid-cli", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/offen/docker-volume-backup", reason=_ATTESTATION_MANIFESTS_ONLY),
+    # A workflow at a branch: any commit to that branch of renovatebot/renovate can sign, which is all the publisher offers.
+    Signed(
+        image="ghcr.io/renovatebot/renovate", identity="https://github.com/renovatebot/renovate/.github/workflows/build.yml@refs/heads/main", issuer=_ACTIONS
+    ),
+    Unsigned(image="ghcr.io/shlinkio/shlink", reason=_ATTESTATION_MANIFESTS_ONLY),
+    # The verifier runs this image, so its own pin is verified by the digest it pins.
+    Signed(image="ghcr.io/sigstore/cosign/cosign", identity="keyless@projectsigstore.iam.gserviceaccount.com", issuer="https://accounts.google.com"),
+    Unsigned(image="ghcr.io/shlinkio/shlink-web-client", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/tecnativa/docker-socket-proxy", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/tinyauthapp/tinyauth", reason=_ATTESTATION_MANIFESTS_ONLY),
 )
 
 

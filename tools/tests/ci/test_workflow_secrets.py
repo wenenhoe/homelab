@@ -48,6 +48,8 @@ def test_what_counts_as_using_a_secret(text, found):
     [
         pytest.param("check-image-provenance.yml", None, id="provenance"),
         pytest.param("check-image-tags.yml", None, id="image-tags"),
+        pytest.param("check-licenses.yml", None, id="licences"),
+        pytest.param("pr-checks.yml", "licences", id="licences-job"),
         pytest.param("check-release-checksums.yml", None, id="checksums"),
         pytest.param("check-shell-test-pins.yml", None, id="shell-test-pins"),
         pytest.param("pr-checks.yml", "shell-tests", id="shell-tests-job"),

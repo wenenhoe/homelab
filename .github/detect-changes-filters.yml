@@ -120,6 +120,29 @@ image_provenance:
   - '.github/workflows/renovate.yml'
   - 'tools/openbao_utils/scripts/snapshot-push.sh'
   - 'tools/openbao_utils/scripts/snapshot-pull.sh'
+# Gates licences: the checker and its registry, and every file that can hold a
+# pin whose licence is on record: images, release binaries, locked packages,
+# providers, hooks, collections and actions — see
+# docs/topics/engineering/ci/licence-check.md. Not narrowed by
+# ci.scope.effective_changes: the run is cheap, so any change to one is worth a look.
+licences:
+  - 'tools/ci/licenses/**'
+  - 'tools/ci/checksums/**'
+  - 'tools/ci/images/**'
+  - 'tools/ci/provenance/verify.py'
+  - 'docker/**'
+  - 'ansible/**'
+  - 'tofu/**'
+  - 'uv.lock'
+  - '.config/.pre-commit-config.yaml'
+  - '.github/workflows/**'
+  - '.github/actions/**'
+  - '.github/renovate.json5'
+  - '.github/scripts/seed-lldap-ci-cert.sh'
+  - 'tools/doc_scripts/check_mermaid.py'
+  - 'tools/cloud_session/apt_proxy.py'
+  - 'tools/openbao_utils/scripts/snapshot-push.sh'
+  - 'tools/openbao_utils/scripts/snapshot-pull.sh'
 # Gates mermaid-check: any markdown file, and the check itself, whose file
 # holds the pinned image, so a bump of it is tried against every diagram — see
 # docs/topics/documentation/doc-checks.md#mermaid-render-check. Not narrowed by

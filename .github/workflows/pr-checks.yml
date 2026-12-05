@@ -24,6 +24,7 @@ jobs:
       trivy_ansible: ${{ steps.filter.outputs.trivy_ansible }}
       release_checksums: ${{ steps.filter.outputs.release_checksums }}
       image_provenance: ${{ steps.filter.outputs.image_provenance }}
+      licences: ${{ steps.filter.outputs.licences }}
       mermaid_check: ${{ steps.filter.outputs.mermaid_check }}
       renovate_config: ${{ steps.filter.outputs.renovate_config }}
       doc_site: ${{ steps.filter.outputs.doc_site }}
@@ -603,10 +604,12 @@ jobs:
 
   # Shows that every pin has an OSI-approved licence on record, and that the pins
   # this PR adds or bumps still carry it (ADR 0090) — see
-  # docs/topics/engineering/ci/licence-check.md. Not behind a path filter: the
-  # job finds the pins that changed from the diff itself, and a PR that changes
-  # none reads no source.
+  # docs/topics/engineering/ci/licence-check.md. Not a matrix job, so it can be
+  # required directly: a PR that touches no file that can hold a pin reports it
+  # skipped. The job finds the pins that changed from the diff itself.
   licences:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.licences == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:

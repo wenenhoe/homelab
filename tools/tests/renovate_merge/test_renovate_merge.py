@@ -359,3 +359,24 @@ def test_the_give_up_message_names_the_minutes_waited_and_the_checks_still_open(
 
     assert reason == "required checks still not passing after 3 minutes: build, lint"
     assert pauses == [30] * 5
+
+
+def test_the_wait_shows_the_checks_that_have_not_passed_and_erases_the_block_when_it_ends(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    polls = iter([{"build": {"pass"}, "lint": {"pending"}}, {"build": {"pass"}, "lint": {"pass"}}])
+    monkeypatch.setattr(merging, "_reported", lambda repo, number: next(polls))
+    frames: list[list[str]] = []
+
+    reason = merging.wait_for_checks(tmp_path, 7, frozenset({"build", "lint"}), lambda _: None, frames.append, "#7")
+
+    assert reason == ""
+    assert frames == [["#7: 1/2 required checks passed", "  lint  (running)"], []]
+
+
+def test_the_block_is_erased_when_the_wait_ends_on_a_failed_check(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(merging, "_reported", lambda repo, number: {"build": {"fail"}})
+    frames: list[list[str]] = []
+
+    reason = merging.wait_for_checks(tmp_path, 7, frozenset({"build"}), lambda _: None, frames.append)
+
+    assert reason == "required checks failed: build"
+    assert frames[-1] == []

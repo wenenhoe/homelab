@@ -516,3 +516,23 @@ def test_merge_refuses_an_argument_that_is_neither_a_summary_nor_a_number(
 
     assert "not a pull request number: two" in capsys.readouterr().err
     assert github.merged() == []
+
+
+def test_a_terminal_gets_a_mark_before_each_outcome_and_a_pipe_gets_the_plain_line(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+
+    class Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    outcomes = [cli.Outcome(1, "https://example.test/pull/1", True), cli.Outcome(2, "https://example.test/pull/2", False, "its head moved")]
+    terminal = Terminal()
+
+    plain_status = cli.outcomes_status(outcomes)
+    plain = capsys.readouterr().out
+    marked_status = cli.outcomes_status(outcomes, cli.Console(terminal))
+
+    assert (plain_status, marked_status) == (1, 1)
+    assert plain.splitlines() == ["#1  merged  https://example.test/pull/1", "#2  not merged: its head moved  https://example.test/pull/2"]
+    assert capsys.readouterr().out.count("✓") == 1

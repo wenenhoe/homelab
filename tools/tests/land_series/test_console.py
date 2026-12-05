@@ -118,3 +118,14 @@ def test_the_summary_is_the_plain_words_on_a_pipe_and_aligned_on_a_terminal() ->
     assert plain == ["0001a  kept as series/x  docs: a", "0001b  already in origin/main  docs: b"]
     assert [line.count("docs") for line in aligned] == [1, 1]
     assert aligned[0].index("docs") == aligned[1].index("docs")
+
+
+def test_a_pull_request_number_with_a_hash_is_a_group_of_its_own() -> None:
+    stream = io.StringIO()
+    console = Console(stream, clock=ticking(1))
+
+    console.say("#12: waiting for the required checks")
+    console.say("#12: merging")
+    console.say("#13: merging")
+
+    assert stream.getvalue().splitlines() == ["", "#12", "  • waiting for the required checks", "  • merging", "", "#13", "  • merging"]

@@ -2,7 +2,7 @@
 id: PROJ-internal-certificate-duration
 title: "Internal certificate duration"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Apply the step-ca claim duration on every start, move it from 720h to 240h, and reissue the internal certificates at it, then accept the decision."
 decision: ADR-0008/1
@@ -49,7 +49,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Apply the duration on every start | Not started | The entrypoint sets the provisioner's claim duration to `STEP_CA_DEFAULT_CERT_DURATION` on each start, and only runs `provisioner update` when the configured value differs; a unit test covers a fresh volume, an existing volume at the same value and one at a different value; the value is still 720h |
+| 1 | Apply the duration on every start | Done | The entrypoint runs `provisioner update` with `STEP_CA_DEFAULT_CERT_DURATION` on each start, after the init that stays gated on `config/ca.json`, and stops before `exec step-ca` when the update fails; a unit test covers a fresh volume, an existing volume at the configured value and one whose value changed; the value is still 720h |
 | 2 | Move the value to 240h | Not started | `compose.yaml.j2` and the entrypoint test carry 240h; the step-ca and Gatus topic docs and the service record state 240h and the margin it leaves; a CA restarted on an existing volume issues 240h certificates |
 
 Stage status is `Not started`, `In progress`, or `Done`.

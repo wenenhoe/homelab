@@ -14,10 +14,12 @@ and tinyauth trusts the root via `tinyauth_ca_trust`.
 `scripts/entrypoint.sh` runs `step ca init` by hand instead of using
 the official image's `DOCKER_STEPCA_INIT_*` auto-init, followed by one
 `step ca provisioner update --x509-default-dur` call to set the claim
-duration explicitly. Both only run once, gated on the same
-`config/ca.json`-doesn't-exist check the stock entrypoint uses — a
-restart with an already-initialized `data` volume skips straight to
-`exec step-ca`. See
+duration explicitly. The init runs once, gated on the same
+`config/ca.json`-doesn't-exist check the stock entrypoint uses, so a
+restart with an already-initialized `data` volume keeps its identity. The
+duration update runs on every start, so a changed
+`STEP_CA_DEFAULT_CERT_DURATION` reaches a CA whose config already exists;
+a failed update stops the script before `exec step-ca`. See
 [ADR 0007 (Internal CA initialization)](../../decisions/0007-internal-ca-initialization-and-identity-persistence/revision-000.md)
 for why: the stock auto-init can't keep the CA's own password and the
 provisioner's password independent, and has no flag for claim

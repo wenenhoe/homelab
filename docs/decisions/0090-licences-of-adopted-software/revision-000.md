@@ -50,6 +50,11 @@ version carrying it is adopted.
   the wrapper's own Apache-2.0 file says nothing about it. The guest operating system of the Windows virtual
   machines is proprietary. The hosted services the repository calls are
   not software it runs at all.
+- **The Python licence has two identifiers.** A package whose metadata says
+  `PSF-2.0` or `PSF` carries the Python Software Foundation licence. OSI
+  approved it as `Python-2.0`, and SPDX's own `PSF-2.0` is not on OSI's
+  list, so the registry records such a package as `Python-2.0` beside what
+  it publishes.
 - **The checks found no licence to refuse.** `itzg/mc-backup` (at its pinned
   tag), `docker-compose-linter`, `croniter` and curl all carry an OSI-approved
   licence: MIT for the first three, and the curl licence, which the OSI

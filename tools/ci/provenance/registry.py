@@ -7,7 +7,7 @@ the image being checked
 
 - Attested: the publisher's workflow attests the digests it pushes. Each pinned
   digest must pass `gh attestation verify` for the repository the entry names,
-  and for the git ref it fixes, when it fixes one.
+  and for the signer workflow and the git ref it fixes, when it fixes them.
 - Signed: the publisher signs the digests it pushes. Each pinned digest must
   pass `cosign verify` with the certificate identity and OIDC issuer the entry
   fixes, or, for a publisher that signs with a key, with the public key
@@ -38,6 +38,8 @@ KEYS = "tools/ci/provenance/keys"
 
 _REPOSITORY = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*/[A-Za-z0-9_.][A-Za-z0-9_.-]*")
 _REF = re.compile(r"refs/(?:heads|tags)/[A-Za-z0-9_.][A-Za-z0-9_./-]*")
+# A workflow file as `gh attestation verify --signer-workflow` takes it: the repository, then the file, with no ref.
+_WORKFLOW = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*/[A-Za-z0-9_.][A-Za-z0-9_.-]*/\.github/workflows/[A-Za-z0-9_.][A-Za-z0-9_.-]*\.ya?ml")
 _KEY = re.compile(rf"{re.escape(KEYS)}/[a-z0-9][a-z0-9-]*\.pub")
 # Both `cosign verify` and the library under it match a pattern anywhere in the certificate's identity unless it is anchored.
 # It must also open on a literal host, so `^https://.*$` can't stand for an identity.
@@ -76,11 +78,19 @@ class Attested(_Entry):
     # The git ref the build must have run from, as the attestation records it (`refs/heads/main`).
     # A branch can edit its own workflow file, so only the recorded ref says where a build ran.
     source_ref: str | None = None
+    # The workflow file in `repository` that must have made the attestation (`owner/name/.github/workflows/build.yml`), at any ref.
+    # Without it any workflow of the repository can attest, which includes one a branch adds.
+    signer_workflow: str | None = None
 
     def __post_init__(self) -> None:
         _image(self.image)
         if not _REPOSITORY.fullmatch(self.repository):
             raise ValueError(f"{self.image}: repository must be owner/name")
+        if self.signer_workflow is not None:
+            if not _WORKFLOW.fullmatch(self.signer_workflow):
+                raise ValueError(f"{self.image}: signer_workflow must be owner/name/.github/workflows/file.yml, with no ref")
+            if not self.signer_workflow.lower().startswith(f"{self.repository.lower()}/.github/"):
+                raise ValueError(f"{self.image}: signer_workflow must be a workflow of {self.repository}")
         if self.source_ref is not None and not _REF.fullmatch(self.source_ref):
             raise ValueError(f"{self.image}: source_ref must be a full ref like refs/heads/main")
 
@@ -140,6 +150,7 @@ Entry = Attested | Signed | Unsigned
 _ACTIONS = "https://token.actions.githubusercontent.com"
 # The only ref an image built here is published from.
 _MAIN = "refs/heads/main"
+_OWN_WORKFLOWS = "wenenhoe/homelab/.github/workflows/"
 # The wording of an entry with no digest pinned, which has nothing to inspect.
 _NO_STATEMENT = "no signature or attestation from the publisher was found that ties the image to an identity this repository can fix"
 # Inspected in the registry: attestation manifests in the manifest list, and no signature tag or referrer beside the pinned digest.
@@ -151,7 +162,8 @@ _ATTESTATION_MANIFESTS_ONLY = (
     "its manifest list holds attestation manifests, which nothing ties to an identity, and the registry holds no signature or referrer for the pinned digest"
 )
 ENTRIES: tuple[Entry, ...] = (
-    Attested(image="ghcr.io/lissy93/dashy", repository="Lissy93/dashy"),
+    # Built from release tags, so a ref cannot be fixed: it moves with every version.
+    Attested(image="ghcr.io/lissy93/dashy", repository="Lissy93/dashy", signer_workflow="lissy93/dashy/.github/workflows/docker.yml"),
     Signed(
         image="openbao/openbao",
         identity_regexp=r"^https://github\.com/openbao/openbao/\.github/workflows/release-images\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$",
@@ -167,7 +179,11 @@ ENTRIES: tuple[Entry, ...] = (
     Signed(image="curlimages/curl", key=f"{KEYS}/curl.pub"),
     Unsigned(image="ghcr.io/11notes/kms", reason="its workflow requests an attestation and GitHub holds none for the pinned digest"),
     Unsigned(image="ghcr.io/11notes/kms-gui", reason=_ATTESTATION_MANIFESTS_ONLY),
-    Attested(image="ghcr.io/chrislusf/seaweedfs", repository="seaweedfs/seaweedfs"),
+    Attested(
+        image="ghcr.io/chrislusf/seaweedfs",
+        repository="seaweedfs/seaweedfs",
+        signer_workflow="seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml",
+    ),
     Unsigned(
         image="ghcr.io/henrygd/beszel/beszel", reason="it requests a BuildKit SBOM and provenance, which nothing ties to an identity, and has no signing step"
     ),
@@ -184,10 +200,17 @@ ENTRIES: tuple[Entry, ...] = (
     Unsigned(image="ubuntu/bind9", reason="no signing or attestation step was found, and the pinned digest has no signature or attestation from its owner"),
     Unsigned(image="quxfoo/wastebin", reason="no signing or attestation step was found, and the pinned digest has no signature or attestation from its owner"),
     Unsigned(image="twinproduction/gatus", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
-    Attested(image="ghcr.io/wenenhoe/caddy-digitalocean", repository="wenenhoe/homelab", source_ref=_MAIN),
-    Attested(image="ghcr.io/wenenhoe/gatus", repository="wenenhoe/homelab", source_ref=_MAIN),
-    Attested(image="ghcr.io/wenenhoe/molecule-dind", repository="wenenhoe/homelab", source_ref=_MAIN),
-    Attested(image="ghcr.io/wenenhoe/wastebin", repository="wenenhoe/homelab", source_ref=_MAIN),
+    Attested(
+        image="ghcr.io/wenenhoe/caddy-digitalocean", repository="wenenhoe/homelab", source_ref=_MAIN, signer_workflow=_OWN_WORKFLOWS + "build-caddy-image.yml"
+    ),
+    Attested(image="ghcr.io/wenenhoe/gatus", repository="wenenhoe/homelab", source_ref=_MAIN, signer_workflow=_OWN_WORKFLOWS + "build-gatus-image.yml"),
+    Attested(
+        image="ghcr.io/wenenhoe/molecule-dind",
+        repository="wenenhoe/homelab",
+        source_ref=_MAIN,
+        signer_workflow=_OWN_WORKFLOWS + "build-molecule-dind-image.yml",
+    ),
+    Attested(image="ghcr.io/wenenhoe/wastebin", repository="wenenhoe/homelab", source_ref=_MAIN, signer_workflow=_OWN_WORKFLOWS + "build-wastebin-image.yml"),
     Unsigned(image="alpine", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="amazon/aws-cli", reason=_HUB_NO_ATTESTATION),
     Unsigned(image="busybox", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),

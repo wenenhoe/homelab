@@ -39,7 +39,7 @@ names a repository the tree does not, so a new image means a new entry.
 
 | Tier | What the check does |
 | :--- | :--- |
-| Attested | Runs `gh attestation verify` on each pinned digest for the GitHub repository the entry names, and with `--source-ref` when the entry fixes a `source_ref`. The images built here fix `refs/heads/main`, so a digest from a build that ran on any other branch fails, whatever that branch's workflow says. |
+| Attested | Runs `gh attestation verify` on each pinned digest for the GitHub repository the entry names, with `--signer-workflow` for the workflow file the entry fixes and `--source-ref` for the `source_ref` it fixes. Every entry fixes a workflow, so a digest attested by another workflow of the repository fails, one a branch adds included. The images built here also fix `refs/heads/main`, so a digest from a build that ran on any other branch fails, whatever that branch's workflow says. A publisher that builds from release tags fixes no ref, since the ref moves with each version. |
 | Signed | Runs `cosign verify` in the container on each pinned digest, with the certificate identity and OIDC issuer the entry fixes, or with the public key committed for it under [`tools/ci/provenance/keys/`](../../../../tools/ci/provenance/keys). |
 | Unsigned | Runs nothing and passes. The entry says why the publisher gives nothing to verify. |
 

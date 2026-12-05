@@ -74,6 +74,31 @@ class TestAttested:
         with pytest.raises(ValueError, match="source_ref must be a full ref"):
             Attested(image="ghcr.io/owner/tool", repository="owner/tool", source_ref=source_ref)
 
+    def test_an_entry_fixes_no_workflow_unless_it_names_one(self):
+        assert Attested(image="ghcr.io/owner/tool", repository="owner/tool").signer_workflow is None
+        entry = Attested(image="ghcr.io/owner/tool", repository="Owner/Tool", signer_workflow="owner/tool/.github/workflows/build.yml")
+        assert entry.signer_workflow == "owner/tool/.github/workflows/build.yml"
+
+    @pytest.mark.parametrize(
+        "workflow",
+        [
+            pytest.param("owner/tool/.github/workflows/build.yml@refs/heads/main", id="with-a-ref"),
+            pytest.param("owner/tool/.github/workflows/", id="no-file"),
+            pytest.param("owner/tool/.github/workflows/build.sh", id="not-a-workflow-file"),
+            pytest.param("owner/tool/.github/workflows/sub/build.yml", id="nested"),
+            pytest.param("owner/tool/workflows/build.yml", id="not-under-github"),
+            pytest.param("build.yml", id="file-alone"),
+            pytest.param("", id="empty"),
+        ],
+    )
+    def test_a_signer_workflow_that_is_not_a_workflow_file_without_a_ref_is_refused(self, workflow):
+        with pytest.raises(ValueError, match=r"signer_workflow must be owner/name/\.github/workflows/file\.yml, with no ref"):
+            Attested(image="ghcr.io/owner/tool", repository="owner/tool", signer_workflow=workflow)
+
+    def test_a_signer_workflow_of_another_repository_is_refused(self):
+        with pytest.raises(ValueError, match="signer_workflow must be a workflow of owner/tool"):
+            Attested(image="ghcr.io/owner/tool", repository="owner/tool", signer_workflow="someone/else/.github/workflows/build.yml")
+
     def test_an_entry_with_no_repository_cannot_be_built(self):
         with pytest.raises(TypeError, match="repository"):
             Attested(image="ghcr.io/owner/tool")  # type: ignore[call-arg]
@@ -255,6 +280,21 @@ class TestRealRegistry:
             with subtests.test(key=name):
                 text = (remote.REPO_ROOT / registry.KEYS / name).read_text()
                 assert (text.count("-----BEGIN PUBLIC KEY-----"), text.count("-----END PUBLIC KEY-----")) == (1, 1)
+
+    def test_every_attested_entry_fixes_the_workflow_that_attests_it(self, subtests):
+        for entry in ENTRIES:
+            if isinstance(entry, Attested):
+                with subtests.test(image=entry.image):
+                    assert entry.signer_workflow is not None
+
+    def test_each_image_built_here_is_attested_by_a_workflow_file_the_tree_holds(self, subtests):
+        for entry in ENTRIES:
+            if isinstance(entry, Attested) and entry.repository == "wenenhoe/homelab":
+                with subtests.test(image=entry.image):
+                    prefix = "wenenhoe/homelab/"
+                    assert entry.signer_workflow is not None
+                    assert entry.signer_workflow.startswith(prefix)
+                    assert (remote.REPO_ROOT / entry.signer_workflow.removeprefix(prefix)).is_file()
 
     def test_the_images_the_repository_pins_by_digest_are_attested_for_this_repository(self, subtests):
         pinned = {pin.registry_key for pin in pins.pinned(remote.collect(remote.REPO_ROOT))[0]}

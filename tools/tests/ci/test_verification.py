@@ -71,6 +71,30 @@ class TestAttestation:
             ["gh", "attestation", "verify", "oci://ghcr.io/owner/tool@sha256:abc", "--repo", "owner/tool", "--source-ref", "refs/heads/main"], root, True
         )
 
+    def test_gh_is_asked_for_the_signer_workflow_before_the_ref_when_both_are_given(self, root):
+        run = create_autospec(proc.run, return_value=completed(0))
+        workflow = "owner/tool/.github/workflows/build.yml"
+        assert (
+            verification.attestation("oci://ghcr.io/owner/tool@sha256:abc", "owner/tool", root, run, source_ref="refs/heads/main", signer_workflow=workflow)
+            is None
+        )
+        run.assert_called_once_with(
+            [
+                "gh",
+                "attestation",
+                "verify",
+                "oci://ghcr.io/owner/tool@sha256:abc",
+                "--repo",
+                "owner/tool",
+                "--signer-workflow",
+                workflow,
+                "--source-ref",
+                "refs/heads/main",
+            ],
+            root,
+            True,
+        )
+
     def test_a_subject_gh_does_not_accept_fails_after_every_attempt(self, root, sleeps):
         def run(args: list[str], cwd: Path, capture: bool = False) -> subprocess.CompletedProcess[str]:
             return completed(0 if args[args.index("--repo") + 1] == "owner/tool" else 1)

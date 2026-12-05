@@ -3,7 +3,7 @@
 
 Every digest the tree pins (ci.provenance.pins) for an image repository in the
 registry (ci.provenance.registry) is verified by the repository's tier: `gh
-attestation verify` for the repository an attested entry names, `cosign verify`
+attestation verify` for the repository, signer workflow and ref an attested entry fixes, `cosign verify`
 with the identity and issuer a signed entry fixes or with its committed public
 key, and nothing for an unsigned entry. The repository, the identity and the
 key come from the entry, never from the registry or the image being checked. A
@@ -56,7 +56,7 @@ class Outcome:
 
 
 def _attested(entry: Attested, pin: Pin, root: Path, run: proc.Runner, sleep: Sleep, attempts: int) -> str | None:
-    return attestation(f"oci://{pin.reference}", entry.repository, root, run, sleep, attempts, entry.source_ref)
+    return attestation(f"oci://{pin.reference}", entry.repository, root, run, sleep, attempts, entry.source_ref, entry.signer_workflow)
 
 
 def _cosign(root: Path, key: str | None) -> list[str]:

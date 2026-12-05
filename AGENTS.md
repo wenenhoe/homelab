@@ -76,6 +76,11 @@ access, see
   `git fetch origin main`, or fetch the branch the change lands on, and work from
   its tip. A clone can be older than the branch, with a project doc that has since
   changed. If that moves `HEAD`, read this file and the task's docs again.
+  When the maintainer starts the session on a branch that is not meant to land
+  (a trial or scratch branch), that branch is the base: fetch it alone, before
+  anything else, and if `HEAD` differs from its tip, `git reset --hard` to the
+  tip, which is safe because nothing has been written yet. Never fetch, rebase or
+  merge `origin/main` into it, or move off it. Such a branch delivers nothing.
 - **Never write to GitHub**: no push, branch, pull request, comment or other API
   write, by any tool. A change is handed to the maintainer as files, as
   [`writing-a-series.md`](docs/topics/engineering/writing-a-series.md) describes.

@@ -128,16 +128,46 @@ class TestFirstStart:
 
 
 class TestRestart:
-    def test_an_existing_config_skips_the_bootstrap_and_only_starts_the_ca(self, sandbox):
+    @staticmethod
+    def existing_config(sandbox: Path) -> Path:
         config = sandbox / "step/config/ca.json"
         config.parent.mkdir(parents=True)
         config.write_text("{}")
+        return config
+
+    @staticmethod
+    def update_call(config: Path, duration: str) -> list[str]:
+        return ["step", "ca", "provisioner", "update", "internal-services", "--ca-config", str(config), "--x509-default-dur", duration]
+
+    def test_an_existing_config_skips_the_init_and_applies_the_duration_before_starting_the_ca(self, sandbox):
+        config = self.existing_config(sandbox)
 
         result, calls = run_entrypoint(sandbox)
 
         assert result.returncode == 0, result.stderr
-        assert calls == [["step-ca", str(config), "--password-file", "/tmp/step-ca-password"]]
-        assert config.read_text() == "{}"
+        assert calls == [
+            self.update_call(config, "720h"),
+            ["step-ca", str(config), "--password-file", "/tmp/step-ca-password"],
+        ]
+
+    def test_a_duration_changed_since_the_last_start_reaches_the_existing_ca(self, sandbox):
+        config = self.existing_config(sandbox)
+
+        result, calls = run_entrypoint(sandbox, STEP_CA_DEFAULT_CERT_DURATION="240h")
+
+        assert result.returncode == 0, result.stderr
+        assert calls[0] == self.update_call(config, "240h")
+        assert calls[-1][0] == "step-ca"
+
+    def test_a_failed_update_never_starts_the_ca(self, sandbox):
+        self.existing_config(sandbox)
+        step = sandbox / "bin/step"
+        step.write_text(STUB.format(extra="exit 1"))
+
+        result, calls = run_entrypoint(sandbox)
+
+        assert result.returncode != 0
+        assert [call[0] for call in calls] == ["step"]
 
 
 class TestMissingSettings:

@@ -7,8 +7,10 @@
 # - see docs/topics/services/step-ca.md. This runs the same `step ca init` operation by
 # hand instead, to get both. It's still gated on the same idempotency
 # check the stock entrypoint uses (config/ca.json not yet existing), so
-# it's a one-time bootstrap of the identity persisted in the `data`
-# volume, not a rebuild-time regeneration.
+# the CA's identity in the `data` volume is created once, not regenerated.
+# The claim duration is applied on every start instead: a value changed in
+# the environment reaches a CA whose config already exists, and a start
+# with an unchanged value rewrites the same one.
 set -eu
 
 CONFIG="${STEPPATH}/config/ca.json"
@@ -28,10 +30,10 @@ if [ ! -f "${CONFIG}" ]; then
         --password-file "${CA_PASSWORD_FILE}" \
         --provisioner-password-file "${PROVISIONER_PASSWORD_FILE}" \
         --deployment-type standalone
-
-    step ca provisioner update "${STEP_CA_PROVISIONER_NAME}" \
-        --ca-config "${CONFIG}" \
-        --x509-default-dur "${STEP_CA_DEFAULT_CERT_DURATION}"
 fi
+
+step ca provisioner update "${STEP_CA_PROVISIONER_NAME}" \
+    --ca-config "${CONFIG}" \
+    --x509-default-dur "${STEP_CA_DEFAULT_CERT_DURATION}"
 
 exec step-ca "${CONFIG}" --password-file "${CA_PASSWORD_FILE}"

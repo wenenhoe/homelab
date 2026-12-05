@@ -22,6 +22,8 @@ repos:
     rev: v6.0.0
 """
 
+SHA = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e"
+
 
 def make_cache(cache: Path, rows: list[tuple[str, str, str]]) -> None:
     cache.mkdir(parents=True, exist_ok=True)
@@ -42,6 +44,10 @@ def make_binary(repo_dir: Path, env: str = "system") -> Path:
 class TestPinnedRev:
     def test_reads_the_rev_that_follows_the_gitleaks_repo(self):
         assert gr.pinned_rev(CONFIG_TEXT) == "v8.30.1"
+
+    def test_reads_a_commit_pin_without_its_tag_comment(self):
+        config = f"repos:\n  - repo: {gr.GITLEAKS_REPO}\n    rev: {SHA} # v8.30.1\n    hooks:\n      - id: gitleaks\n"
+        assert gr.pinned_rev(config) == SHA
 
     def test_a_config_without_gitleaks_is_an_error(self):
         with pytest.raises(gr.GitleaksUnavailableError):
@@ -67,6 +73,11 @@ class TestBinary:
         expected = make_binary(new)
         make_cache(root / "cache", [(gr.GITLEAKS_REPO, "v8.29.0", str(old)), (gr.GITLEAKS_REPO, "v8.30.1", str(new))])
         assert gr.binary(root / "cache", "v8.30.1") == expected
+
+    def test_finds_the_build_pre_commit_recorded_under_a_commit(self, root):
+        expected = make_binary(root / "repo")
+        make_cache(root / "cache", [(gr.GITLEAKS_REPO, SHA, str(root / "repo"))])
+        assert gr.binary(root / "cache", SHA) == expected
 
     @pytest.mark.parametrize("env", ["system", "default"])
     def test_finds_the_binary_whichever_go_pre_commit_used(self, root, env):

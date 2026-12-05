@@ -136,7 +136,6 @@ Not every role has been run in a session. Scenarios of `compose`, `bind9`, `cadd
 - Test containers trust the environment's certificate authorities. Containers started by a daemon inside a scenario are not given them.
 - The kernel is booted with `ipv6.disable=1`, so `/proc/net/if_inet6` and `/proc/sys/net/ipv6` do not exist. A container that binds an IPv6 address exits with `Address family not supported by protocol` and restarts in a loop, and `sysctl` on a `net.ipv6.*` key exits 1 with `cannot stat`. The repository uses no IPv6, so [`ipv6.py`](../../../tools/cloud_session/ipv6.py) lists, for each file a scenario needs changed, the edit that leaves the IPv6 part out and what fails without it. [`cloud_session.molecule`](#running-molecule) makes them to its copy, so a scenario that needs one fails when it is run any other way in a session.
 - Docker Hub counts its anonymous pulls by the address a request leaves from, and the session's requests do not leave from one: three consecutive reads of the allowance named three addresses and showed 0 and 70 pulls left. The count is not a gauge of what remains.
-- `hadolint-docker` runs an untagged image, and a cached copy can differ from the one CI pulls.
 - `zizmor` can fail with a 401 or 403 when its `ref-confusion` audit lists another repository's branches. [`deliver_series`](delivering-a-series.md#what-it-skips) probes that request and skips the hook when it is refused.
 
 None of what the hook does is a documented feature of the environment, so an update to it can break any of it.

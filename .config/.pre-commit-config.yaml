@@ -3,11 +3,11 @@ default_stages: [pre-commit]
 
 repos:
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
     hooks:
       - id: gitleaks
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
     hooks:
       - id: check-yaml
       # The vendored stylesheet and bundle are the published files byte for byte, and each pin holds its file's hash.
@@ -15,13 +15,13 @@ repos:
         exclude: ^tools/doc_site/vendor/
       - id: trailing-whitespace
         exclude: ^tools/doc_site/vendor/
-  - repo: https://github.com/adrienverge/yamllint.git
-    rev: v1.38.0
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530 # v1.38.0
     hooks:
       - id: yamllint
         args: [--strict, -c, .config/.yamllint]
   - repo: https://github.com/ansible/ansible-lint
-    rev: v26.11.1
+    rev: b5609548ec49df35aabb89b6cb71de8f398cd195 # v26.11.1
     hooks:
       - id: ansible-lint
         stages: [pre-push]
@@ -51,15 +51,20 @@ repos:
         additional_dependencies:
           - ansible==15.0.0
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
   - repo: https://github.com/docker-compose-linter/pre-commit-dclint
-    rev: v3.1.0
+    rev: 660c1bccc347b29ed08bb2adef7012fccd409220 # v3.1.0
     hooks:
+      # entry replaces the manifest's, which names its image by a tag
+      # (hadolint's by none): the digest here decides which image runs, and
+      # Renovate moves it with the tag (renovate.json5, ADR 0096). It stays
+      # on the line after id: the manager reads the two lines together.
       - id: dclint-docker
+        entry: zavoloklom/dclint:3.1.0@sha256:dd6e0faa9fa8856a643a1e55476077d555b8e9c946cc481f8fbee203662c3e77
         # (\.j2)? at the end — same reasoning as renovate.json5's
         # docker-compose managerFilePatterns: compose.yaml.j2 is still
         # a compose file, just also referencing an Ansible var (see
@@ -69,15 +74,16 @@ repos:
         files: (docker-)?compose(\..+)?\.ya?ml(\.j2)?$
         args: [--fix, --config, .config/.dclintrc]
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: 2eece55955ced00200be9729e9728cb7dacca505 # v2.15.1
     hooks:
       - id: hadolint-docker
+        entry: ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d hadolint
         # No .config/ entry: accepted-risk findings here are per-file and
         # justified inline (`# hadolint ignore=DLxxxx # reason`) next to
         # the line they apply to, not a repo-wide ignore list — see
         # docker/caddy/Dockerfile and docker/molecule-dind/Dockerfile.
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1-1
+    rev: a6564f5d57444e123433a5c9af733e3975c77229 # v0.11.0.1-1
     hooks:
       # No files: override (unlike dclint-docker/hadolint-docker above):
       # every script here is a real .sh with a #!/usr/bin/env bash
@@ -87,17 +93,18 @@ repos:
       # against every .sh in the repo before adding this hook.
       - id: shellcheck
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
     hooks:
       # Docker variant so shellcheck/pyflakes are present: without them on
       # PATH actionlint silently skips its `run:` block checks (no error,
       # just fewer findings), and the image bundles both (Dockerfile at
-      # this tag). Its entry pins the image tag to this rev, so one
-      # Renovate bump moves both.
+      # this tag). Its entry is pinned on its own, so a bump of
+      # this rev does not move the image.
       - id: actionlint-docker
+        entry: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         args: [-config-file, .config/.actionlint.yaml]
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.33.1
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # v1.33.1
     hooks:
       # args replaces the manifest's own, so --no-progress is repeated.
       - id: zizmor
@@ -123,7 +130,7 @@ repos:
         always_run: true
         stages: [pre-commit, post-checkout, post-merge, post-rewrite]
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.24.2
+    rev: d4df4cec471ce155946474590d7b95920f623ccb # v0.24.2
     hooks:
       - id: markdownlint-cli2
         args: [--config, .config/.markdownlint.yaml]

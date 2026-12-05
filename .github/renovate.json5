@@ -73,14 +73,16 @@
   prHourlyLimit: 0,
 
   // The pre-commit manager is disabled by default upstream — must opt in
-  // explicitly. Its default file pattern also matches the root
-  // .pre-commit-config.yaml, a symlink to .config/.pre-commit-config.yaml
-  // that git lists as a second file, so every pin would be read (and a bump
-  // written) twice; the pattern names the real file only. The hook
-  // repositories' own pins are read by the custom manager below.
+  // explicitly. Its default file pattern (^|/)\.pre-commit-config\.ya?ml$
+  // matches .config/.pre-commit-config.yaml (anchored on filename, not
+  // path), and a manager's managerFilePatterns adds to its default rather
+  // than replacing it, so the root .pre-commit-config.yaml, a symlink to
+  // that file which git lists as a second one, is read too; a package rule
+  // below disables its dependencies (ignorePaths matches by substring and
+  // would drop the real file as well). The hook repositories' own pins are
+  // read by the custom manager below.
   "pre-commit": {
     enabled: true,
-    managerFilePatterns: ["/^\\.config/\\.pre-commit-config\\.ya?ml$/"],
   },
 
   // backup_agent's compose file, and now several docker/<app>/ ones too
@@ -345,6 +347,32 @@
       autoReplaceStringTemplate: "repo: https://github.com/{{{depName}}}\n    rev: {{{newDigest}}} # {{{newValue}}}",
       datasourceTemplate: "github-tags",
     },
+    // The three docker hooks' images (ADR 0096): each is an entry in the config, with the command the hook
+    // manifest ran after it where it ran one. A manager per hook, since the template spells out what precedes the image.
+    {
+      customType: "regex",
+      description: "The image the dclint-docker hook runs, an entry override in .config/.pre-commit-config.yaml rather than a recognized image: key",
+      managerFilePatterns: ["/^\\.config/\\.pre-commit-config\\.ya?ml$/"],
+      matchStrings: ["- id: dclint-docker\\n        entry: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
+      autoReplaceStringTemplate: "- id: dclint-docker\n        entry: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
+      datasourceTemplate: "docker",
+    },
+    {
+      customType: "regex",
+      description: "The image the hadolint-docker hook runs, an entry override in .config/.pre-commit-config.yaml rather than a recognized image: key",
+      managerFilePatterns: ["/^\\.config/\\.pre-commit-config\\.ya?ml$/"],
+      matchStrings: ["- id: hadolint-docker\\n        entry: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
+      autoReplaceStringTemplate: "- id: hadolint-docker\n        entry: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
+      datasourceTemplate: "docker",
+    },
+    {
+      customType: "regex",
+      description: "The image the actionlint-docker hook runs, an entry override in .config/.pre-commit-config.yaml rather than a recognized image: key",
+      managerFilePatterns: ["/^\\.config/\\.pre-commit-config\\.ya?ml$/"],
+      matchStrings: ["- id: actionlint-docker\\n        entry: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
+      autoReplaceStringTemplate: "- id: actionlint-docker\n        entry: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
+      datasourceTemplate: "docker",
+    },
     // The Bats runner and its two libraries: one line each holds the
     // repository, release tag and commit SHA, so the tag and its SHA move
     // together. Where the github-tags datasource can't supply a new tag's SHA
@@ -406,6 +434,12 @@
     {
       matchManagers: ["pre-commit"],
       matchDatasources: ["github-tags"],
+      enabled: false,
+    },
+    // The root .pre-commit-config.yaml is a symlink to .config/.pre-commit-config.yaml that Renovate reads
+    // as a second file, so a bump would be written to both paths; only the real file's pins are updated.
+    {
+      matchFileNames: [".pre-commit-config.yaml"],
       enabled: false,
     },
     // shellcheck-py's tags have four components (v0.11.0.1-1), which the default semver-coerced

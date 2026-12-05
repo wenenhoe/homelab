@@ -60,7 +60,8 @@ def test_a_stubbed_client_cannot_reach_the_network_through_an_unstubbed_method()
 
     client.list_users()
 
-    client.base_client.call_api.assert_called_once()
+    calls = client.base_client.call_api.call_args_list
+    assert [(call.kwargs["method"], call.kwargs["resource_path"]) for call in calls] == [("GET", "/admin/v1/Users")]
 
 
 def test_a_stubbed_client_rejects_a_call_the_real_method_would():

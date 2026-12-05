@@ -20,6 +20,8 @@ PYTHON_FILES = sorted([*(REPO_ROOT / "tools/tests").rglob("*.py"), *(REPO_ROOT /
 # A call whose name starts so is a check: a helper that asserts for its test, or a mock's assert_called_once_with.
 CHECK_PREFIXES = ("assert", "_assert", "check", "verify", "expect")
 CHECK_CALLS = {"raises", "warns", "fail", "skip", "xfail"}
+# These only say that a mock was called, not with what; `assert_called_once_with` is the check.
+BARE_MOCK_CALLS = {"assert_called", "assert_called_once"}
 
 
 def _call_name(call: ast.Call) -> str:
@@ -33,6 +35,8 @@ def _checks(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
             return True
         if isinstance(node, ast.Call):
             name = _call_name(node)
+            if name in BARE_MOCK_CALLS:
+                continue
             if name in CHECK_CALLS or name.startswith(CHECK_PREFIXES):
                 return True
         # `with subtests.test(...)` carries the checks inside it, which the walk reaches; the context manager alone is not one.
@@ -81,6 +85,9 @@ class TestTheRules:
             pytest.param("assert value == 1", id="assert"),
             pytest.param("with pytest.raises(ValueError):\n        run()", id="raises"),
             pytest.param("mock.assert_called_once_with(1)", id="mock-assertion"),
+            pytest.param("mock.assert_called_once_with()", id="mock-assertion-on-no-arguments"),
+            pytest.param("mock.assert_not_called()", id="mock-not-called"),
+            pytest.param("mock.assert_called_once()\n    assert value == 1", id="bare-mock-assertion-beside-an-assert"),
             pytest.param("assert_report(run())", id="helper-named-assert"),
             pytest.param("with subtests.test(name=1):\n        assert run() == 1", id="subtest-with-assert"),
         ],
@@ -94,6 +101,8 @@ class TestTheRules:
             pytest.param("run()", id="call-only"),
             pytest.param("with subtests.test(name=1):\n        run()", id="subtest-without-assert"),
             pytest.param("pass", id="empty"),
+            pytest.param("mock.assert_called_once()", id="bare-assert-called-once"),
+            pytest.param("mock.assert_called()", id="bare-assert-called"),
         ],
     )
     def test_a_test_that_only_runs_the_code_is_found(self, body):

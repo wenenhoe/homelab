@@ -70,9 +70,11 @@ def test_a_stubbed_session_serves_the_response_set_on_the_method_called():
 def test_a_stubbed_session_has_no_method_that_reaches_the_network(method):
     session = stubbed_session()
 
-    getattr(session, method)(*(["GET"] if method == "request" else []), "https://example.invalid/")
+    args = (*(["GET"] if method == "request" else []), "https://example.invalid/")
 
-    getattr(session, method).assert_called_once()
+    getattr(session, method)(*args)
+
+    getattr(session, method).assert_called_once_with(*args)
 
 
 def test_a_stubbed_session_rejects_a_call_the_real_method_would():
@@ -114,7 +116,7 @@ def test_a_stubbed_hvac_client_cannot_reach_the_network_through_an_unstubbed_cal
 
     client.sys.read_seal_status()
 
-    client.adapter.get.assert_called_once()
+    client.adapter.get.assert_called_once_with(url="/v1/sys/seal-status")
 
 
 def test_the_hvac_client_fixture_is_a_real_client_that_keeps_what_is_set_on_it(hvac_client):

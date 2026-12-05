@@ -163,7 +163,7 @@ Two things a run cannot see: code that a test runs in a separate process, which 
 
 [`test_test_style.py`](../../../tools/tests/ci/test_test_style.py) runs over every test file and fails on:
 
-- a test function with no assertion, no `pytest.raises` or `warns`, and no call to a helper named `assert*`, `check*`, `verify*` or `expect*`, and no `subtests` case that holds one;
+- a test function with no check. A check is an `assert` statement, a call to `pytest.raises`, `warns`, `fail`, `skip` or `xfail`, or a call to a function or method whose name starts with `assert`, `_assert`, `check`, `verify` or `expect`, including one inside a `subtests` case. A mock's bare `assert_called()` and `assert_called_once()` say nothing about the arguments, so they are not checks; `assert_called_once_with` is;
 - an edit to `sys.path` in any Python file under the test directories, since the import roots are declared in `pyproject.toml`;
 - a `TestCase` subclass or a `subTest`.
 

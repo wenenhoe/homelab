@@ -299,7 +299,7 @@ class TestWatch:
         with patch("rotation_read_watcher.send_alert", autospec=True, return_value=True):
             watcher.watch({"token": "t", "chat_id": "c", "topic_id": ""}, None)
 
-        mock_save_state.assert_called_once()
+        mock_save_state.assert_called_once_with(watcher.STATE_PATH, watcher.match_watched_read(REAL_R2_REQUEST_LINE))
 
 
 class TestVaultLogin:

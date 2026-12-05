@@ -4,15 +4,15 @@ revision: 1
 type: adr
 title: Internal certificate lifetime
 short: Internal certificate lifetime
-solution: Shorten the default claim duration toward step-ca's own 24h now that renewal is automated
+solution: A 240h default claim duration, within what the renewal heartbeat's margin tolerates
 summary: How long certificates from the internal CA live, given the renewal automation that now exists.
 topic: ingress-tls-pki
-status: working
+status: approved
 supersedes: 0
 related: [ADR-0007]
 ---
 
-# Shorten step-ca's default claim duration now that cert-renewer@ exists
+# Shorten step-ca's default claim duration, within what the heartbeat tolerates
 
 ## Context
 
@@ -44,51 +44,47 @@ granularity gives enormous margin for a much shorter duration than
 720h — the original 720h value was sized for a world with no automated
 renewal at all, not tuned against the automation that now exists.
 
+The renewal timer is not the only consumer of the duration. The daily
+`cert-renewer-heartbeat@` push (`docs/topics/monitoring/gatus.md`) sends only
+while a certificate is not within `step_ca_cert_heartbeat_margin` of expiry
+(72h). That margin must exceed two daily intervals (48h) so one late push is
+not an alert, and stay under the third of its life a healthy certificate
+always has left, because renewal starts at two thirds. At 24h that third is
+8h, so no margin satisfies both: a 24h certificate leaves the heartbeat
+unable to push, and the endpoint alerts forever. The shortest duration the
+existing heartbeat tolerates is therefore above 144h (three times 48h).
+
+Renewal itself does not depend on the duration. `needs-renewal` fires at
+two thirds of a certificate's life whatever that life is, and the Molecule
+scenarios assert it with a 1-minute certificate
+(`ansible/roles/step_ca_cert/molecule/renewal_timing/`). `default/` asserts
+that `lldap` renews and restarts onto the new certificate, and `signal_chown/`
+asserts that `openbao` renews, is handed back to its user and serves the
+renewed certificate over the wire after SIGHUP. At 240h renewal starts at
+160h and leaves 80h of 15-minute retries before expiry.
+
 ## Decision
 
-Move the default provisioner's claim duration from 720h back toward
-step-ca's own 24h default, shrinking the revocation-risk window ADR
-0008's Consequences already names as the reason to do this. Land the
-new value via the same `x509-default-dur` mechanism ADR 0007
-established, with no change to `cert-renewer@`'s timer schedule —
-15-minute checks already have ample margin for a 24h duration.
-
-## Assumptions
-
-- **Claim:** both `lldap` and `openbao`'s `cert-renewer@` instances
-  actually renew successfully, well before expiry, at a shortened
-  duration — not just that the timer fires on schedule, but that a
-  real renewal completes and the new cert is picked up by both
-  consuming services without a restart race or stale-cert window.
-  **Breaks if wrong:** a duration this short could turn a renewal
-  hiccup (a transient step-ca outage, a network blip) into an actual
-  outage far sooner than 720h ever would have, trading revocation-risk
-  window for renewal-fragility exposure — the opposite of a clear win.
-  **Checked by:** `ansible/roles/step_ca_cert/molecule/renewal_timing/`
-  already exists and exercises provisioner duration changes
-  (`step ca provisioner update admin --x509-min-dur=1m` appears in its
-  `converge.yml`) — extend that scenario to the actual candidate
-  value and confirm a real renewal round-trip succeeds for both
-  `lldap` and `openbao`'s instances before rolling this out live.
-- **Claim:** 24h specifically (step-ca's own default) is the right
-  target, not some other value in between 24h and 720h.
-  **Breaks if wrong:** if the Molecule spike above surfaces any
-  friction at 24h specifically (e.g., renewal timing interacting badly
-  with `AccuracySec=1us`/jitter at that duration), a longer-but-still-
-  much-shorter-than-720h value might be the better outcome — this
-  isn't a foregone "must be exactly 24h."
-  **Checked by:** the same Molecule spike above; pick the final value
-  based on what it actually shows rather than defaulting to step-ca's
-  number because it's the vendor default.
+Set the default provisioner's claim duration to 240h, down from 720h, which
+shrinks the revocation-risk window ADR 0008's Consequences already names as
+the reason to do this. 240h keeps `step_ca_cert_heartbeat_margin` at 72h
+inside its limits (above 48h, below the 80h a healthy certificate always has
+left). Land the value via the same `x509-default-dur` mechanism ADR 0007
+established, with no change to `cert-renewer@`'s timer schedule. Step-ca's own
+24h is reachable only with a different heartbeat design, which is out of
+scope here.
 
 ## Consequences
 
 - Once decided, [ADR 0008 (Internal certificate lifetime)](revision-000.md)'s
   "flagged for review" status line should be updated to point here
   rather than staying an open-ended flag with no tracked resolution.
-- No compose/role changes beyond the one `x509-default-dur` value and
-  whatever the Molecule spike's findings require — this is a
-  parameter change, not new infrastructure.
-- If the spike surfaces real renewal fragility at any short duration,
-  the fallback is simply: leave 720h as-is, and record that finding in
-  this draft's Context rather than silently abandoning the idea.
+- The value is `STEP_CA_DEFAULT_CERT_DURATION` in `docker/step-ca/compose.yaml.j2`
+  and `ansible/tests/test_step_ca_entrypoint.py`. `step_ca_cert_heartbeat_margin`
+  stays 72h, and the topic docs that quote 720h
+  (`docs/topics/services/step-ca.md`, `docs/topics/records/step-ca.md`,
+  `docs/topics/monitoring/gatus.md`) are updated in the same change. This is
+  a parameter change, not new infrastructure.
+- A renewal outage longer than 80h now expires certificates, where 720h
+  tolerated 480h. The failure alert on `cert-renewer@` and the daily
+  heartbeat exist to catch it well before that.

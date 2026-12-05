@@ -166,6 +166,8 @@ These scenarios have no `idempotence` step:
 | Its check run reports a difference every time | `tailscale_node/drift` |
 | It starts and removes a container each run | `backup_agent/docker_api_rules` |
 
+[The doc-drift check](../documentation/doc-checks.md#indexes-and-reference-tables) holds this table to the scenarios whose `test_sequence` leaves the step out, so a scenario cannot lose it, and a row cannot outlive it, unnoticed.
+
 One more is narrower than it looks:
 
 - `cloud_sync`'s step covers only rendering. A oneshot sync reports changed each time it fires, so `verify.yml` triggers it separately; `side_effect.yml` then edits the notifier and push units by hand and checks that a converge puts them back.

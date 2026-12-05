@@ -54,6 +54,7 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Indexes | A doc under `docs/`, `docs/decisions/`, `docs/architecture/`, `docs/projects/` (one level) or `docs/topics/` (any depth, by relative path) is not linked in that directory's `README.md`, or the README links a missing file |
 | Ansible tables | The Playbooks and Roles tables of [`ansible.md`](../deploy/ansible.md) do not list exactly the playbooks and role directories |
 | Molecule matrix | The Scenario matrix of [`molecule-testing.md`](../testing/molecule-testing.md) does not list exactly the scenario directories |
+| Idempotence exceptions | The Idempotence exceptions table of [`molecule-testing.md`](../testing/molecule-testing.md#idempotence-exceptions) does not list exactly the scenarios whose `scenario.test_sequence` leaves out `idempotence`. A scenario with no `test_sequence` keeps the step, so it is not an exception |
 | Deploy plays | The Plays table of [`deployment-flow.md`](../deploy/deployment-flow.md) lacks a row per play of `deploy.yaml`, numbered from 0. Wording is not compared |
 | CI jobs | The [Jobs table](../engineering/ci/pipeline.md#jobs) misses a `pr-checks.yml` job other than `detect-changes` and `trivy-scan` |
 | Service records | An `app_catalog` entry's `doc:` is missing, or the doc lacks a non-empty `Dependencies`, `Data`, `Exposure`, `Threat model`, `Observability`, `Disaster recovery` or `Lifecycle` section, in that order ([below](#service-records)) |

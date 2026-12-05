@@ -391,6 +391,64 @@ class TestMoleculeMatrix:
         assert drift.errors == []
 
 
+class TestIdempotenceExceptions:
+    """A scenario drops the idempotence step only by naming a `test_sequence` without it, and the exceptions table has to list exactly those."""
+
+    def _write(self, repo, cell: str, scenarios: dict[str, tuple[str, ...] | None]) -> None:
+        """`scenarios` maps `role/scenario` to its test_sequence, or to None for a scenario that leaves Molecule's default in force."""
+        repo.write(
+            "docs/topics/testing/molecule-testing.md",
+            "# Molecule\n\n## Idempotence exceptions\n\nThese scenarios have no `idempotence` step:\n\n"
+            f"| Why | Scenarios |\n| :--- | :--- |\n| a reason | {cell} |\n\n## Next\n",
+        )
+        for scenario, sequence in scenarios.items():
+            body = "---\n" if sequence is None else "---\nscenario:\n  test_sequence:\n" + "".join(f"    - {step}\n" for step in sequence)
+            role, name = scenario.split("/")
+            repo.write(f"ansible/roles/{role}/molecule/{name}/molecule.yml", body)
+
+    DROPS = ("syntax", "converge", "verify")
+    KEEPS = ("syntax", "converge", "idempotence", "verify")
+
+    def test_the_scenarios_that_drop_the_step_and_the_table_agree(self, repo):
+        self._write(repo, "`bind9/invalid`, `caddy/default`", {"bind9/invalid": self.DROPS, "caddy/default": self.DROPS, "caddy/other": self.KEEPS})
+        drift.check_idempotence_exceptions()
+        assert drift.errors == []
+
+    @pytest.mark.parametrize(
+        ("cell", "dropping"),
+        [
+            pytest.param("`secrets/{one, two}`", ["secrets/one", "secrets/two"], id="scenarios-in-braces"),
+            pytest.param("`{one, two}/default`", ["one/default", "two/default"], id="roles-in-braces"),
+            pytest.param("`secrets/{one, two}`, `lldap/default`", ["secrets/one", "secrets/two", "lldap/default"], id="a-braced-span-beside-a-plain-one"),
+        ],
+    )
+    def test_the_brace_shorthand_the_table_uses_is_expanded(self, repo, cell, dropping):
+        everything = ["secrets/one", "secrets/two", "one/default", "two/default", "lldap/default"]
+        self._write(repo, cell, {name: self.DROPS if name in dropping else self.KEEPS for name in everything})
+        drift.check_idempotence_exceptions()
+        assert drift.errors == []
+
+    def test_a_scenario_that_drops_the_step_without_a_row_fails(self, repo):
+        self._write(repo, "`bind9/invalid`", {"bind9/invalid": self.DROPS, "caddy/default": self.DROPS})
+        drift.check_idempotence_exceptions()
+        assert_one_error(drift.errors, "caddy/default has no idempotence step in its test_sequence but isn't in the Idempotence exceptions table")
+
+    def test_a_row_for_a_scenario_that_keeps_the_step_fails(self, repo):
+        self._write(repo, "`bind9/invalid`, `caddy/default`", {"bind9/invalid": self.DROPS, "caddy/default": self.KEEPS})
+        drift.check_idempotence_exceptions()
+        assert_one_error(drift.errors, "lists caddy/default, which has an idempotence step")
+
+    def test_a_row_for_a_scenario_on_the_default_sequence_fails(self, repo):
+        self._write(repo, "`caddy/default`", {"caddy/default": None})
+        drift.check_idempotence_exceptions()
+        assert_one_error(drift.errors, "lists caddy/default, which has an idempotence step")
+
+    def test_a_row_for_a_scenario_that_does_not_exist_fails(self, repo):
+        self._write(repo, "`bind9/invalid`, `caddy/gone`", {"bind9/invalid": self.DROPS})
+        drift.check_idempotence_exceptions()
+        assert_one_error(drift.errors, "lists caddy/gone, which doesn't exist")
+
+
 class TestCiJobsTable:
     def _write(self, repo, rows: list[str], jobs: list[str]) -> None:
         repo.write(".github/workflows/pr-checks.yml", "jobs:\n" + "".join(f"  {job}:\n    runs-on: ubuntu-latest\n" for job in jobs))
@@ -462,6 +520,7 @@ class TestMainRunsEveryCheck:
         "check_doc_indexes",
         "check_ansible_reference",
         "check_molecule_matrix",
+        "check_idempotence_exceptions",
         "check_deploy_flow",
         "check_ci_jobs_table",
         "check_no_stale_anchors",

@@ -78,6 +78,7 @@ class TestTheCheckCommand:
             "check_doc_indexes",
             "check_ansible_reference",
             "check_molecule_matrix",
+            "check_idempotence_exceptions",
             "check_deploy_flow",
             "check_ci_jobs_table",
             "check_no_stale_anchors",

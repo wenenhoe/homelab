@@ -94,7 +94,13 @@ def _imports_outside(directory: Path, names: tuple[str, ...], own: set[str], pyt
         pytest.param(TOOLS / "ci", BARE_PYTHON, {"ci"}, (3, 10), id="ci"),
         pytest.param(TOOLS / "doc_scripts", BARE_DOC_SCRIPTS, set(), (3, 10), id="doc_scripts"),
         pytest.param(TOOLS / "progress_log", PROGRESS_LOG, {"progress_log"}, (3, 10), id="progress_log"),
-        pytest.param(TOOLS / "cloud_session", ("prepare.py", "runc_ca.py", "apt_proxy.py"), {"cloud_session"}, (3, 12), id="cloud_session"),
+        pytest.param(
+            TOOLS / "cloud_session",
+            ("prepare.py", "runc_ca.py", "apt_proxy.py", "install.py", "molecule.py", "ipv6.py"),
+            {"cloud_session"},
+            (3, 12),
+            id="cloud_session",
+        ),
         # Copied alone to a node or a canary, so nothing of the repository is there to import.
         pytest.param(TOOLS / "network_checks", ("scratch_canaries.py", "probe.py"), set(), (3, 12), id="copied_to_a_node"),
     ],

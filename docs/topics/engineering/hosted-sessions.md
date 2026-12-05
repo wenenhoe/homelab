@@ -64,16 +64,10 @@ Run this way it cannot set the proxy exceptions of later commands and says so.
 The dependencies are not installed by the hook. In each new session, from the repository root:
 
 ```bash
-uv sync --locked --group dev
+(cd tools && python3 -m cloud_session.install)
 ```
 
-```bash
-(cd ansible && uv run ansible-galaxy collection install -r requirements.yml)
-```
-
-```bash
-(cd ansible && uv run ansible-galaxy collection install -r roles/molecule_helpers/requirements.yml)
-```
+Molecule is run through [`cloud_session.molecule`](../../../tools/cloud_session/molecule.py), which takes the arguments of `ansible/scripts/molecule-test-all.sh`. It runs the script on a copy of the working tree, with the uncommitted changes in it, that has [the edits for the kernel's missing IPv6](#where-it-differs-from-ci) of the roles named, and removes the copy afterwards. The checkout is not edited, so none of the edits can reach a commit. A role none of the edits is for runs in the checkout itself.
 
 ```bash
 # paste alone; it waits for the role's name
@@ -83,32 +77,25 @@ read -r -p 'role: ' role
 Before a change is delivered, every scenario of the role, which also checks [its coverage floor](../testing/molecule-testing.md#coverage):
 
 ```bash
-(cd ansible && uv run ./scripts/molecule-test-all.sh "$role")
+(cd tools && python3 -m cloud_session.molecule "$role")
 ```
 
 One scenario while working on it. It does not check the coverage floor, so a delivery that rests on it says so:
 
 ```bash
-(cd "ansible/roles/$role" && uv run molecule test -s default)
+(cd tools && python3 -m cloud_session.molecule "$role" -s default)
 ```
 
 [`molecule-testing.md`](../testing/molecule-testing.md) lists the scenarios.
 
-Not every role has been run in a session. Scenarios of `compose`, `bind9`, `caddy`, `compose_app`, `docker`, `secrets`, `host_hardening` and `apt` have passed there. `molecule-test-all.sh -j 4` has run `compose`, and `compose_app`, `bind9` and `caddy` together, and every scenario passed. The [Mermaid render check](../documentation/doc-checks.md#mermaid-render-check) has not been tried there.
+Not every role has been run in a session. Scenarios of `compose`, `bind9`, `caddy`, `compose_app`, `docker`, `secrets`, `host_hardening` and `apt` have passed there. `molecule-test-all.sh -j 4` has run `compose`, and `compose_app`, `bind9` and `caddy` together, and every scenario passed. Through `cloud_session.molecule`, `backup_agent` (`default` and `docker_api_rules`), `lldap_bootstrap/default`, `step_ca_cert/default`, `tinyauth/default`, `tinyauth_ca_trust/default` and `tailscale_node` (`default`, `client_node` and `drift`) have passed there. The [Mermaid render check](../documentation/doc-checks.md#mermaid-render-check) has not been tried there.
 
 ## Where it differs from CI
 
 - Only the `hugetlb` controller is offered under that cgroup2 mount, so containers get no memory or CPU limits.
 - Test containers trust the environment's certificate authorities. Containers started by a daemon inside a scenario are not given them.
-- The session's kernel has no IPv6 (`/proc/net/if_inet6` is missing), so a container that binds an IPv6 address exits with `Address family not supported by protocol` and restarts in a loop. Each scenario below fails on it and passes once the container binds IPv4 only. They are the scenarios whose files name lldap or the docker-socket-proxy and that fail; the others of those, among them `backup_agent/no_stop_apps`, `step_ca_cert/renewal_timing` and `step_ca_cert/signal_chown`, pass.
-  - lldap binds `[::]`. `LLDAP_LDAP_HOST` and `LLDAP_HTTP_HOST` set to `0.0.0.0` in its environment lets it start, in the file that starts it:
-    - `step_ca_cert/default` fails `idempotence`: Compose reports a change in "Deploy with Docker Compose (lldap)" and the two restart-debt tasks of the `compose` role on each run. The file is `docker/lldap/configs/env.j2`.
-    - `lldap_bootstrap/default` and `tinyauth/default` fail `converge`, since `lldap-test` is not running when they wait for its web UI. The file is `roles/molecule_helpers/tasks/start_lldap_test_target.yaml`.
-    - `tinyauth_ca_trust/default` fails `prepare` the same way. Its own `prepare.yml` starts `lldap-test`, not the helper.
-  - The `docker-socket-proxy` container binds `:::2375`. `DISABLE_IPV6: "1"` in its environment lets it start:
-    - `backup_agent/default` fails `idempotence`: Compose reports a change in "Deploy backup-agent" each run because it starts the restarting proxy again. The file is `templates/compose.yaml.j2`.
-    - `backup_agent/docker_api_rules` fails `converge`, since the proxy never answers its ping. The file is `molecule/docker_api_rules/converge.yml`.
-- The kernel is booted with `ipv6.disable=1`, so `/proc/sys/net/ipv6` is missing and `sysctl` on a `net.ipv6.*` key exits 1 with `cannot stat`. `tailscale_node/default`, `client_node` and `drift` set or read `net.ipv6.conf.all.forwarding` (`tasks/forwarding.yaml`, `handlers/main.yaml`, and the `prepare.yml` and `verify.yml` of the scenarios), and each passes once the key is left out of those files. `tailscale_node/no_key` also passes with the key left out.
+- The kernel is booted with `ipv6.disable=1`, so `/proc/net/if_inet6` and `/proc/sys/net/ipv6` do not exist. A container that binds an IPv6 address exits with `Address family not supported by protocol` and restarts in a loop, and `sysctl` on a `net.ipv6.*` key exits 1 with `cannot stat`. The repository uses no IPv6, so [`ipv6.py`](../../../tools/cloud_session/ipv6.py) lists, for each file a scenario needs changed, the edit that leaves the IPv6 part out and what fails without it. [`cloud_session.molecule`](#running-molecule) makes them to its copy, so a scenario that needs one fails when it is run any other way in a session.
+- Docker Hub counts its anonymous pulls by the address a request leaves from, and the session's requests do not leave from one: three consecutive reads of the allowance named three addresses and showed 0 and 70 pulls left. The count is not a gauge of what remains.
 - `hadolint-docker` runs an untagged image, and a cached copy can differ from the one CI pulls.
 - `zizmor` can fail with a 401 or 403 when its `ref-confusion` audit lists another repository's branches. [`deliver_series`](delivering-a-series.md#what-it-skips) probes that request and skips the hook when it is refused.
 

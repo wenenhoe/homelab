@@ -101,6 +101,15 @@ Not every role has been run in a session. Scenarios of `compose`, `bind9`, `cadd
 - Only the `hugetlb` controller is offered under that cgroup2 mount, so containers get no memory or CPU limits.
 - Test containers trust the environment's certificate authorities. Containers started by a daemon inside a scenario are not given them.
 - The daemons inside a scenario pull from Docker Hub without the mirror.
+- The session's kernel has no IPv6 (`/proc/net/if_inet6` is missing), so a container that binds an IPv6 address exits with `Address family not supported by protocol` and restarts in a loop. Each scenario below fails on it and passes once the container binds IPv4 only. They are the scenarios whose files name lldap or the docker-socket-proxy and that fail; the others of those, among them `backup_agent/no_stop_apps`, `step_ca_cert/renewal_timing` and `step_ca_cert/signal_chown`, pass.
+  - lldap binds `[::]`. `LLDAP_LDAP_HOST` and `LLDAP_HTTP_HOST` set to `0.0.0.0` in its environment lets it start, in the file that starts it:
+    - `step_ca_cert/default` fails `idempotence`: Compose reports a change in "Deploy with Docker Compose (lldap)" and the two restart-debt tasks of the `compose` role on each run. The file is `docker/lldap/configs/env.j2`.
+    - `lldap_bootstrap/default` and `tinyauth/default` fail `converge`, since `lldap-test` is not running when they wait for its web UI. The file is `roles/molecule_helpers/tasks/start_lldap_test_target.yaml`.
+    - `tinyauth_ca_trust/default` fails `prepare` the same way. Its own `prepare.yml` starts `lldap-test`, not the helper.
+  - The `docker-socket-proxy` container binds `:::2375`. `DISABLE_IPV6: "1"` in its environment lets it start:
+    - `backup_agent/default` fails `idempotence`: Compose reports a change in "Deploy backup-agent" each run because it starts the restarting proxy again. The file is `templates/compose.yaml.j2`.
+    - `backup_agent/docker_api_rules` fails `converge`, since the proxy never answers its ping. The file is `molecule/docker_api_rules/converge.yml`.
+- The kernel is booted with `ipv6.disable=1`, so `/proc/sys/net/ipv6` is missing and `sysctl` on a `net.ipv6.*` key exits 1 with `cannot stat`. `tailscale_node/default`, `client_node` and `drift` set or read `net.ipv6.conf.all.forwarding` (`tasks/forwarding.yaml`, `handlers/main.yaml`, and the `prepare.yml` and `verify.yml` of the scenarios), and each passes once the key is left out of those files. `tailscale_node/no_key` also passes with the key left out.
 - `hadolint-docker` runs an untagged image, and a cached copy can differ from the one CI pulls.
 - `zizmor` can fail with a 401 or 403 when its `ref-confusion` audit lists another repository's branches. [`deliver_series`](delivering-a-series.md#what-it-skips) probes that request and skips the hook when it is refused.
 

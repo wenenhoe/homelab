@@ -25,6 +25,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from land_series.advice import kept_advice, replay_advice
+from land_series.console import Console
 from land_series.kept import KeptError, branch_of, keep, leftovers
 from land_series.land import Landed, LandError, fetch, land
 from land_series.live import LiveBlock
@@ -117,11 +118,6 @@ def delete_landed(files: Sequence[tuple[Path, bytes]]) -> None:
             print(f"deleted {path}")
 
 
-def say(message: str) -> None:
-    """Progress goes to stderr as it happens, so a long check or a CI wait is not silence."""
-    print(message, file=sys.stderr, flush=True)
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="land_series", description=__doc__)
     parser.add_argument("files", nargs="*", type=Path)
@@ -141,6 +137,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--yes", action="store_true", help="with --land, merge without asking after each pull request's checks pass")
     parser.add_argument("--keep", action="store_true", help="with --land, keep the series files instead of deleting them once everything has landed")
     args = parser.parse_args(argv)
+    console = Console(sys.stderr)
+    say = console.say
     display = LiveBlock(sys.stderr).show
     if args.land and args.dry_run:
         parser.error("--land lands the branches a replay kept, so it cannot be combined with --dry-run")
@@ -178,15 +176,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = replay(args.repo, layers, checks, accept if args.accept_stops else ask, base=args.base, progress=say, display=display, tip_checks=tip_checks)
         kept = [] if args.dry_run else keep(args.repo, results)
     except LandError as error:
+        console.fail()
         report(error.landed)
         print(f"land_series: {error}", file=sys.stderr)
         return 1
     except (SeriesError, ReplayError, KeptError, CommandError, OSError) as error:
+        console.fail()
         print(f"land_series: {error}", file=sys.stderr)
         return 1
-    for result in results:
-        status = "already in " + args.base if not result.applied else "replayed" if args.dry_run else f"kept as {branch_of(result.layer)}"
-        print(f"{result.layer.id}  {status}  {result.layer.subject}")
+    console.say_done(f"checked {len(results)} commits in {console.elapsed()}")
+    rows = [
+        (
+            result.layer.id,
+            "already in " + args.base if not result.applied else "replayed" if args.dry_run else f"kept as {branch_of(result.layer)}",
+            result.layer.subject,
+        )
+        for result in results
+    ]
+    for line in console.table(rows):
+        print(line)
     for line in replay_advice(args.repo, results):
         print(line)
     if kept:

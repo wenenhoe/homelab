@@ -601,6 +601,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+  # Shows that every pin has an OSI-approved licence on record, and that the pins
+  # this PR adds or bumps still carry it (ADR 0090) — see
+  # docs/topics/engineering/ci/licence-check.md. Not behind a path filter: the
+  # job finds the pins that changed from the diff itself, and a PR that changes
+  # none reads no source.
+  licences:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      # The base commit is needed to read the pins it held.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Stdlib-only, so plain python3 (no uv). Needs no token: the licence
+      # files and package metadata it reads are public.
+      - name: Check the licence of every pin, and read the sources of those that changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m ci.licenses.verify --base "$BASE_SHA"
+        working-directory: tools
+
   # Renders every Mermaid block in the repo's markdown with the pinned
   # mermaid-cli image (ADR 0078) — see docs/topics/documentation/doc-checks.md#mermaid-render-check.
   # Not a matrix job, so it can be required directly: a PR that changes no

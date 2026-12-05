@@ -58,13 +58,41 @@ def test_outside_a_cloud_session_nothing_is_touched(machine: prepare.Machine, re
     assert (machine.hosts.read_text(), machine.wrapper.exists(), capsys.readouterr().out) == (before, False, "")
 
 
-def test_the_daemon_config_names_the_mirror_and_leaves_one_that_exists(machine: prepare.Machine) -> None:
-    prepare.write_daemon_config(machine)
-    assert json.loads(machine.daemon_json.read_text()) == {"registry-mirrors": ["https://mirror.gcr.io"]}
+MIRROR = {"registry-mirrors": ["https://mirror.gcr.io"]}
 
-    machine.daemon_json.write_text("{}")
+
+def test_a_machine_with_no_daemon_config_gets_one_naming_the_mirror(machine: prepare.Machine) -> None:
+    assert prepare.write_daemon_config(machine) == "registry mirror configured"
+    assert json.loads(machine.daemon_json.read_text()) == MIRROR
+
+
+def test_a_daemon_config_the_machine_has_gets_the_mirror_and_keeps_its_other_settings(machine: prepare.Machine) -> None:
+    machine.daemon_json.parent.mkdir(parents=True)
+    machine.daemon_json.write_text('{"storage-driver": "fuse-overlayfs"}')
+
+    report = prepare.write_daemon_config(machine)
     prepare.write_daemon_config(machine)
-    assert machine.daemon_json.read_text() == "{}"
+
+    assert (report, json.loads(machine.daemon_json.read_text())) == (
+        f"registry mirror added to {machine.daemon_json}",
+        {"storage-driver": "fuse-overlayfs", **MIRROR},
+    )
+
+
+@pytest.mark.parametrize(
+    ("content", "said"),
+    [
+        pytest.param('{"registry-mirrors": ["https://own.example"]}', "names registry mirrors and was left alone", id="names mirrors"),
+        pytest.param("not json", "is not a JSON object and was left alone", id="not json"),
+        pytest.param('["x"]', "is not a JSON object and was left alone", id="not an object"),
+    ],
+)
+def test_a_daemon_config_that_names_mirrors_or_cannot_take_one_is_left_as_it_is(machine: prepare.Machine, content: str, said: str) -> None:
+    machine.daemon_json.parent.mkdir(parents=True)
+    machine.daemon_json.write_text(content)
+
+    assert prepare.write_daemon_config(machine) == f"{machine.daemon_json} {said}"
+    assert machine.daemon_json.read_text() == content
 
 
 def test_the_daemon_config_creates_the_directories_above_it(machine: prepare.Machine, tmp_path: Path) -> None:

@@ -69,6 +69,16 @@ def gh_that_attests_a_build_from(repository: str, source_ref: str):
     return create_autospec(proc.run, side_effect=run)
 
 
+def gh_that_attests_a_build_by(repository: str, workflow: str):
+    """Exits 0 only for the repository and the workflow file that made the attestation, as `gh attestation verify --repo --signer-workflow` does."""
+
+    def run(args: list[str], cwd: Path, capture: bool = False) -> subprocess.CompletedProcess[str]:
+        asked = option(args, "--signer-workflow") if "--signer-workflow" in args else workflow
+        return completed(0 if option(args, "--repo") == repository and asked == workflow else 1)
+
+    return create_autospec(proc.run, side_effect=run)
+
+
 def cosign_that_accepts(identity: str, issuer: str):
     """Exits 0 only for the identity and issuer the image was signed with, as `cosign verify` does."""
 
@@ -91,8 +101,11 @@ def check(root, sleeps):
     return run_entry
 
 
-def attested(repository: str = "owner/tool", image: str = "ghcr.io/owner/tool", source_ref: str | None = None) -> Attested:
-    return Attested(image=image, repository=repository, source_ref=source_ref)
+WORKFLOW = "owner/tool/.github/workflows/build.yml"
+
+
+def attested(repository: str = "owner/tool", image: str = "ghcr.io/owner/tool", source_ref: str | None = None, signer_workflow: str | None = None) -> Attested:
+    return Attested(image=image, repository=repository, source_ref=source_ref, signer_workflow=signer_workflow)
 
 
 class TestAttested:
@@ -107,6 +120,25 @@ class TestAttested:
         run.assert_called_once_with(
             ["gh", "attestation", "verify", f"oci://ghcr.io/owner/tool@{D1}", "--repo", "owner/tool", "--source-ref", "refs/heads/main"], root, True
         )
+
+    def test_an_entry_that_fixes_a_workflow_has_gh_enforce_it_before_the_ref(self, root, check):
+        run = tool()
+        assert check(attested(source_ref="refs/heads/main", signer_workflow=WORKFLOW), [pin()], run).errors == []
+        run.assert_called_once_with(
+            [
+                "gh", "attestation", "verify", f"oci://ghcr.io/owner/tool@{D1}", "--repo", "owner/tool",
+                "--signer-workflow", WORKFLOW, "--source-ref", "refs/heads/main",
+            ],
+            root,
+            True,
+        )  # fmt: skip
+
+    def test_an_image_attested_by_another_workflow_of_the_repository_fails_only_when_the_entry_fixes_one(self, check):
+        from_release = gh_that_attests_a_build_by("owner/tool", "owner/tool/.github/workflows/release.yml")
+        failed = check(attested(signer_workflow=WORKFLOW), [pin()], from_release)
+        assert failed.errors == [f"ghcr.io/owner/tool@{D1} ({SOURCE}): gh attestation verify exited 1 after 3 attempts"]
+        assert check(attested(), [pin()], from_release).errors == []
+        assert check(attested(signer_workflow=WORKFLOW), [pin()], gh_that_attests_a_build_by("owner/tool", WORKFLOW)).errors == []
 
     def test_an_image_built_from_another_ref_fails_when_the_entry_fixes_main_and_passes_when_it_fixes_nothing(self, check):
         from_develop = gh_that_attests_a_build_from("owner/tool", "refs/heads/develop")

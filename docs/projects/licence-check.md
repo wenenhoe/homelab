@@ -2,11 +2,11 @@
 id: PROJ-licence-check
 title: Licence Check
 type: project
-status: not-started
+status: building
 blocked: false
 summary: A registry of every pinned dependency's licence, a check when a pin changes, and a weekly check of each upstream's default-branch licence file, as ADR 0090 decides.
 decision: ADR-0090/0
-plan: draft
+plan: confirmed
 allowed_paths:
   - tools/ci/licenses/**
   - tools/tests/ci/licenses/**
@@ -30,7 +30,7 @@ Not in this project: replacing software whose licence turns out not to be approv
 
 ## Decision
 
-Implements [ADR 0090 (Adopted software licences)](../decisions/0090-licences-of-adopted-software/revision-000.md), still `working`. The project stays `not-started` until that revision is `approved`.
+Implements [ADR 0090 (Adopted software licences)](../decisions/0090-licences-of-adopted-software/revision-000.md), `approved`.
 
 ## Execution plan
 
@@ -38,7 +38,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The registry and the check run when a pin changes | Not started | Every pin has an entry, including `itzg/mc-backup`, `docker-compose-linter`, `croniter` and `curl` at their pinned versions recorded as approved or as needing an exception or a replacement, a test fails when one does not, and the `pr-checks.yml` job fails on an entry whose licence is missing, unrecognised or not OSI-approved |
+| 1 | The registry and the check run when a pin changes | Done | Every pin has an entry, including `itzg/mc-backup`, `docker-compose-linter`, `croniter` and `curl` at their pinned versions recorded as approved or as needing an exception or a replacement, a test fails when one does not, and the `pr-checks.yml` job fails on an entry whose licence is missing, unrecognised or not OSI-approved |
 | 2 | The weekly check and the topic doc | Not started | `check-licenses.yml` compares each entry with its upstream's default-branch licence file on the schedule, reports through the path the other weekly checks use, and the topic doc describes both checks |
 
 Stage status is `Not started`, `In progress`, or `Done`.

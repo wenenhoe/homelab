@@ -179,6 +179,7 @@ Working on the repo: conventions, CI, branches, review and dependency updates.
 | [`ci/image-tag-check.md`](engineering/ci/image-tag-check.md) | The weekly check that every pinned image tag still exists in its registry. |
 | [`ci/release-checksum-check.md`](engineering/ci/release-checksum-check.md) | The check that each pinned release hash is the one its publisher signed, attested or lists, on pull requests and weekly. |
 | [`ci/image-provenance-check.md`](engineering/ci/image-provenance-check.md) | The check that each pinned image digest is one its publisher signed or attested, the signer fixed in the repository, on pull requests and weekly. |
+| [`ci/licence-check.md`](engineering/ci/licence-check.md) | The check that every pinned dependency's licence is OSI-approved and still the one on record, on pull requests. |
 | [`ci/scheduled-jobs.md`](engineering/ci/scheduled-jobs.md) | When each scheduled workflow fires, the Renovate window check and Trivy scanning. |
 | [`ci/renovate.md`](engineering/ci/renovate.md) | How self-hosted Renovate runs, its schedule, and the GitHub App it authenticates as: permissions, key rotation, how `maintenance` is realigned before each run, and checking a run. |
 | [`branching.md`](engineering/branching.md) | The three long-lived branches: what each holds, the rulesets that protect them, choosing the branch for a change, promoting `maintenance` or `develop` into `main`, realigning `develop` by hand, and a fix that cannot wait. |

@@ -20,6 +20,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 | `ci.gates` | checks with their own verdicts, the [gates](gates.md) among them, and `matrix-jobs-gate` |
 | `ci.images` | the image registry, image checks and CI image builds |
 | `ci.checksums`, `ci.provenance` | that [pinned release hashes](release-checksum-check.md) and [image digests](image-provenance-check.md) are the publisher's |
+| `ci.licenses` | that every [pinned dependency's licence](licence-check.md) is OSI-approved and still the one on record |
 | `ci.scan` | setup for the security scans |
 | `ci.shell_tests` | the pinned Bats clones ([shell tests](../../testing/shell-tests.md)) |
 | `ci.timing` | the scheduled [Molecule timing run](../../testing/molecule-timings.md) |
@@ -59,6 +60,7 @@ Some jobs run modules on the runner's own `python3` and install nothing. Those m
 | `molecule-coverage` | always | Merges the legs' coverage and holds each tested role to its [floor](gates.md#molecule-coverage-gate); does nothing when none was tested. | via gate |
 | `release-checksums` | `tools/ci/checksums/**` or a file with a pinned release hash or apt key fingerprint changed | Pinned hashes and apt keys are the publisher's ([release checksum check](release-checksum-check.md)). | yes |
 | `provenance` | `tools/ci/provenance/**` or a file that can pin an image changed | Pinned digests are signed or attested by the publisher ([provenance check](image-provenance-check.md)). | yes |
+| `licences` | always | Every pin has an OSI-approved licence on record, and the pins the PR changes still carry it ([licence check](licence-check.md)). | yes |
 | `shell-tests` | `shell_tests` | Shell tests on the pinned Bats ([shell tests](../../testing/shell-tests.md)); a pin change also checks the [pinned tags](../../testing/shell-test-pins.md). | yes |
 | `mermaid-check` | `mermaid_check` | Every Mermaid block renders ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check)). | yes |
 | `renovate-config-check` | `renovate_config` | `renovate.json5` is valid ([validating the config](renovate.md#validating-the-config)). | yes |

@@ -72,6 +72,8 @@ A host is on the list when it is a vendor's own documentation or release host fo
 | `tinyauth.app` | Tinyauth |
 | `kb.isc.org`, `bind9.readthedocs.io` | BIND9 |
 
+Each host in the file names the component it documents in `for`: `app:<name>` for an app in `app_catalog`, `role:<name>` for an Ansible role, `path:<path>` for a file or directory of the repository. [The doc-drift check](../documentation/doc-checks.md#indexes-and-reference-tables) fails when that component is gone, so removing or replacing a tool takes its host out in the same change, and when this table and the file name different hosts. An app that no host covers is a warning, listed on each run, until the file names a host for it or acknowledges it under `acknowledged` with a reason. A new host widens what the subagent can read, so adding one is a stop-list change the maintainer reads. No check can see the environment's own network list, which is compared with this table by hand when the table changes.
+
 The environment's network list has to reach each of these. `pkgs.tailscale.com` is on it for a scenario and is not a fetch host.
 
 - A session builds every URL it gives the subagent, and takes none from a page.

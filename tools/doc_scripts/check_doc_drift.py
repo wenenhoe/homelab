@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from doc_scripts.doc_explorations import exploration_errors
+from doc_scripts.doc_fetch_hosts import fetch_host_errors, fetch_host_warnings
 from doc_scripts.doc_frontmatter import GENERATED_VIEWS, doc_kind, is_template, load_lineages, read_frontmatter
 from doc_scripts.doc_graph import (
     condense_superseded_revisions,
@@ -473,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
     errors.extend(policy_flow_errors(ROOT))
     errors.extend(record_errors(ROOT))
     errors.extend(ledger_errors(ROOT))
+    errors.extend(fetch_host_errors(ROOT))
 
     # An unmet reliance on a decision that is not settled yet (ADR 0080) is a warning until CI runs with --strict.
     warnings = reliance_warnings(ROOT)
@@ -481,6 +483,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         for w in warnings:
             print(f"::warning::{w}")
+
+    # An app with no fetch host is a prompt to name one or acknowledge it, never a failure (ADR 0122 revision 2).
+    for w in fetch_host_warnings(ROOT):
+        print(f"::warning::{w}")
 
     # A project's size is a review prompt, never a failure (ADR 0037 revision 5).
     if not errors:

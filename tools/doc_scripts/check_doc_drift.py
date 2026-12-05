@@ -186,6 +186,48 @@ def check_molecule_matrix() -> None:
             fail(f"molecule-testing.md: Scenario matrix lists {role}/{label}, which doesn't exist")
 
 
+def _expand_braces(span: str) -> list[str]:
+    """`secrets/{a, b}` and `{r, s}/not_running` as the exceptions table writes them, into one `role/scenario` each."""
+    group = re.search(r"\{([^{}]*)\}", span)
+    if group is None:
+        return [span]
+    return [name for part in group.group(1).split(",") for name in _expand_braces(span[: group.start()] + part.strip() + span[group.end() :])]
+
+
+def check_idempotence_exceptions() -> None:
+    """molecule-testing.md's Idempotence exceptions table against the scenarios whose `scenario.test_sequence` leaves out
+    `idempotence`, both ways. Molecule runs the step by default, so a scenario drops it only by naming its own sequence;
+    without this check a scenario can lose the step, or a stale row can outlive it, with nothing failing.
+    """
+    lines = read(ROOT / "docs/topics/testing/molecule-testing.md").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == "## Idempotence exceptions")
+    table_lines: list[str] = []
+    for line in lines[start:]:
+        if line.startswith("|"):
+            table_lines.append(line)
+        elif table_lines:
+            break
+
+    documented: set[str] = set()
+    for row in table_lines[2:]:  # drop header + separator row
+        scenarios_cell = row.strip().strip("|").split("|")[1]
+        for span in re.findall(r"`([^`]+)`", scenarios_cell):
+            documented.update(_expand_braces(span))
+
+    keeps_step: set[str] = set()
+    drops_step: set[str] = set()
+    for config in sorted((ROOT / "ansible/roles").glob("*/molecule/*/molecule.yml")):
+        scenario = f"{config.parents[2].name}/{config.parent.name}"
+        sequence = ((yaml.safe_load(read(config)) or {}).get("scenario") or {}).get("test_sequence")
+        (keeps_step if sequence is None or "idempotence" in sequence else drops_step).add(scenario)
+
+    for scenario in sorted(drops_step - documented):
+        fail(f"molecule-testing.md: {scenario} has no idempotence step in its test_sequence but isn't in the Idempotence exceptions table")
+    for scenario in sorted(documented - drops_step):
+        reason = "has an idempotence step" if scenario in keeps_step else "doesn't exist"
+        fail(f"molecule-testing.md: the Idempotence exceptions table lists {scenario}, which {reason}")
+
+
 def check_deploy_flow() -> None:
     """Count + sequence only, not wording: deploy.yaml's play names and
     deployment-flow.md's Plays table are allowed to describe the same play
@@ -456,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     check_doc_indexes()
     check_ansible_reference()
     check_molecule_matrix()
+    check_idempotence_exceptions()
     check_deploy_flow()
     check_ci_jobs_table()
     check_no_stale_anchors()

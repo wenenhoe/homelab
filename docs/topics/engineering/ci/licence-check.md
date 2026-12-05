@@ -7,6 +7,7 @@ The rule is [ADR 0090 (Adopted software licences)](../../../decisions/0090-licen
 | Runs in | When |
 | :--- | :--- |
 | the `licences` job of `pr-checks.yml` | every pull request; [required directly](pipeline.md#requiring-checks-before-merge). It reads the sources only of the pins the PR adds or moves to another version |
+| `check-licenses.yml` | [on a schedule](scheduled-jobs.md) and on demand. It reads the source of every pin, so a licence file that changed on an upstream's default branch shows before the release that carries it |
 
 To run it by hand (standard library only, no token), from `tools/`. `--base` names the revision to compare the pins with, and `--all` reads every pin's source:
 
@@ -20,7 +21,7 @@ python3 -m ci.licenses.verify --base origin/main
 2. **Approval.** Every entry's SPDX expression is OSI-approved. Each side of an `OR` is judged, so an expression with one side that is not approved fails. The approved set is the `isOsiApproved` licences of the SPDX licence list, in [`osi.py`](../../../../tools/ci/licenses/osi.py).
 3. **The record is still true,** for each pin that is new or at another version than on the base: what its publisher states now equals the entry.
 
-A failure of any of them fails the run, an unreachable source included. A licence that could not be read has not been shown to be the one on record.
+The weekly run asks the third question of every pin. A failure of any of them fails the run, an unreachable source included, and a failed scheduled run is reported the way the other weekly checks are: GitHub emails it to the person who last changed the schedule. A licence that could not be read has not been shown to be the one on record.
 
 ## The pins
 

@@ -1,0 +1,39 @@
+name: Check licences
+
+# Once a week, and on demand. A pin's licence is read when the pin changes
+# (pr-checks.yml's licences job); this reads every entry's source again, so a
+# licence file that changed on an upstream's default branch is noticed before
+# the release that carries it.
+# See docs/topics/engineering/ci/licence-check.md.
+#
+# The minute is off the hour to stay clear of the top-of-the-hour crowd on
+# GitHub's scheduler. It follows check-image-provenance.yml on Sunday, and
+# Renovate (Mon/Thu window, see renovate.yml) is furthest away then.
+on:  # yamllint disable-line rule:truthy
+  schedule:
+    - cron: "31 4 * * 0"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-licenses
+  cancel-in-progress: false
+
+jobs:
+  check-licenses:
+    runs-on: ubuntu-26.04
+    # Bounds the retries: a full run takes about a minute when the hosts answer.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Stdlib-only, so plain python3 (no uv, no dependencies). The licence files
+      # and package metadata it reads are public, so it is given no token.
+      - name: Check every pin's licence against its upstream
+        run: python3 -m ci.licenses.verify --all
+        working-directory: tools

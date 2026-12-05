@@ -41,7 +41,7 @@ Update at the start and end of each PR that works a stage.
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
 | 1 | The registry and the check run when a pin changes | Done | Every pin has an entry, including `itzg/mc-backup`, `docker-compose-linter`, `croniter` and `curl` at their pinned versions recorded as approved or as needing an exception or a replacement, a test fails when one does not, and the `pr-checks.yml` job fails on an entry whose licence is missing, unrecognised or not OSI-approved |
-| 2 | The weekly check and the topic doc | Not started | `check-licenses.yml` compares each entry with its upstream's default-branch licence file on the schedule, reports through the path the other weekly checks use, and the topic doc describes both checks |
+| 2 | The weekly check and the topic doc | Done | `check-licenses.yml` compares each entry with its upstream's default-branch licence file on the schedule, reports through the path the other weekly checks use, and the topic doc describes both checks |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
@@ -70,7 +70,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Open items
 
-- Where the weekly run's failure is reported, which follows whatever the other weekly checks do.
+None.
 
 ## Closing checklist
 

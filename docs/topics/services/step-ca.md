@@ -25,11 +25,13 @@ for why: the stock auto-init can't keep the CA's own password and the
 provisioner's password independent, and has no flag for claim
 durations.
 
-The claim duration itself is set to 720h, not step-ca's own 24h
+The claim duration itself is set to 240h, not step-ca's own 24h
 default — see
-[ADR 0008 (Internal certificate lifetime)](../../decisions/0008-internal-certificate-lifetime/revision-000.md), which flags
-that decision's original premise as stale now that `step_ca_cert`'s
-renewal timer exists.
+[ADR 0008 (Internal certificate lifetime)](../../decisions/0008-internal-certificate-lifetime/revision-001.md).
+The heartbeat margin bounds how short it can go
+([`gatus.md`](../monitoring/gatus.md#the-cert-renewer-liveness-push)). A renewal
+keeps the lifetime of the certificate it renews, so a certificate issued under an
+earlier duration keeps it until it is issued again.
 
 ## DNS names and the health check
 

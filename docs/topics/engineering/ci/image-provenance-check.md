@@ -56,7 +56,7 @@ verify` itself refuses an identity without an issuer in keyless mode.
 
 ## When an image or its publisher changes
 
-- **A new image** needs a registry entry in the same change, *unsigned* when its
+- **A new image** (a pre-commit hook's image in `.config/.pre-commit-config.yaml` included) needs a registry entry in the same change, *unsigned* when its
   publisher offers nothing to verify, with the reason written in the entry.
 - **A bump** is checked by whichever tier the entry sets. A digest the publisher
   did not sign or attest fails, whatever produced it.

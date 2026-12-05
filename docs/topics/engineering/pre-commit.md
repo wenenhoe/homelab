@@ -63,6 +63,8 @@ next delivery is `S0002`.
 | [`ruff`](https://github.com/astral-sh/ruff-pre-commit) | `*.py`, lint with fixes and format | `pyproject.toml` |
 | [`ansible-lint`](https://github.com/ansible/ansible-lint) (push) | `ansible/`; `docker/` is excluded | `.config/.ansible-lint` (`profile: production`; a role with no `meta/argument_specs.yml` is an error), `--project-dir ansible` |
 
+Each hook repository's `rev:` is a full commit SHA with its release tag in a trailing comment, and `dclint-docker`, `hadolint-docker` and `actionlint-docker` override the manifest's `entry` with their image as `name:tag@sha256:digest`, so the config, not the hook repository's manifest, decides what runs ([ADR 0096 (Pre-commit hook pins)](../../decisions/0096-knowing-the-pre-commit-hooks-that-run-are-the-reviewed-ones/revision-000.md)). A hook repository is named without a `.git` suffix, which Renovate's template would drop. [Renovate](ci/renovate.md#pre-commit-hook-pins) moves each pin in a pull request.
+
 Tool configs live under `.config/` and each hook is passed its path. `hadolint` and `shellcheck` have no repository-wide ignore list: a finding worth accepting is justified on its own line.
 
 ### Local

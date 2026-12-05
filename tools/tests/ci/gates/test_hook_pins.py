@@ -66,6 +66,10 @@ def reads_file(patterns: list[str], path: str) -> bool:
     return any(python_pattern(pattern).search(path) for pattern in patterns)
 
 
+def image_managers(config: dict) -> list[dict]:
+    return [m for m in config["customManagers"] if m["description"].startswith("The image the ") and "hook runs" in m["description"]]
+
+
 def render(template: str, values: dict[str, str]) -> str:
     return re.sub(r"\{\{\{(\w+)\}\}\}", lambda found: values[found.group(1)], template)
 
@@ -109,10 +113,10 @@ class TestTheFileRead:
         assert reads_file(patterns, CONFIG_FILE)
         assert not reads_file(patterns, SYMLINK)
 
-    def test_the_built_in_manager_reads_the_real_file_and_not_the_symlink(self, config):
-        patterns = config["pre-commit"]["managerFilePatterns"]
-        assert reads_file(patterns, CONFIG_FILE)
-        assert not reads_file(patterns, SYMLINK)
+    def test_the_symlinks_dependencies_are_disabled_and_the_real_files_are_not(self, config):
+        disabled = [r for r in config["packageRules"] if r.get("enabled") is False and "matchFileNames" in r]
+        assert [r["matchFileNames"] for r in disabled] == [[SYMLINK]]
+        assert CONFIG_FILE not in disabled[0]["matchFileNames"]
 
     def test_the_root_config_is_still_a_symlink_to_the_real_file(self):
         assert (REPO_ROOT / SYMLINK).readlink() == Path(CONFIG_FILE)
@@ -138,3 +142,42 @@ class TestPackageRules:
         grouped = [r for r in config["packageRules"] if r.get("groupName") == "pre-commit hooks"]
         assert sorted(m for r in grouped for m in r["matchManagers"]) == ["custom.regex", "pre-commit"]
         assert all(r["automerge"] is False for r in grouped)
+
+
+class TestTheConfigAsPinned:
+    @pytest.fixture(scope="class")
+    def text(self) -> str:
+        return (REPO_ROOT / CONFIG_FILE).read_text()
+
+    def test_every_hook_repository_is_read_with_a_tag_and_a_commit(self, manager, text):
+        repos = re.findall(r"- repo: (https://github\.com/\S+)", text)
+        found = [m["depName"] for m in matches(manager, text)]
+        assert found == [re.sub(r"https://github\.com/", "", repo) for repo in repos]
+        assert len(found) == 11
+
+    def test_a_bump_of_the_config_writes_back_every_line_it_read(self, manager, text):
+        for found in matches(manager, text):
+            values = {**found.groupdict(), "newValue": found["currentValue"], "newDigest": found["currentDigest"]}
+            assert render(manager["autoReplaceStringTemplate"], values) == found.group(0)
+
+    @pytest.mark.parametrize(
+        ("hook", "image"),
+        [
+            ("dclint-docker", "zavoloklom/dclint"),
+            ("hadolint-docker", "ghcr.io/hadolint/hadolint"),
+            ("actionlint-docker", "rhysd/actionlint"),
+        ],
+    )
+    def test_each_docker_hook_image_is_read_once_with_its_digest(self, config, text, hook, image):
+        (found,) = [m for m in image_managers(config) if f"- id: {hook}" in m["matchStrings"][0]]
+        (match,) = matches(found, text)
+        assert match["depName"] == image
+        assert re.fullmatch(r"sha256:[0-9a-f]{64}", match["currentDigest"])
+
+    def test_a_docker_image_bump_keeps_the_command_after_the_entry(self, config, text):
+        (found,) = [m for m in image_managers(config) if "- id: hadolint-docker" in m["matchStrings"][0]]
+        (match,) = matches(found, text)
+        values = {**match.groupdict(), "newValue": "v9.9.9", "newDigest": "sha256:" + "f" * 64}
+        written = render(found["autoReplaceStringTemplate"].replace("{{#if newDigest}}", "").replace("{{/if}}", ""), values)
+        assert written.endswith(f"entry: ghcr.io/hadolint/hadolint:v9.9.9@sha256:{'f' * 64}")
+        assert text.split(match.group(0))[1].startswith(" hadolint\n")

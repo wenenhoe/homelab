@@ -233,6 +233,8 @@ ENTRIES: tuple[Entry, ...] = (
     Unsigned(image="ubuntu/bind9", reason="no signing or attestation step was found, and the pinned digest has no signature or attestation from its owner"),
     Unsigned(image="quxfoo/wastebin", reason="no signing or attestation step was found, and the pinned digest has no signature or attestation from its owner"),
     Unsigned(image="twinproduction/gatus", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="rhysd/actionlint", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="zavoloklom/dclint", reason=_HUB_ATTESTATION_MANIFESTS_ONLY),
     Attested(
         image="ghcr.io/wenenhoe/caddy-digitalocean", repository="wenenhoe/homelab", source_ref=_MAIN, signer_workflow=_OWN_WORKFLOWS + "build-caddy-image.yml"
     ),
@@ -253,6 +255,7 @@ ENTRIES: tuple[Entry, ...] = (
     Unsigned(image="ghcr.io/alam00000/bentopdf-simple", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/bluemap-minecraft/bluemap", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/imputnet/cobalt", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/hadolint/hadolint", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/itzg/mc-backup", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/librespeed/speedtest", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/lldap/lldap", reason=_ATTESTATION_MANIFESTS_ONLY),

@@ -20,16 +20,76 @@ def write_summary(github: FakeGitHub, tmp_path: Path) -> Path:
     return tmp_path / "out" / "summary.json"
 
 
-def test_summary_prints_and_writes_the_markdown_and_the_json(
+def test_summary_prints_one_line_per_pull_request_and_writes_the_markdown_and_the_json(
     github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = write_summary(github, tmp_path)
 
     printed = capsys.readouterr()
-    assert (tmp_path / "out" / "summary.md").read_text() == printed.out.removesuffix("\n")
-    assert "# Renovate pull requests into `maintenance`" in printed.out
+    lines = printed.out.splitlines()
+    assert [line.split()[:2] for line in lines if line.startswith("#")] == [["#2", "breaking"], ["#1", "none"]]
+    assert "Release notes" not in printed.out
+    assert f"Full notes: {tmp_path / 'out' / 'summary.md'}" in printed.out
+    assert "# Renovate pull requests into `maintenance`" in (tmp_path / "out" / "summary.md").read_text()
     assert f"wrote {tmp_path / 'out' / 'summary.md'}" in printed.err
     assert [(item["number"], item["level"]) for item in json.loads(path.read_text())["pulls"]] == [(1, "none"), (2, "breaking")]
+
+
+def test_summary_full_prints_what_it_writes_to_the_markdown(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["summary", "--full", "--repo", str(tmp_path), "--out", str(tmp_path / "out")]) == 0
+
+    printed = capsys.readouterr()
+    assert (tmp_path / "out" / "summary.md").read_text() == printed.out.removesuffix("\n")
+    assert "# Renovate pull requests into `maintenance`" in printed.out
+
+
+def test_show_prints_the_notes_of_the_pull_request_named_with_its_matched_lines_marked(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write_summary(github, tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["show", str(path), "2", "--repo", str(tmp_path), "--no-pager"]) == 0
+
+    out = capsys.readouterr().out
+    assert out.startswith("#2  ")
+    assert "example/tool 1.9.9 → 2.0.0" in out
+    assert any(line.startswith("> ") and line.endswith("]") for line in out.splitlines())
+
+
+def test_show_prints_each_pull_request_named_once_in_the_order_given(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write_summary(github, tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["show", str(path), "2", "1", "2", "--repo", str(tmp_path), "--no-pager"]) == 0
+
+    assert [line[:2] for line in capsys.readouterr().out.splitlines() if line.startswith("#")] == ["#2", "#1"]
+
+
+def test_show_names_the_pull_requests_the_summary_holds_when_one_is_not_in_it(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write_summary(github, tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["show", str(path), "9", "--repo", str(tmp_path)]) == 1
+
+    assert "not in the summary: #9; its pull requests: #1, #2" in capsys.readouterr().err
+
+
+def test_show_with_a_summary_and_no_number_says_what_to_name(
+    github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = write_summary(github, tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["show", str(path), "--repo", str(tmp_path)]) == 1
+
+    assert "name the pull requests to show" in capsys.readouterr().err
 
 
 def test_summary_writes_into_the_git_directory_by_default(github: FakeGitHub, two_pulls: tuple[int, int], tmp_path: Path) -> None:

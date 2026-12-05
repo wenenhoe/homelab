@@ -6,7 +6,8 @@ Run it from anywhere inside a clone of the repository, from `tools/` for the mod
 
 ```bash
 cd tools
-uv run python -m renovate_merge summary                    # read the pull requests, write the summary
+uv run python -m renovate_merge summary                    # read the pull requests, write the summary, print one line each
+uv run python -m renovate_merge show 123                   # read one pull request's notes, matched lines marked
 uv run python -m renovate_merge merge                      # merge those at level none
 uv run python -m renovate_merge merge 123 125              # merge these, whatever their level
 uv run python -m renovate_merge promote                    # open the pull request into main, and stop
@@ -50,7 +51,18 @@ Each pull request gets a level:
 | `notable` | Any weaker match, or a `0.x` minor bump. |
 | `none` | Nothing matched. This is the absence of a match, not evidence that nothing changes. |
 
-The summary prints to stdout as Markdown, most severe first, and is written with a JSON copy to `summary.md` and `summary.json` in `renovate-merge/` inside the git directory (`--out` changes it), so neither shows up as an untracked file. The release notes are upstream text that anyone who publishes a release can write. The Markdown says so at the top and quotes every note and every matched line in a code fence longer than any run of backticks inside it, so what is quoted cannot end the quote. A reader, a person or a session, takes it as data. `--notes-characters` limits how much of each package's notes is printed, so that a long first package of a grouped pull request does not hide the others; the level is worked out from all of the notes. The notes are only what Renovate copied into the description, which for a project that tags several releases between two versions can be one release's entry and not all of them: for a `0.x` bump, read the project's own changelog.
+`summary` prints one line per pull request to stdout, most severe first: its number, level, the packages with their old and new versions (the first three, then a count) and the categories matched, with the path of the full notes below. `--full` prints the whole Markdown report instead. Either way the Markdown and a JSON copy are written to `summary.md` and `summary.json` in `renovate-merge/` inside the git directory (`--out` changes it), so neither shows up as an untracked file; the JSON holds each pull request's release notes, which `show` reads. The Markdown is most severe first too. The release notes are upstream text that anyone who publishes a release can write. The Markdown says so at the top and quotes every note and every matched line in a code fence longer than any run of backticks inside it, so what is quoted cannot end the quote. A reader, a person or a session, takes it as data. A session that is to read the notes itself uses `--full` or `show`.
+
+### Reading one pull request
+
+```bash
+uv run python -m renovate_merge show 123                   # its updates, then its notes by package
+uv run python -m renovate_merge show 123 --flagged         # only the matched lines, with a line of context
+uv run python -m renovate_merge show 123 --package tool    # one package of a grouped pull request
+uv run python -m renovate_merge show 123 124 --full        # several, each package's notes uncut
+```
+
+`show` reads the default `summary.json`, or the one named before the numbers, and prints each pull request with the lines the word search matched marked `>` and followed by their categories, where they stand in the notes. Each package's notes are cut as `--notes-characters` cut them in the summary unless `--full` is given. On a terminal, output longer than the screen goes through `$PAGER` (`less -FRX` when it is unset); `--no-pager` prints plainly with no colour. Everything printed from a pull request has its terminal control sequences removed first, since the notes are written by whoever publishes a release; only the colour the tool adds reaches the terminal. A summary written before `summary.json` held the notes says to run `summary` again. `--notes-characters` limits how much of each package's notes is printed, so that a long first package of a grouped pull request does not hide the others; the level is worked out from all of the notes. The notes are only what Renovate copied into the description, which for a project that tags several releases between two versions can be one release's entry and not all of them: for a `0.x` bump, read the project's own changelog.
 
 ## The merge
 

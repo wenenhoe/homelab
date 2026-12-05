@@ -1,13 +1,15 @@
-"""python3 -m renovate_merge summary [--repo DIR] [--base BRANCH] [--out DIR] [--notes-characters N] [--allow-main]
+"""python3 -m renovate_merge summary [--repo DIR] [--base BRANCH] [--out DIR] [--notes-characters N] [--full] [--allow-main]
+python3 -m renovate_merge show PR [PR ...] [SUMMARY.json] [--package NAME] [--flagged] [--full] [--no-pager]
 python3 -m renovate_merge merge [SUMMARY.json] [PR ...] [--repo DIR] [--yes | --allow-main] [--require-check NAME ...] [--dry-run] [--keep-summary]
 python3 -m renovate_merge promote [--repo DIR] [--yes] [--dry-run]
 
 `--repo` defaults to the git root of the current directory, `--base` to `git config renovate-merge.base` and then `maintenance`, and `--allow-main`
 to `git config renovate-merge.allow-main` (the clone's own config only, since a file a pull request can change must not allow a merge into `main`).
 
-`summary` reads Renovate's open pull requests into BRANCH (default `maintenance`), prints their updates and release notes with
-the lines that look like breaking changes marked, and writes `summary.md` and `summary.json` to OUT (default: `renovate-merge/` in the
-git directory). `merge` merges the pull requests of a summary.json (default: the one `summary` writes): those named, or with none
+`summary` reads Renovate's open pull requests into BRANCH (default `maintenance`), prints one line per pull request (`--full` prints
+their updates and release notes with the lines that look like breaking changes marked), and writes `summary.md` and `summary.json` to OUT
+(default: `renovate-merge/` in the git directory). `show` prints one pull request of a summary, its notes by package with the matched lines marked.
+`merge` merges the pull requests of a summary.json (default: the one `summary` writes): those named, or with none
 named every one at level `none`, each only
 while its head is the commit the summary read and once the required checks have passed (those `--require-check` names, else those `.github/required-checks.yml`
 on `origin/BRANCH` says the pull request needs, else the rulesets').
@@ -22,15 +24,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shlex
 import subprocess
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from land_series.console import styled
 from land_series.run import CommandError, checked
 
-from renovate_merge import promote, report, settings
+from renovate_merge import promote, report, settings, view
 from renovate_merge.collect import collect
 from renovate_merge.gh import GhError
 from renovate_merge.merge import PROTECTED_BRANCHES, MergeError, Outcome, Reviewed, Summary, load_summary, merge, select, still_open
@@ -81,8 +86,45 @@ def summarise(args: argparse.Namespace) -> int:
     text = report.markdown(pulls, args.base, now, args.notes_characters)
     (out / SUMMARY_MARKDOWN).write_text(text, encoding="utf-8")
     (out / SUMMARY_JSON).write_text(report.to_json(pulls, args.base, now), encoding="utf-8")
-    print(text)
+    if args.full:
+        print(text)
+    else:
+        records = json.loads(report.to_json(pulls, args.base, now))["pulls"]
+        print("\n".join(view.overview(records, args.base, now, view.Painter(styled(sys.stdout)), str(out / SUMMARY_MARKDOWN))))
     say(f"renovate_merge: wrote {out / SUMMARY_MARKDOWN} and {out / SUMMARY_JSON}")
+    return 0
+
+
+def page(text: str, plain: bool) -> None:
+    """Print `text`, through the user's pager when it is longer than the terminal and stdout is one. `PAGER` is used as given, `less -FRX` otherwise."""
+    rows = 0 if plain or not sys.stdout.isatty() else os.get_terminal_size().lines
+    if rows and len(text.splitlines()) > rows:
+        try:
+            subprocess.run(shlex.split(os.environ.get("PAGER") or "less -FRX"), input=text.encode(), check=False)
+        except OSError, ValueError:
+            pass
+        else:
+            return
+    print(text)
+
+
+def showing(args: argparse.Namespace) -> int:
+    """Print the pull requests named, from a summary: the default one, or the first argument when it is not a number."""
+    path, numbers = summary_and_pulls(args.arguments, args.repo)
+    if not numbers:
+        raise ValueError("name the pull requests to show, such as `show 1370`")
+    try:
+        records = {item["number"]: item for item in json.loads(path.read_text(encoding="utf-8"))["pulls"]}
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"not a summary written by `renovate_merge summary`: {error!r}") from error
+    unknown = [number for number in numbers if number not in records]
+    if unknown:
+        raise ValueError(
+            f"not in the summary: {', '.join(f'#{number}' for number in unknown)}; its pull requests: {', '.join(f'#{n}' for n in sorted(records))}"
+        )
+    paint = view.Painter(styled(sys.stdout) and not args.plain)
+    blocks = ["\n".join(view.render(records[number], paint, args.package, args.flagged, args.full)) for number in dict.fromkeys(numbers)]
+    page("\n\n".join(blocks), args.plain)
     return 0
 
 
@@ -172,7 +214,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="read pull requests into main, for a repository where a merge there deploys nothing; "
         f"also set by git config {settings.SECTION}.{settings.ALLOW_MAIN}",
     )
+    summary.add_argument("--full", action="store_true", help="print the whole summary, every package's notes, instead of one line per pull request")
     summary.add_argument("--notes-characters", type=int, default=report.DEFAULT_NOTES_CHARACTERS, help="how much of each package's release notes to print")
+    showing_parser = commands.add_parser("show", help="print one or more pull requests of a summary, with the lines that matched marked")
+    showing_parser.add_argument(
+        "arguments", nargs="+", metavar="[SUMMARY.json] PR", help="pull request numbers, after the summary.json to read when it is not the default"
+    )
+    showing_parser.add_argument("--repo", type=Path, default=None, help="the checkout; default: the git root of the current directory")
+    showing_parser.add_argument("--package", default="", help="only the packages whose name contains this, for a grouped pull request")
+    showing_parser.add_argument("--flagged", action="store_true", help="only the matched lines, each with the line before and after it")
+    showing_parser.add_argument("--full", action="store_true", help="every package's notes in full, not cut")
+    showing_parser.add_argument("--no-pager", dest="plain", action="store_true", help="print plainly: no pager and no colour")
     merging_parser = commands.add_parser("merge", help="merge the pull requests of a summary")
     merging_parser.add_argument(
         "arguments",
@@ -202,11 +254,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     promoting_parser.add_argument("--yes", action="store_true", help="open it without asking")
     promoting_parser.add_argument("--dry-run", action="store_true", help="print the title and description and open nothing")
     args = parser.parse_args(argv)
-    commands_run = {"summary": summarise, "merge": merging, "promote": promoting}
+    commands_run = {"summary": summarise, "show": showing, "merge": merging, "promote": promoting}
     try:
         resolve(args)
         return commands_run[args.command](args)
-    except (promote.PromoteError, MergeError, GhError, CommandError, subprocess.SubprocessError, OSError, ValueError) as error:
+    except (view.ViewError, promote.PromoteError, MergeError, GhError, CommandError, subprocess.SubprocessError, OSError, ValueError) as error:
         print(f"renovate_merge: {error}", file=sys.stderr)
         return 1
 

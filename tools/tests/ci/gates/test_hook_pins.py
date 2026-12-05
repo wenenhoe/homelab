@@ -1,7 +1,7 @@
 """Tests for the Renovate configuration that tracks the pre-commit hook pins (ADR 0096): the regex
 manager that reads a hook repository pinned as `rev: <sha> # <tag>`, the rule that turns the built-in
 pre-commit manager's github-tags handling off, the versioning of shellcheck-py, and the one file the
-managers read. Run via `uv run pytest tools/tests/ -v`.
+managers read, and ci.gates.hook_pins, which fails a hook that is not pinned. Run via `uv run pytest tools/tests/ -v`.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from ci import json5
+from ci.gates import hook_pins
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CONFIG_FILE = ".config/.pre-commit-config.yaml"
@@ -50,6 +51,11 @@ def config() -> dict:
 def manager(config: dict) -> dict:
     (found,) = [m for m in config["customManagers"] if m["description"].startswith("Pre-commit hook repositories")]
     return found
+
+
+@pytest.fixture(scope="module")
+def config_text() -> str:
+    return (REPO_ROOT / CONFIG_FILE).read_text()
 
 
 def python_pattern(pattern: str) -> re.Pattern[str]:
@@ -145,18 +151,14 @@ class TestPackageRules:
 
 
 class TestTheConfigAsPinned:
-    @pytest.fixture(scope="class")
-    def text(self) -> str:
-        return (REPO_ROOT / CONFIG_FILE).read_text()
-
-    def test_every_hook_repository_is_read_with_a_tag_and_a_commit(self, manager, text):
-        repos = re.findall(r"- repo: (https://github\.com/\S+)", text)
-        found = [m["depName"] for m in matches(manager, text)]
+    def test_every_hook_repository_is_read_with_a_tag_and_a_commit(self, manager, config_text):
+        repos = re.findall(r"- repo: (https://github\.com/\S+)", config_text)
+        found = [m["depName"] for m in matches(manager, config_text)]
         assert found == [re.sub(r"https://github\.com/", "", repo) for repo in repos]
         assert len(found) == 11
 
-    def test_a_bump_of_the_config_writes_back_every_line_it_read(self, manager, text):
-        for found in matches(manager, text):
+    def test_a_bump_of_the_config_writes_back_every_line_it_read(self, manager, config_text):
+        for found in matches(manager, config_text):
             values = {**found.groupdict(), "newValue": found["currentValue"], "newDigest": found["currentDigest"]}
             assert render(manager["autoReplaceStringTemplate"], values) == found.group(0)
 
@@ -168,16 +170,120 @@ class TestTheConfigAsPinned:
             ("actionlint-docker", "rhysd/actionlint"),
         ],
     )
-    def test_each_docker_hook_image_is_read_once_with_its_digest(self, config, text, hook, image):
+    def test_each_docker_hook_image_is_read_once_with_its_digest(self, config, config_text, hook, image):
         (found,) = [m for m in image_managers(config) if f"- id: {hook}" in m["matchStrings"][0]]
-        (match,) = matches(found, text)
+        (match,) = matches(found, config_text)
         assert match["depName"] == image
         assert re.fullmatch(r"sha256:[0-9a-f]{64}", match["currentDigest"])
 
-    def test_a_docker_image_bump_keeps_the_command_after_the_entry(self, config, text):
+    def test_a_docker_image_bump_keeps_the_command_after_the_entry(self, config, config_text):
         (found,) = [m for m in image_managers(config) if "- id: hadolint-docker" in m["matchStrings"][0]]
-        (match,) = matches(found, text)
+        (match,) = matches(found, config_text)
         values = {**match.groupdict(), "newValue": "v9.9.9", "newDigest": "sha256:" + "f" * 64}
         written = render(found["autoReplaceStringTemplate"].replace("{{#if newDigest}}", "").replace("{{/if}}", ""), values)
         assert written.endswith(f"entry: ghcr.io/hadolint/hadolint:v9.9.9@sha256:{'f' * 64}")
-        assert text.split(match.group(0))[1].startswith(" hadolint\n")
+        assert config_text.split(match.group(0))[1].startswith(" hadolint\n")
+
+
+SHA = "3e8a8703264a2f4a69428a0aa4dcb512790b2c8c"
+DIGEST = "sha256:" + "a" * 64
+
+
+def pre_commit_config(rev: str = f"{SHA} # v6.0.0", docker: str = f"zavoloklom/dclint:3.1.0@{DIGEST}", dependency: str = "pyyaml==6.0.4") -> str:
+    entry = f"        entry: {docker}\n" if docker else ""
+    return f"""\
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: {rev}
+    hooks:
+      - id: check-yaml
+  - repo: https://github.com/docker-compose-linter/pre-commit-dclint
+    rev: {SHA} # v3.1.0
+    hooks:
+      - id: dclint-docker
+{entry}        args: [--fix]
+  - repo: local
+    hooks:
+      - id: check-thing
+        language: python
+        additional_dependencies: [{dependency}]
+      - id: check-other
+        language: python
+        additional_dependencies:
+          - {dependency}
+"""
+
+
+class TestTheCheck:
+    def test_a_pinned_config_passes(self):
+        assert hook_pins.check(pre_commit_config()) == []
+
+    @pytest.mark.parametrize("rev", ["v6.0.0", "main", SHA, f"{SHA[:12]} # v6.0.0", f"{SHA}# v6.0.0", f"{SHA} #"])
+    def test_a_hook_repository_not_pinned_by_commit_and_tag_fails(self, rev):
+        (error,) = hook_pins.check(pre_commit_config(rev=rev))
+        assert "pre-commit-hooks" in error
+        assert ":3:" in error
+
+    @pytest.mark.parametrize("docker", ["", "zavoloklom/dclint:3.1.0", "zavoloklom/dclint@" + DIGEST, "zavoloklom/dclint:3.1.0@sha256:abc"])
+    def test_a_docker_hook_without_a_digest_pinned_image_fails(self, docker):
+        (error,) = hook_pins.check(pre_commit_config(docker=docker))
+        assert "dclint-docker" in error
+
+    def test_the_command_after_the_image_does_not_hide_a_missing_digest(self):
+        assert hook_pins.check(pre_commit_config(docker=f"ghcr.io/hadolint/hadolint:v2.15.1@{DIGEST} hadolint")) == []
+        assert len(hook_pins.check(pre_commit_config(docker="ghcr.io/hadolint/hadolint hadolint"))) == 1
+
+    def test_a_docker_image_hook_is_judged_by_its_language_whatever_its_id(self):
+        config_text = pre_commit_config().replace("      - id: check-yaml\n", "      - id: check-yaml\n        language: docker_image\n")
+        (error,) = hook_pins.check(config_text)
+        assert "check-yaml" in error
+
+    @pytest.mark.parametrize("dependency", ["pyyaml", "pyyaml>=6", "pyyaml~=6.0", "pyyaml==6.*", "pyyaml<7"])
+    def test_a_dependency_without_an_exact_version_fails_in_either_list_form(self, dependency):
+        errors = hook_pins.check(pre_commit_config(dependency=dependency))
+        assert len(errors) == 2
+        assert all(dependency in e for e in errors)
+
+    @pytest.mark.parametrize("dependency", ["pyyaml==6.0.4", "ansible-lint[core]==1.0.0", "markdown-it-py==4.3.0", "@scope/pkg@1.2.3", "prettier@3.0.0"])
+    def test_an_exact_version_passes(self, dependency):
+        assert hook_pins.check(pre_commit_config(dependency=dependency)) == []
+
+    def test_a_local_repository_has_no_rev_to_pin(self):
+        assert hook_pins.check(pre_commit_config()) == []
+        assert "rev" not in "".join(hook_pins.check(pre_commit_config(dependency="pyyaml")))
+
+    def test_a_config_with_no_hook_repository_fails_and_is_not_clean(self):
+        assert len(hook_pins.check("default_stages: [pre-commit]\n")) == 1
+
+    def test_a_commented_out_pin_is_not_read(self):
+        config_text = pre_commit_config().replace("    hooks:\n      - id: check-yaml", "    # rev: v1\n    hooks:\n      - id: check-yaml", 1)
+        assert hook_pins.check(config_text) == []
+
+
+class TestTheRealConfig:
+    def test_it_passes(self, config_text):
+        assert hook_pins.check(config_text) == []
+
+    def test_the_hook_is_read_the_way_the_file_is_laid_out(self, config_text):
+        repos = hook_pins.parse(config_text)
+        assert len([r for r in repos if r.url.startswith("https://")]) == 11
+        assert {h.id for r in repos for h in r.hooks if hook_pins._is_docker_hook(h)} == {"dclint-docker", "hadolint-docker", "actionlint-docker"}
+        assert sum(len(h.dependencies) for r in repos for h in r.hooks) >= 10
+
+    def test_a_tag_in_place_of_a_commit_fails(self, config_text):
+        assert len(hook_pins.check(re.sub(r"rev: [0-9a-f]{40} # (v8\.30\.1)", r"rev: \1", config_text, count=1))) == 1
+
+    def test_an_image_without_its_digest_fails(self, config_text):
+        assert len(hook_pins.check(re.sub(r"(entry: ghcr\.io/hadolint/hadolint:v[0-9.]+)@sha256:[0-9a-f]{64}", r"\1", config_text, count=1))) == 1
+
+    def test_an_unpinned_dependency_fails(self, config_text):
+        assert len(hook_pins.check(config_text.replace("ansible==15.0.0", "ansible", 1))) == 1
+
+    def test_main_exits_one_on_a_failure_and_zero_on_a_pass(self, tmp_path, capsys):
+        bad = tmp_path / "bad.yaml"
+        bad.write_text(pre_commit_config(rev="v6.0.0"))
+        good = tmp_path / "good.yaml"
+        good.write_text(pre_commit_config())
+        assert hook_pins.main([str(bad)]) == 1
+        assert "::error::" in capsys.readouterr().out
+        assert hook_pins.main([str(good)]) == 0

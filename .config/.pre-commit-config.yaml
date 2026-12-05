@@ -251,6 +251,18 @@ repos:
         language: python
         pass_filenames: false
         always_run: true
+      - id: check-hook-pins
+        name: check-hook-pins
+        description: >-
+          Every hook repository's rev is a full commit SHA with its tag in
+          a comment, every docker hook's entry names its image with a
+          sha256 digest, and every additional_dependencies entry has an
+          exact version (ADR 0096) - see tools/ci/gates/hook_pins.py.
+          Stdlib-only, so it needs no extra dependencies.
+        entry: bash -c 'cd tools && python3 -m ci.gates.hook_pins' --
+        language: python
+        files: ^(\.config/\.pre-commit-config\.yaml|tools/ci/gates/hook_pins\.py)$
+        pass_filenames: false
       - id: check-molecule-image-vars
         name: check-molecule-image-vars
         description: >-

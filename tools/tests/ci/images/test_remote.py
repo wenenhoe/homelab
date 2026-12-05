@@ -140,7 +140,7 @@ class TestParseImage:
         [pytest.param("", id="empty"), pytest.param("a b", id="contains-a-space"), pytest.param("reg.io/", id="registry-without-repository")],
     )
     def test_junk_is_an_error(self, text):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="not an image reference"):
             rm.parse_image(text)
 
 

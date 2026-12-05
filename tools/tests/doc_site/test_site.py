@@ -216,7 +216,7 @@ class TestFooter:
             site.Stamp(sha, "2026-11-21T16:12:00+08:00")
 
     def test_a_date_that_is_not_iso_is_refused(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="yesterday"):
             site.Stamp("0" * 40, "yesterday")
 
 

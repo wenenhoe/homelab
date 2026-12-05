@@ -113,17 +113,21 @@ class TestLineagesLoadedOnce:
             fm_mod.load_lineages(root).clear()
             assert [lineage.id for lineage in fm_mod.load_lineages(root)] == ["ADR-0044"]
 
-    def test_a_tree_that_fails_to_load_fails_for_every_caller_and_ends_the_scope(self, root):
+    def test_a_tree_that_fails_to_load_fails_for_every_caller(self, root):
+        revision(root, "0044-x", 0, topic="not-a-topic")
+        with fm_mod.lineages_loaded_once():
+            for _ in range(3):
+                with pytest.raises(SystemExit, match="not-a-topic"):
+                    fm_mod.load_lineages(root)
+
+    def test_the_scope_ends_when_the_block_ends_in_an_error(self, root):
         revision(root, "0044-x", 0, topic="not-a-topic")
         with pytest.raises(SystemExit, match="not-a-topic"), fm_mod.lineages_loaded_once():
-            for _ in range(2):
-                try:
-                    fm_mod.load_lineages(root)
-                except SystemExit as first:
-                    assert "not-a-topic" in str(first)
             fm_mod.load_lineages(root)
         revision(root, "0044-x", 0)
         assert [lineage.id for lineage in fm_mod.load_lineages(root)] == ["ADR-0044"]
+        revision(root, "0055-y", 0)
+        assert [lineage.id for lineage in fm_mod.load_lineages(root)] == ["ADR-0044", "ADR-0055"]
 
     def test_a_nested_scope_joins_the_outer_one(self, root):
         revision(root, "0044-x", 0)

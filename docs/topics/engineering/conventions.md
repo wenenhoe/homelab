@@ -213,7 +213,10 @@ how a test is written.
   tests change, never in CI; see [`mutation-testing.md`](../testing/mutation-testing.md) for when and what stays private,
   and [`python-tests.md`](../testing/python-tests.md#mutation-testing) for how a survivor becomes a test.
 - **Checked by script.** A test with no assertion, a `sys.path` edit and a `TestCase` or `subTest` fail
-  [`test_test_style.py`](../../../tools/tests/ci/test_test_style.py).
+  [`test_test_style.py`](../../../tools/tests/ci/test_test_style.py). Ruff fails a `pytest.raises` of a broad
+  exception without `match=`, a `raises` block of more than one statement, an assertion on the exception inside an
+  `except`, a unittest-style assertion and a fixture that yields with no teardown (`PT009`, `PT011`, `PT012`,
+  `PT017` and `PT022` in `pyproject.toml`).
 
 ## Shell tests
 

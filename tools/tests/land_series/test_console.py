@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 
 import pytest
 from land_series.console import Console, duration, short_command
@@ -24,10 +24,9 @@ def ticking(step: float) -> Callable[[], float]:
 
 
 @pytest.fixture(autouse=True)
-def ordinary_terminal(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def ordinary_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TERM", "xterm-256color")
     monkeypatch.delenv("NO_COLOR", raising=False)
-    yield
 
 
 @pytest.mark.parametrize(

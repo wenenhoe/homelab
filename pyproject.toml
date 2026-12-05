@@ -48,6 +48,13 @@ select = [
     "RUF",     # ruff-specific rules
     "S",       # flake8-bandit — this repo mints and rotates real cloud credentials, so security lint carries its weight here
     "PLW1510", # subprocess-run-without-check: this repo's subprocess.run() calls all check returncode manually instead of via check=True
+    # flake8-pytest-style, only the rules that name a defect in what a test asserts. PT018 (composite assertion) and PT019
+    # (fixture parameter without a value) are left out: they are style, and fire on about 150 existing tests.
+    "PT009",   # unittest-style assertion where a plain assert reads the same
+    "PT011",   # pytest.raises of a broad exception with no match=, so any ValueError passes
+    "PT012",   # pytest.raises block holding more than one statement, so the wrong line can raise
+    "PT017",   # assertion on the exception inside an except block, which passes when nothing is raised
+    "PT022",   # fixture that yields with no teardown
 ]
 ignore = [
     # Every subprocess.run() call in this repo passes a hardcoded argv list

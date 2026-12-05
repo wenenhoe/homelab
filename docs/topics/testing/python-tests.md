@@ -167,6 +167,8 @@ Two things a run cannot see: code that a test runs in a separate process, which 
 - an edit to `sys.path` in any Python file under the test directories, since the import roots are declared in `pyproject.toml`;
 - a `TestCase` subclass or a `subTest`.
 
+Ruff's `flake8-pytest-style` rules, the five `PT` codes `pyproject.toml` selects, fail a `pytest.raises` of a broad exception type with no `match=` (`PT011`), a `raises` block that holds more than one statement, so that the wrong line could raise (`PT012`), an assertion on the exception inside an `except` block, which passes when nothing is raised (`PT017`), a unittest-style assertion (`PT009`) and a fixture that yields with no teardown (`PT022`). `PT018` and `PT019` are not selected: they are style and say nothing about what a test asserts.
+
 [`test_layout.py`](../../../tools/tests/ci/test_layout.py) fails on a test that imports `conftest` by name. `empty_parameter_set_mark` in `[tool.pytest]` fails the collection of a parametrized test whose list is empty, which pytest would otherwise report as a skip. What a script cannot decide stays with review: whether an assertion is on an outcome the code decides, whether a double is bound to the real interface, whether a case is on the edge, and whether a check over files [proves it found some](#building-a-test-and-keeping-the-suite-small).
 
 ## Where a test goes

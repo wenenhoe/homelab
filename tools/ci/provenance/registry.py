@@ -81,11 +81,23 @@ class Attested(_Entry):
     # The workflow file in `repository` that must have made the attestation (`owner/name/.github/workflows/build.yml`), at any ref.
     # Without it any workflow of the repository can attest, which includes one a branch adds.
     signer_workflow: str | None = None
+    # For a workflow that builds from release tags, whose ref moves with every version: a pattern for the tag, in place of a `source_ref`.
+    # The tag must match all of it, and the attestation must come from `signer_workflow` at a tag, never at a branch.
+    tag_pattern: str | None = None
+
+    @property
+    def identity_regexp(self) -> str | None:
+        """The certificate identity `gh` must match, for an entry that fixes a tag pattern: the workflow, at a tag the pattern accepts."""
+        if self.tag_pattern is None or self.signer_workflow is None:
+            return None
+        return rf"^https://github\.com/{re.escape(self.signer_workflow)}@refs/tags/(?:{self.tag_pattern})$"
 
     def __post_init__(self) -> None:
         _image(self.image)
         if not _REPOSITORY.fullmatch(self.repository):
             raise ValueError(f"{self.image}: repository must be owner/name")
+        if self.tag_pattern is not None:
+            self._check_tag_pattern()
         if self.signer_workflow is not None:
             if not _WORKFLOW.fullmatch(self.signer_workflow):
                 raise ValueError(f"{self.image}: signer_workflow must be owner/name/.github/workflows/file.yml, with no ref")
@@ -93,6 +105,21 @@ class Attested(_Entry):
                 raise ValueError(f"{self.image}: signer_workflow must be a workflow of {self.repository}")
         if self.source_ref is not None and not _REF.fullmatch(self.source_ref):
             raise ValueError(f"{self.image}: source_ref must be a full ref like refs/heads/main")
+
+    def _check_tag_pattern(self) -> None:
+        if self.signer_workflow is None:
+            raise ValueError(f"{self.image}: a tag_pattern needs the signer_workflow it applies to")
+        if self.source_ref is not None:
+            raise ValueError(f"{self.image}: a tag_pattern and a source_ref are alternatives, not both")
+        pattern = self.tag_pattern or ""
+        if not pattern or any(c.isspace() for c in pattern) or "@" in pattern:
+            raise ValueError(f"{self.image}: tag_pattern must not be empty, hold whitespace or name a ref with @")
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValueError(f"{self.image}: tag_pattern is not a pattern: {exc}") from exc
+        if re.fullmatch(pattern, ""):
+            raise ValueError(f"{self.image}: tag_pattern must not match an empty tag")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -162,8 +189,13 @@ _ATTESTATION_MANIFESTS_ONLY = (
     "its manifest list holds attestation manifests, which nothing ties to an identity, and the registry holds no signature or referrer for the pinned digest"
 )
 ENTRIES: tuple[Entry, ...] = (
-    # Built from release tags, so a ref cannot be fixed: it moves with every version.
-    Attested(image="ghcr.io/lissy93/dashy", repository="Lissy93/dashy", signer_workflow="lissy93/dashy/.github/workflows/docker.yml"),
+    # Built from release tags, so a ref cannot be fixed: it moves with every version, and a tag pattern fixes its shape instead.
+    Attested(
+        image="ghcr.io/lissy93/dashy",
+        repository="Lissy93/dashy",
+        signer_workflow="lissy93/dashy/.github/workflows/docker.yml",
+        tag_pattern=r"[0-9]+\.[0-9]+\.[0-9]+",
+    ),
     Signed(
         image="openbao/openbao",
         identity_regexp=r"^https://github\.com/openbao/openbao/\.github/workflows/release-images\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$",
@@ -183,6 +215,7 @@ ENTRIES: tuple[Entry, ...] = (
         image="ghcr.io/chrislusf/seaweedfs",
         repository="seaweedfs/seaweedfs",
         signer_workflow="seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml",
+        tag_pattern=r"[0-9]+\.[0-9]+(?:\.[0-9]+)?",
     ),
     Unsigned(
         image="ghcr.io/henrygd/beszel/beszel", reason="it requests a BuildKit SBOM and provenance, which nothing ties to an identity, and has no signing step"

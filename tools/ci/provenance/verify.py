@@ -56,7 +56,10 @@ class Outcome:
 
 
 def _attested(entry: Attested, pin: Pin, root: Path, run: proc.Runner, sleep: Sleep, attempts: int) -> str | None:
-    return attestation(f"oci://{pin.reference}", entry.repository, root, run, sleep, attempts, entry.source_ref, entry.signer_workflow)
+    pattern = entry.identity_regexp
+    # The pattern names the workflow, so `--signer-workflow` would repeat it.
+    workflow = None if pattern else entry.signer_workflow
+    return attestation(f"oci://{pin.reference}", entry.repository, root, run, sleep, attempts, entry.source_ref, workflow, pattern)
 
 
 def _cosign(root: Path, key: str | None) -> list[str]:

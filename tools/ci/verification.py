@@ -50,15 +50,20 @@ def attestation(
     attempts: int = ATTEMPTS,
     source_ref: str | None = None,
     signer_workflow: str | None = None,
+    identity_regexp: str | None = None,
 ) -> str | None:
     """None when `gh attestation verify` accepts `subject` as built by `repository`, else why not. A subject is a file path or `oci://` reference.
 
     With `signer_workflow` (`owner/repo/.github/workflows/file.yml`, no ref), the attestation must also come from that workflow file, not any workflow
     of the repository. With `source_ref`, it must name that git ref as the one the build ran from.
+    With `identity_regexp`, the certificate identity (the workflow and its ref) must match that anchored pattern: it fixes a workflow and a kind of ref at once,
+    so a caller passes it in place of `signer_workflow`.
     """
     argv = ["gh", "attestation", "verify", subject, "--repo", repository]
     if signer_workflow:
         argv += ["--signer-workflow", signer_workflow]
+    if identity_regexp:
+        argv += ["--cert-identity-regex", identity_regexp]
     if source_ref:
         argv += ["--source-ref", source_ref]
     return verified("gh attestation verify", argv, cwd, run, sleep, attempts)

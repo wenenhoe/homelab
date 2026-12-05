@@ -1,0 +1,27 @@
+{
+  "hosts": [
+    {"host": "ansible.readthedocs.io", "for": "ansible"},
+    {"host": "docs.ansible.com", "for": "ansible"},
+    {"host": "docs.docker.com", "for": "docker"},
+    {"host": "caddyserver.com", "for": "caddy"},
+    {"host": "openbao.org", "for": "openbao"},
+    {"host": "smallstep.com", "for": "step-ca"},
+    {"host": "docs.opnsense.org", "for": "opnsense"},
+    {"host": "rclone.org", "for": "rclone"},
+    {"host": "docs.renovatebot.com", "for": "renovate"},
+    {"host": "beszel.dev", "for": "beszel-hub"},
+    {"host": "docs.astral.sh", "for": "uv"},
+    {"host": "docs.pytest.org", "for": "pytest"},
+    {"host": "docs.python.org", "for": "python"},
+    {"host": "opentofu.org", "for": "opentofu"},
+    {"host": "developers.cloudflare.com", "for": "cloudflare-r2"},
+    {"host": "docs.oracle.com", "for": "oci"},
+    {"host": "code.claude.com", "for": "claude-code"},
+    {"host": "tailscale.com", "for": "tailscale"},
+    {"host": "pve.proxmox.com", "for": "proxmox"},
+    {"host": "www.backblaze.com", "path_prefix": "/docs/", "for": "backblaze-b2"},
+    {"host": "tinyauth.app", "for": "tinyauth"},
+    {"host": "kb.isc.org", "for": "bind9"},
+    {"host": "bind9.readthedocs.io", "for": "bind9"}
+  ]
+}

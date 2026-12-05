@@ -1782,6 +1782,563 @@
    "bot": false,
    "group": "tools/",
    "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "1027fc654890d0eca64d231be291ff1f8842ce6a",
+   "date": "2026-12-05T11:30:40+08:00",
+   "kind": "pr",
+   "pr": 1335,
+   "title": "run on the molecule-dind images without Ansible",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "e3f77c1840e49bdd800c0b1f58005fae0aab2c02",
+   "date": "2026-12-05T12:45:51+08:00",
+   "kind": "pr",
+   "pr": 1336,
+   "title": "verify three more images and restate unsigned reasons",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "8c70f87f5a0793b9bba8adcd24e67d441b2c37ff",
+   "date": "2026-12-05T13:08:00+08:00",
+   "kind": "pr",
+   "pr": 1337,
+   "title": "record the IPv6 failures of nine scenarios",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b107fc0e229d95cc24173fd9e9396106c3581d13",
+   "date": "2026-12-05T14:51:38+08:00",
+   "kind": "pr",
+   "pr": 1338,
+   "title": "fix the signer workflow of attested images",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2ece5574da4395ac07adc48f435dae2383e69ecc",
+   "date": "2026-12-05T15:10:41+08:00",
+   "kind": "pr",
+   "pr": 1339,
+   "title": "make Molecule runnable in a session",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a2651992c649405d4ec04d17b783cf07d36ab1ee",
+   "date": "2026-12-05T17:02:45+08:00",
+   "kind": "pr",
+   "pr": 1340,
+   "title": "hold new releases three days and pin the Caddy module",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c61b66e68696737ea06fb1c7c65b06c86ca6c0a0",
+   "date": "2026-12-05T17:05:34+08:00",
+   "kind": "pr",
+   "pr": 1341,
+   "title": "fix the tag pattern of tag-built attested images",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "ea4923a17a1840eb95b5a57c131c076d69d572bb",
+   "date": "2026-12-05T17:19:29+08:00",
+   "kind": "pr",
+   "pr": 1342,
+   "title": "pin the image built with the pinned DNS module",
+   "type": "chore",
+   "bot": false,
+   "group": "docker/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "e7d4692d538a7759e44b309700d766f57bdea142",
+   "date": "2026-12-05T20:28:15+08:00",
+   "kind": "pr",
+   "pr": 1343,
+   "title": "start from the branch a trial session is given",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "175648aa115362c0116ff2b442b288b0c22e400c",
+   "date": "2026-12-05T21:04:45+08:00",
+   "kind": "pr",
+   "pr": 1344,
+   "title": "approve the page-reading subagent",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 r002 \u00b7 where coding agent work is built and tried",
+     "working \u2192 approved"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "9f803a3ff3c173ecff3f977267880c673c5e0e16",
+   "date": "2026-12-05T21:07:54+08:00",
+   "kind": "pr",
+   "pr": 1345,
+   "title": "add the vendor-docs subagent and its fetch guard",
+   "type": "feat",
+   "bot": false,
+   "group": ".claude/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "7d9a0b706e340aa4bd291e991412e47a99dc4d93",
+   "date": "2026-12-05T21:22:22+08:00",
+   "kind": "pr",
+   "pr": 1346,
+   "title": "approve and plan the pre-commit hook pins",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: pre-commit-hook-pins",
+   "events": [
+    [
+     "adr",
+     "ADR 0096 r000 \u00b7 knowing the pre commit hooks that run are the reviewed ones",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "pre-commit-hook-pins",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "65f323afaefa36fc648c464bf7ecc58ad3cf85fb",
+   "date": "2026-12-05T21:35:53+08:00",
+   "kind": "pr",
+   "pr": 1347,
+   "title": "check the fetch host list against the repository",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "66b5a45a9ab488b74d4c6f2e3859c689ee82a5ac",
+   "date": "2026-12-05T21:44:07+08:00",
+   "kind": "pr",
+   "pr": 1348,
+   "title": "read hook pins as a sha with its tag",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: pre-commit-hook-pins",
+   "events": [
+    [
+     "project",
+     "pre-commit-hook-pins",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "8b5b097a8c2acddcac34f4c7e990b6e1e53c3f47",
+   "date": "2026-12-05T21:47:15+08:00",
+   "kind": "pr",
+   "pr": 1349,
+   "title": "widen the hook pins scope to the provenance registry",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: pre-commit-hook-pins",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "cc64b9376db588539f5eda764b0a993b146eba1c",
+   "date": "2026-12-05T21:56:44+08:00",
+   "kind": "pr",
+   "pr": 1350,
+   "title": "accept the page-reading subagent",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 r001 \u00b7 where coding agent work is built and tried",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0122 r002 \u00b7 where coding agent work is built and tried",
+     "approved \u2192 accepted"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "373f658bedcaa4850805bcb90764dd323355baa0",
+   "date": "2026-12-05T21:59:10+08:00",
+   "kind": "pr",
+   "pr": 1351,
+   "title": "say how a session reads a vendor's documentation",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "9fdc0287dc37057588e0365b857249702b00a894",
+   "date": "2026-12-05T22:03:45+08:00",
+   "kind": "pr",
+   "pr": 1352,
+   "title": "keep Trivy for Ansible and add no scanner for tofu",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": [
+    [
+     "adr",
+     "ADR 0038 r000 \u00b7 iac misconfiguration scanning",
+     "working \u2192 accepted"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "9c7089a91eb28881b9317c8a1e8d77d2bafe3899",
+   "date": "2026-12-05T22:24:15+08:00",
+   "kind": "pr",
+   "pr": 1353,
+   "title": "pin hook repositories and images",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: pre-commit-hook-pins",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "5b5b2141c1ef0122514065b558e742ffd6ae360d",
+   "date": "2026-12-05T22:29:02+08:00",
+   "kind": "pr",
+   "pr": 1354,
+   "title": "fail a pre-commit hook that is not pinned",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: pre-commit-hook-pins",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "c0825fdd6b4d241ddd310a8569b973e9bb8a0fc3",
+   "date": "2026-12-05T22:41:59+08:00",
+   "kind": "pr",
+   "pr": 1355,
+   "title": "accept the pre-commit hook pins and close the project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: pre-commit-hook-pins",
+   "events": [
+    [
+     "adr",
+     "ADR 0096 r000 \u00b7 knowing the pre commit hooks that run are the reviewed ones",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "pre-commit-hook-pins",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "688419f2648eada693dbe4c3ba32c3320e4ef237",
+   "date": "2026-12-05T22:55:53+08:00",
+   "kind": "pr",
+   "pr": 1356,
+   "title": "check the licence of every pinned dependency",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: licence-check",
+   "events": [
+    [
+     "project",
+     "licence-check",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "b12a3f665a1a55f6e6e4792cf0eb46819d26bd87",
+   "date": "2026-12-05T23:03:39+08:00",
+   "kind": "pr",
+   "pr": 1357,
+   "title": "re-read the hook pins and image pins pair",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "85d1ffd16950b55940ef528a2c6c3abdff21fc7c",
+   "date": "2026-12-05T23:10:16+08:00",
+   "kind": "pr",
+   "pr": 1358,
+   "title": "approve ADR 0003 and 0008 and plan their projects",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: tinyauth-wildcard-certificate",
+   "events": [
+    [
+     "adr",
+     "ADR 0003 r001 \u00b7 certificate issuance for proxied apps",
+     "working \u2192 approved"
+    ],
+    [
+     "adr",
+     "ADR 0008 r001 \u00b7 internal certificate lifetime",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "internal-certificate-duration",
+     "opened (not-started)"
+    ],
+    [
+     "project",
+     "tinyauth-wildcard-certificate",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "35d02425496e58d3a70761be60d245ceae774c87",
+   "date": "2026-12-05T23:18:20+08:00",
+   "kind": "pr",
+   "pr": 1359,
+   "title": "widen the licence check scope to its guard tests",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: licence-check",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "99991d83a7b9cf0f939cb2bd38e29ddef82eb0b1",
+   "date": "2026-12-05T23:21:10+08:00",
+   "kind": "pr",
+   "pr": 1360,
+   "title": "check every pin's licence against its upstream weekly",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: licence-check",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "80f2308fdf24aa540e1219be7886167feb0d150c",
+   "date": "2026-12-05T23:28:48+08:00",
+   "kind": "pr",
+   "pr": 1361,
+   "title": "group progress by commit and time each check",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "d0578494b0b9dbd281b06737ca55e1a3bc6a14c0",
+   "date": "2026-12-05T23:33:56+08:00",
+   "kind": "pr",
+   "pr": 1362,
+   "title": "close the licence check and accept its decision",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: licence-check",
+   "events": [
+    [
+     "adr",
+     "ADR 0090 r000 \u00b7 licences of adopted software",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "licence-check",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "2e5ec664600662759473da66971ca7f948737aa9",
+   "date": "2026-12-05T23:46:58+08:00",
+   "kind": "pr",
+   "pr": 1363,
+   "title": "run the licence check only when a pin can have changed",
+   "type": "feat",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "5486340e465c47c267badf21366bea0c09f219c6",
+   "date": "2026-12-06T00:08:04+08:00",
+   "kind": "pr",
+   "pr": 1364,
+   "title": "serve tinyauth's domain from a wildcard site block",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: tinyauth-wildcard-certificate",
+   "events": [
+    [
+     "project",
+     "tinyauth-wildcard-certificate",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "7164d24ec40c8be1723104396292b1c17dcb626a",
+   "date": "2026-12-06T00:12:12+08:00",
+   "kind": "pr",
+   "pr": 1365,
+   "title": "apply the claim duration on every start",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: internal-certificate-duration",
+   "events": [
+    [
+     "project",
+     "internal-certificate-duration",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "3c5771aaa38d3788119a142ed5a67a2ac604ddc3",
+   "date": "2026-12-06T00:30:27+08:00",
+   "kind": "pr",
+   "pr": 1366,
+   "title": "print a compact summary and add a show command",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6d98713197a0054e81567c2da2e62f6315d7c9dc",
+   "date": "2026-12-06T00:33:41+08:00",
+   "kind": "pr",
+   "pr": 1367,
+   "title": "show merge progress per pull request",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c97a92f647ffd64e93bbaeeea64cf14ec05b7403",
+   "date": "2026-12-06T00:43:52+08:00",
+   "kind": "pr",
+   "pr": 1368,
+   "title": "move the claim duration to 240h",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: internal-certificate-duration",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "cb0f37e94f8ffe518eb56daa9783dab643e54825",
+   "date": "2026-12-06T00:49:36+08:00",
+   "kind": "pr",
+   "pr": 1369,
+   "title": "land its own changes like any other series",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: gatehouse",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "3aa2fd576b7ce1ac3fbcc8e6833c7bd0e932ffa7",
+   "date": "2026-12-06T01:06:25+08:00",
+   "kind": "pr",
+   "pr": 1370,
+   "title": "select the ruff rules for a weak pytest assertion",
+   "type": "chore",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "5666634ad46aa775b6fa7ada837781310fe624d3",
+   "date": "2026-12-06T01:09:18+08:00",
+   "kind": "pr",
+   "pr": 1371,
+   "title": "hold the idempotence exceptions to the scenarios",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "7c317e731ca7f7460030f7aa29b5abd9b0530967",
+   "date": "2026-12-06T01:35:00+08:00",
+   "kind": "pr",
+   "pr": 1372,
+   "title": "ask what keeps decision records and checks worth it",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
   }
  ]
 }

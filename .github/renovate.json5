@@ -73,11 +73,14 @@
   prHourlyLimit: 0,
 
   // The pre-commit manager is disabled by default upstream — must opt in
-  // explicitly. Its default file pattern (^|/)\.pre-commit-config\.ya?ml$
-  // already matches .config/.pre-commit-config.yaml (anchored on
-  // filename, not path), so no pattern override needed here.
+  // explicitly. Its default file pattern also matches the root
+  // .pre-commit-config.yaml, a symlink to .config/.pre-commit-config.yaml
+  // that git lists as a second file, so every pin would be read (and a bump
+  // written) twice; the pattern names the real file only. The hook
+  // repositories' own pins are read by the custom manager below.
   "pre-commit": {
     enabled: true,
+    managerFilePatterns: ["/^\\.config/\\.pre-commit-config\\.ya?ml$/"],
   },
 
   // backup_agent's compose file, and now several docker/<app>/ ones too
@@ -329,6 +332,19 @@
       datasourceTemplate: "custom.rclone-linux-amd64",
       depNameTemplate: "rclone/rclone",
     },
+    // Each pre-commit hook repository, pinned as `rev: <sha> # <tag>` (ADR 0096). The built-in pre-commit
+    // manager reads the SHA as the version and proposes tags that do not follow it, so the package rule
+    // below turns its github-tags handling off; its additional_dependencies handling stays. The template
+    // writes the repository back as `https://github.com/<depName>`, so a repository is named in the
+    // config without a `.git` suffix.
+    {
+      customType: "regex",
+      description: "Pre-commit hook repositories .config/.pre-commit-config.yaml pins by commit SHA with the release tag in a comment",
+      managerFilePatterns: ["/^\\.config/\\.pre-commit-config\\.ya?ml$/"],
+      matchStrings: ["repo: https://github\\.com/(?<depName>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\\n    rev: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>\\S+)"],
+      autoReplaceStringTemplate: "repo: https://github.com/{{{depName}}}\n    rev: {{{newDigest}}} # {{{newValue}}}",
+      datasourceTemplate: "github-tags",
+    },
     // The Bats runner and its two libraries: one line each holds the
     // repository, release tag and commit SHA, so the tag and its SHA move
     // together. Where the github-tags datasource can't supply a new tag's SHA
@@ -384,6 +400,20 @@
   ],
 
   packageRules: [
+    // The built-in pre-commit manager reads `rev: <sha>` as a version and proposes tags that are not
+    // newer than the pin (a minor bump of hadolint over its current tag), so the custom manager above
+    // reads the hook repositories instead. Its pypi handling of additional_dependencies is unaffected.
+    {
+      matchManagers: ["pre-commit"],
+      matchDatasources: ["github-tags"],
+      enabled: false,
+    },
+    // shellcheck-py's tags have four components (v0.11.0.1-1), which the default semver-coerced
+    // versioning treats as unstable, so it never offers one; pep440 orders them.
+    {
+      matchPackageNames: ["shellcheck-py/shellcheck-py"],
+      versioning: "pep440",
+    },
     // Pure local dev tooling — no production impact, and none of it
     // automerges beyond the pin/pinDigest case below anyway, so every
     // real bump needs a manual click regardless. Grouped into one PR:
@@ -393,6 +423,13 @@
     // hooks one at a time).
     {
       matchManagers: ["pre-commit"],
+      automerge: false,
+      semanticCommitScope: "ci",
+      groupName: "pre-commit hooks",
+    },
+    {
+      matchManagers: ["custom.regex"],
+      matchFileNames: [".config/.pre-commit-config.yaml"],
       automerge: false,
       semanticCommitScope: "ci",
       groupName: "pre-commit hooks",

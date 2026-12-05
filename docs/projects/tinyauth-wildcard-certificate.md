@@ -2,7 +2,7 @@
 id: PROJ-tinyauth-wildcard-certificate
 title: "Tinyauth wildcard certificate"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Serve Tinyauth's lab domain from a wildcard site block, so its hostname stops being logged individually to public Certificate Transparency logs, then accept the decision."
 decision: ADR-0003/1
@@ -45,7 +45,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Wildcard site block | Not started | `Caddyfile.j2` renders `*.{{ lan_domain }}` with a `handle` for Tinyauth's host and a 403 fallback on the host that runs Tinyauth, and no exact-name block; the Caddy scenarios assert both and still pass the idempotence check; the topic docs and comments describe it |
+| 1 | Wildcard site block | Done | `Caddyfile.j2` renders `*.{{ lan_domain }}` with a `handle` for Tinyauth's host and a 403 fallback on the host that runs Tinyauth, and no exact-name block; the `caddy` `default` scenario asserts the block, the 403 for another name under `lan_domain` and the 502 for Tinyauth's own host, and passes its idempotence check; the topic docs and comments describe it |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 

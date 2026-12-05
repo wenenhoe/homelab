@@ -18,12 +18,14 @@ The plugin is pinned by pseudo-version in the `xcaddy` command, since it has no 
 2. A reusable `tinyauth_forwarder` snippet — `forward_auth` to Tinyauth's
    `/api/auth/caddy`, forwarding host/proto/URI and copying back the
    `Remote-*` identity headers. If the host runs Tinyauth itself, its own
-   domain block renders first (outside the wildcard vhost, since it *is*
-   the auth provider).
-3. A single wildcard vhost, `*.{{ caddy_domain }}`, with one `handle`
+   wildcard vhost, `*.{{ lan_domain }}`, renders first, outside the
+   `caddy_domain` one since it *is* the auth provider and lives one domain
+   level up. It has one `handle` for `tinyauth_host` and answers `403 Access
+   Denied` to any other name under `lan_domain`.
+3. A wildcard vhost, `*.{{ caddy_domain }}`, with one `handle`
    block per routable app (see
-   [ADR 0003 (Proxied-app certificates)](../../decisions/0003-certificate-issuance-for-proxied-apps/revision-000.md) for
-   why wildcard-by-default, and the one deliberate exception). Each
+   [ADR 0003 (Proxied-app certificates)](../../decisions/0003-certificate-issuance-for-proxied-apps/revision-001.md) for
+   why wildcard-by-default, with no exact-name certificate for any host name). Each
    matches `host {{ route.host
    }}.{{ caddy_domain }}`, optionally imports `tinyauth_forwarder`
    (`auth` defaults to `true`; some apps like Cobalt opt out), then

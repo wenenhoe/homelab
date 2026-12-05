@@ -177,8 +177,9 @@ app_catalog:
       volumes: [data]
       stop_during_backup: true
     # tinyauth isn't routed through the *.{{ caddy_domain }} wildcard vhost
-    # like everything else - it fronts its own top-level auth domain, so
-    # Caddyfile.j2 handles it as a special case and just needs its upstream.
+    # like everything else - it fronts its own top-level auth domain, which
+    # Caddyfile.j2 serves from a separate *.{{ lan_domain }} wildcard vhost
+    # and so only needs its upstream.
     upstream: "tinyauth:3000"
 
   lldap:

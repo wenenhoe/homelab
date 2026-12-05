@@ -43,6 +43,9 @@
   vulnerabilityAlerts: {
     enabled: true,
     dependencyDashboardApproval: false,
+    // A known CVE's fix is not held by the release age below. This is Renovate's default for
+    // vulnerabilityAlerts, set here so the exemption is visible next to the age it exempts.
+    minimumReleaseAge: null,
     labels: ["security"],
     semanticCommitType: "chore",
     semanticCommitScope: "security",
@@ -449,6 +452,17 @@
     {
       matchManagers: ["docker-compose", "dockerfile", "ansible", "ansible-galaxy"],
       automerge: false,
+    },
+
+    // A new image tag waits three days before it becomes a pull request, so a hijacked release is
+    // more likely to have been pulled by its publisher or noticed by others before it reaches review.
+    // Renovate gets a release time for a docker image from Docker Hub only. Under its default,
+    // `timestamp-required`, a tag from any other registry (ghcr.io) has no time to age and is held
+    // as pending for good, so `timestamp-optional` lets it through without a delay instead.
+    {
+      matchDatasources: ["docker"],
+      minimumReleaseAge: "3 days",
+      minimumReleaseAgeBehaviour: "timestamp-optional",
     },
 
     // pyproject.toml/uv.lock: one rule, not two. automerge:false lives here

@@ -48,6 +48,14 @@ Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (I
 - Pin and digest-refresh pull requests are two groups, `docker image digest pins` and `docker image digest refreshes (same tag, rebuilt)`. Neither automerges.
 - `tools/tests/ci/images/test_remote.py` runs every docker manager over the real tree and fails one that lacks the group or the template, or whose template would change anything but the pin.
 
+## Release age
+
+A new docker image tag waits three days before Renovate opens its pull request (`minimumReleaseAge` in the `docker` datasource rule of [`renovate.json5`](../../../../.github/renovate.json5)), so a release its publisher or others pull back within that time never reaches review. A rebuilt tag waits again, since Docker Hub dates a digest by when its tag was last pushed.
+
+- **Docker Hub only.** Renovate gets a docker image's release time from Docker Hub and from no other registry. A `ghcr.io` tag has none, so the rule sets `minimumReleaseAgeBehaviour: "timestamp-optional"` and those bumps are not delayed. Under the default, `timestamp-required`, they would be held as pending and never open.
+- **Security fixes are not held.** `vulnerabilityAlerts` sets `minimumReleaseAge: null`, so a fix for a known CVE opens as soon as it is found.
+- **The delay adds to the schedule.** Pull requests open only in the [window](scheduled-jobs.md#renovate-schedule-window), so a tag released just after a run can wait up to three days plus the days to the next window.
+
 ## The GitHub App
 
 Renovate authenticates as its own **GitHub App**, installed on this repository alone ([ADR 0076 (Branch separation)](../../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md)).

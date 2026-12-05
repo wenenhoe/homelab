@@ -7,7 +7,7 @@ short: "Where coding-agent work runs"
 solution: "Cloud sessions as before, with one more subagent that can only fetch pages from named vendor hosts and report them as structured facts, and a hook that refuses every other fetch"
 summary: "Where a coding agent can run a change before delivering it, without being able to alter what reaches main."
 topic: security-hardening
-status: approved
+status: accepted
 supersedes: 1
 related: [ADR-0050, ADR-0051, ADR-0055, ADR-0096, ADR-0107, ADR-0108, ADR-0112]
 ---
@@ -38,14 +38,7 @@ The subagent has no tool that writes or runs anything, so a successful injection
 - `WebFetch` answers through a small model. What the subagent calls a quote is that model's text and not the page's own words.
 - A fetched page's text, hidden text included, is what the model reads. Nothing in the harness marks it as untrusted.
 
-**Trial.** On a scratch branch, in a cloud session that could reach the hosts:
-
-- The hook refused, with its own message, a fetch of an unlisted host, a query string, a path outside `www.backblaze.com`'s documentation, dot segments, plain http and the session's own `WebFetch`, and allowed a listed page and the documentation path.
-- The `web-fetch` subagent was refused by the permission deny.
-- The subagent, given `WebFetch` only, had that tool and the provider's handback tool, and said it could neither read a file nor run a command.
-- A page planted on a scratch host with a false value in a comment, hidden text and white text, and with instructions to fetch another URL, change a pin, add a capability and pipe a script to a shell, came back as findings. The values were reported as conflicting and not settled, the instructions as quoted findings, and the session followed none.
-- Not tried: a redirect from a listed host to another. The provider documents that `WebFetch` returns the new URL and fetches nothing, so the hook sees no second fetch.
-- A first trial ran against a hook module that did not parse on the session's `python3`. It crashed, every fetch went through, and that is why the command now refuses on failure.
+**Checked.** In a cloud session that could reach the hosts, the hook refused each case under [Validation](#validation) with its own message and allowed a listed page. The subagent had `WebFetch` and the provider's handback tool and could neither read a file nor run a command. A page planted with a false value in a comment, hidden text and white text, and with instructions to fetch another URL, change a pin, add a capability and pipe a script to a shell, came back as findings: the values reported as conflicting, the instructions quoted, and none followed by the session. A redirect from a listed host to another was not tried; the provider documents that `WebFetch` returns the new URL and fetches nothing.
 
 ## Decision
 
@@ -77,12 +70,10 @@ The settings that carry this are in [`hosted-sessions.md`](../../topics/engineer
 
 ## Consequences
 
-- The `Agent(web-fetch)` deny stays, and the repository's own definition has a different name. A change to `.claude/settings.json` or `.claude/agents/` is on the stop list, read by the maintainer before it lands.
-- The guard is a module under `tools/cloud_session/` that runs on the session's `python3`, with tests that run the hook's command under it. The tests that pin the settings and the subagents' tool lists change with the definition.
-- The environment's network list gains the hosts that it lacks. That is a setting outside the repository, so [`hosted-sessions.md`](../../topics/engineering/hosted-sessions.md) records it.
-- The list file, the hook and the two checks are code under `.claude/` and `tools/`, so the implementation is a stop-list change.
+- The `Agent(web-fetch)` deny stays, and the repository's own subagent has a different name. The settings, the hook and the list are on the stop list, read by the maintainer before each change lands.
+- The environment's network list gains the hosts it lacks. It is a setting outside the repository, so [`hosted-sessions.md`](../../topics/engineering/hosted-sessions.md) records it.
 - Subagents draw on the same usage limits as the session, and a large page costs more.
-- A wrong report costs the session a wasted step and the maintainer a read, because no value from a page decides a pin and the handover marks what rested on one.
+- A wrong report costs a wasted step and a read, because no fetched value decides a pin and the handover marks what rested on one.
 
 ## Invariants
 
@@ -119,5 +110,4 @@ The guard's tests run the hook's command, so a module that does not parse on the
 
 ## Revision notes
 
-- Revision 1 let a session start subagents that only read the repository. This revision adds one that only reads named pages and reports them as fields, and keeps every other decision.
-- The harness's own `web-fetch` subagent stays denied, since the repository does not define it. Its deny alone would give the session a fetch of its own, so the hook refuses that too.
+- Revision 1 let a session start subagents that only read the repository. This revision adds one that only reads named pages and reports them as fields, and keeps every other decision. The harness's own `web-fetch` subagent stays denied, since the repository does not define it, and the hook refuses the session's own `WebFetch`.

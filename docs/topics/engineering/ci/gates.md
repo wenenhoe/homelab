@@ -13,6 +13,7 @@ The regression checks and gates in `.github/workflows/pr-checks.yml` that each l
 | [docker_container rules](#docker_container-rules) | the `check-docker-container-hardening` hook |
 | [Flow list rules](#flow-list-rules) | the `check-flow-list` hook |
 | [Playbook tier rules](#playbook-tier-rules) | the `check-playbook-tiers` hook |
+| [Hook pin rules](#hook-pin-rules) | the `check-hook-pins` hook |
 | [Molecule coverage](#molecule-coverage-gate) | the `molecule-coverage` job |
 | [Compose boot-test](#compose-boot-test) | the `compose-boot-test` job, and `compose-syntax-check` for excluded apps |
 | [Dockerfile changes](#dockerfile-changes) | the `check-image-pins`, `check-molecule-image-vars` and `check-image-digests` hooks, and the `dockerfile-build-check` job |
@@ -136,6 +137,16 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 ## Flow list rules
 
 `network_checks.rules` checks the flow list in `tools/network_checks/flows.yaml` ([ADR 0094](../../../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)). What it and the loader enforce is in [`network-boundary-checks.md`](../../infra/network-boundary-checks.md#what-the-loader-and-rules-enforce).
+
+## Hook pin rules
+
+`check-hook-pins` ([`ci.gates.hook_pins`](../../../../tools/ci/gates/hook_pins.py)) reads `.config/.pre-commit-config.yaml` by line and fails on:
+
+- a hook repository whose `rev:` is not a full 40-character commit SHA followed by the release tag in a comment (`rev: <sha> # v6.0.0`);
+- a docker hook, one with `language: docker_image` or an id ending in `-docker`, whose `entry` does not name its image as `name:tag@sha256:<digest>`, since the hook repository's manifest names an image by a tag or by none;
+- an `additional_dependencies` entry without an exact version (`name==1.2.3`, or `name@1.2.3` for a Node package), whether written as a flow list or a block list.
+
+A `local` repository has no `rev:`, so only the last rule applies to it. A config that names no hook repository fails. The check is stdlib-only and runs only when the config or the check changes. [Renovate moves the pins](renovate.md#pre-commit-hook-pins), and [ADR 0096 (Pre-commit hook pins)](../../../decisions/0096-knowing-the-pre-commit-hooks-that-run-are-the-reviewed-ones/revision-000.md) says why.
 
 ## Molecule coverage gate
 

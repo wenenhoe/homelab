@@ -76,7 +76,7 @@ def markdown(pulls: Sequence[Pull], base: str, now: datetime, limit: int = DEFAU
 
 
 def to_json(pulls: Sequence[Pull], base: str, now: datetime) -> str:
-    """What the merge step reads: each pull request's head commit as it was read, and its level."""
+    """What the merge step and `show` read: each pull request's head commit as it was read, its level, and its release notes."""
     record = {
         "base": base,
         "generated": now.isoformat(timespec="seconds"),
@@ -89,6 +89,7 @@ def to_json(pulls: Sequence[Pull], base: str, now: datetime) -> str:
                 "level": pull.level,
                 "updates": [{"name": u.name, "old": u.old, "new": u.new, "kind": u.kind} for u in pull.updates],
                 "flags": [{"category": f.category, "line": f.line} for f in pull.flags],
+                "notes": pull.notes,
             }
             for pull in sorted(pulls, key=lambda pull: pull.number)
         ],

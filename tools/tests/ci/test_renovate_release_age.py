@@ -26,6 +26,9 @@ class TestReleaseAge:
     def test_a_docker_tag_waits_three_days(self, config):
         assert [rule["minimumReleaseAge"] for rule in rules_for(config, "docker")] == ["3 days"]
 
+    def test_a_go_module_waits_the_same_three_days_in_the_same_rule(self, config):
+        assert [(rule["matchDatasources"], rule["minimumReleaseAge"]) for rule in rules_for(config, "go")] == [(["docker", "go"], "3 days")]
+
     def test_a_tag_from_a_registry_that_gives_no_release_time_is_not_held_as_pending(self, config):
         # Under Renovate's default, `timestamp-required`, such a tag never opens a pull request.
         assert [rule["minimumReleaseAgeBehaviour"] for rule in rules_for(config, "docker")] == ["timestamp-optional"]

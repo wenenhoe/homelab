@@ -351,6 +351,15 @@
       autoReplaceStringTemplate: 'MERMAID_CLI_IMAGE = "{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}"',
       datasourceTemplate: "docker",
     },
+    // The module has no release tags, so Renovate's Go datasource reads its latest pseudo-version from the module proxy and
+    // dates it by the commit, which the three-day release age below uses.
+    {
+      customType: "regex",
+      description: "The Caddy image's DNS module, a Go module xcaddy builds in rather than a dependency a Go manager reads",
+      managerFilePatterns: ["/^docker/caddy/Dockerfile$/"],
+      matchStrings: ["xcaddy build --with (?<depName>[^@\\s]+)@(?<currentValue>\\S+)"],
+      datasourceTemplate: "go",
+    },
     {
       customType: "regex",
       description: "The cosign image ci.provenance.verify verifies signatures with, a Python constant rather than a recognized image: key",
@@ -454,13 +463,13 @@
       automerge: false,
     },
 
-    // A new image tag waits three days before it becomes a pull request, so a hijacked release is
-    // more likely to have been pulled by its publisher or noticed by others before it reaches review.
+    // A new image tag, or a new version of the Caddy DNS module, waits three days before it becomes a pull request, so a
+    // hijacked release is more likely to have been pulled by its publisher or noticed by others before it reaches review.
     // Renovate gets a release time for a docker image from Docker Hub only. Under its default,
     // `timestamp-required`, a tag from any other registry (ghcr.io) has no time to age and is held
     // as pending for good, so `timestamp-optional` lets it through without a delay instead.
     {
-      matchDatasources: ["docker"],
+      matchDatasources: ["docker", "go"],
       minimumReleaseAge: "3 days",
       minimumReleaseAgeBehaviour: "timestamp-optional",
     },

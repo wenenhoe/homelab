@@ -50,7 +50,7 @@ Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (I
 
 ## Release age
 
-A new docker image tag waits three days before Renovate opens its pull request (`minimumReleaseAge` in the `docker` datasource rule of [`renovate.json5`](../../../../.github/renovate.json5)), so a release its publisher or others pull back within that time never reaches review. A rebuilt tag waits again, since Docker Hub dates a digest by when its tag was last pushed.
+A new docker image tag, or a new version of the Caddy DNS module (a `go` datasource), waits three days before Renovate opens its pull request (`minimumReleaseAge` in the rule for the `docker` and `go` datasources in [`renovate.json5`](../../../../.github/renovate.json5)), so a release its publisher or others pull back within that time never reaches review. A rebuilt tag waits again, since Docker Hub dates a digest by when its tag was last pushed.
 
 - **Docker Hub only.** Renovate gets a docker image's release time from Docker Hub and from no other registry. A `ghcr.io` tag has none, so the rule sets `minimumReleaseAgeBehaviour: "timestamp-optional"` and those bumps are not delayed. Under the default, `timestamp-required`, they would be held as pending and never open.
 - **Security fixes are not held.** `vulnerabilityAlerts` sets `minimumReleaseAge: null`, so a fix for a known CVE opens as soon as it is found.

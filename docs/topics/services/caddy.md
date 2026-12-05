@@ -6,6 +6,8 @@ The `caddy` role runs on **every** host in the inventory, giving each host its o
 
 Caddy's DNS-01 challenge support for DigitalOcean isn't in the stock image, so `docker/caddy/Dockerfile` uses `xcaddy` to build Caddy with the `github.com/caddy-dns/digitalocean` plugin. A GitHub Actions workflow (`.github/workflows/build-caddy-image.yml`) builds and pushes it to `ghcr.io/wenenhoe/caddy-digitalocean`, tagged by Caddy version. Hosts pull it like any other app's image — the `caddy` role has no build step. See [`ci/gates.md`](../engineering/ci/gates.md#dockerfile-changes) for the workflow's triggers.
 
+The plugin is pinned by pseudo-version in the `xcaddy` command, since it has no release tags, and a Renovate manager moves it. A new version waits three days like an image tag ([release age](../engineering/ci/renovate.md#release-age)).
+
 ## Caddyfile generation
 
 `Caddyfile.j2` is rendered from the host's `resolved_apps` and covers three concerns:

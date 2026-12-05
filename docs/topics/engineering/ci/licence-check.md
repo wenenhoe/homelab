@@ -6,7 +6,7 @@ The rule is [ADR 0090 (Adopted software licences)](../../../decisions/0090-licen
 
 | Runs in | When |
 | :--- | :--- |
-| the `licences` job of `pr-checks.yml` | every pull request; [required directly](pipeline.md#requiring-checks-before-merge). It reads the sources only of the pins the PR adds or moves to another version |
+| the `licences` job of `pr-checks.yml` | a PR changes the checker, its registry or a file that can hold a pin; [required directly](pipeline.md#requiring-checks-before-merge). It reads the sources only of the pins the PR adds or moves to another version |
 | `check-licenses.yml` | [on a schedule](scheduled-jobs.md) and on demand. It reads the source of every pin, so a licence file that changed on an upstream's default branch shows before the release that carries it |
 
 To run it by hand (standard library only, no token), from `tools/`. `--base` names the revision to compare the pins with, and `--all` reads every pin's source:

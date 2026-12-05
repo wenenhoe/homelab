@@ -27,6 +27,7 @@ QUEUES = {
     "deploy_ordering": {"deploy-ordering-check"},
     "doc_site": {"doc-site"},
     "image_provenance": {"provenance"},
+    "licences": {"licences"},
     "mermaid_check": {"mermaid-check"},
     "python_unit_tests": {"python-unit-test-shards", "python-unit-tests"},
     "release_checksums": {"release-checksums"},

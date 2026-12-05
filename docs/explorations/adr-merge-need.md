@@ -28,6 +28,8 @@ related: [ADR-0037]
 
 **Elsewhere.** Published ADR guidance keeps an accepted record whole and records a change as a new record that supersedes it ([AWS](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/best-practices.html)); none of what was read describes merging or deleting accepted records.
 
+**Where it touches the other question.** The retired-number scan, the removal rule and the consolidation helpers are checks, so whether they stay is also part of [what holds each rule](rule-enforcement-split.md). This question comes first: its answer decides which of them exist to be weighed.
+
 **Not known.** Whether another sweep is needed, since this history holds one. Whether a word-overlap signal would have flagged the pairs that were merged, which can be tried by running it on the records as they stood before the sweep.
 
 ## Options

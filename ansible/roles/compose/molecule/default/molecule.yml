@@ -1,16 +1,16 @@
 ---
 # compose deploys via `docker compose`, so this needs genuine
 # Docker-in-Docker: a privileged, systemd-enabled container with cgroups
-# exposed. This role doesn't install Docker itself; unlike the bare
-# geerlingguy base other scenarios still use, ghcr.io/wenenhoe/molecule-dind
-# (docker/molecule-dind/Dockerfile) already has Docker, fuse-overlayfs,
-# and python3-requests baked in, so converge.yml no longer installs
-# Docker itself — it relies on the daemon systemd starts at boot.
+# exposed. This role doesn't install Docker itself; unlike the
+# base tag of ghcr.io/wenenhoe/molecule-dind that other scenarios use, its
+# general tag (docker/molecule-dind/Dockerfile) already has Docker,
+# fuse-overlayfs, and python3-requests baked in, so converge.yml no longer
+# installs Docker itself — it relies on the daemon systemd starts at boot.
 driver:
   name: docker
 platforms:
   - name: compose-instance
-    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:ed8203397aaf6676f0777c4d222e4b56ad438dd66ad91f9dec0c5c20307bc78a
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
     privileged: true
     cgroupns_mode: host
     volumes:

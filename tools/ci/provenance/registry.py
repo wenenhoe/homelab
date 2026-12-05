@@ -180,7 +180,6 @@ ENTRIES: tuple[Entry, ...] = (
     Unsigned(image="amazon/aws-cli", reason=_NO_STATEMENT),
     Unsigned(image="busybox", reason=_NO_STATEMENT),
     Unsigned(image="caddy", reason=_NO_STATEMENT),
-    Unsigned(image="geerlingguy/docker-ubuntu2604-ansible", reason=_NO_STATEMENT),
     Unsigned(image="hello-world", reason=_NO_STATEMENT),
     Unsigned(image="ubuntu", reason=_NO_STATEMENT),
     Unsigned(image="ghcr.io/alam00000/bentopdf-simple", reason=_NO_STATEMENT),

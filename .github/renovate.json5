@@ -266,9 +266,9 @@
     },
     {
       customType: "regex",
-      description: "the platform image a scenario's molecule.yml names: molecule-dind, or the geerlingguy base the other scenarios follow on purpose",
+      description: "the platform image a scenario's molecule.yml names: molecule-dind",
       managerFilePatterns: ["/^ansible/roles/[^/]+/molecule/[^/]+/molecule\\.ya?ml$/"],
-      matchStrings: ["image:\\s*(?<depName>ghcr\\.io/wenenhoe/molecule-dind|geerlingguy/docker-ubuntu2604-ansible):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
+      matchStrings: ["image:\\s*(?<depName>ghcr\\.io/wenenhoe/molecule-dind):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
       autoReplaceStringTemplate: "image: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
       datasourceTemplate: "docker",
     },
@@ -732,15 +732,6 @@
       matchDatasources: ["docker"],
       matchDepNames: ["louislam/dockge"],
       sourceUrl: "https://github.com/louislam/dockge",
-    },
-
-    // The molecule.yml manager above reads the geerlingguy base so that a
-    // scenario using it still matches its file pattern. That base is followed
-    // on purpose (ci.images.digests.FLOATING), so Renovate must not pin it.
-    {
-      matchDatasources: ["docker"],
-      matchDepNames: ["geerlingguy/docker-ubuntu2604-ansible"],
-      enabled: false,
     },
 
     // Digest pins (ADR 0108), placed after every per-image group above so they

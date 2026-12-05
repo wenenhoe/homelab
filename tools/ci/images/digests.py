@@ -33,9 +33,6 @@ _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 # Each reference that stays on a floating tag, and why. Test platforms only:
 # nothing here is deployed to a host.
 FLOATING: dict[str, str] = {
-    "geerlingguy/docker-ubuntu2604-ansible:latest": (
-        "Molecule's systemd-in-Docker Ubuntu 26.04 platform, followed on purpose so the scenarios run on the current base; it only boots, no host runs it"
-    ),
     "hello-world": "the docker role's Molecule scenario runs it once to prove the daemon can pull and run a container",
 }
 

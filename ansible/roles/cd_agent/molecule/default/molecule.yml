@@ -5,7 +5,7 @@ driver:
   name: docker
 platforms:
   - name: cd-agent-instance
-    image: geerlingguy/docker-ubuntu2604-ansible:latest
+    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:47553d130c5db960db99e52d8a5b1fc9f228e0c3b3e6bc627c0b174303aa1c8d
     privileged: true
     cgroupns_mode: host
     volumes:

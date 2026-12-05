@@ -1,6 +1,6 @@
 # Working in a Claude Code Cloud Session
 
-A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) is a disposable virtual machine with a fresh clone of the repository, in which Docker runs. This page says what it needs, what the repository gives it and how it differs from CI, which stays the authority. A session delivers a change as every other one does ([`writing-a-series.md`](writing-a-series.md)). [ADR 0122 (Where coding-agent work runs)](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-000.md) says why sessions are used this way.
+A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) is a disposable virtual machine with a fresh clone of the repository, in which Docker runs. This page says what it needs, what the repository gives it and how it differs from CI, which stays the authority. A session delivers a change as every other one does ([`writing-a-series.md`](writing-a-series.md)). [ADR 0122 (Where coding-agent work runs)](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-002.md) says why sessions are used this way.
 
 ## Starting a task and handing it over
 

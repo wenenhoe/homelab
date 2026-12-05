@@ -1,0 +1,140 @@
+"""Tests for the Renovate configuration that tracks the pre-commit hook pins (ADR 0096): the regex
+manager that reads a hook repository pinned as `rev: <sha> # <tag>`, the rule that turns the built-in
+pre-commit manager's github-tags handling off, the versioning of shellcheck-py, and the one file the
+managers read. Run via `uv run pytest tools/tests/ -v`.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from ci import json5
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+CONFIG_FILE = ".config/.pre-commit-config.yaml"
+SYMLINK = ".pre-commit-config.yaml"
+
+PINNED = """\
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: check-yaml
+  - repo: https://github.com/docker-compose-linter/pre-commit-dclint
+    rev: 660c1bccc347b29ed08bb2adef7012fccd409220 # v3.1.0
+    hooks:
+      - id: dclint-docker
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: a6564f5d57444e123433a5c9af733e3975c77229 # v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+"""
+
+TAGGED = """\
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+"""
+
+
+@pytest.fixture(scope="module")
+def config() -> dict:
+    return json5.loads((REPO_ROOT / ".github/renovate.json5").read_text())
+
+
+@pytest.fixture(scope="module")
+def manager(config: dict) -> dict:
+    (found,) = [m for m in config["customManagers"] if m["description"].startswith("Pre-commit hook repositories")]
+    return found
+
+
+def python_pattern(pattern: str) -> re.Pattern[str]:
+    # Renovate writes a named group as `(?<name>` and wraps a file pattern in slashes; Python writes `(?P<name>`.
+    body = pattern[1:-1] if pattern.startswith("/") and pattern.endswith("/") else pattern
+    return re.compile(re.sub(r"\(\?<(?=[A-Za-z])", "(?P<", body))
+
+
+def matches(manager: dict, text: str) -> list[re.Match[str]]:
+    return [m for pattern in manager["matchStrings"] for m in python_pattern(pattern).finditer(text)]
+
+
+def reads_file(patterns: list[str], path: str) -> bool:
+    return any(python_pattern(pattern).search(path) for pattern in patterns)
+
+
+def render(template: str, values: dict[str, str]) -> str:
+    return re.sub(r"\{\{\{(\w+)\}\}\}", lambda found: values[found.group(1)], template)
+
+
+class TestHookRepositoryManager:
+    def test_it_tracks_the_tags_of_the_hook_repository(self, manager):
+        assert manager["datasourceTemplate"] == "github-tags"
+
+    def test_it_reads_each_repository_with_its_tag_and_commit(self, manager):
+        found = [m.groupdict() for m in matches(manager, PINNED)]
+        assert [(f["depName"], f["currentValue"], f["currentDigest"][:7]) for f in found] == [
+            ("pre-commit/pre-commit-hooks", "v6.0.0", "3e8a870"),
+            ("docker-compose-linter/pre-commit-dclint", "v3.1.0", "660c1bc"),
+            ("shellcheck-py/shellcheck-py", "v0.11.0.1-1", "a6564f5"),
+        ]
+
+    def test_a_pin_by_tag_alone_is_not_read(self, manager):
+        assert matches(manager, TAGGED) == []
+
+    def test_a_bump_writes_back_the_text_it_read(self, manager):
+        for found in matches(manager, PINNED):
+            values = {**found.groupdict(), "newValue": found["currentValue"], "newDigest": found["currentDigest"]}
+            assert render(manager["autoReplaceStringTemplate"], values) == found.group(0)
+
+    def test_a_bump_writes_the_new_tag_and_its_commit_together(self, manager):
+        found = matches(manager, PINNED)[0]
+        values = {**found.groupdict(), "newValue": "v6.1.0", "newDigest": "f" * 40}
+        assert render(manager["autoReplaceStringTemplate"], values).splitlines() == [
+            "repo: https://github.com/pre-commit/pre-commit-hooks",
+            f"    rev: {'f' * 40} # v6.1.0",
+        ]
+
+    def test_a_repository_outside_github_is_not_read(self, manager):
+        text = "  - repo: https://gitlab.com/example/hook\n    rev: " + "a" * 40 + " # v1.0.0\n"
+        assert matches(manager, text) == []
+
+
+class TestTheFileRead:
+    def test_the_custom_manager_reads_the_real_file_and_not_the_symlink(self, manager):
+        patterns = manager["managerFilePatterns"]
+        assert reads_file(patterns, CONFIG_FILE)
+        assert not reads_file(patterns, SYMLINK)
+
+    def test_the_built_in_manager_reads_the_real_file_and_not_the_symlink(self, config):
+        patterns = config["pre-commit"]["managerFilePatterns"]
+        assert reads_file(patterns, CONFIG_FILE)
+        assert not reads_file(patterns, SYMLINK)
+
+    def test_the_root_config_is_still_a_symlink_to_the_real_file(self):
+        assert (REPO_ROOT / SYMLINK).readlink() == Path(CONFIG_FILE)
+
+
+class TestPackageRules:
+    def rule(self, config: dict, **match) -> dict:
+        (found,) = [r for r in config["packageRules"] if all(r.get(k) == v for k, v in match.items())]
+        return found
+
+    def test_the_built_in_manager_is_off_for_hook_repositories_only(self, config):
+        rule = self.rule(config, matchManagers=["pre-commit"], matchDatasources=["github-tags"])
+        assert rule["enabled"] is False
+
+    def test_the_built_in_manager_keeps_the_python_dependencies_of_a_hook(self, config):
+        disabling = [r for r in config["packageRules"] if r.get("enabled") is False and r.get("matchManagers") == ["pre-commit"]]
+        assert [r["matchDatasources"] for r in disabling] == [["github-tags"]]
+
+    def test_shellcheck_py_is_ordered_by_pep440(self, config):
+        assert self.rule(config, matchPackageNames=["shellcheck-py/shellcheck-py"])["versioning"] == "pep440"
+
+    def test_both_managers_move_in_the_one_pre_commit_hooks_group(self, config):
+        grouped = [r for r in config["packageRules"] if r.get("groupName") == "pre-commit hooks"]
+        assert sorted(m for r in grouped for m in r["matchManagers"]) == ["custom.regex", "pre-commit"]
+        assert all(r["automerge"] is False for r in grouped)

@@ -2,7 +2,7 @@
 id: PROJ-pre-commit-hook-pins
 title: "Pre-commit hook pins"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Pin every pre-commit hook repository to a commit SHA and every docker hook's image to a digest, have Renovate move both in a reviewed pull request, and fail a pull request that adds an unpinned hook, then accept the decision."
 decision: ADR-0096/0
@@ -16,6 +16,7 @@ allowed_paths:
   - docs/topics/engineering/ci/renovate.md
   - docs/topics/engineering/ci/gates.md
   - docs/topics/engineering/hosted-sessions.md
+  - docs/topics/engineering/delivering-a-series.md
   - docs/topics/README.md
 sweep_terms:
   - untagged image
@@ -39,12 +40,12 @@ keeps the pins honest can only pass once they exist. Each stage is one pull requ
 - The pins in `.config/.pre-commit-config.yaml`: every `rev:` as a full SHA with its tag in a comment, and an `entry`
   on `dclint-docker`, `hadolint-docker` and `actionlint-docker` naming the image as `name:tag@sha256:digest` followed by
   the command the manifest ran (`hadolint` for the last of them).
-- A stdlib-only check under `tools/ci/gates/`, unit-tested, and the hook that runs it.
+- A stdlib-only check beside the other gates, unit-tested, and the hook that runs it.
 - The topic docs for the resulting behaviour, and the two statements the pin makes untrue: the `hadolint-docker` line of
   "Where it differs from CI" in `hosted-sessions.md`, and the comment above `actionlint-docker` in the config that says
   one Renovate bump moves the hook and its image.
 
-Not in scope: showing that a pinned commit or image is what its publisher released
+Not in: showing that a pinned commit or image is what its publisher released
 ([ADR 0107 (Pinned artifact provenance)](../decisions/0107-knowing-a-pinned-artifact-is-the-publishers/revision-000.md)
 decides that for images), and the Bats pins in `tools/ci/shell_tests/pins.txt`, which are pinned already.
 
@@ -59,8 +60,8 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Renovate reads hook pins | Not started | `renovate.json5` carries the `repo:`/`rev:` manager, the package rule that disables the built-in manager for `github-tags` dependencies of the pre-commit manager, the `pep440` rule for `shellcheck-py/shellcheck-py`, and the exclusion of the symlink; it passes `renovate-config-validator --strict` at the pinned Renovate version, and a test runs the manager's pattern over a config pinned as `rev: <sha> # <tag>` and gets every repository, tag and SHA, and over today's tag-only config gets none |
-| 2 | The pins | Not started | Every `rev:` is a full SHA with its tag in a comment; the three docker hooks carry an `entry` with the digest, and each runs and fails on a known-bad input as it did under its tag; `check-image-digests` and the provenance checks read the three images through the new manager; `ci.scan.gitleaks_range` finds the build for a SHA `rev:` (a test); the `hadolint-docker` line is gone from `hosted-sessions.md`, the `actionlint` comment is reworded, and `pre-commit.md` and `renovate.md` describe the pins |
+| 1 | Renovate reads hook pins | Done | `renovate.json5` carries the `repo:`/`rev:` manager, the package rule that disables the built-in manager for `github-tags` dependencies of the pre-commit manager, the `pep440` rule for `shellcheck-py/shellcheck-py`, and the exclusion of the symlink; it passes `renovate-config-validator --strict` at the pinned Renovate version, and a test runs the manager's pattern over a config pinned as `rev: <sha> # <tag>` and gets every repository, tag and SHA, and over today's tag-only config gets none |
+| 2 | The pins | Not started | Every `rev:` is a full SHA with its tag in a comment; the `yamllint` repository is named without `.git`, so the manager's template writes back the line it read; the three docker hooks carry an `entry` with the digest, and each runs and fails on a known-bad input as it did under its tag; `check-image-digests` and the provenance checks read the three images through the new manager; `ci.scan.gitleaks_range` finds the build for a SHA `rev:` (a test); the `hadolint-docker` line is gone from `hosted-sessions.md`, the `actionlint` comment is reworded, and `pre-commit.md` and `renovate.md` describe the pins |
 | 3 | The check | Not started | `tools/ci/gates/hook_pins.py` fails a hook repository whose `rev:` is not a full SHA with a tag comment, a `docker_image` hook whose entry names an image without a digest, and an `additional_dependencies` entry without an exact version, with a unit test and a control for each rule that passes without it; a `pre-commit` hook runs it in `pre-commit-checks`; `gates.md` describes it |
 
 Stage status is `Not started`, `In progress`, or `Done`.

@@ -48,6 +48,16 @@ Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (I
 - Pin and digest-refresh pull requests are two groups, `docker image digest pins` and `docker image digest refreshes (same tag, rebuilt)`. Neither automerges.
 - `tools/tests/ci/images/test_remote.py` runs every docker manager over the real tree and fails one that lacks the group or the template, or whose template would change anything but the pin.
 
+## Pre-commit hook pins
+
+A hook repository in [`.config/.pre-commit-config.yaml`](../../../../.config/.pre-commit-config.yaml) is pinned as `rev: <sha> # <tag>` ([ADR 0096 (Pre-commit hook pins)](../../../decisions/0096-knowing-the-pre-commit-hooks-that-run-are-the-reviewed-ones/revision-000.md)), and one regex manager on the `github-tags` datasource moves the tag and its commit SHA together. The datasource gives the commit SHA of a new tag, an annotated one included, as the peeled commit.
+
+- **The built-in `pre-commit` manager reads `additional_dependencies` only.** It reads `rev: <sha>` as a version and proposes tags that are not newer than the pin, so a package rule turns off its `github-tags` handling. Its `pypi` handling of the exact-version `additional_dependencies` stays.
+- **One file is read.** The root `.pre-commit-config.yaml` is a symlink to `.config/.pre-commit-config.yaml` that `git ls-files` lists as a second file, so both managers name the real one in `managerFilePatterns`; otherwise each pin is read twice.
+- **The template writes the repository as `https://github.com/<depName>`.** A repository is therefore named in the config without a `.git` suffix, or a bump would rewrite the line it read.
+- **`shellcheck-py` has its own versioning.** Its tags have four components (`v0.11.0.1-1`), which the default `semver-coerced` versioning treats as unstable and never offers, so a package rule sets `pep440` for it.
+- **One group.** Both managers' pull requests are in the `pre-commit hooks` group and are not automerged.
+
 ## Release age
 
 A new docker image tag, or a new version of the Caddy DNS module (a `go` datasource), waits three days before Renovate opens its pull request (`minimumReleaseAge` in the rule for the `docker` and `go` datasources in [`renovate.json5`](../../../../.github/renovate.json5)), so a release its publisher or others pull back within that time never reaches review. A rebuilt tag waits again, since Docker Hub dates a digest by when its tag was last pushed.

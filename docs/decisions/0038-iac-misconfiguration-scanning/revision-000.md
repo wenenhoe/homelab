@@ -4,10 +4,10 @@ revision: 0
 type: adr
 title: IaC misconfiguration scanning
 short: IaC misconfiguration scanning
-solution: Trivy for Ansible now; Checkov once OpenTofu code lands, then covering both
-summary: Which scanner checks Ansible and OpenTofu for misconfiguration, without a separate migration for each.
+solution: Trivy for Ansible; no scanner for OpenTofu, which `tofu validate` and its tests cover
+summary: Which scanner checks Ansible and OpenTofu for misconfiguration, and whether Checkov replaces Trivy.
 topic: security-hardening
-status: working
+status: accepted
 related: [ADR-0048]
 ---
 
@@ -27,10 +27,10 @@ source and documented inline in `_trivy-scan.yml`.
 
 The OpenTofu root module now exists in `tofu/`
 ([`vm-provisioning.md`](../../topics/infra/vm-provisioning.md#tofu-project)),
-and IaC scanning (`checkov`) for it is not yet scoped. Checkov supports both Ansible and Terraform/OpenTofu as
-first-class frameworks in one tool, raising a second question ahead of
-that: whether to consolidate onto it for Ansible now too, rather than
-running two scanners once Tofu code exists.
+and no misconfiguration scanner covers it. Checkov supports both Ansible and Terraform/OpenTofu as
+first-class frameworks in one tool, raising two questions: whether a
+scanner is worth adding for `tofu/`, and whether to consolidate Ansible
+onto Checkov rather than run two scanners.
 
 A one-off comparison was run against this repo's real `ansible/` tree
 (13 playbooks, 26 roles) to ground that second question in this repo's
@@ -70,47 +70,43 @@ findings rather than the tools' general reputations:
   covered by `pytest`, not `ansible-lint`'s repo-wide sweep, for the
   same reason).
 
+A spike with Checkov 3.4.14 against the current tree found:
+
+- `tofu/` declares only `bpg/proxmox` resources and `terraform_data`.
+  Checkov's Terraform framework ships no checks for either (its
+  resource checks cover cloud and SaaS providers such as AWS, Azure,
+  GCP and Kubernetes, not Proxmox), so a scan of `tofu/` reports no
+  passed or failed check at all.
+- `CKV2_ANSIBLE_1` flagged 17 tasks and `CKV2_ANSIBLE_3` 26, 43 in all.
+  `--skip-check CKV2_ANSIBLE_1` removes the first set, and
+  `--skip-path 'ansible/roles/.*/molecule/.*'` removes the Molecule
+  fixtures but leaves one hit in
+  `roles/molecule_helpers/tasks/start_openbao_test_target.yaml`, which
+  lives outside a `molecule/` directory. Both controls work as stock
+  config; the `vault_login.yaml` false positive did not reproduce
+  against 3.4.14.
+
 ## Decision
 
-Keep Trivy for Ansible misconfig scanning as-is; do not introduce
-Checkov for Ansible now.
+Keep Trivy for Ansible misconfiguration scanning as-is, and add no
+scanner for `tofu/`.
 
-Adopt Checkov specifically for the OpenTofu code in `tofu/` — that's
-Checkov's actual value case here, and it needs
-no separate Ansible-only justification. At that point, extend the
-same Checkov setup to also cover `ansible/`, retiring Trivy's
-`ansible-misconfig-scan` job in the same change — one migration
-instead of two, informed by the false-positive and test-fixture-scope
-findings above rather than rediscovering them.
+Checkov has no checks for the `bpg/proxmox` or `terraform_data`
+resources that `tofu/` declares, so adopting it there would add a tool
+that reports nothing. `tofu validate` in `pr-checks.yml` and the
+`.tftest.hcl` suites remain the checks on that code. With no Tofu
+trigger, the Ansible migration to Checkov has no reason either: it would
+trade a working scan for one that needs `--skip-check` and `--skip-path`
+tuning, for no new coverage.
 
-Trivy's secret-scan job is unaffected either way; this decision is
-scoped to the ansible misconfig scanner only.
-
-## Assumptions
-
-- **Claim:** Checkov's OpenTofu support is equivalent to its Terraform
-  support (same HCL parsing regardless of which binary generated the
-  state), so "adopt Checkov for Tofu" doesn't need its own separate
-  evaluation once Tofu code exists.
-  **Breaks if wrong:** the "one tool covers both stages" reasoning
-  weakens if Tofu-specific parsing gaps exist; the migration might
-  need to special-case Tofu the same way Ansible needed
-  `DEFAULT_ROLES_PATH`.
-  **Checked by:** a spike against the real Tofu code in `tofu/`.
-- **Claim:** the `CKV2_ANSIBLE_1` template false positive and the
-  Molecule-fixture default scope are both addressable via Checkov's
-  own config (`--skip-check`, `--skip-path`/`.checkov.yaml`), not
-  fundamental limitations.
-  **Breaks if wrong:** the eventual combined migration carries more
-  ongoing noise than expected, or needs a custom check/suppression
-  scheme instead of stock config.
-  **Checked by:** a spike at migration time against this repo's actual
-  fixture layout and templated-URL patterns.
+Trivy's secret-scan job is unaffected; this decision is scoped to
+misconfiguration scanning.
 
 ## Consequences
 
 - No CI change from this decision; `_trivy-scan.yml` and
   `security-scanning.md` stay as-is.
-- Whoever adopts Checkov should re-run this comparison fresh rather
-  than trust these numbers as still current — tool versions and rule
-  sets will have moved on by then.
+- Reopen it when `tofu/` declares resources of a provider Checkov has
+  checks for, or when Trivy's Ansible checks stop being downloadable
+  reliably. Re-run the comparison then rather than trust these numbers,
+  since tool versions and rule sets will have moved on.

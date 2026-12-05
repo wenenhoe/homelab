@@ -35,6 +35,10 @@ cannot run blocks the merge: no playbook to scan, Trivy itself failing, or the S
 A finding never does. The job is skipped, and so passes, on a pull request that changes nothing under
 `ansible/`.
 
+No misconfiguration scanner covers `tofu/`: Checkov has no checks for the
+`bpg/proxmox` resources it declares, so `tofu validate` in `pr-checks.yml` and the
+`.tftest.hcl` suites are its checks ([ADR 0038](../../../decisions/0038-iac-misconfiguration-scanning/revision-000.md)).
+
 ## Secret scanning on pull requests
 
 The `gitleaks` pre-commit hook scans only what is staged, so it runs at

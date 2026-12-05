@@ -16,6 +16,8 @@ allowed_paths:
   - docs/topics/engineering/ci/scheduled-jobs.md
   - docs/topics/engineering/ci/pipeline.md
   - docs/topics/README.md
+  - tools/tests/ci/test_stdlib_only.py
+  - tools/tests/ci/test_workflow_secrets.py
 ---
 
 # Licence Check

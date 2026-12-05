@@ -50,7 +50,7 @@ Update at the start and end of each PR that works a stage.
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
 | 1 | Apply the duration on every start | Done | The entrypoint runs `provisioner update` with `STEP_CA_DEFAULT_CERT_DURATION` on each start, after the init that stays gated on `config/ca.json`, and stops before `exec step-ca` when the update fails; a unit test covers a fresh volume, an existing volume at the configured value and one whose value changed; the value is still 720h |
-| 2 | Move the value to 240h | Not started | `compose.yaml.j2` and the entrypoint test carry 240h; the step-ca and Gatus topic docs and the service record state 240h and the margin it leaves; a CA restarted on an existing volume issues 240h certificates |
+| 2 | Move the value to 240h | Done | `compose.yaml.j2` and the entrypoint test carry 240h; the step-ca and Gatus topic docs and the service record state 240h and the margin it leaves; a CA restarted on an existing volume issues 240h certificates |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 

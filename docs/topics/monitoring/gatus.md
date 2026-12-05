@@ -207,10 +207,11 @@ A failed renewal still reports through `cert-renewer@`'s own `OnFailure=`, which
 The margin, `step_ca_cert_heartbeat_margin`, sits between two limits:
 
 - Above 48 hours, so one late push is not an alert.
-- Below the third of the certificate's life that a healthy certificate always has left (240 hours of the current 720).
+- Below the third of the certificate's life that a healthy certificate always has left (80 hours of the 240 a certificate lasts).
   A larger margin makes every certificate look overdue, and the endpoint alerts forever.
 
-ADR 0008's revision 1 shortens the lifetime, so recheck the margin when it lands.
+A shorter certificate lifetime narrows that window: the margin has to be rechecked against both limits whenever
+the duration changes.
 
 ## The self-probe
 

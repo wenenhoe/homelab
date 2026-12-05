@@ -40,7 +40,7 @@ ENV = {
     "STEP_CA_PROVISIONER_NAME": "internal-services",
     "STEP_CA_PASSWORD": "ca-password",
     "STEP_CA_PROVISIONER_PASSWORD": "provisioner-password",
-    "STEP_CA_DEFAULT_CERT_DURATION": "720h",
+    "STEP_CA_DEFAULT_CERT_DURATION": "240h",
 }
 
 
@@ -107,7 +107,7 @@ class TestFirstStart:
                 "--deployment-type",
                 "standalone",
             ],
-            ["step", "ca", "provisioner", "update", "internal-services", "--ca-config", str(config), "--x509-default-dur", "720h"],
+            ["step", "ca", "provisioner", "update", "internal-services", "--ca-config", str(config), "--x509-default-dur", "240h"],
             ["step-ca", str(config), "--password-file", "/tmp/step-ca-password"],
         ]
 
@@ -146,17 +146,17 @@ class TestRestart:
 
         assert result.returncode == 0, result.stderr
         assert calls == [
-            self.update_call(config, "720h"),
+            self.update_call(config, "240h"),
             ["step-ca", str(config), "--password-file", "/tmp/step-ca-password"],
         ]
 
     def test_a_duration_changed_since_the_last_start_reaches_the_existing_ca(self, sandbox):
         config = self.existing_config(sandbox)
 
-        result, calls = run_entrypoint(sandbox, STEP_CA_DEFAULT_CERT_DURATION="240h")
+        result, calls = run_entrypoint(sandbox, STEP_CA_DEFAULT_CERT_DURATION="48h")
 
         assert result.returncode == 0, result.stderr
-        assert calls[0] == self.update_call(config, "240h")
+        assert calls[0] == self.update_call(config, "48h")
         assert calls[-1][0] == "step-ca"
 
     def test_a_failed_update_never_starts_the_ca(self, sandbox):

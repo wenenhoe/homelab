@@ -23,7 +23,7 @@ The private certificate authority for internal TLS, on `security`. Its initialis
 ## Threat model
 
 - Whoever holds the CA key or the provisioner password can mint a certificate any internal service would trust. Both passwords are generated and held in OpenBao, and the CA is reachable only from containers on `caddy-proxy`.
-- A leaked leaf certificate lets its holder impersonate that one service until it expires; certificates last 720 hours ([ADR 0008](../../decisions/0008-internal-certificate-lifetime/revision-000.md)).
+- A leaked leaf certificate lets its holder impersonate that one service until it expires; certificates last 240 hours ([ADR 0008](../../decisions/0008-internal-certificate-lifetime/revision-001.md)).
 - Unknown: whether a host that joins `caddy-proxy` could reach port 9000 beyond the intended consumers. Check the network membership of every container on `security`.
 
 ## Observability

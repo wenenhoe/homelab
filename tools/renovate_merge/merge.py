@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from land_series.land import CHECKS_INTERVAL_SECONDS, CHECKS_MAX_POLLS, FAILING_BUCKETS, PASSING_BUCKETS, LandError, required_checks
+from land_series.live import Display, check_lines, hidden
 from land_series.run import CommandError, run
 
 from renovate_merge import checks as manifest_checks
@@ -128,20 +129,29 @@ def _check_state(reported: dict[str, set[str]], required: frozenset[str]) -> tup
     return failed, waiting
 
 
-def wait_for_checks(repo: Path, number: int, required: frozenset[str], sleep: Callable[[float], None]) -> str:
-    """An empty string once every required check has passed, otherwise why the pull request cannot be merged."""
+def wait_for_checks(repo: Path, number: int, required: frozenset[str], sleep: Callable[[float], None], display: Display = hidden, label: str = "") -> str:
+    """An empty string once every required check has passed, otherwise why the pull request cannot be merged.
+
+    The display shows how many required checks have passed and which have not, and is erased on every way out.
+    """
     waiting: list[str] = []
-    for poll in range(CHECKS_MAX_POLLS):
-        if poll:
-            sleep(CHECKS_INTERVAL_SECONDS)
-        try:
-            failed, waiting = _check_state(_reported(repo, number), required)
-        except (CommandError, ChecksUnreadable) as error:
-            return f"reading its checks failed: {' '.join(str(error).split())}"
-        if failed:
-            return f"required checks failed: {', '.join(failed)}"
-        if not waiting:
-            return ""
+    names = sorted(required)
+    try:
+        for poll in range(CHECKS_MAX_POLLS):
+            if poll:
+                sleep(CHECKS_INTERVAL_SECONDS)
+            try:
+                reported = _reported(repo, number)
+            except (CommandError, ChecksUnreadable) as error:
+                return f"reading its checks failed: {' '.join(str(error).split())}"
+            failed, waiting = _check_state(reported, required)
+            if failed:
+                return f"required checks failed: {', '.join(failed)}"
+            if not waiting:
+                return ""
+            display(check_lines(label or f"#{number}", names, reported))
+    finally:
+        display([])
     return f"required checks still not passing after {CHECKS_MAX_POLLS * CHECKS_INTERVAL_SECONDS // 60} minutes: {', '.join(waiting)}"
 
 
@@ -156,7 +166,9 @@ def _refusal(view: dict, pull: Reviewed, base: str) -> str:
     return ""
 
 
-def _merge_one(repo: Path, pull: Reviewed, base: str, required: frozenset[str], dry_run: bool, sleep: Callable[[float], None], progress: Progress) -> Outcome:
+def _merge_one(
+    repo: Path, pull: Reviewed, base: str, required: frozenset[str], dry_run: bool, sleep: Callable[[float], None], progress: Progress, display: Display
+) -> Outcome:
     label = f"#{pull.number}"
     view = json.loads(gh.read(repo, "pr", "view", str(pull.number), "--json", "state,baseRefName,headRefOid", sleep=sleep))
     reason = _refusal(view, pull, base)
@@ -167,7 +179,7 @@ def _merge_one(repo: Path, pull: Reviewed, base: str, required: frozenset[str], 
         verdict = f"required checks failed: {', '.join(failed)}" if failed else f"checks still to pass: {', '.join(waiting)}" if waiting else "ready to merge"
         return Outcome(pull.number, pull.url, False, f"dry run: {verdict}")
     progress(f"{label}: waiting for the required checks: {', '.join(sorted(required))}")
-    reason = wait_for_checks(repo, pull.number, required, sleep)
+    reason = wait_for_checks(repo, pull.number, required, sleep, display, label)
     if reason:
         return Outcome(pull.number, pull.url, False, reason)
     progress(f"{label}: merging")
@@ -183,6 +195,7 @@ def merge(
     dry_run: bool = False,
     sleep: Callable[[float], None] = time.sleep,
     progress: Progress = silent,
+    display: Display = hidden,
     require: frozenset[str] = frozenset(),
 ) -> list[Outcome]:
     """Merge `chosen` in number order once `confirm` agrees to the list. A pull request that cannot be merged is reported and the rest go on.
@@ -209,7 +222,7 @@ def merge(
     for pull in chosen:
         try:
             required = fixed if fixed is not None else manifest_checks.required_for(manifest or (), manifest_checks.changed_files(repo, pull.number, sleep))
-            outcomes.append(_merge_one(repo, pull, summary.base, required, dry_run, sleep, progress))
+            outcomes.append(_merge_one(repo, pull, summary.base, required, dry_run, sleep, progress, display))
         except (gh.GhError, ChecksUnreadable, CommandError, json.JSONDecodeError, KeyError) as error:
             outcomes.append(Outcome(pull.number, pull.url, False, f"GitHub said: {' '.join(str(error).split())}"))
     return outcomes

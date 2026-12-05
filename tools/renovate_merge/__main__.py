@@ -32,7 +32,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from land_series.console import styled
+from land_series.console import GREEN, RED, Console
+from land_series.live import LiveBlock
 from land_series.run import CommandError, checked
 
 from renovate_merge import promote, report, settings, view
@@ -90,7 +91,7 @@ def summarise(args: argparse.Namespace) -> int:
         print(text)
     else:
         records = json.loads(report.to_json(pulls, args.base, now))["pulls"]
-        print("\n".join(view.overview(records, args.base, now, view.Painter(styled(sys.stdout)), str(out / SUMMARY_MARKDOWN))))
+        print("\n".join(view.overview(records, args.base, now, view.Painter(Console(sys.stdout).colour), str(out / SUMMARY_MARKDOWN))))
     say(f"renovate_merge: wrote {out / SUMMARY_MARKDOWN} and {out / SUMMARY_JSON}")
     return 0
 
@@ -122,15 +123,19 @@ def showing(args: argparse.Namespace) -> int:
         raise ValueError(
             f"not in the summary: {', '.join(f'#{number}' for number in unknown)}; its pull requests: {', '.join(f'#{n}' for n in sorted(records))}"
         )
-    paint = view.Painter(styled(sys.stdout) and not args.plain)
+    paint = view.Painter(Console(sys.stdout).colour and not args.plain)
     blocks = ["\n".join(view.render(records[number], paint, args.package, args.flagged, args.full)) for number in dict.fromkeys(numbers)]
     page("\n\n".join(blocks), args.plain)
     return 0
 
 
-def outcomes_status(outcomes: Sequence[Outcome]) -> int:
+def outcomes_status(outcomes: Sequence[Outcome], out: Console | None = None) -> int:
+    """One line per pull request: the number, `merged` or why not, and its address; on a terminal a mark before each, a dry run's verdict unmarked."""
+    out = out or Console(sys.stdout)
     for item in outcomes:
-        print(f"#{item.number}  {'merged' if item.merged else 'not merged: ' + item.reason}  {item.url}")
+        mark = ("✓ " if item.merged else "" if item.reason.startswith("dry run") else "✗ ") if out.colour else ""
+        colour = GREEN if item.merged else RED
+        print(f"{out.paint(mark, colour)}#{item.number}  {'merged' if item.merged else 'not merged: ' + item.reason}  {item.url}")
     return 0 if all(item.merged for item in outcomes) else 1
 
 
@@ -176,8 +181,24 @@ def merging(args: argparse.Namespace) -> int:
         return 1
     chosen = select(summary, args.pulls)
     confirm = (lambda _: True) if args.yes else (lambda pulls: ask(pulls, summary.base))
-    outcomes = merge(args.repo, summary, chosen, confirm, dry_run=args.dry_run, progress=say, require=frozenset(args.require_check))
+    console = Console(sys.stderr)
+    try:
+        outcomes = merge(
+            args.repo,
+            summary,
+            chosen,
+            confirm,
+            dry_run=args.dry_run,
+            progress=console.say,
+            display=LiveBlock(sys.stderr).show,
+            require=frozenset(args.require_check),
+        )
+    except MergeError:
+        console.fail()
+        raise
     status = outcomes_status(outcomes)
+    if not args.dry_run:
+        console.say_done(f"merged {sum(item.merged for item in outcomes)} of {len(outcomes)} in {console.elapsed()}")
     if not args.dry_run and not args.keep_summary:
         remove_finished_summary(args.summary, summary, args.repo)
     return 0 if args.dry_run else status

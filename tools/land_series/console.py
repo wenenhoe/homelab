@@ -16,7 +16,7 @@ RESET, BOLD, DIM, RED, GREEN, YELLOW, CYAN = "\x1b[0m", "\x1b[1m", "\x1b[2m", "\
 
 OK, FAILED, SKIPPED, NOTE = "✓", "✗", "-", "•"
 
-SUBJECT = re.compile(r"^((?:commit|pull request) \S+): (.*)$")
+SUBJECT = re.compile(r"^((?:commit|pull request) \S+|#\d+): (.*)$")
 RUNNING = re.compile(r"^running `(.+?)`(?: (on the pull request's last commit))?$")
 SKIPPED_CHECK = re.compile(r"^`(.+?)` skipped, (.*)$")
 FULL_SHA = re.compile(r"\b([0-9a-f]{10})[0-9a-f]{30}\b")
@@ -54,6 +54,11 @@ class Console:
         self._started = clock()
         self._subject = ""
         self._pending: tuple[str, float] | None = None
+
+    @property
+    def colour(self) -> bool:
+        """Whether this console paints, so a caller can add marks only where colour tells them apart."""
+        return self._colour
 
     def paint(self, text: str, *codes: str) -> str:
         return f"{''.join(codes)}{text}{RESET}" if self._colour else text

@@ -12,6 +12,7 @@ Run via `uv run pytest tools/tests/ -v`.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from unittest.mock import create_autospec
@@ -79,6 +80,16 @@ def gh_that_attests_a_build_by(repository: str, workflow: str):
     return create_autospec(proc.run, side_effect=run)
 
 
+def gh_that_attests_a_build_at(repository: str, identity: str):
+    """Exits 0 only for the repository and a certificate identity the pattern matches, as `gh attestation verify --repo --cert-identity-regex` does."""
+
+    def run(args: list[str], cwd: Path, capture: bool = False) -> subprocess.CompletedProcess[str]:
+        matches = re.search(option(args, "--cert-identity-regex"), identity) if "--cert-identity-regex" in args else True
+        return completed(0 if option(args, "--repo") == repository and matches else 1)
+
+    return create_autospec(proc.run, side_effect=run)
+
+
 def cosign_that_accepts(identity: str, issuer: str):
     """Exits 0 only for the identity and issuer the image was signed with, as `cosign verify` does."""
 
@@ -104,8 +115,14 @@ def check(root, sleeps):
 WORKFLOW = "owner/tool/.github/workflows/build.yml"
 
 
-def attested(repository: str = "owner/tool", image: str = "ghcr.io/owner/tool", source_ref: str | None = None, signer_workflow: str | None = None) -> Attested:
-    return Attested(image=image, repository=repository, source_ref=source_ref, signer_workflow=signer_workflow)
+def attested(
+    repository: str = "owner/tool",
+    image: str = "ghcr.io/owner/tool",
+    source_ref: str | None = None,
+    signer_workflow: str | None = None,
+    tag_pattern: str | None = None,
+) -> Attested:
+    return Attested(image=image, repository=repository, source_ref=source_ref, signer_workflow=signer_workflow, tag_pattern=tag_pattern)
 
 
 class TestAttested:
@@ -132,6 +149,25 @@ class TestAttested:
             root,
             True,
         )  # fmt: skip
+
+    def test_an_entry_with_a_tag_pattern_has_gh_match_the_identity_in_place_of_the_workflow(self, root, check):
+        run = tool()
+        entry = attested(signer_workflow=WORKFLOW, tag_pattern=r"v[0-9]+")
+        assert check(entry, [pin()], run).errors == []
+        run.assert_called_once_with(
+            ["gh", "attestation", "verify", f"oci://ghcr.io/owner/tool@{D1}", "--repo", "owner/tool", "--cert-identity-regex", entry.identity_regexp],
+            root,
+            True,
+        )
+
+    def test_a_build_at_a_branch_or_by_another_workflow_fails_an_entry_with_a_tag_pattern(self, check):
+        entry = attested(signer_workflow=WORKFLOW, tag_pattern=r"v[0-9]+")
+        identity = "https://github.com/owner/tool/.github/workflows/build.yml"
+        assert check(entry, [pin()], gh_that_attests_a_build_at("owner/tool", f"{identity}@refs/tags/v7")).errors == []
+        for built in (f"{identity}@refs/heads/main", f"{identity}@refs/tags/v7-rc", identity.replace("build", "other") + "@refs/tags/v7"):
+            assert check(entry, [pin()], gh_that_attests_a_build_at("owner/tool", built)).errors == [
+                f"ghcr.io/owner/tool@{D1} ({SOURCE}): gh attestation verify exited 1 after 3 attempts"
+            ]
 
     def test_an_image_attested_by_another_workflow_of_the_repository_fails_only_when_the_entry_fixes_one(self, check):
         from_release = gh_that_attests_a_build_by("owner/tool", "owner/tool/.github/workflows/release.yml")

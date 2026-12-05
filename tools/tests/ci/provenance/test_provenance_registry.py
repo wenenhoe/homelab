@@ -99,6 +99,46 @@ class TestAttested:
         with pytest.raises(ValueError, match="signer_workflow must be a workflow of owner/tool"):
             Attested(image="ghcr.io/owner/tool", repository="owner/tool", signer_workflow="someone/else/.github/workflows/build.yml")
 
+    def test_a_tag_pattern_makes_the_identity_the_workflow_at_a_tag_it_accepts_and_no_branch(self):
+        entry = Attested(
+            image="ghcr.io/owner/tool", repository="owner/tool", signer_workflow="owner/tool/.github/workflows/build.yml", tag_pattern=r"v[0-9]+\.[0-9]+"
+        )
+        pattern = re.compile(entry.identity_regexp or "")
+        workflow = "https://github.com/owner/tool/.github/workflows/build.yml"
+        assert [
+            bool(pattern.search(identity))
+            for identity in (
+                f"{workflow}@refs/tags/v1.2",
+                f"{workflow}@refs/tags/v1.2.3",
+                f"{workflow}@refs/tags/xv1.2",
+                f"{workflow}@refs/tags/v1.2-evil",
+                f"{workflow}@refs/heads/main",
+                f"x{workflow}@refs/tags/v1.2",
+                workflow.replace("build", "release") + "@refs/tags/v1.2",
+                workflow.replace("owner/tool", "owner/tool-fork") + "@refs/tags/v1.2",
+            )
+        ] == [True, False, False, False, False, False, False, False]
+
+    def test_an_entry_without_a_tag_pattern_has_no_identity_pattern(self):
+        assert Attested(image="ghcr.io/owner/tool", repository="owner/tool", signer_workflow="owner/tool/.github/workflows/build.yml").identity_regexp is None
+
+    @pytest.mark.parametrize(
+        ("change", "message"),
+        [
+            pytest.param({"signer_workflow": None}, "needs the signer_workflow", id="no-workflow"),
+            pytest.param({"source_ref": "refs/heads/main"}, "alternatives, not both", id="and-a-ref"),
+            pytest.param({"tag_pattern": ""}, "must not be empty", id="empty"),
+            pytest.param({"tag_pattern": "v 1"}, "must not be empty, hold whitespace", id="whitespace"),
+            pytest.param({"tag_pattern": "v1@refs/heads/main"}, "must not be empty, hold whitespace", id="a-second-ref"),
+            pytest.param({"tag_pattern": "v(1"}, "is not a pattern", id="not-a-regular-expression"),
+            pytest.param({"tag_pattern": "v*"}, "must not match an empty tag", id="matches-nothing-at-all"),
+        ],
+    )
+    def test_a_tag_pattern_that_could_accept_more_than_a_tag_of_the_workflow_is_refused(self, change, message):
+        fields = {"signer_workflow": "owner/tool/.github/workflows/build.yml", "tag_pattern": r"v[0-9]+"} | change
+        with pytest.raises(ValueError, match=message):
+            Attested(image="ghcr.io/owner/tool", repository="owner/tool", **fields)
+
     def test_an_entry_with_no_repository_cannot_be_built(self):
         with pytest.raises(TypeError, match="repository"):
             Attested(image="ghcr.io/owner/tool")  # type: ignore[call-arg]
@@ -286,6 +326,16 @@ class TestRealRegistry:
             if isinstance(entry, Attested):
                 with subtests.test(image=entry.image):
                     assert entry.signer_workflow is not None
+
+    def test_the_images_built_from_release_tags_fix_the_shape_of_the_tag(self):
+        patterns = {entry.image: entry.tag_pattern for entry in ENTRIES if isinstance(entry, Attested) and entry.tag_pattern}
+        assert patterns == {"ghcr.io/lissy93/dashy": r"[0-9]+\.[0-9]+\.[0-9]+", "ghcr.io/chrislusf/seaweedfs": r"[0-9]+\.[0-9]+(?:\.[0-9]+)?"}
+
+    def test_each_image_built_here_fixes_a_ref_and_no_tag_pattern(self, subtests):
+        for entry in ENTRIES:
+            if isinstance(entry, Attested) and entry.repository == "wenenhoe/homelab":
+                with subtests.test(image=entry.image):
+                    assert (entry.source_ref, entry.tag_pattern) == ("refs/heads/main", None)
 
     def test_each_image_built_here_is_attested_by_a_workflow_file_the_tree_holds(self, subtests):
         for entry in ENTRIES:

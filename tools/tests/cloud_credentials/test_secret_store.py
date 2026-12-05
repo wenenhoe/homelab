@@ -115,7 +115,7 @@ class TestVaultPath:
         assert secret_store._vault_path("rotation", "_rotation-key-cloudflare-r2-token") == "cloud_credentials/rotation/_rotation-key-cloudflare-r2-token"
 
     def test_rejects_unknown_category(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="unknown cloud_credentials Vault category"):
             secret_store._vault_path("bogus", "some-key")
 
 
@@ -239,5 +239,5 @@ class TestScopedRotationCategory:
 
 class TestScopedUnknownCategory:
     def test_raises_on_unknown_category(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="unknown cloud_credentials Vault category"):
             secret_store.scoped("bogus")

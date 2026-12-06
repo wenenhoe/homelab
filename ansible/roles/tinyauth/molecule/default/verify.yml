@@ -4,18 +4,13 @@
   become: true
   tasks:
     # tinyauth's image ships a native HEALTHCHECK (`tinyauth healthcheck`,
-    # hitting its own /api/healthz) — Docker applies it even without a
-    # compose-level healthcheck: override. /api/healthz itself always
-    # returns 200 regardless of LDAP state, but that's not what this
-    # checks: tinyauth's LDAP service connects during startup, before the
-    # HTTP server (and therefore /api/healthz) ever comes up — a failed
-    # LDAP bind exits the process outright (confirmed by reading
-    # tinyauth's source: setupServices' error propagates to a single
-    # top-level `os.Exit(1)`, then `restart: unless-stopped` crash-loops
-    # it). So a genuinely "healthy" container here is only reachable
-    # having already bound to lldap-test as the observer account — the
-    # real side effect this scenario exists to prove, not just "the
-    # container is still running".
+    # hitting its own /api/healthz), which Docker applies without a
+    # compose-level healthcheck. /api/healthz returns 200 whatever the LDAP
+    # state, but tinyauth's LDAP service connects during startup, before the
+    # HTTP server comes up, and a failed bind exits the process, which
+    # `restart: unless-stopped` then crash-loops. A healthy container is
+    # therefore one that already bound to lldap-test as the observer account:
+    # the side effect this scenario exists to prove, not just "still running".
     - name: Wait for tinyauth to report healthy (proves it bound to lldap-test at boot)
       community.docker.docker_container_info:
         name: tinyauth
@@ -35,3 +30,68 @@
           tinyauth_verify_info.container.RestartCount }} restart(s) —
           the observer account likely didn't exist in time for its
           first boot attempt.
+
+    # The compose file drops every capability but DAC_OVERRIDE, and the volume
+    # seed leaves /data owned by ansible_user, so a root process can write
+    # there only through DAC_OVERRIDE.
+    - name: Read the data volume
+      community.docker.docker_volume_info:
+        name: tinyauth_data
+      register: tinyauth_verify_volume
+
+    - name: Stat the volume's top directory
+      ansible.builtin.stat:
+        path: "{{ tinyauth_verify_volume.volume.Mountpoint }}"
+      register: tinyauth_verify_data_dir
+
+    - name: Stat tinyauth's database
+      ansible.builtin.stat:
+        path: "{{ tinyauth_verify_volume.volume.Mountpoint }}/tinyauth.db"
+      register: tinyauth_verify_db
+
+    - name: Assert /data keeps the seeding account's owner and mode, and the database exists
+      ansible.builtin.assert:
+        that:
+          - tinyauth_verify_data_dir.stat.pw_name == ansible_user
+          - tinyauth_verify_data_dir.stat.uid == tinyauth_fixture_owner_id
+          - tinyauth_verify_data_dir.stat.gr_name == ansible_user
+          - tinyauth_verify_data_dir.stat.gid == tinyauth_fixture_owner_id
+          - tinyauth_verify_data_dir.stat.mode == '0755'
+          - tinyauth_verify_db.stat.exists
+          - tinyauth_verify_db.stat.size > 0
+        fail_msg: >-
+          /data is {{ tinyauth_verify_data_dir.stat.pw_name }}:{{
+          tinyauth_verify_data_dir.stat.gr_name }} mode {{
+          tinyauth_verify_data_dir.stat.mode }}, tinyauth.db exists:
+          {{ tinyauth_verify_db.stat.exists }}; expected {{ ansible_user }}:{{
+          ansible_user }} mode 0755 and a database.
+
+    # A hardened service is restarted once, to show it comes back under its
+    # own capability set and not only from the first boot.
+    - name: Restart tinyauth
+      community.docker.docker_container:
+        name: tinyauth
+        restart: true
+      register: tinyauth_verify_restart
+
+    - name: Wait for tinyauth to report healthy again
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_verify_restarted
+      until: >-
+        tinyauth_verify_restarted.container.State.Health.Status | default('') == 'healthy'
+      retries: 20
+      delay: 3
+
+    - name: Assert the restart happened and left tinyauth healthy with no restart counted
+      ansible.builtin.assert:
+        that:
+          - tinyauth_verify_restarted.container.State.StartedAt != tinyauth_verify_info.container.State.StartedAt
+          - tinyauth_verify_restarted.container.State.Status == 'running'
+          - tinyauth_verify_restarted.container.RestartCount == 0
+        fail_msg: >-
+          tinyauth did not restart cleanly: started {{
+          tinyauth_verify_restarted.container.State.StartedAt }} (was {{
+          tinyauth_verify_info.container.State.StartedAt }}), status {{
+          tinyauth_verify_restarted.container.State.Status }}, {{
+          tinyauth_verify_restarted.container.RestartCount }} restart(s) counted.

@@ -3,6 +3,32 @@
   hosts: all
   become: true
   tasks:
+    # restore_discovery's own tasks are all delegate_to: localhost (production
+    # runs it on the controller), so the two runs in converge.yml wrote
+    # manifest.json and rclone.conf onto the machine running Molecule, not into
+    # this container, where the driver runs. Copy takes its `src` from the
+    # controller and puts `dest` on the target. It is done here, not in
+    # converge.yml, because it only moves what the role rendered.
+    - name: Ensure the container has directories to receive the role's rendered output
+      ansible.builtin.file:
+        path: "{{ restore_test_root }}/{{ item }}"
+        state: directory
+        mode: "0700"
+      loop: [happy, fallback]
+
+    - name: Relay the role's real rendered output from the controller into the container
+      ansible.builtin.copy:
+        src: "{{ restore_test_root }}/{{ item.dir }}/{{ item.file }}"
+        dest: "{{ restore_test_root }}/{{ item.dir }}/{{ item.file }}"
+        mode: "0600"
+      loop:
+        - { dir: happy, file: manifest.json }
+        - { dir: happy, file: rclone.conf }
+        - { dir: fallback, file: manifest.json }
+        - { dir: fallback, file: rclone.conf }
+      loop_control:
+        label: "{{ item.dir }}/{{ item.file }}"
+
     # Here, not in converge.yml: running the driver is the test itself, and a
     # converge that ran it would report changed every time.
     - name: Run the discovery driver that converge.yml wrote
@@ -35,8 +61,8 @@
       ansible.builtin.set_fact:
         restore_discovery_test_fallback: "{{ restore_discovery_test_fallback_raw.content | b64decode | from_json }}"
 
-    # The real point of this scenario: SeaweedFS was unreachable (a
-    # closed port in rclone-fallback.conf), so this must have come from
+    # The real point of this scenario: SeaweedFS was unreachable (the fallback
+    # run's rclone.conf points [seaweedfs] at a closed port), so this must have come from
     # fallback_target — and of the two objects seeded there, the NEWER
     # one, not just whichever rclone's lsjson happened to list first.
     - name: Assert the fallback target was used and the NEWER of the two objects was picked
@@ -48,8 +74,8 @@
         fail_msg: >-
           Fallback-path result: {{ restore_discovery_test_fallback }} — expected the
           2026-06-15 object (newer), not the 2026-01-01 one, and expected
-          fallback_target since [seaweedfs] in rclone-fallback.conf points
-          at a closed port.
+          fallback_target since [seaweedfs] in the fallback run's rclone.conf
+          points at a closed port.
 
     - name: Confirm discover_and_decrypt cleaned up the encrypted copies it downloaded
       ansible.builtin.stat:

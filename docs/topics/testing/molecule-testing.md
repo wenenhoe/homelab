@@ -53,7 +53,8 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `apt` | `default` | Package updates, with no systemd or privileged mode. |
 | `fwupd` | *(none)* | Needs real firmware and LVFS hardware. |
 | `docker` | `default` | Engine install; `no-new-privileges` and log rotation defaults reach a new container; a `daemon.json` key the role does not own survives. |
-| `host_hardening` | `default` | Platform assertion, and unattended security updates read back from the effective apt configuration. |
+| `host_hardening` | `default` | Unattended security updates read back from the effective apt configuration. |
+| | `not_debian` | A host that is not Debian-based: the first guard fails before any area is included. |
 | `cd_agent` | `default` | Fixture jobs run for real as their own users: what ran, job isolation, successor chains, timers, installed tools and the `sshd` restriction. |
 | | `invalid_input` | The role hands its checks its own values: a bad address, admin user, job entry, job list and chain are each refused by the check that names it, and so is the controller's own machine, before the host is touched. The shapes themselves are tested in [`test_cd_agent_inputs.py`](../../../ansible/tests/test_cd_agent_inputs.py). |
 | `qemu_guest_agent` | `default` | Package install, and the shipped unit still has the udev-activated shape ([`qemu-guest-agent.md`](../infra/qemu-guest-agent.md)). |
@@ -114,7 +115,8 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `openbao` | `data_chown` | The data volume chown reaches the whole subtree with modes kept, and is skipped when the top directory already matches. |
 | `openbao_cli` | `default` | Pinned `.deb` install, version matching the server, TLS `bao status`, and the server unit masked. |
 | | `not_running` | No `openbao` container: fails before downloading anything. |
-| `tinyauth` | `default` | Real tinyauth binds to a throwaway lldap and reports healthy. |
+| `tinyauth` | `default` | Real tinyauth binds to a throwaway lldap and reports healthy, on a `/data` volume owned by the unprivileged account that seeds it in production, with `tinyauth.db` created there; a restart leaves it healthy with no restart counted. |
+| | `missing_app` | A host whose apps do not include `tinyauth`: the role's first guard names the apps it was given. |
 | `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle seeded by a run whose restart failed is restarted onto by the next run, and a run after that restarts nothing. |
 | | `not_running` | No tinyauth: the guard fails before any CA bundle work. |
 | `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, stale-schedule removal and the freshness push. |
@@ -127,7 +129,9 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `uncompressed_archive` | The same restore from a plain `.tar`. |
 | | `validation_failure` | A missing or unreadable archive blocks every destructive step. |
 | | `confirmation_declined` | `restore_confirm: false` blocks every destructive step. |
-| `restore_discovery` | `default` | Manifest and `rclone.conf` content and order from synthetic input. |
+| `restore_discovery` | `default` | Manifest and `rclone.conf` content and order, the region line of a target that sets one, and the modes of the output directory and both files, from the production entries of `caddy`, `lldap` and `step-ca` and synthetic placeholder apps. |
+| | `app_collision` | One app name backed up on two managed hosts: the guard names the app and both hosts. |
+| | `nothing_discovered` | No app on any managed host has backup volumes: the guard fails before the manifest is built. |
 | | `discovery_and_restore` | `restore_all.py` picks the newest object and falls over to a cloud target, with real S3 and GPG. |
 
 ## Scenarios on the control node
@@ -137,6 +141,9 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 | Scenario | Check mode | Why, and what it does instead |
 | :--- | :--- | :--- |
 | The five `not_running` | Yes | Each names a container no daemon holds. |
+| `tinyauth/missing_app` | Yes | The role's first guard is an `assert` over `resolved_apps`, which a check run runs. |
+| `host_hardening/not_debian` | Yes | The guard is an `assert` over facts the converge sets itself, which a check run runs. |
+| `restore_discovery/{app_collision, nothing_discovered}` | Yes | Each guard is an `assert` over hosts the converge registers, which a check run runs. |
 | `cd_agent/invalid_input` | Yes | It is the machine the role must refuse. |
 | `caddy_cert_expiry/no_routed_apps` | Yes | Resolves its apps through the helper without creating the stacks directory. |
 | `bind9/invalid_host_records` | Yes | Every task is an `assert`, which a check run does run. |
@@ -160,7 +167,7 @@ These scenarios have no `idempotence` step:
 
 | Why | Scenarios |
 | :--- | :--- |
-| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running` |
+| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |

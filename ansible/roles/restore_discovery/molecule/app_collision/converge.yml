@@ -1,0 +1,62 @@
+---
+# The same app name backed up on two managed hosts: restore_all.py's manifest
+# is keyed by app name alone, so the role must stop on it before rendering.
+- name: Converge
+  hosts: all
+  gather_facts: false
+  check_mode: true
+  vars:
+    project_root: /tmp/restore-discovery-app-collision
+    server_timezone: Asia/Singapore
+    seaweedfs_s3_bucket: molecule-test-backups
+    seaweedfs_s3_proto: https
+    seaweedfs_s3_endpoint: s3.store.molecule.invalid
+    secrets_generated: {}
+    restore_discovery_cloud_read_credentials: {}
+    backup_defaults:
+      cron: "30 4 * * *"
+      retention_days: 7
+      compression: gz
+      stop_during_backup: false
+      cloud_targets: [target_a]
+    app_catalog:
+      shared_app:
+        volumes:
+          - name: data
+        backup:
+          volumes: [data]
+  tasks:
+    - name: Register two managed hosts that both back up shared_app
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: [managed_hosts]
+        compose_apps:
+          - name: shared_app
+        resolved_apps: "{{ [{'name': 'shared_app'}] | resolve_apps(app_catalog) }}"
+        backup_plan: "{{ [{'name': 'shared_app'}] | resolve_apps(app_catalog) | backup_plan(backup_defaults) }}"
+      changed_when: false
+      loop: [alpha-host, beta-host]
+
+    - name: "Run restore_discovery [block / rescue] (shared_app on two hosts, failure is deliberate and expected)"
+      block:
+        - name: Run restore_discovery with shared_app on two managed hosts
+          ansible.builtin.include_role:
+            name: restore_discovery
+        - name: Fail, since the role accepted the collision
+          ansible.builtin.fail:
+            msg: "ACCEPTED: restore_discovery ran with one app name on two hosts"
+      rescue:
+        # The collision guard runs before anything is rendered, so it being
+        # the failed task shows no file was written after it.
+        - name: Confirm the failure came from the collision guard, naming both hosts
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == "Fail loudly if the same app name is backed up on more than one host"
+              - "'backed up on more than one managed host' in ansible_failed_result.msg"
+              - "'shared_app (alpha-host, beta-host)' in ansible_failed_result.msg"
+            fail_msg: >-
+              restore_discovery failed, but not for the reason this scenario
+              exists to test. Expected the collision guard to name shared_app
+              on alpha-host and beta-host; got task
+              "{{ ansible_failed_task.name | default('unknown') }}" with
+              message: {{ ansible_failed_result.msg | default('(no msg)') }}

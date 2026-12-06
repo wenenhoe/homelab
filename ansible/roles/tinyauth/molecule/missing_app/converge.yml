@@ -1,0 +1,35 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: false
+  # A guard that stopped working must not let the role change the control node.
+  check_mode: true
+  tasks:
+    - name: "Run tinyauth [block / rescue] (a host with no tinyauth app, failure is deliberate and expected)"
+      block:
+        - name: Run tinyauth against apps that do not include it
+          ansible.builtin.include_role:
+            name: tinyauth
+          vars:
+            resolved_apps:  # noqa: var-naming[no-role-prefix]
+              - name: caddy
+              - name: lldap
+        - name: Fail, since the guard let the role run on
+          ansible.builtin.fail:
+            msg: "ACCEPTED: tinyauth ran with no tinyauth app"
+      rescue:
+        # A bare rescue would also accept any later failure. The guard is the
+        # role's first task, so it being the failed task shows no later task
+        # ran.
+        - name: Confirm the failure came from the missing-app guard itself
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == "Refuse a host whose apps do not include tinyauth"
+              - "'needs an app named \"tinyauth\"' in ansible_failed_result.msg"
+              - "'[\\'caddy\\', \\'lldap\\']' in ansible_failed_result.msg"
+            fail_msg: >-
+              tinyauth failed, but not for the reason this scenario exists to
+              test. Expected the "Refuse a host whose apps do not include
+              tinyauth" task to fail naming the apps it was given; got task
+              "{{ ansible_failed_task.name | default('unknown') }}" with
+              message: {{ ansible_failed_result.msg | default('(no msg)') }}

@@ -1,0 +1,56 @@
+---
+# No app on any managed host has backup volumes: there is nothing for
+# restore_all.py to discover, so the role must stop before rendering.
+- name: Converge
+  hosts: all
+  gather_facts: false
+  check_mode: true
+  vars:
+    project_root: /tmp/restore-discovery-nothing-discovered
+    server_timezone: Asia/Singapore
+    seaweedfs_s3_bucket: molecule-test-backups
+    seaweedfs_s3_proto: https
+    seaweedfs_s3_endpoint: s3.store.molecule.invalid
+    secrets_generated: {}
+    restore_discovery_cloud_read_credentials: {}
+    backup_defaults:
+      cron: "30 4 * * *"
+      retention_days: 7
+      compression: gz
+      stop_during_backup: false
+      cloud_targets: [target_a]
+    # No backup: key, so the app has no backup_plan entry.
+    app_catalog:
+      unbacked_app:
+        volumes:
+          - name: data
+  tasks:
+    - name: Register a managed host whose only app has no backup
+      ansible.builtin.add_host:
+        name: alpha-host
+        groups: [managed_hosts]
+        resolved_apps: "{{ [{'name': 'unbacked_app'}] | resolve_apps(app_catalog) }}"
+        backup_plan: "{{ [{'name': 'unbacked_app'}] | resolve_apps(app_catalog) | backup_plan(backup_defaults) }}"
+      changed_when: false
+
+    - name: "Run restore_discovery [block / rescue] (nothing backed up, failure is deliberate and expected)"
+      block:
+        - name: Run restore_discovery with nothing discovered
+          ansible.builtin.include_role:
+            name: restore_discovery
+        - name: Fail, since the role accepted an empty discovery
+          ansible.builtin.fail:
+            msg: "ACCEPTED: restore_discovery ran with no backed-up app"
+      rescue:
+        # The empty-discovery guard runs before the manifest is built, so it
+        # being the failed task shows no later task ran.
+        - name: Confirm the failure came from the empty-discovery guard
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('^Fail loudly if nothing was discovered')
+              - "'No app on any managed host has backup volumes' in ansible_failed_result.msg"
+            fail_msg: >-
+              restore_discovery failed, but not for the reason this scenario
+              exists to test. Expected the empty-discovery guard to fail; got
+              task "{{ ansible_failed_task.name | default('unknown') }}" with
+              message: {{ ansible_failed_result.msg | default('(no msg)') }}

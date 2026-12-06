@@ -28,7 +28,7 @@ A rule in this repo is held in one of three ways: a script fails the change (a p
 
 **What a reviewer would have to be.** A session starts only the subagents the repo defines, and a test holds `repo-reader` to `Read`, `Grep` and `Glob` ([hosted sessions](../topics/engineering/hosted-sessions.md#read-only-subagents)). Anthropic's guidance names read-only subagents for review and sets no count ([subagents](https://code.claude.com/docs/en/subagents)). Evidence on AI review precision is from vendors and agrees only that false positives are the main cost. Pre-commit guidance keeps hooks fast and file-local ([Thoughtworks](https://www.thoughtworks.com/en-au/insights/blog/pre-commit-don-t-git-hooked)). Five reviewers were sketched, each judging only the rules in one rulebook that no script holds: delivery shape, Molecule, unit tests, decision and project records, and docs with comments.
 
-**Where it touches the other question.** The decision-record machinery is the largest bespoke group of checks, and whether it stays is [the merge question's](adr-merge-need.md).
+**Where it touches the other question.** The decision-record machinery is the largest bespoke group of checks, and whether it stays is [ADR 0037 revision 6's (Decision and project workflow)](../decisions/0037-decision-and-project-documentation-workflow/revision-006.md).
 
 **Not known.** How often a reviewer would be right, since none has run; the runtime of the Docker hooks and gitleaks; and whether shellcheck reads `.bats` files, which its configuration only assumes.
 

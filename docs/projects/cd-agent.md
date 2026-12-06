@@ -38,6 +38,23 @@ allowed_paths:
   - docker/openbao/policies/vault-bootstrap.hcl
   - ansible/roles/secrets/**
   - tools/utils/repo.py
+  - docs/decisions/0018-unsealing-the-secrets-store-after-restart/revision-001.md
+  - docs/decisions/0028-doc-metadata-and-governance/revision-000.md
+  - docs/decisions/0047-first-credential-bootstrap-for-automated-processes/revision-000.md
+  - docs/decisions/0050-agent-authored-changes-reaching-production/revision-000.md
+  - docs/decisions/0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md
+  - docs/decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md
+  - docs/decisions/0058-where-operator-work-runs/revision-000.md
+  - docs/decisions/0061-where-automated-code-review-runs-and-what-it-may-write/revision-001.md
+  - docs/decisions/0064-where-the-code-behind-ci-and-documentation-checks-lives/revision-000.md
+  - docs/decisions/0074-following-one-automation-job-with-another-under-a-different-identity/revision-000.md
+  - docs/decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md
+  - docs/decisions/0080-approved-decisions-resting-on-unfinished-ones/revision-000.md
+  - docs/decisions/0102-knowing-what-a-tofu-change-will-do/revision-000.md
+  - docs/decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md
+  - docs/decisions/0044-prod-automation-trigger-and-execution/revision-000*.md
+  - docs/decisions/README.md
+  - docs/topics/security/openbao/backup-restore.md
   - tools/tests/utils/**
   - tools/cloud_credentials/**
   - tools/tests/cloud_credentials/**

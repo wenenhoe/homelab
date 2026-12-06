@@ -5,6 +5,10 @@ services:
     volumes:
       - reset_app_b_cache:/cache
     command: [ "sh", "-c", "sleep infinity" ]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 volumes:
   reset_app_b_cache:
     external: true

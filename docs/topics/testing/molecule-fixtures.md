@@ -58,6 +58,8 @@ recurring shapes are shared under `molecule_helpers/fixtures/`:
 | `generic_alpine_app_with_volume/compose.yaml` | Plus one volume at `/data` | Its external `name:` is `${COMPOSE_PROJECT_NAME}_data`, matching `ensure_volume.yaml`. `docker/compose#9530` reports this interpolation as unreliable in some cases; check this file first if a Compose bump breaks it. |
 | `generic_alpine_app_with_env_file/compose.yaml` | No volume, `env_file: [.env]` | Only for apps whose rendered `.env` and its assertions live wholly in the consuming scenario. |
 
+Every service of these fixtures sets `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]`, the pair [`container-hardening.md`](../deploy/container-hardening.md) sets for every service. A scenario that has to set an owner inside a fixture's volume does it from a throwaway container that holds `CHOWN` alone, with the `chmod`s first and the `chown` of a directory last, since root with only `CHOWN` cannot reach a file inside a `0700` directory it has just given away.
+
 ## Container discovery without `container_name`
 
 A shared fixture can't carry a distinct `container_name`, so `converge.yml`/`verify.yml` find

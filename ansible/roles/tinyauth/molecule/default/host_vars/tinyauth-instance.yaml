@@ -47,3 +47,14 @@ app_catalog: >-
 # wildcard vhost every other app gets, see app_catalog.yaml's comment).
 compose_apps:
   - name: tinyauth
+
+# Production's ansible_user is an unprivileged account (cdadmin), and the
+# compose role stages every seeded volume's content under it, so /data comes
+# out owned by that account, not by root. This fixture reproduces that with a
+# user prepare.yml creates, so the DAC_OVERRIDE tinyauth's compose file adds
+# back is what lets the root process write there. The connection stays root:
+# ansible_docker_user is listed after ansible_user in the docker connection's
+# options, so it wins.
+ansible_user: cdadmin
+ansible_docker_user: root
+tinyauth_fixture_owner_id: 1500

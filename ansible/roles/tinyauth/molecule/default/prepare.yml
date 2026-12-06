@@ -1,0 +1,54 @@
+---
+# The fixture the role under test needs: the caddy-proxy network, a real lldap
+# target and lldap_bootstrap's observer account on it, and the unprivileged
+# account that owns the seeded volume in production. It is built here, not in
+# converge.yml, so the idempotence run repeats only tinyauth. lldap_bootstrap
+# has its own scenario, which checks its idempotence.
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+- name: Prepare the fixture
+  hosts: all
+  become: true
+  tasks:
+    # compose stages seeded content as ansible_user, so the account must exist
+    # before the role runs. Its id is fixed so verify.yml can compare it.
+    - name: Create the group that owns the seeded volume
+      ansible.builtin.group:
+        name: "{{ ansible_user }}"
+        gid: "{{ tinyauth_fixture_owner_id }}"
+
+    - name: Create the user that owns the seeded volume
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        uid: "{{ tinyauth_fixture_owner_id }}"
+        group: "{{ ansible_user }}"
+
+    # tinyauth's own compose.yaml declares caddy-proxy as `external: true`.
+    # Production gets it from caddy's compose deploy, which this scenario does
+    # not run.
+    - name: Create the caddy-proxy network for this scenario
+      community.docker.docker_network:
+        name: caddy-proxy
+        state: present
+
+    # lldap_host and caddy_domain combine to the domain the target's cert SAN
+    # and network alias use, so tinyauth's rendered ldap.address resolves to
+    # exactly what the cert was issued for.
+    - name: Start a real lldap target for this scenario
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: start_lldap_test_target.yaml
+      vars:
+        molecule_helpers_lldap_domain: "{{ lldap_host }}.{{ caddy_domain }}"
+        molecule_helpers_lldap_base_dn: "dc={{ lan_domain | replace('.', ',dc=') }}"
+        molecule_helpers_lldap_admin_password: "{{ lldap_ldap_user_pass }}"
+        molecule_helpers_lldap_network_name: caddy-proxy
+
+    # Creates the observer account tinyauth binds to at boot.
+    - name: Run lldap_bootstrap against the test target
+      ansible.builtin.include_role:
+        name: lldap_bootstrap
+      vars:
+        lldap_bootstrap_container_name: lldap-test
+        lldap_bootstrap_network_name: caddy-proxy

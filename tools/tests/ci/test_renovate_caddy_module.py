@@ -1,5 +1,9 @@
 """Tests for the Renovate manager that tracks the Caddy image's DNS module.
 
+The module has no release tags, so this manager is the only thing that proposes a newer version of it. If the
+Dockerfile's `xcaddy build --with` line or the manager's pattern changes so they no longer match, Renovate stops
+opening pull requests for the module with no error, and the image keeps building the version last pinned.
+
 Run via `uv run pytest tools/tests/ -v`.
 """
 

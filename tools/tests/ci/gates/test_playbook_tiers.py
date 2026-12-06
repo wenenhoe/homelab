@@ -1,4 +1,4 @@
-"""Tests for ci.gates.playbook_tiers: one case per rule, then the real registry.
+"""Tests for ci.gates.playbook_tiers: one case per rule. The real registry is checked by the check-playbook-tiers hook.
 
 Run via `uv run pytest tests/ -v` from tools/.
 """
@@ -66,7 +66,3 @@ def test_main_fails_when_there_is_no_playbook(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(tiers, "REPO_ROOT", tmp_path)
     assert tiers.main() == 1
     assert "nothing was checked" in capsys.readouterr().err
-
-
-def test_the_real_registry_covers_every_playbook():
-    assert tiers.main() == 0

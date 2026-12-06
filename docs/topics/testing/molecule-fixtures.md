@@ -131,6 +131,10 @@ Every container the `start_*_test_target.yaml` helpers start sets `cap_drop: [AL
 
 The OpenBao helper's certs and data directories stay `0777`: the step-cli and `openbao` users write them under uids the host user is not, so a narrower mode fails the first write.
 
+### Containers a scenario starts
+
+A `community.docker.docker_container` task or a `docker run` command in a scenario's playbook sets the same pair, with `--cap-drop ALL` and `--security-opt no-new-privileges:true` for `docker run`, and adds back only what the command does. A task that only restarts a container it started earlier names no image and sets neither. [`test_molecule_container_hardening.py`](../../../ansible/tests/test_molecule_container_hardening.py) fails for a fixture, task or command in a role's scenarios or in `molecule_helpers` that sets neither, or that sets one and drops the other.
+
 ### Shared image pins
 
 A converge, verify or cleanup playbook never writes an image literal. It

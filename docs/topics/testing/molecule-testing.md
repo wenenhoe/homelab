@@ -206,9 +206,10 @@ What a scenario asserts, how a negative path is checked and how a scenario is ke
    | other hosts' `backup_plan` | define `backup_defaults`, and give each `add_host` host `backup_plan: "{{ ... \| resolve_apps(app_catalog) \| backup_plan(backup_defaults) }}"` |
    | `backup_hosts`, itself or through the SeaweedFS identity file | after the `add_host`, `set_fact` it from `groups['<group>'] \| backup_hosts(hostvars)`; each such host needs a non-empty `backup_plan` |
 
-4. Add no `dependency.options` or `provisioner.env` block: the base config supplies both.
-5. Add the scenario's row to the [matrix](#scenario-matrix), to [Idempotence exceptions](#idempotence-exceptions) if it has no such step, and to [the control-node table](#scenarios-on-the-control-node) if it has no platform.
-6. Run every scenario of the role locally before opening a pull request, so [its coverage floor](#coverage) is checked too. CI also runs every role whose watch set the pull request touches ([`ci/change-scoping.md`](../engineering/ci/change-scoping.md#change-scoped-not-a-full-sweep)).
+4. Every container the scenario starts besides its platform, by a fixture, a `docker_container` task or a `docker run` command, sets `cap_drop: [ALL]` and `no-new-privileges:true` ([why, and what is exempt](molecule-fixtures.md#containers-a-scenario-starts)); a test fails otherwise.
+5. Add no `dependency.options` or `provisioner.env` block: the base config supplies both.
+6. Add the scenario's row to the [matrix](#scenario-matrix), to [Idempotence exceptions](#idempotence-exceptions) if it has no such step, and to [the control-node table](#scenarios-on-the-control-node) if it has no platform.
+7. Run every scenario of the role locally before opening a pull request, so [its coverage floor](#coverage) is checked too. CI also runs every role whose watch set the pull request touches ([`ci/change-scoping.md`](../engineering/ci/change-scoping.md#change-scoped-not-a-full-sweep)).
 
 ## Coverage
 

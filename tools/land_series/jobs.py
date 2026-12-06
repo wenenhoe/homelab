@@ -1,10 +1,10 @@
-"""The commands of three CI jobs, run on a checkout, or a line saying what this machine lacks to run them.
+"""The commands of four CI jobs, run on a checkout, or a line saying what this machine lacks to run them.
 
 The replay runs these once at a pull request's last commit, when CI would start the job (`TipCheck`), so a failure CI would find shows
 before a push. A job that needs what the machine does not have (a browser, a credential, the network) prints `unavailable: <what>` and
 exits with `UNAVAILABLE`, which the replay reports as not run and the delivery's handover lists; it never counts as a pass.
 
-Usage (from tools/): python -m land_series.jobs {shell-tests,doc-site,release-checksums} [--base REV]
+Usage (from tools/): python -m land_series.jobs {shell-tests,doc-site,mermaid-check,release-checksums} [--base REV]
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ from land_series.replay import UNAVAILABLE
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHROME_COMMANDS = ("google-chrome", "google-chrome-stable", "chrome")
 CHROME_PATH = Path("/opt/google/chrome/chrome")
+# `doc_scripts.check_mermaid` exits with this when Docker could not run the renderer, so no block was judged.
+MERMAID_NO_VERDICT = 2
 
 # Runs `argv` in `cwd` with the output going straight to ours, and returns the exit status; `env` replaces the environment when given.
 Runner = Callable[[Sequence[str], Path, Mapping[str, str] | None], int]
@@ -97,6 +99,17 @@ def doc_site(ctx: Context) -> int:
         return ctx.run(ctx.module("doc_site.layout", "--sample", "--changed", str(listing), str(site)), ctx.tools, None)
 
 
+def mermaid_check(ctx: Context) -> int:
+    """Render every Mermaid block of every tracked markdown file, as CI does. The check exits 2 when Docker could not run the image, which
+    leaves no verdict, so that is unavailable and not a pass or a failure."""
+    if not ctx.which("docker"):
+        raise Unavailable("Docker is not installed, which runs the mermaid-cli image")
+    code = ctx.run(ctx.module("doc_scripts.check_mermaid"), ctx.tools, None)
+    if code == MERMAID_NO_VERDICT:
+        raise Unavailable("Docker could not run the mermaid-cli image")
+    return code
+
+
 def release_checksums(ctx: Context) -> int:
     """Every pinned release checksum and apt signing key against its publisher; both run, so one run reports both."""
     if ctx.env.get("CLAUDE_CODE_REMOTE") == "true":
@@ -117,6 +130,7 @@ def release_checksums(ctx: Context) -> int:
 JOBS: dict[str, Callable[[Context], int]] = {
     "shell-tests": shell_tests,
     "doc-site": doc_site,
+    "mermaid-check": mermaid_check,
     "release-checksums": release_checksums,
 }
 

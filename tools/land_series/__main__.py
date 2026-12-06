@@ -59,6 +59,7 @@ def default_push_checks() -> list[Check]:
 JOB_FILTERS = {
     "shell-tests": "shell_tests",
     "doc-site": "doc_site",
+    "mermaid-check": "mermaid_check",
     "release-checksums": "release_checksums",
 }
 

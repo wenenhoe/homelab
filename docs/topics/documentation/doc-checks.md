@@ -180,6 +180,7 @@ The other checks read a diagram as text. [`check_mermaid.py`](../../../tools/doc
 
 - **Renderer:** the pinned `mermaid-cli` image (`MERMAID_CLI_IMAGE` in the module), the block on stdin, no network, no capabilities. Renovate bumps the tag there, and the [image tag check](../engineering/ci/image-tag-check.md) reads it there.
 - **CI:** the `mermaid-check` job, when a markdown file or the module changed. It checks every block, so an image bump is tried against every diagram. It uses the runner's `python3` and Docker, and is [required directly](../engineering/ci/pipeline.md#requiring-checks-before-merge).
+- **Replay:** `land_series.jobs mermaid-check` runs the same command once per series, when the `mermaid_check` filter is true for it, and is reported not run when Docker is absent or cannot run the image.
 - **No pre-commit hook:** `pre-commit-checks` runs every hook on every file, so one would pull the image and render every diagram on pull requests that touch no docs.
 
 To check before pushing, with Docker available:

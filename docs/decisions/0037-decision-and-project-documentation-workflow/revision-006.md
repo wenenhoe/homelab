@@ -7,7 +7,7 @@ short: Decision and project workflow
 solution: "Accepted records stay whole and a new case of an existing question is a new revision of its lineage, checked when a lineage is created, so records are no longer merged or demoted"
 summary: "How a new decision finds the lineage it belongs to before a new one is made, and what that does to merging, demoting and lettered candidates."
 topic: documentation-process
-status: working
+status: approved
 supersedes: 5
 related: [ADR-0061, ADR-0080, ADR-0082]
 ---
@@ -44,19 +44,14 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 - **A helper that ranks a draft's title and summary against existing records.** It would have put the sibling in the top three in seven of nine cases and missed two, and the author had already cited the sibling in all nine, so it adds nothing the author lacked. Rejected.
 - **Keep records whole with no creation step, and stop cutting superseded revisions.** Costs a corpus that only grows and readers who follow supersession chains. Stopping the cut would keep Context that a successor already carries. Rejected for the creation step and for keeping the cut.
 - **Prevent at creation and keep a manual merge with no tooling.** The stale references the rewriter and the scan were written to catch come back. Rejected.
+- **A read-only reviewer that reads Problems and Decisions for each new lineage, beside the checklist.** It could see a match with no shared words, but it runs only in a hosted session and each answer needs checking. Not adopted now; it is the next step if the checklist alone does not hold.
 - **Drop the retired-number scan with the rest.** It guards a closed set of 17 numbers that a series written against an older tree can still cite, and it costs nothing to run. Rejected for now.
-
-## Assumptions
-
-- **Claim:** A checklist item is enough to stop a new lineage being opened for a case of a question a cited sibling already answers.
-  **Breaks if wrong:** Lineages keep being opened beside a cited sibling, and the step needs a reviewer that reads Problems and Decisions, such as a read-only subagent, as well as the checklist.
-  **Checked by:** reading the lineages created after this revision is accepted, against the lineages they cite.
 
 ## Consequences
 
 - Lineages that carry several cases grow by revision, and each superseded revision is cut to its frozen sections.
 - The records kept apart need no table, since nothing reports them.
-- Removing the machinery is a project that waits on this revision being `approved`.
+- Removing the machinery is a project that builds on this revision once it is `approved`.
 - [`docs/decisions/README.md`](../README.md) states the creation step and drops the compacting sections it no longer needs.
 
 ## Invariants
@@ -78,7 +73,7 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 
 ## Reconsideration triggers
 
-- Records written after this revision still open a new lineage for a case of a question a cited sibling answers.
+- Records written after this revision still open a new lineage for a case of a question a cited sibling answers, which adds the read-only reviewer to the step.
 - A merge turns out to be needed that a check at creation could not have shown.
 - A new revision per case makes a lineage's Decision too long to read.
 

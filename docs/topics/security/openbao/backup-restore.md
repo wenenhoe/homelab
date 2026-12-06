@@ -16,7 +16,7 @@ reusing that pipeline.
 A scheduled job needs a Vault credential on disk and a host to run on. `controller` is the
 operator's own machine, never a `managed_hosts` member, and runs no scheduled jobs. That is the job
 of the [CD agent project](../../../projects/cd-agent.md)'s `cd_agent` host
-([decision](../../../decisions/0044-prod-automation-trigger-and-execution/revision-000-c.md)), not
+([decision](../../../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)), not
 built yet. Until then
 `tools/openbao_utils/scripts/snapshot-push.sh` is a plain script, run by hand as `controller`'s
 AppRole (whose policy grants read on `sys/storage/raft/snapshot` for this), and installed as no

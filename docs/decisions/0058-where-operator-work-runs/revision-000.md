@@ -28,7 +28,7 @@ The credentials to place: the file cache (`main-domain` and the AppRole pair), t
 
 The controller reaches managed hosts over SSH, OpenBao's API, Proxmox and OPNsense APIs, and the Tofu state bucket on `storage`. Its Internet destinations are package and release hosts, the cloud providers' APIs, and Telegram, every one a named host and none an IP literal, so a filter on the requested host name covers them. Every one of these flows is outbound: Ansible pushes over SSH, and no host or service filters by the controller's address or calls back to it. The repo is public, so it pulls `main` without a credential. [`operator-host.md`](../../projects/operator-host.md) lists the flows.
 
-The CD agent absorbs deploy, maintenance, rotation, and freshness ([`cd-agent.md`](../../projects/cd-agent.md)) but not Tofu or break-glass access, and it accepts SSH only from the operator host ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)).
+The CD agent absorbs deploy, maintenance, rotation, and freshness ([`cd-agent.md`](../../projects/cd-agent.md)) but not Tofu or break-glass access, and it accepts SSH only from the operator host ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)).
 
 VMIDs 250 to 299, VLAN 25, are reserved and unused ([`vm-provisioning.md`](../../topics/infra/vm-provisioning.md)). The Tailscale subnet router advertises only VLAN 20 today ([`network-infra.md`](../../topics/infra/network-infra.md)), and routes for VLANs 25 and 40 are expected to be added under Tailscale ACLs. The tailnet's policy is the default allow-all grant, so every node reaches every advertised route. Tailscale denies by default once a policy lists specific grants, accepts a subnet CIDR as a destination, and rejects a policy save when a `tests` assertion fails. The controller AppRole is unbound by CIDR because the controller has had no fixed address ([`auth.md`](../../topics/security/openbao/auth.md)).
 
@@ -66,7 +66,7 @@ flowchart LR
 - **WSL2 on the laptop.** Puts the infrastructure credentials on the maintainer's general-purpose machine. Rejected; the laptop holds only the hardware-backed key.
 - **A separate workstation, so the laptop holds no key to this host.** The earlier design: a workstation VM with no path here. Costs a VM's memory on a node with limited headroom and a remote-access path to reach it, and the laptop would still be the only device that can open this host. Rejected for the hardware-backed key.
 - **The CD agent.** Zero inbound ports and pollers only; interactive operator access does not fit. Rejected.
-- **Wait for the CD agent.** Does not cover Tofu or break-glass, and is blocked on [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md). Rejected.
+- **Wait for the CD agent.** Does not cover Tofu or break-glass, and is blocked on [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md). Rejected.
 
 ## Assumptions
 

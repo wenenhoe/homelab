@@ -49,7 +49,7 @@ What this repo can and cannot do shapes the rest:
   secret a workflow here holds is readable by whatever runs on `main`.
 - The CD agent already treats GitHub as something it polls rather than
   something that dispatches to it
-  ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)),
+  ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)),
   so that nothing outside the maintainer's control can start work.
   Nothing on GitHub starts a review either: the maintainer does, from the
   private repo's checkout.

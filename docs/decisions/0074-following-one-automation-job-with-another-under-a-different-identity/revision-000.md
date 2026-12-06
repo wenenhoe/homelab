@@ -20,7 +20,7 @@ Some work is a consequence of another job's work but needs authority the first j
 
 ## Context
 
-[ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md) starts the deploy job when `origin/main` has a commit it has not deployed, and starts every other job from its own timer. A rotation changes no commit.
+[ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md) starts the deploy job when `origin/main` has a commit it has not deployed, and starts every other job from its own timer. A rotation changes no commit.
 
 A leaf rotation creates a new key, verifies it, and revokes the old one at once ([`rotation.md`](../../topics/security/cloud-credentials/rotation.md)). The write leaf reaches `storage` only when `deploy.yaml` next renders its `rclone.conf`, and `cloud_sync` runs there daily. Until that deploy runs, `storage` holds a key that no longer works.
 

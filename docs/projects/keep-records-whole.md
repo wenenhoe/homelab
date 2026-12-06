@@ -2,11 +2,10 @@
 id: PROJ-keep-records-whole
 title: "Keep decision records whole"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Add the sibling step to the checklist before a lineage, and remove the merge rewriter, the similar-problem and cluster signals with their table, and demote with its ledger, then accept the decision."
 decision: ADR-0037/6
-plan: draft
 allowed_paths:
   - docs/decisions/README.md
   - docs/decisions/TEMPLATE.md
@@ -31,6 +30,7 @@ allowed_paths:
   - tools/tests/doc_scripts/test_check_doc_drift.py
   - tools/tests/doc_scripts/test_check_retired_numbers.py
   - tools/tests/doc_scripts/test_doc_remov*.py
+  - tools/tests/doc_scripts/test_doc_reliance.py
   - tools/tests/doc_scripts/test_generate_doc_indexes.py
   - tools/tests/doc_site/test_decision_index.py
 sweep_terms:
@@ -71,7 +71,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Stop merging: the sibling step in the README, the merge rewriter and its test removed | Not started | The checklist has the step and the README no Merge bullet; no file names `merge_adr_links`; the doc checks and the unit tests pass |
+| 1 | Stop merging: the sibling step in the README, the merge rewriter and its test removed | Done | The checklist has the step and the README no Merge bullet; no file names `merge_adr_links`; the doc checks and the unit tests pass |
 | 2 | Retire the similar-problem and cluster signals and the table of records kept apart | Not started | The report lists implementation detail and active projects only; the README has no table; no file names `kept_separate`, `similar_problems` or `tight_clusters` |
 | 3 | Retire demote and the removed-numbers ledger | Not started | No ledger file, ledger code or ledger row; a removed accepted lineage fails the PR check; the retired-number scan reads `former_ids` alone; the generated index still shows the 17 retired numbers |
 

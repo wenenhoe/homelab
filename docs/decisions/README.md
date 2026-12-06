@@ -50,13 +50,12 @@ revision's `solution:` field carries the answer. Use
 
 Files are `revision-NNN.md`, numbered by **generation**: `revision-000.md`
 is the original solution and `revision-001.md` is what replaces it.
-Solutions that compete to fill the same generation are lettered
-**candidates** — `revision-000-a.md`, `revision-000-b.md` — because
-neither revises the other. Letters run a, b, c… with none missing and are
-required only once a generation has more than one candidate (a lone one is
-unlettered or `a`). A revision is named in `supersedes`, `superseded_by`,
-and a project's `decision:` by its label: `0`, or `0-b` for a lettered
-candidate.
+Competing solutions are weighed in an [exploration](../explorations/README.md)
+until one is chosen, so a new lineage has no lettered candidates. A lineage
+that already has them (`revision-000-a.md`, `revision-000-b.md`) keeps them
+until its generation is decided, and its revisions are named in `supersedes`,
+`superseded_by`, and a project's `decision:` by their label: `0`, or `0-b`
+for a lettered candidate. Letters run a, b, c… with none missing.
 
 An unlettered revision 0 opens with `# NNNN. <title>`, the lineage's
 number and its `title:`; a later or lettered revision opens with a
@@ -69,7 +68,15 @@ Before creating a lineage, check that:
 1. the problem can be stated without naming a solution;
 2. a different solution could later answer the same problem;
 3. replacing the solution would replace the whole record. If part of it
-   would still stand, that part is a second problem — make two lineages.
+   would still stand, that part is a second problem — make two lineages;
+4. no existing lineage already answers the question. Name the nearest
+   lineage the record cites or would cite, and say why the new case is not
+   that lineage's problem. A new case of a question an existing lineage
+   answers is a new revision of it, which carries every Decision point,
+   Invariant, Non-goal and trigger of the revision it supersedes and adds the
+   case; a revision may widen what a lineage decides as well as replace its
+   solution. A new lineage opens only where the existing one would stand
+   unchanged.
 
 A lineage is not a topic grouping. Several decisions that make up one
 initiative are separate lineages sharing a `topic:`; the generated
@@ -267,20 +274,6 @@ too many projects are active.
   text is not a change. A typo or a fact that was wrong at the time inside a
   frozen section is an editorial fix: a commit of the pull request carries an
   `Editorial-Fix: <path>` trailer naming the file.
-- **Merge.** Records that are one problem become one new lineage, with a new
-  number. It carries every Decision point, Invariant, Non-goal and trigger of
-  each source, lists their numbers in `former_ids`, and takes over their
-  inbound links and `related:` entries in the same change, since a link to a
-  deleted record fails the drift check and `former_ids` redirects nothing.
-  [`merge_adr_links.py`](../../tools/doc_scripts/merge_adr_links.py) does that
-  rewriting once the new record exists and prints the frozen sections it
-  touched, which need `Editorial-Fix:` trailers; it deletes and commits
-  nothing. The
-  source directories are deleted, the NIST mapping that cites a superseded
-  source is re-checked as for any supersession, and the options that lost move
-  into the new record's Alternatives. It is `accepted` from the start only if
-  every source was and no Decision point changed; any change of decision is an
-  ordinary revision first.
 - **Demote.** A record that is an implementation detail moves to a topic doc
   or the conventions first. Then it is deleted with its inbound links
   rewritten, and its number is listed with where it went in

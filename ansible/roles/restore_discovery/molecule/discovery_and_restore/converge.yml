@@ -4,6 +4,16 @@
 - name: Converge
   hosts: all
   become: true
+  vars:
+    # What group_vars/all's backup_defaults supplies in production. Only
+    # cloud_targets matters here (the fan-out for an app that names none);
+    # the other keys just satisfy backup_plan.
+    backup_defaults:
+      cron: "30 4 * * *"
+      retention_days: 7
+      compression: gz
+      stop_during_backup: false
+      cloud_targets: [fallback_target]
   tasks:
     # prepare.yml's fact did not survive into this playbook run.
     - name: Query seaweedfs-test's info to discover its IP

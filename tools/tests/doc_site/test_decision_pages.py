@@ -30,11 +30,11 @@ def test_each_revision_has_a_page_at_its_path_and_a_candidate_has_its_own(tree):
     }
 
 
-def test_the_readme_and_the_list_of_removed_numbers_have_pages_and_the_templates_have_none(tree):
-    for name in ("README", "removed", "TEMPLATE", "TEMPLATE-light"):
+def test_the_readme_has_a_page_and_the_templates_have_none(tree):
+    for name in ("README", "TEMPLATE", "TEMPLATE-light"):
         (tree / f"docs/decisions/{name}.md").write_text(f"# {name}\n", encoding="utf-8")
     pages = {path for path in build(tree) if path.startswith("decisions/") and "/revision-" not in path}
-    assert pages == {"decisions/index.html", "decisions/removed/index.html"}
+    assert pages == {"decisions/index.html"}
 
 
 def test_the_header_names_the_record_and_its_state(tree):

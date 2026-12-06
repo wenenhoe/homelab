@@ -62,10 +62,6 @@ Update at the start and end of each PR that works a stage.
 - **Relevant files and interfaces:** `ansible/roles/opnsense_gateway/tasks/policy.yaml`, `ansible/roles/opnsense_gateway/defaults/main.yaml`, `ansible/roles/caddy/templates/Caddyfile.j2`, `ansible/inventory/group_vars/all/main.yaml`.
 - **Required checks:** `pytest` over `ansible/tests/test_opnsense_policy.py` and `tools/tests/ci/gates/test_caddyfile_template.py`, and `pre-commit run --all-files`.
 
-## Risks
-
-- The play now reads the app hosts' addresses from the generated `tofu-hosts.yaml` and stops without it, so a run on a machine that has not generated it (a scratch run, for one) fails at the first task of the policy until it does.
-
 ## Open items
 
 - ADR 0127's Validation says the canaries keep showing that an outside resolver is refused. The flow list holds no such flow: a deny needs a control to the same destination, port and kind, and no canary can pass one ([`network-boundary-checks.md`](../topics/infra/network-boundary-checks.md#tags)). The ADR or the flow list has to give that check a form before the project closes.

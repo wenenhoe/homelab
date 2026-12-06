@@ -349,7 +349,8 @@ def _rule_env():
     env.filters["bool"] = lambda value: str(value).lower() in {"true", "1", "yes"}
     env.filters["to_json"] = json.dumps
     env.filters["split"] = lambda value, separator=None: value.split(separator)
-    env.filters["extract"] = lambda key, container, attribute: container[key][attribute]
+    env.filters["extract"] = lambda key, container, attribute=None: container[key] if attribute is None else container[key][attribute]
+    env.filters["regex_replace"] = lambda value, pattern, replacement: re.sub(pattern, replacement, value)
     return env
 
 
@@ -357,7 +358,7 @@ def _expression(env, source, scope):
     return env.compile_expression(source.removeprefix("{{").removesuffix("}}").strip())(**scope)
 
 
-def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True) -> dict:
+def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, inventory_addresses: bool = True) -> dict:
     """The role's defaults with the facts its tasks set, which the rule tasks and the removal read."""
     group_vars = yaml.safe_load((INVENTORY / "group_vars/all/main.yaml").read_text())
     app_hosts = yaml.safe_load((INVENTORY / "inventory.yaml").read_text())["all"]["children"]["managed_hosts"]["hosts"]
@@ -368,7 +369,7 @@ def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True) -> dict:
         "opnsense_gateway_scratch_wan": scratch_wan,
         "caddy_dns_resolvers": group_vars["caddy_dns_resolvers"],
         "groups": {"app_hosts": list(app_hosts)},
-        "hostvars": {name: {"ansible_host": addresses[name]} for name in app_hosts},
+        "hostvars": {name: ({"ansible_host": addresses[name]} if inventory_addresses else {}) for name in app_hosts},
     }
     for task in _policy_tasks():
         for name, source in task.get("ansible.builtin.set_fact", {}).items():
@@ -720,3 +721,19 @@ def test_the_gateway_play_requires_the_resolver_variable_in_its_argument_spec():
     spec = yaml.safe_load((REPO / "ansible/roles/opnsense_gateway/meta/argument_specs.yml").read_text())["argument_specs"]["main"]["options"]
 
     assert spec["caddy_dns_resolvers"]["required"] is True
+
+
+def test_an_app_host_without_an_inventory_address_takes_the_one_the_gateway_names_for_it(defaults):
+    scope = _scope(defaults, cd_agent=False, inventory_addresses=False)
+
+    assert scope["opnsense_gateway_app_host_addresses"] == [
+        defaults["opnsense_gateway_hosts"][f"host_{name}"] for name in ("services", "play", "security", "storage")
+    ]
+    assert [zone["name"] for zone in scope["opnsense_gateway_challenge_zones"]] == ["services"]
+
+
+def test_the_inventory_addresses_win_when_every_app_host_has_one(defaults):
+    changed = {**defaults, "opnsense_gateway_hosts": {**defaults["opnsense_gateway_hosts"], "host_services": "192.0.2.1"}}
+
+    assert "192.0.2.1" not in _scope(changed, cd_agent=False)["opnsense_gateway_app_host_addresses"]
+    assert "192.0.2.1" in _scope(changed, cd_agent=False, inventory_addresses=False)["opnsense_gateway_app_host_addresses"]

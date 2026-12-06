@@ -15,23 +15,26 @@
       {{ opnsense_gateway_flows | rejectattr('scratch_wan', 'defined') | list
       + (opnsense_gateway_flows | selectattr('scratch_wan', 'defined') | list if opnsense_gateway_scratch_wan | bool else []) }}
 
-# The app hosts are the inventory's app_hosts group, whose addresses the generated
-# tofu-hosts.yaml holds. A run without it has no address to admit, and an empty alias
-# would pass nothing, so the play stops instead.
-- name: Require an address for every app host
-  ansible.builtin.assert:
-    that:
-      - groups['app_hosts'] | length > 0
-      - groups['app_hosts'] | map('extract', hostvars) | selectattr('ansible_host', 'defined') | list | length == groups['app_hosts'] | length
-    quiet: true
-    fail_msg: >-
-      An app host has no address. The inventory loads it from ansible/inventory/tofu-hosts.yaml, which
-      python -m tofu_inventory writes from the Tofu outputs. The rule that admits the challenge resolvers
-      to the app hosts is written from those addresses.
+# The app hosts are the inventory's app_hosts group. Their addresses come from the generated
+# tofu-hosts.yaml when every host has one there; a run without it (a scratch run) takes each
+# host's address from opnsense_gateway_hosts, which a test holds equal to Tofu's. A host named
+# in neither stops the play, since an alias without it would leave it unable to ask.
+- name: Read the app hosts' addresses the inventory holds
+  ansible.builtin.set_fact:
+    opnsense_gateway_inventory_addresses: "{{ groups['app_hosts'] | map('extract', hostvars) | map(attribute='ansible_host', default='') | list }}"
 
 - name: Find the app hosts' addresses
   ansible.builtin.set_fact:
-    opnsense_gateway_app_host_addresses: "{{ groups['app_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
+    opnsense_gateway_app_host_addresses: >-
+      {{ opnsense_gateway_inventory_addresses if '' not in opnsense_gateway_inventory_addresses
+      else groups['app_hosts'] | map('regex_replace', '^', 'host_') | map('extract', opnsense_gateway_hosts) | list }}
+
+- name: Require the app hosts to have addresses
+  ansible.builtin.assert:
+    that:
+      - opnsense_gateway_app_host_addresses | length > 0
+    quiet: true
+    fail_msg: The inventory's app_hosts group is empty, so the rule for the challenge resolvers would admit nobody.
 
 # A zone is 192.168.<vlan>.0/24, so the third octet of an address names its zone. Only a zone
 # with Internet access has the direct-DNS deny this rule sits above.

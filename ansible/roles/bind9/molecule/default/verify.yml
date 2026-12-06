@@ -131,8 +131,8 @@
       # slurp reads via the remote host's filesystem, but this content lives
       # inside a Docker named volume, not on the host filesystem directly -
       # a throwaway container is the only way to read it back.
-      ansible.builtin.command: >-
-        docker run --rm -v bind9_config:/mnt {{ molecule_helpers_alpine_image }} cat /mnt/named.conf.local  # noqa: command-instead-of-module
+      ansible.builtin.command: >-  # noqa: command-instead-of-module
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v bind9_config:/mnt {{ molecule_helpers_alpine_image }} cat /mnt/named.conf.local
       register: bind9_seeded_config
       changed_when: false
       failed_when: "'zone \"svc.lan.example.test\"' not in bind9_seeded_config.stdout"
@@ -225,6 +225,10 @@
 
     - name: Look for the record in the volume and for the restart that is owed
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: bind9-config-volume-read
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:
@@ -261,6 +265,10 @@
 
     - name: Look for the record in the volume and for the restart that was owed
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: bind9-config-volume-read
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

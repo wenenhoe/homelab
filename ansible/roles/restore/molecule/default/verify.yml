@@ -49,6 +49,10 @@
     # holds the archive's content, not the stale pre-restore content.
     - name: Read back the volume's content post-restore
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: restore-default-content-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:
@@ -83,6 +87,10 @@
 
     - name: Read back the restored canary's owner inside the volume
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: restore-default-owner-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:
@@ -110,6 +118,13 @@
     # another user at 0700, so it only goes if the role may delete there.
     - name: Read back the owner and mode of each restored entry, and whether the stale directory survived
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        # Searching a 0700 directory another user owns takes DAC_READ_SEARCH.
+        capabilities:
+          - DAC_READ_SEARCH
         name: restore-default-modes-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

@@ -28,7 +28,7 @@
       # Reads content stored inside a Docker named volume - a throwaway
       # container is the only way to read that back.
       ansible.builtin.command: >-
-        docker run --rm -v volapp_data:/data {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v volapp_data:/data {{ molecule_helpers_alpine_image }}
         sh -c "cat /data/seeded.txt"  # noqa: command-instead-of-module
       register: compose_volume_contents
       changed_when: false
@@ -40,6 +40,10 @@
     # and writing over a 0600 file another user owns needs DAC_OVERRIDE.
     - name: Read back the owner and mode of the staged file the first seed copied
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: volapp-seed-owner-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:
@@ -89,6 +93,13 @@
 
     - name: Read back the file and its owner and mode after the second seed
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        # Root reads a 0600 file another user owns only with DAC_READ_SEARCH.
+        capabilities:
+          - DAC_READ_SEARCH
         name: volapp-reseed-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

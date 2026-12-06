@@ -118,6 +118,10 @@
 
     - name: Start a persistent aws-cli utility container, sharing the fixtures dir
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: restore-discovery-test-admin-cli
         image: "{{ molecule_helpers_aws_cli_image }}"
         entrypoint: ["sleep"]

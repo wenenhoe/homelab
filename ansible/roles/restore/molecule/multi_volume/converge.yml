@@ -215,6 +215,10 @@
 
     - name: Read both volumes after the refused restore
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: "restore-multi-{{ item }}-untouched-check"
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

@@ -70,6 +70,10 @@
 
     - name: Start an aws-cli utility container for test-fixture setup
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: cloud-sync-test-admin-cli
         image: "{{ molecule_helpers_aws_cli_image }}"
         entrypoint: ["sleep"]

@@ -27,6 +27,10 @@
 
     - name: Start a stand-in for the app
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: widget-test
         image: "{{ molecule_helpers_alpine_image }}"
         command: [sleep, infinity]
@@ -47,6 +51,10 @@
     # "widget.home.example" (common name + caddy_domain above).
     - name: Seed a cert issued for a different domain
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: widget-cert-seed
         image: "{{ molecule_helpers_step_cli_image }}"
         user: root

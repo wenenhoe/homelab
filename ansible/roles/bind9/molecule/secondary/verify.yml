@@ -52,8 +52,9 @@
 
     - name: Read the key file's mode and owner as seeded into the config volume
       # The container's bind user is uid/gid 9970, and alpine has no such name.
-      ansible.builtin.command: >-
-        docker run --rm -v bind9_config:/mnt {{ molecule_helpers_alpine_image }} stat -c '%a %u:%g' /mnt/named.conf.key  # noqa: command-instead-of-module
+      ansible.builtin.command: >-  # noqa: command-instead-of-module
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true
+        -v bind9_config:/mnt {{ molecule_helpers_alpine_image }} stat -c '%a %u:%g' /mnt/named.conf.key
       register: bind9_seeded_key
       changed_when: false
       failed_when: bind9_seeded_key.stdout | trim != '640 9970:9970'
@@ -182,8 +183,9 @@
           - bind9_secondary_zone_files.matched == 0
 
     - name: Read the key file's mode and owner as seeded into the config volume
-      ansible.builtin.command: >-
-        docker run --rm -v bind9_config:/mnt {{ molecule_helpers_alpine_image }} stat -c '%a %u:%g' /mnt/named.conf.key  # noqa: command-instead-of-module
+      ansible.builtin.command: >-  # noqa: command-instead-of-module
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true
+        -v bind9_config:/mnt {{ molecule_helpers_alpine_image }} stat -c '%a %u:%g' /mnt/named.conf.key
       register: bind9_seeded_key
       changed_when: false
       failed_when: bind9_seeded_key.stdout | trim != '640 9970:9970'
@@ -241,7 +243,8 @@
 
     - name: List the zone files the secondary wrote to its records volume
       # A zone file the secondary cannot write would leave it re-transferring on every start.
-      ansible.builtin.command: docker run --rm -v bind9_records:/mnt {{ molecule_helpers_alpine_image }} ls /mnt  # noqa: command-instead-of-module
+      ansible.builtin.command: >-  # noqa: command-instead-of-module
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v bind9_records:/mnt {{ molecule_helpers_alpine_image }} ls /mnt
       register: bind9_records_listing
       changed_when: false
       until: >-

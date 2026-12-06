@@ -190,21 +190,8 @@ fails the check.
 ## Consolidation suggestions
 
 [`tools/doc_scripts/suggest_adr_consolidation.py`](../../../tools/doc_scripts/suggest_adr_consolidation.py)
-runs nowhere in CI and changes nothing. It lists decisions that read like
-implementation detail (an accepted Decision that names many files), lineages
-whose title, summary and Problem share many words, and clusters of three or
-more lineages of one topic that all list one another in `related:`. With
-`--report` it adds whether too many projects are active. The limits are constants at the top of the script. What a hit means
-is the maintainer's call.
-
-A pair or cluster the maintainer has read and kept apart is recorded in the
-decisions README's table
-[Records the report lists that stay separate](../../decisions/README.md#records-the-report-lists-that-stay-separate),
-with a reason and, in its last column, each record's status when the row was
-written (the status of its newest revision, so a pending `working` revision
-counts). The report leaves a similar pair or tight cluster out when a row
-covers it and none of its records has changed status. A row with a record that
-changed status, is gone, or has no status recorded is listed under "Kept apart,
-to read again" with the reason on file, whether or not the pair would be
-reported now; a row the report cannot read is listed there too. Updating the
-column is how a row is marked read again.
+runs nowhere in CI and changes nothing. It lists accepted decisions that read like
+implementation detail (a Decision that names many files), which the maintainer may
+condense or move to a topic doc. With `--report` it adds whether too many projects
+are active. The limit is a constant at the top of the script. What a hit means is the
+maintainer's call.

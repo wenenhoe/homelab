@@ -261,8 +261,8 @@ unless records are made smaller on purpose. These operations are the
 maintainer's, never an agent's working a project, and a pull request that
 makes one says which it is.
 [`suggest_adr_consolidation.py`](../../tools/doc_scripts/suggest_adr_consolidation.py)
-lists candidates and changes nothing, and with `--report` also says whether
-too many projects are active.
+lists accepted records that read like implementation detail and changes
+nothing, and with `--report` also says whether too many projects are active.
 
 - **Condense.** Shorten an `accepted` revision in place if
   what it decided is unchanged. Its title, its one-line `solution`, and its
@@ -278,27 +278,6 @@ too many projects are active.
   or the conventions first. Then it is deleted with its inbound links
   rewritten, and its number is listed with where it went in
   [`removed.md`](removed.md).
-
-### Records the report lists that stay separate
-
-The report is advisory, and these pairs and clusters are read and kept apart.
-The last column is each record's status when the row was written. The report
-leaves a row out until one of its records changes status or goes, and then
-lists it to read again; update the column when you have.
-
-| Records | Why they stay separate | Status when read |
-| :--- | :--- | :--- |
-| ADR 0001 and 0002; 0001 and 0057 | The first two have the same shape but decide different things, host configuration through Ansible and proxy configuration through a checked-in Caddyfile, and each is a reason on its own. 0057 is abandoned. | 0001 accepted, 0002 accepted, 0057 abandoned |
-| ADR 0053, 0055, 0056 | Network reach of the coding-agent host, the maintainer's access to it, and the credentials the workstation holds are three boundaries with different owners. 0053, 0055 and 0056 are `approved` and cannot merge into an accepted lineage. | 0053 approved, 0055 approved, 0056 approved |
-| ADR 0056 and 0058 | The credentials the workstation holds, and where operator work runs. 0058 is `working`. | 0056 approved, 0058 working |
-| ADR 0044, 0050, 0058 | How prod automation is triggered, how agent-written changes reach it, and where operator work runs are separate problems that cite one another. None is accepted. | 0044 approved, 0050 approved, 0058 working |
-| ADR 0065 and 0068 | Where an app's definition merges with host intent, and where backup settings meet shared defaults. Each has its own resolver and its own invariants. | 0065 accepted, 0068 accepted |
-| ADR 0107 and 0108 | Whether a pinned artifact is the publisher's, and which image a deploy runs and from where. The second states provenance as a non-goal and relies on the first. | 0107 accepted, 0108 accepted |
-| ADR 0096 and 0108 | What the pre-commit hooks run in CI (hook repositories by commit, their three images by digest), and which images a deploy runs. 0096 uses 0108's digest and provenance checks for its images and adds its own check for hook repositories, which 0108 does not cover; each could be replaced alone. | 0096 accepted, 0108 accepted |
-| ADR 0018 and 0023 | Unsealing OpenBao after a restart, and how credential code stores its output. 0018 is `working`. | 0018 working, 0023 accepted |
-| ADR 0023, 0109, 0110 | Storage and rotation cadence, expiry, and the R2 admin token. They share a topic and link one another, but each states a different choice with its own triggers. | 0023 accepted, 0109 accepted, 0110 accepted |
-| ADR 0037, 0080, 0082 | The documentation workflow, how an approved decision's reliance on an unfinished one is recorded, and how the next project is chosen. | 0037 accepted, 0080 accepted, 0082 accepted |
-| ADR 0060, 0061, 0062 | Where the results of automated review are tracked, where it runs and what it may write, and which credential the audit agent uses are three problems. Each could be replaced alone: a new tracker with the same runner, or a new credential under the same runner and tracker. They link one another because they describe one system, not because one solution answers all three. | 0060 accepted, 0061 accepted, 0062 accepted |
 
 Nothing is renumbered: a number identifies a problem for good, and git holds
 what a deleted record said.

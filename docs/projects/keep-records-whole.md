@@ -72,7 +72,7 @@ Update at the start and end of each PR that works a stage.
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
 | 1 | Stop merging: the sibling step in the README, the merge rewriter and its test removed | Done | The checklist has the step and the README no Merge bullet; no file names `merge_adr_links`; the doc checks and the unit tests pass |
-| 2 | Retire the similar-problem and cluster signals and the table of records kept apart | Not started | The report lists implementation detail and active projects only; the README has no table; no file names `kept_separate`, `similar_problems` or `tight_clusters` |
+| 2 | Retire the similar-problem and cluster signals and the table of records kept apart | Done | The report lists implementation detail and active projects only; the README has no table; no file names `kept_separate`, `similar_problems` or `tight_clusters` |
 | 3 | Retire demote and the removed-numbers ledger | Not started | No ledger file, ledger code or ledger row; a removed accepted lineage fails the PR check; the retired-number scan reads `former_ids` alone; the generated index still shows the 17 retired numbers |
 
 ## Acceptance criteria

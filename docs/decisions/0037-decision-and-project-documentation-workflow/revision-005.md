@@ -7,16 +7,13 @@ short: Decision and project workflow
 solution: "A project builds only after an approved decision and a confirmed plan, its scope is fixed when building starts, a project is sized to close on its own, and a superseded record keeps only what it decided"
 summary: "How a project is started, scoped and sized, how a draft plan differs from a confirmed one, and what a superseded decision keeps."
 topic: documentation-process
-status: accepted
+status: superseded
+superseded_by: 6
 supersedes: 4
 related: [ADR-0061, ADR-0080, ADR-0082]
 ---
 
 # Starting a project, fixing its scope, sizing it, and cutting superseded records
-
-## Context
-
-Revision 4 lets a project exist on a `working` decision as `de-risking`. Four problems followed. De-risking became a stage, so assumptions were tracked in the decision and in the project. A plan written while its decision was `working` went stale, with nothing to make anyone read it again at the start. `allowed_paths` was optional and guessed early, then widened one pull request at a time. Project boundaries cut across dependencies: projects on one decision were chained, stages waited on another project's stage in prose, and some projects had one stage row while others kept gaining stages.
 
 ## Decision
 
@@ -45,22 +42,6 @@ Everything in revisions 0 to 4 stands except where this revision says otherwise.
 - Projects that name one revision and are chained by `depends_on` are one project unless something outside the work separates them in time, such as hardware, or another project depends on the first alone.
 - A project with a single stage row is a stage of a neighbour, a single change that needs no project, or under-staged. It is fine when another project depends on it alone. More than six stages, or a second stage added after building starts, prompts a review for a split. A check warns on both and on prose that makes a stage wait on another project; none of them fails.
 
-## Alternatives considered
-
-- **A questions table in the project.** A second copy of the decision's assumptions. Rejected: assumptions stay in the decision.
-- **A project is created only when its decision is approved.** Removes the draft plan, which the roadmap needs for sizing. Rejected.
-- **Stage-level dependencies.** Makes the planning view exact at the cost of a second kind of dependency to declare and check. Rejected for splitting projects at the dependency.
-- **Keep spike stages and fix the title match.** Leaves the same work tracked in two places. Rejected.
-- **A word cap for superseded revisions.** The frozen sections cannot be condensed, so a cap would conflict with them. Rejected for a structural rule.
-- **A tool that supersedes and condenses in one step.** Duplicates the drift check and the frozen-section code. Rejected for a fix mode on the check.
-- **Let a pull request widen its own scope with a trailer.** Removes the point of reading scope from the base branch. Rejected.
-
-## Consequences
-
-- Starting a project costs a plan read and a scope derivation at the gate instead of widenings during the work.
-- Chained projects on one revision and one-row projects are reviewed and merged, split or kept one at a time.
-- [`docs/projects/README.md`](../../projects/README.md), [`docs/decisions/README.md`](../README.md) and the project template state the rules.
-
 ## Invariants
 
 - No project builds on a decision that is not `approved` or on a plan that is a draft.
@@ -73,11 +54,6 @@ Everything in revisions 0 to 4 stands except where this revision says otherwise.
 - Dependencies between stages of different projects.
 - A priority for projects. ADR 0082 stands.
 - A check that fails on a project's size. Size is a warning and a review.
-
-## Validation
-
-- The shape rules, the start gate and the size warnings are tests under `tools/tests/doc_scripts/`, each with a control that fails without the rule.
-- The drift check holds a superseded revision to its frozen sections.
 
 ## Reconsideration triggers
 

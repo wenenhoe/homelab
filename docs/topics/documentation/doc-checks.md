@@ -83,7 +83,6 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Assumptions | An `approved` or `accepted` revision has a bullet under `Assumptions` ([the gate](../../decisions/README.md#assumptions)) |
 | Weight | `weight` is not `full` or `light`, or a `light` revision has a forbidden section or exceeds `LIGHT_MAX_WORDS` ([weights](../../decisions/README.md#weights)) |
 | Superseded shape | A `superseded` revision has a section beyond [the frozen ones](../../decisions/README.md#superseded-revisions) |
-| Removed ledger | A [`removed.md`](../../decisions/removed.md) row is malformed, repeats, or names a number that a lineage holds or lists in `former_ids` |
 
 ### Projects
 
@@ -124,8 +123,7 @@ It checks the whole tree against the whole history on every run, so a reference 
 [`tools/doc_scripts/check_retired_numbers.py`](../../../tools/doc_scripts/check_retired_numbers.py), a local pre-commit hook like the
 drift check, so CI runs it in `pre-commit-checks`. A decision number is
 retired when its lineage was merged into another (it is that lineage's
-`former_ids`) or demoted or dropped (it is listed in
-[`removed.md`](../../decisions/removed.md)). Nothing redirects it, and the
+`former_ids`). Nothing redirects it, and the
 drift check reads link targets and `related:` entries, not text, so a stale
 number written as text passed it. This reads every tracked or new text file,
 code, workflows and config included, and fails on:
@@ -135,10 +133,9 @@ code, workflows and config included, and fails on:
 - a link whose visible number is retired, bare (`[NNNN](...)`) or with a name,
   whatever it points to.
 
-The error gives the line and the number to use, or says the record was
-demoted or dropped. A bare number with no `ADR` before it is not read.
+The error gives the line and the number to use. A bare number with no `ADR` before it is not read.
 
-Left out: `removed.md`, a `former_ids` field, the `Formerly ADR-...` the
+Left out: a `former_ids` field, the `Formerly ADR-...` the
 generated indexes print, the hyphenated id inside a markdown fence (a schema
 example uses arbitrary ids), and `tools/tests/doc_scripts/`, whose fixtures
 use arbitrary numbers.

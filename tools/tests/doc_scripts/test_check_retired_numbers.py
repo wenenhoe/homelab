@@ -12,18 +12,16 @@ from _doc_fixtures import assert_one_error, revision
 from doc_scripts import check_retired_numbers as cli
 from doc_scripts import doc_retired as retired
 
-LEDGER = "# Removed\n\n| ADR | Fate | Where it went |\n| :--- | :--- | :--- |\n| 0032 | demoted | the tooling topic doc |\n"
 LINK_TARGET = "../0111-merged/revision-000.md"
 
 
 class Tree:
-    """A tree in which 0111 absorbed 0017 and 0019, and 0032 was demoted."""
+    """A tree in which 0111 absorbed 0017 and 0019."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
         subprocess.run(["git", "-C", str(root), "init", "-q"], check=True, capture_output=True)
         revision(root, "0111-merged", 0, status="accepted", former_ids=["ADR-0017", "ADR-0019"])
-        self.write("docs/decisions/removed.md", LEDGER)
 
     def write(self, rel: str, text: str) -> None:
         path = self.root / rel
@@ -42,9 +40,6 @@ def tree(root: Path) -> Tree:
 class TestRetiredNumbers:
     def test_a_former_id_maps_to_the_lineage_that_took_it(self, tree):
         assert retired.retired_numbers(tree.root)["0017"] == ("merged into ADR 0111", "0111")
-
-    def test_a_ledger_number_has_no_replacement(self, tree):
-        assert retired.retired_numbers(tree.root)["0032"] == ("demoted (the tooling topic doc)", None)
 
     def test_a_number_a_lineage_holds_is_never_retired(self, tree):
         revision(tree.root, "0017-back", 0)
@@ -68,17 +63,13 @@ class TestProse:
         ]
 
     def test_both_ends_of_a_range_are_checked(self, tree):
-        tree.write("docs/topics/a.md", "ADRs 0017 through 0032\n")
+        tree.write("docs/topics/a.md", "ADRs 0017 through 0019\n")
         assert len(tree.errors()) == 2
 
     @pytest.mark.parametrize("dash", ["-", "\u2013"])
     def test_a_dashed_range_is_checked(self, tree, dash):
         tree.write("docs/topics/a.md", f"ADRs 0111{dash}0019\n")
         assert_one_error(tree.errors(), "ADR 0019")
-
-    def test_a_reference_to_a_ledger_number_says_where_it_went(self, tree):
-        tree.write("docs/topics/a.md", "ADR 0032 explains it\n")
-        assert_one_error(tree.errors(), "ADR 0032", "demoted (the tooling topic doc)", "drop the mention")
 
     def test_a_live_number_is_clean(self, tree):
         tree.write("docs/topics/a.md", "ADR 0111 and ADR-0111\n")
@@ -114,10 +105,6 @@ class TestLinks:
 
 
 class TestWhatIsNotAReference:
-    def test_the_ledger_is_not_read(self, tree):
-        tree.write("docs/decisions/removed.md", LEDGER + "| 0033 | dropped | folded into ADR 0032 |\n")
-        assert tree.errors() == []
-
     def test_an_inline_former_ids_field_is_not_read(self, tree):
         revision(tree.root, "0112-other", 0, former_ids=["ADR-0017"])
         assert tree.errors() == []

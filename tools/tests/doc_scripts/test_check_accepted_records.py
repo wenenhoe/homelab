@@ -94,26 +94,20 @@ class TestRemovedLineages:
         repo.branch()
         repo.git("rm", "-q", "-r", f"docs/decisions/{lineage}")
 
-    def test_deleting_an_accepted_lineage_with_no_record_fails(self, repo):
+    def test_deleting_an_accepted_lineage_fails(self, repo):
         self.delete(repo)
         repo.commit("remove")
         code, out = repo.pr()
         assert code == 1, out
         assert "ADR 0001" in out
 
-    def test_a_ledger_row_in_the_same_change_accounts_for_it(self, repo):
-        self.delete(repo)
-        repo.write("docs/decisions/removed.md", "# Removed\n\n| ADR | Fate | Where it went |\n| :--- | :--- | :--- |\n| 0001 | demoted | a topic doc |\n")
-        repo.commit("remove and record")
-        code, out = repo.pr()
-        assert code == 0, out
-
-    def test_merging_into_a_lineage_that_lists_the_former_id_accounts_for_it(self, repo):
+    def test_a_former_id_no_longer_accounts_for_a_removal(self, repo):
         self.delete(repo)
         revision(repo.root, "0003-merged", 0, status="accepted", former_ids=["ADR-0001"], body=BODY)
         repo.commit("merge")
         code, out = repo.pr()
-        assert code == 0, out
+        assert code == 1, out
+        assert "ADR 0001" in out
 
     def test_deleting_a_lineage_that_only_held_a_working_revision_passes(self, repo):
         self.delete(repo, "0002-y")
@@ -121,7 +115,7 @@ class TestRemovedLineages:
         code, out = repo.pr()
         assert code == 0, out
 
-    def test_staged_mode_fails_on_an_unaccounted_removal(self, repo):
+    def test_staged_mode_fails_on_a_removal(self, repo):
         repo.git("rm", "-q", "-r", f"docs/decisions/{LINEAGE}")
         code, out = repo.run_cli("--staged")
         assert code == 1, out

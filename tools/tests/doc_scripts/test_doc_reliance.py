@@ -87,7 +87,7 @@ class TestTheCheckCommand:
             "check_nist_alignment_currency",
         ):
             monkeypatch.setattr(drift, name, lambda: None)
-        for name in ("heading_errors", "open_assumption_errors", "weight_errors", "project_errors", "exploration_errors", "record_errors", "ledger_errors"):
+        for name in ("heading_errors", "open_assumption_errors", "weight_errors", "project_errors", "exploration_errors", "record_errors"):
             monkeypatch.setattr(drift, name, lambda root: [])
         reliant(root, "approved")
         target(root, "working")

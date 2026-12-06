@@ -32,7 +32,6 @@ from doc_scripts.doc_graph import (
 from doc_scripts.doc_policy_flows import policy_flow_errors
 from doc_scripts.doc_records import record_errors
 from doc_scripts.doc_reliance import reliance_warnings
-from doc_scripts.doc_removed import ledger_errors
 from doc_scripts.doc_sizing import load_projects, size_warnings
 from doc_scripts.doc_stage_words import stage_word_errors
 
@@ -516,7 +515,6 @@ def main(argv: list[str] | None = None) -> int:
     errors.extend(stage_word_errors(ROOT))
     errors.extend(policy_flow_errors(ROOT))
     errors.extend(record_errors(ROOT))
-    errors.extend(ledger_errors(ROOT))
     errors.extend(fetch_host_errors(ROOT))
 
     # An unmet reliance on a decision that is not settled yet (ADR 0080) is a warning until CI runs with --strict.

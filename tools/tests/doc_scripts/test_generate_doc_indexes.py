@@ -702,13 +702,6 @@ class TestDecisionsByNumber:
         assert cells[7] == "0007 \u2192 [0013](decisions/0013-secret-storage/revision-000.md)"
         assert cells[9] == "0009 \u2192 [0013](decisions/0013-secret-storage/revision-000.md)"
 
-    def test_a_removed_number_says_its_fate_and_links_to_the_ledger(self, root):
-        revision(root, "0013-secret-storage", 0, status="accepted")
-        (root / "docs/decisions/removed.md").write_text(
-            "# Removed\n\n| ADR | Fate | Where it went |\n| :--- | :--- | :--- |\n| 0005 | demoted | a topic doc |\n", encoding="utf-8"
-        )
-        assert self.cells(root)[5] == "0005 [demoted](decisions/removed.md)"
-
     def test_a_number_nothing_holds_is_a_dash_and_the_places_around_the_ends_are_blank(self, root):
         revision(root, "0013-secret-storage", 0, status="accepted")
         revision(root, "0012-other", 0, status="accepted")

@@ -41,7 +41,7 @@ uv run python -m doc_site --commit "$(git rev-parse HEAD)" --out "$site"
 | a generated view | `<view>/` |
 | a project | `projects/<name>/` |
 | a topic doc | `topics/<path>/` |
-| a decision revision, and `removed.md` | `decisions/<lineage>/<revision>/`, `decisions/removed/` |
+| a decision revision | `decisions/<lineage>/<revision>/` |
 | an architecture doc | `architecture/<name>/` |
 | a section's README | the section's address |
 
@@ -114,7 +114,7 @@ An introduction holds no `##` section, which the build refuses because the page 
 | :--- | :--- |
 | Counts strip ([`summary.py`](../../../tools/doc_site/summary.py)) | On the planning page and decision index, each count links to its section and is counted from that section's rows. A missing section shows 0 and no link |
 | Roadmap chips | Each project in the In progress, Startable and Waiting columns is a chip coloured by column, with an "unblocks N" badge. A cell that is not a list of project links shows as text |
-| By number grid | One row per ten numbers (`011x`). A cell links a lineage's current revision, `0030 → 0104` for a merged number, the removal ledger for `demoted` or `dropped`; a dash is a free number. On a phone each row breaks in two |
+| By number grid | One row per ten numbers (`011x`). A cell links a lineage's current revision, `0030 → 0104` for a merged number; a dash is a free number. On a phone each row breaks in two |
 | By topic | Tabs without a script: the stylesheet shows the panel the address names, or the first. A filter shows every group with a match, and all groups show with no stylesheet |
 
 ## Document pages

@@ -4,12 +4,6 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Confirm host is Debian-based (matches the role's own assertion)
-      ansible.builtin.assert:
-        that:
-          - ansible_facts['os_family'] == 'Debian'
-        fail_msg: "Test host is not Debian-based — the role's own assertion should have failed converge already."
-
     - name: Gather package facts
       ansible.builtin.package_facts:
         manager: auto
@@ -41,13 +35,26 @@
           - host_hardening_verify_unattended.stdout_lines | select('search', 'Allowed-Origins::.*-security') | list | length > 0
           - host_hardening_verify_unattended.stdout_lines | select('search', '-updates') | list | length == 0
           - "'Unattended-Upgrade::Automatic-Reboot \"true\";' not in host_hardening_verify_unattended.stdout_lines"
+          # Control for the line above: apt-config prints no Automatic-Reboot
+          # line at all when it is off, so an empty or wrong dump would pass.
+          # A line the role's own drop-in sets, written the way the check
+          # above writes its pattern, shows the dump holds the role's settings.
+          - "'Unattended-Upgrade::Remove-Unused-Dependencies \"true\";' in host_hardening_verify_unattended.stdout_lines"
 
     - name: Check that the custom-origins drop-in is absent
       ansible.builtin.stat:
         path: /etc/apt/apt.conf.d/53unattended-upgrades-custom-origins
       register: host_hardening_verify_custom_origins
 
+    # Control for the absence below: the role's own drop-in sits in the same
+    # directory, so a wrong path or an empty directory would not pass.
+    - name: Check that the role's own drop-in is present
+      ansible.builtin.stat:
+        path: /etc/apt/apt.conf.d/52unattended-upgrades-local
+      register: host_hardening_verify_local_dropin
+
     - name: Assert no custom origin was added
       ansible.builtin.assert:
         that:
+          - host_hardening_verify_local_dropin.stat.exists
           - not host_hardening_verify_custom_origins.stat.exists

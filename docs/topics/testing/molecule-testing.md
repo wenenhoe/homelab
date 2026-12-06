@@ -53,7 +53,8 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `apt` | `default` | Package updates, with no systemd or privileged mode. |
 | `fwupd` | *(none)* | Needs real firmware and LVFS hardware. |
 | `docker` | `default` | Engine install; `no-new-privileges` and log rotation defaults reach a new container; a `daemon.json` key the role does not own survives. |
-| `host_hardening` | `default` | Platform assertion, and unattended security updates read back from the effective apt configuration. |
+| `host_hardening` | `default` | Unattended security updates read back from the effective apt configuration. |
+| | `not_debian` | A host that is not Debian-based: the first guard fails before any area is included. |
 | `cd_agent` | `default` | Fixture jobs run for real as their own users: what ran, job isolation, successor chains, timers, installed tools and the `sshd` restriction. |
 | | `invalid_input` | The role hands its checks its own values: a bad address, admin user, job entry, job list and chain are each refused by the check that names it, and so is the controller's own machine, before the host is touched. The shapes themselves are tested in [`test_cd_agent_inputs.py`](../../../ansible/tests/test_cd_agent_inputs.py). |
 | `qemu_guest_agent` | `default` | Package install, and the shipped unit still has the udev-activated shape ([`qemu-guest-agent.md`](../infra/qemu-guest-agent.md)). |
@@ -139,6 +140,7 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 | :--- | :--- | :--- |
 | The five `not_running` | Yes | Each names a container no daemon holds. |
 | `tinyauth/missing_app` | Yes | The role's first guard is an `assert` over `resolved_apps`, which a check run runs. |
+| `host_hardening/not_debian` | Yes | The guard is an `assert` over facts the converge sets itself, which a check run runs. |
 | `cd_agent/invalid_input` | Yes | It is the machine the role must refuse. |
 | `caddy_cert_expiry/no_routed_apps` | Yes | Resolves its apps through the helper without creating the stacks directory. |
 | `bind9/invalid_host_records` | Yes | Every task is an `assert`, which a check run does run. |
@@ -162,7 +164,7 @@ These scenarios have no `idempotence` step:
 
 | Why | Scenarios |
 | :--- | :--- |
-| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `tinyauth/missing_app` |
+| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `tinyauth/missing_app`, `host_hardening/not_debian` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |

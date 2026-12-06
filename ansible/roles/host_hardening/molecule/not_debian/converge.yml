@@ -1,0 +1,38 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: false
+  # A guard that stopped working must not let the role install anything on the
+  # control node.
+  check_mode: true
+  tasks:
+    # The control node's own facts are Debian-family on a runner, so the host
+    # the role must refuse is stated here.
+    - name: Describe a host that is not Debian-based
+      ansible.builtin.set_fact:
+        ansible_facts:
+          os_family: RedHat
+
+    - name: "Run host_hardening [block / rescue] (a RedHat-family host, failure is deliberate and expected)"
+      block:
+        - name: Run host_hardening on a host that is not Debian-based
+          ansible.builtin.include_role:
+            name: host_hardening
+        - name: Fail, since the guard let the role run on
+          ansible.builtin.fail:
+            msg: "ACCEPTED: host_hardening ran on a RedHat-family host"
+      rescue:
+        # A bare rescue would also accept a failure of any later task. The
+        # guard is the role's first task, so it being the failed task shows no
+        # later task ran.
+        - name: Confirm the failure came from the Debian guard itself
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == "Ensure the host is Debian-based"
+              - "'support Debian-family hosts only' in ansible_failed_result.msg"
+            fail_msg: >-
+              host_hardening failed, but not for the reason this scenario
+              exists to test. Expected the "Ensure the host is Debian-based"
+              task to fail; got task
+              "{{ ansible_failed_task.name | default('unknown') }}" with
+              message: {{ ansible_failed_result.msg | default('(no msg)') }}

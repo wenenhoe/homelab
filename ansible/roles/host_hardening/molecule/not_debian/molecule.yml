@@ -1,0 +1,27 @@
+---
+# The guard under test reads only the host's facts, which converge.yml sets
+# itself, so the play runs on the control node and no platform is created.
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: localhost
+provisioner:
+  name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
+  playbooks:
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
+    converge: converge.yml
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - prepare
+    - converge

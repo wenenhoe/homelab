@@ -86,9 +86,9 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `vault_backed` | Against real OpenBao: create then reuse, checked by KV version; concurrent creators; no value in `-vvv` output; no `delete` on `hosts/*`. |
 | | `rotate_secret` | Runs the real `rotate-secret.yaml`: each value changes and its KV version rises by exactly one. |
 | | `snapshot_restore` | The [restore drill](../security/openbao/backup-restore.md) on a second node. Runs on every bump of the OpenBao pin. |
-| `caddy` | `default` | Custom Caddy build and deploy; a `read_only: true` route proxies reads and answers writes with 405. |
-| | `seed_recovery` | A Caddyfile Caddy rejects is staged and never seeded, on that run or the next; a seed that fails after validation is finished by the next run, which restarts Caddy onto it; a run with nothing to do restarts nothing. |
-| | `unregistered` | Without the Compose app, config renders and the image builds but nothing deploys. |
+| `caddy` | `default` | Custom Caddy build and deploy, with the Caddyfile mounted read-only from the stack directory; a `read_only: true` route proxies reads and answers writes with 405. |
+| | `served_file` | A Caddyfile Caddy rejects is staged and never served, on that run or the next, and the running Caddy keeps the previous one; a valid change is served and recreates Caddy onto it; a run with nothing to change recreates nothing. |
+| | `unregistered` | Without the Compose app, config renders and the image builds but nothing is served or deployed. |
 | `caddy_cert_expiry` | `default` | The check script against a live TLS handshake, the Gatus push config, and the `OnFailure=` alert for an unknown name. |
 | | `no_routed_apps` | A host with no `caddy:` route fails, naming what is missing. |
 | `telegram_notify` | *(none)* | Library role, covered through the roles that include it. |

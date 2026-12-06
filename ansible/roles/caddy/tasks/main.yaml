@@ -20,12 +20,12 @@
     compose_app_item: "{{ caddy_compose_app_item }}"
   when: caddy_has_compose_app
 
-- name: Ensure caddyfile staging directory exists
+# No owner: the directory is the compose app's own, which init above creates for
+# the app's user with this mode, and is only created here when caddy is not an app.
+- name: Ensure the caddy stack directory exists
   ansible.builtin.file:
-    path: "{{ compose_deploy_dir }}/caddy/_staging/caddyfile"
+    path: "{{ compose_deploy_dir }}/caddy"
     state: directory
-    owner: root
-    group: root
     mode: "0755"
   tags:
     - infra
@@ -33,7 +33,7 @@
 - name: Deploy Caddyfile from template and host_vars
   ansible.builtin.template:
     src: Caddyfile.j2
-    dest: "{{ compose_deploy_dir }}/caddy/_staging/caddyfile/Caddyfile"
+    dest: "{{ compose_deploy_dir }}/caddy/Caddyfile.staged"
     owner: root
     group: root
     mode: "0644"
@@ -58,7 +58,7 @@
     image: "{{ (caddy_compose_file.content | b64decode | from_yaml).services.caddy.image }}"
     command: ["caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
     volumes:
-      - "{{ compose_deploy_dir }}/caddy/_staging/caddyfile/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "{{ compose_deploy_dir }}/caddy/Caddyfile.staged:/etc/caddy/Caddyfile:ro"
     # validate provisions the config, which loads or creates the internal CA
     # under Caddy's data directory; the secret is only a placeholder, nothing
     # is issued or contacted.
@@ -86,23 +86,25 @@
     - infra
 
 # After the validation above, which a failing Caddyfile stops the play at: a
-# staged Caddyfile that was rejected is never seeded, on this run or a later
-# one. The volume is seeded whenever it is not what was staged, not only when the
-# template changed, so a run that stopped after staging is finished by the next.
-- name: Seed the caddyfile volume from staging
-  ansible.builtin.include_role:
-    name: compose
-    tasks_from: seed_pending
-  vars:
-    compose_app_item: "{{ caddy_compose_app_item }}"
-    compose_volume_item:
-      name: caddyfile
+# staged Caddyfile that was rejected never becomes the served one, on this run
+# or a later one. The served file is made from the staged one on every run, so a
+# run that stopped after staging is finished by the next. The container mounts
+# the served file and the deploy below recreates Caddy when it changes
+# (docs/topics/deploy/volumes.md).
+- name: Serve the validated Caddyfile
+  ansible.builtin.copy:
+    src: "{{ compose_deploy_dir }}/caddy/Caddyfile.staged"
+    remote_src: true
+    dest: "{{ compose_deploy_dir }}/caddy/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
   when: caddy_has_compose_app
   tags:
     - infra
 
 # Tagged for both images (Compose pulls the GHCR image like any other app)
-# and infra (restart when a seeded Caddyfile is pending).
+# and infra (recreate when the served Caddyfile changed).
 - name: Deploy and restart caddy now that its config/image is ready
   ansible.builtin.include_role:
     name: compose

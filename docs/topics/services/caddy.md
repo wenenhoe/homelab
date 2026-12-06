@@ -48,20 +48,22 @@ session cookie reaches the upstream with an empty `Cookie` header.
 ## Deploy ordering
 
 Config generation and deploy/restart happen in Play 2, before any
-backend app exists. The `caddyfile` volume is seeded whenever it is not the
-staged Caddyfile, and a seed leaves a restart pending that the deploy carries
-out, so a Caddyfile-only change restarts Caddy (a change Compose can't detect on
-its own) and a run that stopped after staging, or after seeding, is finished by
-the next. See [`volumes.md`](../deploy/volumes.md#the-seed-record).
+backend app exists. Every run renders the Caddyfile to `Caddyfile.staged` in
+Caddy's stack directory and, once that has passed validation, copies it to
+`Caddyfile` there, which the container mounts read-only. The deploy recreates
+Caddy when that file changed (Compose can't detect it on its own), so a
+Caddyfile-only change recreates Caddy in the same run, and a run that stopped
+after the copy, before Caddy was recreated, is finished by the next. See
+[`volumes.md`](../deploy/volumes.md#files-mounted-read-only-from-the-stack-directory).
 
-Before the volume is seeded, every run validates the staged Caddyfile with `caddy validate` in a throwaway container of the image the compose file runs, with no network. A config Caddy rejects, such as two site blocks for one host, fails the play while the previous Caddyfile is still the one being served, and it is not seeded on a later run either: the validation runs again before the seed each time.
+Before the file is served, every run validates the staged Caddyfile with `caddy validate` in a throwaway container of the image the compose file runs, with no network. A config Caddy rejects, such as two site blocks for one host, fails the play while the previous Caddyfile is still the one being served, and it is not served on a later run either: the validation runs again before the copy each time.
 
 ## Runtime config
 
 `docker/caddy/compose.yaml`: exposes `80/tcp`, `443/tcp`, `443/udp`
-(HTTP/3), joins the `caddy-proxy` network, mounts `caddyfile` (single
-file via `volume.subpath`) plus `data`/`config` for certs and admin-API
-state.
+(HTTP/3), joins the `caddy-proxy` network, mounts `Caddyfile` from the stack
+directory read-only plus the `data` and `config` volumes for certs and
+admin-API state.
 
 ## Checking the served certificate
 

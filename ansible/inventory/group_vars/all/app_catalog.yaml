@@ -25,7 +25,6 @@ app_catalog:
   caddy:
     doc: docs/topics/records/caddy.md
     volumes:
-      - name: caddyfile
       - name: data
       - name: config
     configs:

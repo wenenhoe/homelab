@@ -95,14 +95,18 @@ What was seeded and what is owed to the running app are kept on the host, in `<a
 ## Self-managed apps (`bind9`, `caddy`)
 
 `bind9` and `caddy` deploy themselves outside the generic `compose_app`
-batch role. Both point their rendering at a staging path
-(`bind9_config_dir` → `_staging/config`; Caddyfile →
-`_staging/caddyfile/Caddyfile`) and seed it with `seed_pending.yaml`
-(`include_role: {name: compose, tasks_from: seed_pending}`) after their own
+batch role, and `bind9` points its rendering at a staging path
+(`bind9_config_dir` → `_staging/config`) and seeds it with `seed_pending.yaml`
+(`include_role: {name: compose, tasks_from: seed_pending}`) after its own
 checks, so the seed follows the same record as any other volume. `init.yaml`
-seeds only the volumes the catalog stages into, so it never seeds these. `caddy`
-runs `caddy validate` on the staged Caddyfile on every run before the seed: a
-file Caddy rejects stops the play and is not seeded, on that run or a later one.
+seeds only the volumes the catalog stages into, so it never seeds these.
+
+`caddy` has no volume for its Caddyfile. It renders `Caddyfile.staged` in its
+stack directory, runs `caddy validate` on it on every run, and copies it to
+`Caddyfile` only once that passes, so a file Caddy rejects stops the play and is
+not served, on that run or a later one. Caddy mounts `Caddyfile` read-only, and
+the deploy recreates it when the file changed
+([below](#files-mounted-read-only-from-the-stack-directory)).
 `tinyauth_ca_trust` stages `ca-bundle.pem` into tinyauth's `data` volume and
 seeds and restarts the same way, once tinyauth is up.
 
@@ -110,25 +114,25 @@ Under `--tags`, the seed tasks are tagged `infra` and run with the role that
 stages the volume, and the restart is tagged `infra` too. `--tags images` brings
 the stack up (`up` is tagged `always`) and leaves a pending restart for a run
 that reaches it, and `--tags infra` seeds and restarts without pulling images.
+`caddy`'s copy of the Caddyfile is tagged `infra`, and its recreation is `up`'s.
 
 ## Single-file and subdirectory mounts
 
-A few mounts are a single file or a subdirectory of a volume, not the whole volume — Docker Compose's `volume.subpath` long syntax handles this:
+A few mounts are a subdirectory of a volume, not the whole volume — Docker Compose's `volume.subpath` long syntax handles this:
 
 ```yaml
 volumes:
   - type: volume
-    source: caddyfile
-    target: /etc/caddy/Caddyfile
+    source: data
+    target: /app/world
     volume:
-      subpath: Caddyfile        # caddy's Caddyfile, single file at the volume's root
+      subpath: world            # minecraft's world directory, out of the shared data volume
 ```
 
-`minecraft`'s `bluemap` service uses the same mechanism to mount just the
-`world` subdirectory out of the shared `data` volume it otherwise doesn't
-own, and `seaweedfs` mounts its rendered `s3-identity.json` the same way,
-out of its own `data` volume. Needs Docker Engine 25+/Compose CLI v2.22+
-for subpath support.
+`minecraft`'s `bluemap` service mounts just the `world` subdirectory out of the
+shared `data` volume it otherwise doesn't own, and `seaweedfs` mounts its
+rendered `s3-identity.json` the same way, out of its own `data` volume. Needs
+Docker Engine 25+/Compose CLI v2.22+ for subpath support.
 
 ## Files mounted read-only from the stack directory
 

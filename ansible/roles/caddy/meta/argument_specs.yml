@@ -5,8 +5,9 @@ argument_specs:
     description:
       - >-
         Runs on a host that routes apps. Stages the Caddyfile from every routed app on the host,
-        validates it with the image the compose file runs, seeds it into the volume and deploys
-        Caddy. Does nothing to the stack when `caddy` is not one of the host's apps.
+        validates it with the image the compose file runs, writes it where Caddy mounts it
+        read-only and deploys Caddy, which is recreated when that file changed. Does nothing to the
+        stack when `caddy` is not one of the host's apps.
     options:
       resolved_apps:
         type: list

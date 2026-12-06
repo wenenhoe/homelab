@@ -2,23 +2,26 @@
 - name: Verify
   hosts: all
   become: true
-  vars_files:
-    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
   vars:
     compose_deploy_dir: /opt/stacks
   tasks:
-    # --- Caddyfile rendered and seeded correctly into its volume ------------
-    - name: Read back the seeded Caddyfile from its volume
-      ansible.builtin.command: >-
-        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v caddy_caddyfile:/mnt {{ molecule_helpers_alpine_image }} cat /mnt/Caddyfile
-      register: caddy_seeded_caddyfile
-      changed_when: false
+    # --- Caddyfile rendered and served from the stack directory ---------------
+    - name: Read the Caddyfile the container is given
+      ansible.builtin.slurp:
+        src: "{{ compose_deploy_dir }}/caddy/Caddyfile"
+      register: caddy_served_raw
+
+    - name: Put the served Caddyfile where the checks below read it
+      ansible.builtin.set_fact:
+        caddy_served_caddyfile:
+          stdout: "{{ caddy_served_raw.content | b64decode }}"
+          stdout_lines: "{{ (caddy_served_raw.content | b64decode).splitlines() }}"
 
     - name: Confirm the tinyauth vhost rendered correctly
       ansible.builtin.assert:
         that:
-          - "'@sso host sso.lan.localhost' in caddy_seeded_caddyfile.stdout"
-          - "'reverse_proxy tinyauth:3000' in caddy_seeded_caddyfile.stdout"
+          - "'@sso host sso.lan.localhost' in caddy_served_caddyfile.stdout"
+          - "'reverse_proxy tinyauth:3000' in caddy_served_caddyfile.stdout"
 
     # The auth domain shares one wildcard certificate, so its hostname is
     # never an exact-name site address (which would be logged to public
@@ -26,24 +29,24 @@
     - name: Confirm the tinyauth domain is a wildcard site block, not an exact-name one
       ansible.builtin.assert:
         that:
-          - "'*.lan.localhost {' in caddy_seeded_caddyfile.stdout"
-          - caddy_seeded_caddyfile.stdout_lines | select('match', '^sso\\.lan\\.localhost') | list | length == 0
+          - "'*.lan.localhost {' in caddy_served_caddyfile.stdout"
+          - caddy_served_caddyfile.stdout_lines | select('match', '^sso\\.lan\\.localhost') | list | length == 0
 
     - name: Confirm both routable apps rendered with correct hosts and upstreams
       ansible.builtin.assert:
         that:
-          - "'@authed host authed.apps.localhost' in caddy_seeded_caddyfile.stdout"
-          - "'reverse_proxy authed:8080' in caddy_seeded_caddyfile.stdout"
-          - "'@public host public.apps.localhost' in caddy_seeded_caddyfile.stdout"
-          - "'reverse_proxy public:8080' in caddy_seeded_caddyfile.stdout"
+          - "'@authed host authed.apps.localhost' in caddy_served_caddyfile.stdout"
+          - "'reverse_proxy authed:8080' in caddy_served_caddyfile.stdout"
+          - "'@public host public.apps.localhost' in caddy_served_caddyfile.stdout"
+          - "'reverse_proxy public:8080' in caddy_served_caddyfile.stdout"
 
     - name: Confirm only the read-only route got the method restriction
       ansible.builtin.assert:
         that:
-          - (caddy_seeded_caddyfile.stdout | regex_findall('@readonly_writes not method GET HEAD')) | length == 1
-          - (caddy_seeded_caddyfile.stdout | regex_findall('respond @readonly_writes "Method Not Allowed" 405')) | length == 1
-          - "'public_writes' not in caddy_seeded_caddyfile.stdout"
-          - "'authed_writes' not in caddy_seeded_caddyfile.stdout"
+          - (caddy_served_caddyfile.stdout | regex_findall('@readonly_writes not method GET HEAD')) | length == 1
+          - (caddy_served_caddyfile.stdout | regex_findall('respond @readonly_writes "Method Not Allowed" 405')) | length == 1
+          - "'public_writes' not in caddy_served_caddyfile.stdout"
+          - "'authed_writes' not in caddy_served_caddyfile.stdout"
 
     - name: Confirm the auth import only applied to the app that needed it
       ansible.builtin.assert:
@@ -51,7 +54,7 @@
           # authed_app omits `auth`, defaulting to true - should get the
           # import. public_app sets auth: false - should not. Exactly one
           # import in the whole file proves both branches worked.
-          - (caddy_seeded_caddyfile.stdout | regex_findall('import tinyauth_forwarder')) | length == 1
+          - (caddy_served_caddyfile.stdout | regex_findall('import tinyauth_forwarder')) | length == 1
 
     # --- Container actually starts and loads the config without error ------
     - name: Wait for the caddy container to report healthy
@@ -61,6 +64,23 @@
       until: (caddy_container_info.container.State.Health.Status | default('')) == 'healthy'
       retries: 15
       delay: 10
+
+    # --- The container is given the file on the host, read-only -----------------
+    - name: Read the Caddyfile as the container sees it
+      ansible.builtin.command: docker exec caddy cat /etc/caddy/Caddyfile  # noqa: command-instead-of-module
+      register: caddy_in_container
+      changed_when: false
+
+    - name: Confirm the container mounts the served Caddyfile from the stack directory, read-only, and reads what it holds
+      vars:
+        caddy_mount: "{{ caddy_container_info.container.Mounts | selectattr('Destination', 'equalto', '/etc/caddy/Caddyfile') | list }}"
+      ansible.builtin.assert:
+        that:
+          - caddy_mount | length == 1
+          - caddy_mount[0].Type == 'bind'
+          - caddy_mount[0].Source == compose_deploy_dir ~ '/caddy/Caddyfile'
+          - not caddy_mount[0].RW
+          - caddy_in_container.stdout | trim == caddy_served_caddyfile.stdout | trim
 
     # --- End-to-end: Caddy actually loaded a config with the right routing -
     # caddy_local_certs=true (set in converge.yml) skips the global ACME

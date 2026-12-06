@@ -1,0 +1,31 @@
+---
+# What Caddy is running and what the stack directory holds, read from Docker and the host. Sets caddy_now.
+- name: Read the caddy container
+  community.docker.docker_container_info:
+    name: caddy
+  register: caddy_container
+
+- name: Read the config Caddy has loaded
+  ansible.builtin.command: docker exec caddy curl -s http://localhost:2019/config/  # noqa: command-instead-of-module
+  register: caddy_loaded
+  changed_when: false
+  when: caddy_container.exists
+
+- name: Read the Caddyfile Caddy is given
+  ansible.builtin.slurp:
+    src: "{{ compose_deploy_dir }}/caddy/Caddyfile"
+  register: caddy_served
+
+- name: Read the staged Caddyfile
+  ansible.builtin.slurp:
+    src: "{{ compose_deploy_dir }}/caddy/Caddyfile.staged"
+  register: caddy_staged
+
+- name: Put what was read in one place
+  ansible.builtin.set_fact:
+    caddy_now:
+      id: "{{ caddy_container.container.Id | default('') }}"
+      started: "{{ caddy_container.container.State.StartedAt | default('') }}"
+      loaded: "{{ caddy_loaded.stdout | default('') }}"
+      served: "{{ caddy_served.content | b64decode }}"
+      staged: "{{ caddy_staged.content | b64decode }}"

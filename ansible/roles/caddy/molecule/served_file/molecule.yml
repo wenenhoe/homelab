@@ -1,13 +1,12 @@
 ---
-# Covers what the caddy role does after a run that stopped part way: a Caddyfile that fails
-# validation is never seeded, on the run that rendered it or any later one, and the Caddy
-# that is serving keeps the previous one; a seed that failed after the Caddyfile was staged
-# is finished by the next run, which restarts Caddy onto it; a run with nothing to do
-# restarts nothing.
+# Covers which Caddyfile Caddy serves: one that fails validation is never served, on the run
+# that rendered it or any later one, and the Caddy that is running keeps the previous one; a
+# valid change is served and recreates Caddy onto it; a run with nothing to change recreates
+# nothing.
 driver:
   name: docker
 platforms:
-  - name: caddy-seed-recovery-instance
+  - name: caddy-served-file-instance
     image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
     privileged: true
     cgroupns_mode: host

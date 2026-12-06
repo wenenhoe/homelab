@@ -6,13 +6,12 @@
 # scenario, which always registers caddy — nor by the real fleet, since
 # every current host_vars file registers caddy too.
 #
-# "Seed the caddyfile volume from staging" is gated on caddy_has_compose_app:
-# without it, it would run with the {} fallback on every run and fail on
-# compose_app_item.name being undefined.
+# "Serve the validated Caddyfile" is gated on caddy_has_compose_app, as the
+# validation before it and the deploy after it are.
 #
 # Expected behaviour: the Caddyfile still renders to staging
-# (doesn't depend on caddy being a compose app), but nothing gets seeded
-# into a volume and no caddy container gets deployed.
+# (doesn't depend on caddy being a compose app), but it is not served and
+# no caddy container gets deployed.
 - name: Converge
   hosts: all
   become: true

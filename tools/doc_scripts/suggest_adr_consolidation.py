@@ -5,8 +5,8 @@ maintainer's call.
 
 Signal: an accepted Decision that names many files reads like a change record that belongs in a topic doc.
 
-  --report   also print the quarterly report: whether too many projects are
-             active, and where to find the approved revisions no project names.
+  --report   also print the quarterly report: where to find the approved revisions no
+             project names.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from pathlib import Path
 
 from doc_scripts.doc_frontmatter import ROOT, Lineage, load_lineages
 from doc_scripts.doc_frozen import split
-from doc_scripts.generate_doc_indexes import active_project_warnings
 
 # A Decision that names at least this many files is reported as implementation detail.
 FILE_REFERENCE_LIMIT = 8
@@ -53,8 +52,7 @@ def render(root: Path, report: bool) -> str:
     out += ["## Reads like implementation detail (condense, or move to a topic doc)"]
     out += [f"- {lid}: its Decision names {n} files" for lid, n in implementation_detail(lineages)] or ["- none"]
     if report:
-        out += ["", "# Quarterly report", "", "## Active projects"]
-        out += [f"- {w.removeprefix('warning: ')}" for w in active_project_warnings(root)] or ["- within the limit"]
+        out += ["", "# Quarterly report"]
         out += ["", 'Approved revisions that no project names are listed in the planning view\'s "Decisions awaiting a project".']
     return "\n".join(out) + "\n"
 

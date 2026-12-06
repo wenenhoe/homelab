@@ -32,7 +32,6 @@ from doc_scripts.doc_graph import (
 from doc_scripts.doc_policy_flows import policy_flow_errors
 from doc_scripts.doc_records import record_errors
 from doc_scripts.doc_reliance import reliance_warnings
-from doc_scripts.doc_sizing import load_projects, size_warnings
 from doc_scripts.doc_stage_words import stage_word_errors
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -561,11 +560,6 @@ def main(argv: list[str] | None = None) -> int:
     # An app with no fetch host is a prompt to name one or acknowledge it, never a failure (ADR 0122 revision 2).
     for w in fetch_host_warnings(ROOT):
         print(f"::warning::{w}")
-
-    # A project's size is a review prompt, never a failure (ADR 0037 revision 5).
-    if not errors:
-        for w in size_warnings(load_projects(ROOT)):
-            print(f"::warning::{w}")
 
     if errors:
         for e in errors:

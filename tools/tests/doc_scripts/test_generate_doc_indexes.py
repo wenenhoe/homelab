@@ -273,12 +273,11 @@ class TestInitiativesTable:
         project(root, "b", super_project="t")
         assert order() == ["a", "b"]
 
-    def test_single_use_label_warns_but_still_renders(self, root):
-        project(root, "a", super_project="typo-label")
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            table = gen.render_initiatives_table(root)
-        assert "typo-label" in err.getvalue()
-        assert "`typo-label`" in table
+    def test_a_label_used_by_one_project_renders_without_a_warning(self, root, capsys):
+        project(root, "a", super_project="one-project")
+        table = gen.render_initiatives_table(root)
+        assert "`one-project`" in table
+        assert capsys.readouterr().err == ""
 
     def test_no_labels(self, root):
         project(root, "a")
@@ -867,23 +866,3 @@ class TestRenderView:
         (root / "docs").mkdir()
         assert gen.write_views(root) == ("docs/v.md",)
         assert (root / "docs/v.md").read_text(encoding="utf-8") == "# V\n\n## One\n\na\n"
-
-
-class TestActiveProjectWarnings:
-    def make(self, root, n, status):
-        for i in range(n):
-            project(root, f"{status}-{i}", status=status)
-
-    def test_at_the_limit_is_quiet(self, root):
-        self.make(root, gen.ACTIVE_PROJECT_LIMIT, "building")
-        assert gen.active_project_warnings(root) == []
-
-    def test_building_and_de_risking_both_count(self, root):
-        self.make(root, gen.ACTIVE_PROJECT_LIMIT - 1, "building")
-        self.make(root, 2, "de-risking")
-        [warning] = gen.active_project_warnings(root)
-        assert f"{gen.ACTIVE_PROJECT_LIMIT + 1} projects" in warning
-
-    def test_not_started_and_done_projects_do_not_count(self, root):
-        self.make(root, gen.ACTIVE_PROJECT_LIMIT + 5, "not-started")
-        assert gen.active_project_warnings(root) == []

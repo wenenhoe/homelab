@@ -241,12 +241,6 @@ def initiatives_block(root: Path = ROOT) -> Block:
     labelled = sorted(entries, key=lambda e: (e[0], e[1], e[2]))
     if not labelled:
         return Note("No project is grouped into an initiative.")
-    counts: dict[str, int] = {}
-    for initiative, *_ in labelled:
-        counts[initiative] = counts.get(initiative, 0) + 1
-    for initiative, n in counts.items():
-        if n == 1:
-            print(f"warning: super_project '{initiative}' is used by one project only — a typo, or not yet an initiative", file=sys.stderr)
     # Renders into docs/project-planning.md, one level above docs/projects/ — every link needs that prefix.
     # The sort above already groups an initiative's rows; blank its label on every row after the
     # first of a run so the table reads as one block per initiative.
@@ -642,19 +636,6 @@ def generated_blocks(root: Path = ROOT) -> list[Generated]:
         ]
 
 
-# More projects than this at `building` or `de-risking` at once is reported (ADR 0037 revision 4).
-ACTIVE_PROJECT_LIMIT = 15
-
-
-def active_project_warnings(root: Path = ROOT) -> list[str]:
-    active = sorted(fm["id"] for _, fm in _load_projects(root).values() if fm["status"] in ("building", "de-risking"))
-    if len(active) <= ACTIVE_PROJECT_LIMIT:
-        return []
-    return [
-        f"warning: {len(active)} projects are building or de-risking, over the limit of {ACTIVE_PROJECT_LIMIT} — finish or pause one before starting another"
-    ]
-
-
 def validate_adrs(root: Path = ROOT) -> None:
     """Lineage revisions are validated by load_lineages(). Reading any
     file sitting directly under docs/decisions/ fails: only lineage
@@ -696,9 +677,6 @@ def main() -> int:
     with lineages_loaded_once():
         validate_adrs()
         views = write_views()
-        warnings = active_project_warnings(ROOT)
-    for warning in warnings:
-        print(warning, file=sys.stderr)
     print(f"Regenerated {', '.join(views)}.")
     return 0
 

@@ -4,7 +4,7 @@ Run via `uv run pytest tools/tests/ -v`.
 
 from __future__ import annotations
 
-from _doc_fixtures import project, revision
+from _doc_fixtures import revision
 from doc_scripts import suggest_adr_consolidation as tool
 from doc_scripts.doc_frontmatter import load_lineages
 
@@ -39,9 +39,7 @@ class TestReport:
         assert "# Decision records worth a look" in out
         assert "Quarterly report" not in out
 
-    def test_the_report_flags_too_many_active_projects(self, root):
-        from doc_scripts import generate_doc_indexes as gen
-
-        for i in range(gen.ACTIVE_PROJECT_LIMIT + 1):
-            project(root, f"p{i}", status="building")
-        assert "over the limit" in tool.render(root, report=True)
+    def test_the_report_points_at_the_revisions_no_project_names(self, root):
+        out = tool.render(root, report=True)
+        assert "# Quarterly report" in out
+        assert "Decisions awaiting a project" in out

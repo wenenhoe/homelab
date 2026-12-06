@@ -10,6 +10,10 @@ services:
       # Own name, not a shared `true` — see docker/kms/compose.yaml's
       # equivalent comment in the real repo for why.
       - docker-volume-backup.stop-during-backup=happy_app_stop
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 volumes:
   data:
     external: true

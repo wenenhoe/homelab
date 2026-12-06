@@ -11,6 +11,8 @@
 - name: Prepare the fixture
   hosts: all
   become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
   tasks:
     - name: Resolve compose_apps against the app catalog
       ansible.builtin.include_role:
@@ -25,13 +27,27 @@
     # process without DAC_READ_SEARCH cannot open them. This directory
     # and file are mode 0700/0600 under uid 1000 so verify can tell.
     - name: Give happy_app_multivol's data volume a private directory owned by another user
-      community.docker.docker_container_exec:
-        container: happy_app_multivol
-        command: >-
-          sh -c 'umask 077
-          && mkdir -p /data/private
-          && printf "owned-by-uid-1000\n" > /data/private/secret.txt
-          && chown 1000:1000 /data/private /data/private/secret.txt'
+      community.docker.docker_container:
+        name: backup-agent-seed-private
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - happy_app_multivol_data:/data
+        command:
+          - sh
+          - -c
+          - >-
+            umask 077
+            && mkdir -p /data/private
+            && printf "owned-by-uid-1000\n" > /data/private/secret.txt
+            && chown 1000:1000 /data/private/secret.txt /data/private
+        cap_drop:
+          - ALL
+        capabilities:
+          - CHOWN
+        security_opts:
+          - no-new-privileges:true
+        detach: false
+        cleanup: true
       changed_when: false
 
     # Stands in for a schedule left over from an app that used to exist but

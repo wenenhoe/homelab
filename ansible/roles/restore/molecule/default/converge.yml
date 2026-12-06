@@ -2,6 +2,8 @@
 - name: Converge
   hosts: all
   become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
   vars:
     ansible_user: root
     compose_deploy_dir: /opt/stacks
@@ -57,15 +59,33 @@
     # The restore empties the volume before it copies the archive in, and a
     # root process without DAC_OVERRIDE cannot delete inside a 0700
     # directory another user owns.
+    #
+    # A throwaway container does it, since the app's own container holds no
+    # capability to chown. The chmods come first, while root still owns the
+    # files, so only CHOWN is needed.
     - name: Seed a private STALE directory owned by another user, to prove restore deletes it
-      community.docker.docker_container_exec:
-        container: "{{ restore_target_lookup.containers[0].Id }}"
-        command: >-
-          sh -c 'mkdir -p /data/stale-private
-          && echo stale > /data/stale-private/old.txt
-          && chown 2000:2000 /data/stale-private /data/stale-private/old.txt
-          && chmod 0700 /data/stale-private
-          && chmod 0600 /data/stale-private/old.txt'
+      community.docker.docker_container:
+        name: restore-seed-stale-private
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - restore_target_data:/data
+        command:
+          - sh
+          - -c
+          - >-
+            mkdir -p /data/stale-private
+            && echo stale > /data/stale-private/old.txt
+            && chmod 0700 /data/stale-private
+            && chmod 0600 /data/stale-private/old.txt
+            && chown 2000:2000 /data/stale-private/old.txt /data/stale-private
+        cap_drop:
+          - ALL
+        capabilities:
+          - CHOWN
+        security_opts:
+          - no-new-privileges:true
+        detach: false
+        cleanup: true
       changed_when: false
 
     - name: Capture restore_target's StartedAt BEFORE the restore

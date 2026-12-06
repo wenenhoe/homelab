@@ -5,6 +5,10 @@ services:
     volumes:
       - scriptapp_seeded_scripts:/scripts
     command: [ "sh", "-c", "sleep infinity" ]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 volumes:
   scriptapp_seeded_scripts:
     external: true

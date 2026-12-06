@@ -18,7 +18,7 @@
         '1000:1000 700 /backup/happy_app_multivol/happy_app_multivol_data/private',
         '1000:1000 600 /backup/happy_app_multivol/happy_app_multivol_data/private/secret.txt']
     fail_msg: >-
-      The fixture converge.yml creates is not uid 1000 with 0700/0600, so
+      The fixture prepare.yml creates is not uid 1000 with 0700/0600, so
       the read below would pass for any process. Got:
       {{ backup_agent_fixture_stat.stdout }}
 

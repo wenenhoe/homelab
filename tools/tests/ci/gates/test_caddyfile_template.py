@@ -65,10 +65,34 @@ def test_a_route_with_auth_off_still_strips_the_tinyauth_cookie() -> None:
     assert STRIP in route_block(render({"auth": False}))
 
 
-def test_the_tinyauth_host_keeps_its_cookie() -> None:
+def render_tinyauth(**extra: object) -> str:
     app = {"name": "tinyauth", "upstream": "tinyauth:3000"}
     env = jinja2.Environment(autoescape=False, trim_blocks=True, lstrip_blocks=True)  # noqa: S701 - a Caddyfile, not HTML
-    variables = {"caddy_local_certs": True, "tinyauth_host": "auth", "lan_domain": "lab.test", "caddy_domain": "lab.test", "resolved_apps": [app]}
-    text = env.from_string(TEMPLATE.read_text()).render(**variables)
-    start = text.index("auth.lab.test {")
-    assert STRIP not in text[start : text.index("\n}\n", start)]
+    variables = {"caddy_local_certs": True, "tinyauth_host": "auth", "lan_domain": "lab.test", "caddy_domain": "lab.test", "resolved_apps": [app], **extra}
+    return env.from_string(TEMPLATE.read_text()).render(**variables)
+
+
+def tinyauth_block(text: str) -> str:
+    start = text.index("*.lab.test {")
+    return text[start : text.index("\n}\n", start)]
+
+
+def test_the_tinyauth_host_keeps_its_cookie() -> None:
+    assert STRIP not in tinyauth_block(render_tinyauth())
+
+
+def test_the_tinyauth_host_is_one_handle_of_a_wildcard_block_that_refuses_every_other_name() -> None:
+    text = render_tinyauth()
+    block = tinyauth_block(text)
+
+    assert "@auth host auth.lab.test" in block
+    assert "reverse_proxy tinyauth:3000" in block
+    assert 'respond "Access Denied" 403' in block
+    assert "\nauth.lab.test {" not in text
+
+
+def test_the_acme_issuer_waits_before_it_checks_the_challenge_record() -> None:
+    text = render_tinyauth(caddy_local_certs=False, letsencrypt_email="ops@lab.test")
+    issuer = text[text.index("cert_issuer acme {") : text.index("\n    }\n", text.index("cert_issuer acme {"))]
+
+    assert "propagation_delay 30s" in issuer

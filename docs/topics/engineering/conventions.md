@@ -204,7 +204,8 @@ how a test is written.
   - *Mock calls only.* A test that asserts only that a mock was called
     asserts the arguments too when it has any
     (`assert_called_once_with`), because the call is the effect under
-    test.
+    test. A bare `assert_called()` or `assert_called_once()` is not
+    counted as an assertion by the script check below.
 - **Inputs.** A test passes the states a caller can produce. A `None` or
   wrong-typed argument to an annotated parameter belongs only where the
   code reads data from outside the program, such as a parsed JSON
@@ -212,7 +213,9 @@ how a test is written.
 - **Mutation testing.** It is run by hand, with tooling kept outside this repo, when a credential module's
   tests change, never in CI; see [`mutation-testing.md`](../testing/mutation-testing.md) for when and what stays private,
   and [`python-tests.md`](../testing/python-tests.md#mutation-testing) for how a survivor becomes a test.
-- **Checked by script.** A test with no assertion, a `sys.path` edit and a `TestCase` or `subTest` fail
+- **Checked by script.** A test with no check (see
+  [`python-tests.md`](../testing/python-tests.md#checks-that-hold-the-rules)
+  for the names counted), a `sys.path` edit and a `TestCase` or `subTest` fail
   [`test_test_style.py`](../../../tools/tests/ci/test_test_style.py). Ruff fails a `pytest.raises` of a broad
   exception without `match=`, a `raises` block of more than one statement, an assertion on the exception inside an
   `except`, a unittest-style assertion and a fixture that yields with no teardown (`PT009`, `PT011`, `PT012`,

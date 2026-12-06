@@ -1,6 +1,6 @@
 # CD Agent Host: The `cd_agent` Role
 
-`ansible/roles/cd_agent` builds the host side of [ADR 0044 revision 0-c (CD agent trigger)](../../decisions/0044-prod-automation-trigger-and-execution/revision-000-c.md): one sandboxed systemd unit and timer per job, each running as its own unprivileged user, and `sshd` accepting only the operator host. Each unit runs the poll, decide and run step in [`cd-agent-runner.md`](cd-agent-runner.md), and the role installs the `uv` that the runner's [toolchain step](cd-agent-runner.md#toolchain) uses. The role is the mechanism only. The jobs themselves (names, commands, schedules) are the `cd_agent_jobs` data a caller passes in. The `cd_agent` inventory group (VM 253, `192.168.25.3`) and `playbooks/cd-agent.yaml` apply it.
+`ansible/roles/cd_agent` builds the host side of [ADR 0044 revision 0 (CD agent trigger)](../../decisions/0044-prod-automation-trigger-and-execution/revision-000.md): one sandboxed systemd unit and timer per job, each running as its own unprivileged user, and `sshd` accepting only the operator host. Each unit runs the poll, decide and run step in [`cd-agent-runner.md`](cd-agent-runner.md), and the role installs the `uv` that the runner's [toolchain step](cd-agent-runner.md#toolchain) uses. The role is the mechanism only. The jobs themselves (names, commands, schedules) are the `cd_agent_jobs` data a caller passes in. The `cd_agent` inventory group (VM 253, `192.168.25.3`) and `playbooks/cd-agent.yaml` apply it.
 
 ## Applying it
 

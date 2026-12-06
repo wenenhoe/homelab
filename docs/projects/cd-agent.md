@@ -5,7 +5,7 @@ type: project
 status: building
 blocked: false
 summary: A dedicated, pull-based automation host that runs the deploy, maintenance, and credential-expiry jobs, with the CIDR-bound AppRoles it logs in with and the delivery and rotation of each job's credentials.
-decision: ADR-0044/0-c
+decision: ADR-0044/0
 also_implements:
   - ADR-0043/0
   - ADR-0020/1
@@ -82,7 +82,7 @@ Not in: the rest of `tools/` beyond the paths in `allowed_paths`; the `tools/` n
 
 ## Decision
 
-Implements [ADR 0044 revision 0-c (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000-c.md), `approved`. Candidates [000-a](../decisions/0044-prod-automation-trigger-and-execution/revision-000-a.md) and [000-b](../decisions/0044-prod-automation-trigger-and-execution/revision-000-b.md) are abandoned.
+Implements [ADR 0044 revision 0 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md), `approved`.
 
 It also implements [ADR 0020 revision 001 (Automation identity scope)](../decisions/0020-automation-identity-and-access-scope/revision-001.md), `approved`, and [ADR 0022 revision 1 (Controller TLS trust)](../decisions/0022-controller-trust-in-the-secrets-store-tls/revision-001.md), which are set `accepted` in the pull request that closes the project.
 
@@ -119,7 +119,7 @@ anonymously into its own state directory, checks out the commit as a
 clean tree, and runs the playbook or `tools/` entry point from it. The
 poll, decide and run step is [`tools/cd_agent/run_job.py`](../../tools/cd_agent/run_job.py), unit-tested and described in [`cd-agent-runner.md`](../topics/deploy/cd-agent-runner.md). The host's
 only inbound service is `sshd`, accepted from the operator host alone. The `cd_agent` role ([`cd-agent-host.md`](../topics/deploy/cd-agent-host.md)) builds the users, units and `sshd` restriction from a `cd_agent_jobs` list. The `cd_agent` inventory group, the jobs' definitions in its group variables and `playbooks/cd-agent.yaml` apply it. Rotation is [`cd-agent-job-ssh-keys.md`](cd-agent-job-ssh-keys.md)'s.
-The `credential-expiry` job replaces the weekly user timer on `controller` (`tools/cloud_credentials/systemd/`), running as a plain weekly timer on this always-on host. See the [decision](../decisions/0044-prod-automation-trigger-and-execution/revision-000-c.md) this project implements.
+The `credential-expiry` job replaces the weekly user timer on `controller` (`tools/cloud_credentials/systemd/`), running as a plain weekly timer on this always-on host. See the [decision](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md) this project implements.
 
 ### Stage 2 — AppRoles
 
@@ -220,7 +220,7 @@ credentials change, on any suspected exposure, and every 90 days. The
 
 ## Open items
 
-- Token lifetime is a project decision ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000-c.md)).
+- Token lifetime is a project decision ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)).
 - The agent VM goes in VLAN 25, VMIDs 250 to 299, next to the operator host, with 2 to 4 GB of RAM, built after VM 401's retirement frees memory. It is VM 253, `192.168.25.3`. The coding-agent host keeps no path to it ([ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md)). Traffic between two hosts in one VLAN is switched without reaching OPNsense, so the `sshd` source restriction to the operator host is enforced on the agent itself, not at the firewall.
 - The `cd_agent` role does not remove a job dropped from `cd_agent_jobs`: its user, units and directories stay.
 - The OpenBao snapshot push joins the jobs on this host once `cd-agent-snapshot` exists (Stage 2); it needs a native `rclone`, not Docker, which the role installs ([`cd-agent-host.md`](../topics/deploy/cd-agent-host.md)).

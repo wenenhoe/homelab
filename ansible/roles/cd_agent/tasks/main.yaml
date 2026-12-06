@@ -1,5 +1,5 @@
 ---
-# The CD agent host (ADR 0044 revision 0-c, docs/projects/cd-agent.md): one
+# The CD agent host (ADR 0044 revision 0, docs/projects/cd-agent.md): one
 # sandboxed systemd unit and timer per job, each as its own unprivileged user,
 # running tools/cd_agent/run_job.py (docs/topics/deploy/cd-agent-runner.md).
 # This role is the mechanism only. Which jobs exist, their commands and

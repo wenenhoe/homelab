@@ -160,7 +160,7 @@ tests by directory.
 ## Reconsideration triggers
 
 - CI moves off GitHub Actions, as
-  [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-b.md)'s
+  [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)'s
   Gitea-or-Forgejo candidate would. `.github/` would change and `tools/`
   would not, which is the point of the split, but the invocation lines
   would need review.

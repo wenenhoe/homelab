@@ -24,7 +24,7 @@ The host's Tofu definition, its dedicated SSH key and inventory resolution, the 
 
 ## Decision
 
-Implements [ADR 0054 (Untrusted host management)](../decisions/0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md), `approved`. The CD agent runs its management job as its own user ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000-c.md)).
+Implements [ADR 0054 (Untrusted host management)](../decisions/0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md), `approved`. The CD agent runs its management job as its own user ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)).
 
 ## Execution plan
 

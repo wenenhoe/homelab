@@ -18,7 +18,7 @@ related: [ADR-0111, ADR-0023, ADR-0025, ADR-0044, ADR-0047]
 
 [0020](revision-000.md) gives `controller`
 one broad AppRole because it's the only automation identity that
-exists today. [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)
+exists today. [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)
 adds a dedicated automation host (`cd_agent`) that becomes the sole
 path to prod deploys and takes over the rotation and credential expiry jobs
 [0023](../0023-reusing-cloud-credential-logic-with-the-secrets-store/revision-000.md) schedules.
@@ -88,7 +88,7 @@ Four AppRoles, all bound to `cd_agent`'s fixed LAN IP via
 
 All four AppRoles live on the same host, so the CIDR bind separates
 `cd_agent` from everything else on the network, not the jobs from each
-other. Each job runs as its own Unix user ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)),
+other. Each job runs as its own Unix user ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)),
 so a compromised job process cannot read another job's `secret_id`. The
 AppRoles stay separate so the policies differ as well as the files;
 root on the host can read all of them.
@@ -134,7 +134,7 @@ drill), narrowly scoped and short-lived, never persisted to disk.
 - The snapshot job pushes with a native `rclone`, not the throwaway
   container the manual script uses. Access to the Docker socket is
   root-equivalent and would let its user read every other job's
-  credentials ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)).
+  credentials ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)).
 - Until the snapshot job exists, the manual script keeps using
   `controller`'s AppRole ([ADR 0111 (Secrets store recovery)](../0111-recovering-the-secrets-store-from-total-loss/revision-000.md)),
   so that AppRole cannot be deleted before this one is live.

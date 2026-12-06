@@ -51,11 +51,9 @@ revision's `solution:` field carries the answer. Use
 Files are `revision-NNN.md`, numbered by **generation**: `revision-000.md`
 is the original solution and `revision-001.md` is what replaces it.
 Competing solutions are weighed in an [exploration](../explorations/README.md)
-until one is chosen, so a new lineage has no lettered candidates. A lineage
-that already has them (`revision-000-a.md`, `revision-000-b.md`) keeps them
-until its generation is decided, and its revisions are named in `supersedes`,
-`superseded_by`, and a project's `decision:` by their label: `0`, or `0-b`
-for a lettered candidate. Letters run a, b, c… with none missing.
+until one is chosen, so a lineage has no lettered candidates. A revision is
+named in `supersedes`, `superseded_by`, and a project's `decision:` by its
+number.
 
 An unlettered revision 0 opens with `# NNNN. <title>`, the lineage's
 number and its `title:`; a later or lettered revision opens with a
@@ -227,7 +225,7 @@ state, `accepted` and `superseded` included.
 
 Link a lineage by its number and short name, so a reader sees what it is
 about without following the link:
-[ADR 0044 (CD agent trigger)](0044-prod-automation-trigger-and-execution/revision-000-c.md).
+[ADR 0044 (CD agent trigger)](0044-prod-automation-trigger-and-execution/revision-000.md).
 Put a revision after the number when it matters:
 [ADR 0020 revision 1 (Automation identity scope)](0020-automation-identity-and-access-scope/revision-001.md).
 The name is the lineage's `short:` field, which is the same in every

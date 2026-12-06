@@ -35,7 +35,7 @@ another lineage. `related:` links lineages, but means only that they are
 connected, and carries no claim that one depends on the other.
 
 Prose does record reliance in places. [ADR 0044 revision c (CD agent
-trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)
+trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)
 states as an invariant that the coding-agent host has no network path to the CD
 agent, and cites [ADR 0053 (Coding-agent network reach)](../0053-network-reach-of-the-coding-agent-host/revision-000.md)
 for it. That ADR is `working` and has open assumptions. Several other approved

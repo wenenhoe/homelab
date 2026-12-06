@@ -8,6 +8,14 @@ main_domain: "{{ secrets_generated['main-domain'] }}"
 lan_domain: "lan.{{ main_domain }}"
 host_domain: "internal.{{ main_domain }}"
 
+# The public resolvers Caddy's DNS-01 challenge asks for the zone and the record
+# (`resolvers` in the Caddyfile). The gateway play passes plain DNS from the app
+# hosts to exactly these addresses and denies it to every other, so a resolver
+# is changed here and nowhere else (ADR 0127).
+caddy_dns_resolvers:
+  - 1.1.1.1
+  - 8.8.8.8
+
 # The name every CNAME generated for a host's apps points at.
 host_fqdn: "{{ inventory_hostname }}.{{ host_domain }}."
 

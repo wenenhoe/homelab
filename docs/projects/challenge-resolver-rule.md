@@ -44,8 +44,8 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | One variable for the resolver list, read by the Caddyfile | In progress | `Caddyfile.j2` renders its `resolvers` line from `caddy_dns_resolvers` and no literal address, a test renders it with other addresses, and `caddy.md` names the variable |
-| 2 | The pass rule for the challenge resolvers in the gateway play | Not started | The play writes the two aliases and, for each Internet zone that holds an app host, the pass rule at sequence 120 between the zone service rules and the direct-DNS deny; the removal keeps it; the policy tests fail when the sequence, the port, the source or the destination changes; `opnsense-gateway.md` describes it |
+| 1 | One variable for the resolver list, read by the Caddyfile | Done | `Caddyfile.j2` renders its `resolvers` line from `caddy_dns_resolvers` and no literal address, a test renders it with other addresses, and `caddy.md` names the variable |
+| 2 | The pass rule for the challenge resolvers in the gateway play | In progress | The play writes the two aliases and, for each Internet zone that holds an app host, the pass rule at sequence 120 between the zone service rules and the direct-DNS deny; the removal keeps it; the policy tests fail when the sequence, the port, the source or the destination changes; `opnsense-gateway.md` describes it |
 
 ## Acceptance criteria
 

@@ -35,6 +35,13 @@ argument_specs:
         type: str
         no_log: true
         description: The ACME account's address. Read unless `caddy_local_certs` is true.
+      caddy_dns_resolvers:
+        type: list
+        elements: str
+        description: >-
+          The public resolvers the DNS-01 challenge asks for the zone and the record. Read unless
+          `caddy_local_certs` is true. The gateway play admits direct DNS from the app hosts to these
+          addresses only.
       caddy_local_certs:
         type: bool
         description: >-

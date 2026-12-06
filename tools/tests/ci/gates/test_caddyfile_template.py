@@ -92,7 +92,14 @@ def test_the_tinyauth_host_is_one_handle_of_a_wildcard_block_that_refuses_every_
 
 
 def test_the_acme_issuer_waits_before_it_checks_the_challenge_record() -> None:
-    text = render_tinyauth(caddy_local_certs=False, letsencrypt_email="ops@lab.test")
+    text = render_tinyauth(caddy_local_certs=False, letsencrypt_email="ops@lab.test", caddy_dns_resolvers=["192.0.2.1"])
     issuer = text[text.index("cert_issuer acme {") : text.index("\n    }\n", text.index("cert_issuer acme {"))]
 
     assert "propagation_delay 30s" in issuer
+
+
+def test_the_acme_issuer_asks_the_resolvers_the_variable_names_and_no_others() -> None:
+    text = render_tinyauth(caddy_local_certs=False, letsencrypt_email="ops@lab.test", caddy_dns_resolvers=["192.0.2.1", "192.0.2.2"])
+
+    assert "        resolvers 192.0.2.1 192.0.2.2\n" in text
+    assert "1.1.1.1" not in text

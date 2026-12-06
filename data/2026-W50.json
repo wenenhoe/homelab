@@ -1,0 +1,448 @@
+{
+ "week": "2026-W50",
+ "units": [
+  {
+   "cat": "built",
+   "sha": "7acef76f77c57e812cf61e6a387774b47d520b43",
+   "date": "2026-12-07T01:06:18+08:00",
+   "kind": "pr",
+   "pr": 1383,
+   "title": "wait before checking the DNS challenge record",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "51ad36b378e7240a4cb589145f0985e2b1b7d439",
+   "date": "2026-12-07T01:17:44+08:00",
+   "kind": "pr",
+   "pr": 1384,
+   "title": "widen the CD agent scope to the links to its decision",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "564b5493df496a9b94f2bc117f880274ed40ed36",
+   "date": "2026-12-07T01:24:17+08:00",
+   "kind": "pr",
+   "pr": 1385,
+   "title": "settle the CD agent trigger as one record",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent",
+   "events": [
+    [
+     "adr",
+     "ADR 0044 r000 \u00b7 prod automation trigger and execution",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "4bf612f5592d60ed48946b652ce5351c52c46c93",
+   "date": "2026-12-07T01:27:04+08:00",
+   "kind": "pr",
+   "pr": 1386,
+   "title": "remove lettered revision candidates",
+   "type": "refactor",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "c8d35f2eed0260e1616c3eca6bb744400390ea56",
+   "date": "2026-12-07T01:30:14+08:00",
+   "kind": "pr",
+   "pr": 1387,
+   "title": "drop the stale lettered-code note from ADR 0037/6",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "dec92c5c6ce2a8328fe1eb8bc08c6701c0d349e0",
+   "date": "2026-12-07T02:00:34+08:00",
+   "kind": "pr",
+   "pr": 1388,
+   "title": "approve the DNS-01 challenge lookup exception",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0127 r000 \u00b7 public dns lookups for certificate challenges",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "6fa975a9c67fcf0211cad09cae3feb900859ed17",
+   "date": "2026-12-07T02:32:48+08:00",
+   "kind": "pr",
+   "pr": 1389,
+   "title": "accept the wildcard and 240h certificate decisions",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: tinyauth-wildcard-certificate",
+   "events": [
+    [
+     "adr",
+     "ADR 0003 r000 \u00b7 certificate issuance for proxied apps",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0003 r001 \u00b7 certificate issuance for proxied apps",
+     "approved \u2192 accepted"
+    ],
+    [
+     "adr",
+     "ADR 0008 r000 \u00b7 internal certificate lifetime",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0008 r001 \u00b7 internal certificate lifetime",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "internal-certificate-duration",
+     "closed"
+    ],
+    [
+     "project",
+     "tinyauth-wildcard-certificate",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "0f43cd2abc1108857120e21c6536e132cbc8be70",
+   "date": "2026-12-07T02:42:23+08:00",
+   "kind": "pr",
+   "pr": 1390,
+   "title": "open the challenge resolver rule project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: challenge-resolver-rule",
+   "events": [
+    [
+     "project",
+     "challenge-resolver-rule",
+     "opened (building)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "ab0200a282490429edc9b28ed45c32926d519c2c",
+   "date": "2026-12-07T02:48:39+08:00",
+   "kind": "pr",
+   "pr": 1391,
+   "title": "read the challenge resolvers from one variable",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: challenge-resolver-rule",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "e1328448120d0ee33e046a71990fa4b0bf751904",
+   "date": "2026-12-07T02:52:45+08:00",
+   "kind": "pr",
+   "pr": 1392,
+   "title": "pass app host DNS to the challenge resolvers",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: challenge-resolver-rule",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "f88f408690dc0fd561e45708b6560dcca9db0005",
+   "date": "2026-12-07T03:04:15+08:00",
+   "kind": "pr",
+   "pr": 1393,
+   "title": "close gaps in three roles' scenarios",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "476c9047db98e48ca6293de031ae8c0a3e7baf19",
+   "date": "2026-12-07T03:18:51+08:00",
+   "kind": "pr",
+   "pr": 1394,
+   "title": "harden the target service containers",
+   "type": "test",
+   "bot": false,
+   "group": "Project: molecule-container-hardening",
+   "events": [
+    [
+     "project",
+     "molecule-container-hardening",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "7c42e17963e1e135e1797f57469f8d583d8d5666",
+   "date": "2026-12-07T03:36:08+08:00",
+   "kind": "pr",
+   "pr": 1395,
+   "title": "ask how agent edits to decisions are limited",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "8cfc6217ca4d75990208d06a24122ca84a659260",
+   "date": "2026-12-07T03:42:57+08:00",
+   "kind": "pr",
+   "pr": 1396,
+   "title": "define backup_defaults in the converge play",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "525198af66dbe8db9a4bdc3144bbdfed378dd7c4",
+   "date": "2026-12-07T03:55:34+08:00",
+   "kind": "pr",
+   "pr": 1397,
+   "title": "fall back to host aliases for app host addresses",
+   "type": "fix",
+   "bot": false,
+   "group": "Project: challenge-resolver-rule",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "60db576f58788e9ece3ce39568decfbefa2f2778",
+   "date": "2026-12-07T04:27:57+08:00",
+   "kind": "pr",
+   "pr": 1398,
+   "title": "run the Mermaid render check in the replay",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: check-suite-trim",
+   "events": [
+    [
+     "project",
+     "check-suite-trim",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "67659dcd2bdcb0d27457c1ba32cf7d30084524c8",
+   "date": "2026-12-07T04:30:45+08:00",
+   "kind": "pr",
+   "pr": 1399,
+   "title": "compare the scheduled-jobs table to the workflows",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: check-suite-trim",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "481acc3603b4777c884a221e77453635f4eddebd",
+   "date": "2026-12-07T04:33:31+08:00",
+   "kind": "pr",
+   "pr": 1400,
+   "title": "drop a duplicate gate test and merge two constant-pinning ones",
+   "type": "test",
+   "bot": false,
+   "group": "Project: check-suite-trim",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "460f8e170969fbf55aada39e9db9f0b0cd4cfbc3",
+   "date": "2026-12-07T04:47:06+08:00",
+   "kind": "pr",
+   "pr": 1401,
+   "title": "list the Mermaid render among the replay's jobs",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: check-suite-trim",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "3fd510bbbf020ace933d18a9d30de9f1323ac060",
+   "date": "2026-12-07T04:50:14+08:00",
+   "kind": "pr",
+   "pr": 1402,
+   "title": "close the check suite trim project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: check-suite-trim",
+   "events": [
+    [
+     "project",
+     "check-suite-trim",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "9f8488eba656cc48bc2d0b306d97f9f5b074c2f9",
+   "date": "2026-12-07T05:01:48+08:00",
+   "kind": "pr",
+   "pr": 1403,
+   "title": "close the challenge resolver rule project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: challenge-resolver-rule",
+   "events": [
+    [
+     "adr",
+     "ADR 0127 r000 \u00b7 public dns lookups for certificate challenges",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "challenge-resolver-rule",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "0da864e8fcc99b63d507937d490b06c0b0fdcbae",
+   "date": "2026-12-07T05:08:03+08:00",
+   "kind": "pr",
+   "pr": 1404,
+   "title": "hold the agent edit limit by state",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "8c00480530c65ea76333c5bf01019dbb21ac6a69",
+   "date": "2026-12-07T05:18:09+08:00",
+   "kind": "pr",
+   "pr": 1405,
+   "title": "stop warning about project size and active work",
+   "type": "docs",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r006 \u00b7 decision and project documentation workflow",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0037 r007 \u00b7 decision and project documentation workflow",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "205fdc2481f8169f70c304653d112ee1d51e57b1",
+   "date": "2026-12-07T05:34:26+08:00",
+   "kind": "pr",
+   "pr": 1406,
+   "title": "harden the generic and scenario compose fixtures",
+   "type": "test",
+   "bot": false,
+   "group": "Project: molecule-container-hardening",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "fa837e8bdad8a7ce76ac96024c768939a512e974",
+   "date": "2026-12-07T05:43:09+08:00",
+   "kind": "pr",
+   "pr": 1407,
+   "title": "harden the one-off containers in scenario playbooks",
+   "type": "test",
+   "bot": false,
+   "group": "Project: molecule-container-hardening",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "65adb9c983da473f03fbc8ca48de4c6a3dcaf623",
+   "date": "2026-12-07T05:49:05+08:00",
+   "kind": "pr",
+   "pr": 1408,
+   "title": "count valid findings and read what a change touches",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "59afeaa5bccea66e6a9810c94d6cb520b2b960a3",
+   "date": "2026-12-07T06:28:15+08:00",
+   "kind": "pr",
+   "pr": 1409,
+   "title": "hold what a scenario starts to the hardening defaults",
+   "type": "test",
+   "bot": false,
+   "group": "Project: molecule-container-hardening",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "2f842973667f6f7ddc14b0fe4ee71bc72fdf7320",
+   "date": "2026-12-07T06:34:15+08:00",
+   "kind": "pr",
+   "pr": 1410,
+   "title": "tighten the review outcomes and cost guidance",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "b2af0b829e8110e18d257e94d05a0bc0ccd6f535",
+   "date": "2026-12-07T06:39:40+08:00",
+   "kind": "pr",
+   "pr": 1411,
+   "title": "close molecule container hardening",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: molecule-container-hardening",
+   "events": [
+    [
+     "project",
+     "molecule-container-hardening",
+     "closed"
+    ]
+   ]
+  }
+ ]
+}

@@ -2339,6 +2339,171 @@
    "bot": false,
    "group": "docs/",
    "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2001781406132266820f8cf1952b76e94f9b3fdf",
+   "date": "2026-12-06T11:41:11+08:00",
+   "kind": "pr",
+   "pr": 1373,
+   "title": "count only a mock call with arguments as a check",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "cc9ae566c95e3be72b96e2a0270aa66bd7193ce6",
+   "date": "2026-12-06T11:49:56+08:00",
+   "kind": "pr",
+   "pr": 1374,
+   "title": "state that shellcheck reads the bats tests",
+   "type": "docs",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "02d1b48994a5e2380a841f93f7077fb6e9c15978",
+   "date": "2026-12-06T11:57:18+08:00",
+   "kind": "pr",
+   "pr": 1375,
+   "title": "fetch the whole history when a session starts",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "94da30263a6530aa40c2da1683d9597e9d131f91",
+   "date": "2026-12-06T12:03:02+08:00",
+   "kind": "pr",
+   "pr": 1376,
+   "title": "keep accepted records whole and check for a sibling",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r006 \u00b7 decision and project documentation workflow",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "1083ca433e0e975e91a7a20351c0a91b4e0addef",
+   "date": "2026-12-06T23:28:03+08:00",
+   "kind": "pr",
+   "pr": 1377,
+   "title": "approve the record-keeping revision, plan its removal",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: keep-records-whole",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r006 \u00b7 decision and project documentation workflow",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "keep-records-whole",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "19c9accb09c16fee348f58e7b21b4c769bc82f5b",
+   "date": "2026-12-06T23:30:53+08:00",
+   "kind": "pr",
+   "pr": 1378,
+   "title": "remove the merge rewriter, add the sibling step",
+   "type": "refactor",
+   "bot": false,
+   "group": "Project: keep-records-whole",
+   "events": [
+    [
+     "project",
+     "keep-records-whole",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "1b904fda36ae04867337ea2a8a8876086f54bee6",
+   "date": "2026-12-06T23:33:41+08:00",
+   "kind": "pr",
+   "pr": 1379,
+   "title": "drop the similar-problem and cluster signals",
+   "type": "refactor",
+   "bot": false,
+   "group": "Project: keep-records-whole",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "704ee07d518f19c8ac4291bd37d690164ea80030",
+   "date": "2026-12-06T23:38:55+08:00",
+   "kind": "pr",
+   "pr": 1380,
+   "title": "retire the ledger and demote, accept the decision",
+   "type": "refactor",
+   "bot": false,
+   "group": "Project: keep-records-whole",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r005 \u00b7 decision and project documentation workflow",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0037 r006 \u00b7 decision and project documentation workflow",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "keep-records-whole",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "1b72ce73d0a39395f9bc68f24b423a6fb7cb21c5",
+   "date": "2026-12-06T23:42:25+08:00",
+   "kind": "pr",
+   "pr": 1381,
+   "title": "drop the removed-number style and test case",
+   "type": "refactor",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "964296b94daa36376ca8ed2d33bc03e4a0b4ede9",
+   "date": "2026-12-06T23:48:10+08:00",
+   "kind": "pr",
+   "pr": 1382,
+   "title": "end the rule split with a check trim and review",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: check-suite-trim",
+   "events": [
+    [
+     "project",
+     "check-suite-trim",
+     "opened (not-started)"
+    ]
+   ]
   }
  ]
 }

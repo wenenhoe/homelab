@@ -112,6 +112,21 @@ Scaffolding for scenarios, not a role under test:
 | `fixtures/` | Shared compose fixtures symlinked into multiple scenarios/roles — see the rest of this doc for what's in here and why. |
 | `requirements.yml` / `role-requirements.yml` | Shared Galaxy collection/role deps (`community.docker`, `ansible.posix`). |
 
+### Hardened helper containers
+
+Every container the `start_*_test_target.yaml` helpers start sets `cap_drop: [ALL]` and `no-new-privileges:true`, then adds back what its process needs on the kernel the scenarios run on ([`container-hardening.md`](../deploy/container-hardening.md)):
+
+| Container | Adds back | Why |
+| :--- | :--- | :--- |
+| step-ca | `NET_BIND_SERVICE` | The binary carries it as a file capability; without it the entrypoint fails with `Operation not permitted`. |
+| OpenBao | `IPC_LOCK` | The set `docker/openbao/` runs with. |
+| lldap | `CHOWN`, `SETGID`, `SETUID` | The entrypoint chowns `/app`, then drops to lldap's uid; without `CHOWN` it fails with `chown: /app: Operation not permitted`, and without `SETUID` or `SETGID` with `failed switching to "1000:1000"`. `docker/lldap/` also adds `DAC_OVERRIDE` for the volume it mounts, which the helper's tmpfs does not need. |
+| SeaweedFS | `SETGID`, `SETUID` | The entrypoint drops to the seaweed user. `docker/seaweedfs/` also adds `CHOWN` for the volume it mounts, which the helper's own `/data` does not need. |
+| OpenBao's chmod container | `FOWNER` | Root owns neither cert file, so chmod needs it. It mounts only the two files it changes. Without `FOWNER` it exits 1, which fails the task. |
+| OpenBao's step-cli container | none | It runs as its own non-root user. |
+
+The OpenBao helper's certs and data directories stay `0777`: the step-cli and `openbao` users write them under uids the host user is not, so a narrower mode fails the first write.
+
 ### Shared image pins
 
 A converge, verify or cleanup playbook never writes an image literal. It

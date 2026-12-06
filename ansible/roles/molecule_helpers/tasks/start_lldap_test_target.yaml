@@ -126,6 +126,17 @@
     # tmpfs gives it a real writable mount (no persistence needed for a
     # throwaway target — unlike production's compose.yaml, which mounts
     # a real named volume there for exactly that reason).
+    # The entrypoint chowns /app as root, then drops to lldap's uid.
+    # docker/lldap/ adds DAC_OVERRIDE for the volume it mounts; /data here is
+    # a tmpfs, which the entrypoint needs no override to write.
+    cap_drop:
+      - ALL
+    capabilities:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opts:
+      - no-new-privileges:true
     tmpfs:
       - /data
     volumes:

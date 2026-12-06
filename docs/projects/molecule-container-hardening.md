@@ -2,7 +2,7 @@
 id: PROJ-molecule-container-hardening
 title: "Molecule Container Hardening"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Give every helper container and compose fixture a Molecule scenario starts the same cap_drop and no-new-privileges defaults as a service, with only the capabilities its process needs, and add a check that a new one cannot omit them, and a check that holds the production compose files and the containers Ansible starts to the same pair."
 allowed_paths:
@@ -22,7 +22,7 @@ allowed_paths:
 
 In: the four target services `molecule_helpers` starts (OpenBao, lldap, SeaweedFS, step-ca) and the step-cli and chmod containers beside the OpenBao one; the host paths the chmod container mounts and the modes of the directories it works in; the compose files under `ansible/roles/molecule_helpers/fixtures/` and the scenario fixtures that are not symlinks to a production file; the one-off `community.docker.docker_container` tasks in the scenarios' `converge.yml`, `verify.yml` and `prepare.yml`; a test that fails for a container in these places that sets neither default; the Molecule and container-hardening topic docs. Also in, read-only: a test over the production compose files under `docker/` and over the `community.docker.docker_container` tasks in the roles and playbooks outside Molecule, which fails for a service or a started container that does not set both defaults.
 
-Not in: the scenario platforms (`privileged: true` systemd containers), which an open exploration on the coding-agent host's runtime decides; fixtures that are symlinks to a production compose file, which inherit its settings; changes to production compose files and to the playbooks under `ansible/playbooks/`, which already set both defaults and are only read by the test; the images' versions and digests.
+Not in: the scenario platforms (`privileged: true` systemd containers), which an open exploration on the coding-agent host's runtime decides; fixtures that are symlinks to a production compose file, which inherit its settings; changes to the production compose files under `docker/`, which the stage 5 test only reads, and to the playbooks under `ansible/playbooks/`, which already set both defaults and are only read by the test; the images' versions and digests.
 
 ## Decision
 
@@ -34,7 +34,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The target services and helpers in `molecule_helpers` | Not started | Each sets `cap_drop: [ALL]`, `no-new-privileges:true` and the capabilities its image needs, taken from the production compose file of the same image where one exists. The chmod container mounts only the files it changes. Every scenario that uses a target passes in CI, and a target is started, stopped and started again once with the set on, on a fresh volume and on a populated one |
+| 1 | The target services and helpers in `molecule_helpers` | In progress | Each sets `cap_drop: [ALL]`, `no-new-privileges:true` and the capabilities its image needs, taken from the production compose file of the same image where one exists. The chmod container mounts only the files it changes. Every scenario that uses a target passes in CI, and a target is started, stopped and started again once with the set on, on a fresh volume and on a populated one |
 | 2 | The generic compose fixtures | Not started | Each fixture that is not a symlink sets both defaults, and the scenario that deploys it passes, including its idempotence step |
 | 3 | The one-off containers in scenario playbooks | Not started | Each `docker_container` task in a `converge.yml`, `verify.yml` or `prepare.yml` sets both defaults, and its scenario passes |
 | 4 | The check and the docs | Not started | A test fails for a container in these places that sets neither default, and fails when a task that sets them is changed to drop them. The Molecule and container-hardening docs say the defaults apply to what a scenario starts |

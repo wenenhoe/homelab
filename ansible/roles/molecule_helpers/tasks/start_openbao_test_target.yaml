@@ -199,6 +199,11 @@
       - --san
       - "{{ molecule_helpers_openbao_extra_san }}"
       - --force
+    # step-cli runs as its own non-root user and needs none.
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
     detach: false
     cleanup: true
     # Docker's own default driver is json-file (confirmed in
@@ -230,13 +235,23 @@
   community.docker.docker_container:
     name: "{{ molecule_helpers_openbao_container_name }}-chmod-certs"
     image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    # Only the two files it changes. Root owns neither, so chmod needs FOWNER
+    # (container-hardening.md); with no capability it exits 1 with
+    # "Operation not permitted".
     volumes:
-      - /tmp:/tmp
+      - "{{ molecule_helpers_openbao_cert_dir }}/fullchain.pem:/certs/fullchain.pem"
+      - "{{ molecule_helpers_openbao_cert_dir }}/privkey.pem:/certs/privkey.pem"
     command:
       - chmod
       - "0644"
-      - "{{ molecule_helpers_openbao_cert_dir }}/fullchain.pem"
-      - "{{ molecule_helpers_openbao_cert_dir }}/privkey.pem"
+      - /certs/fullchain.pem
+      - /certs/privkey.pem
+    cap_drop:
+      - ALL
+    capabilities:
+      - FOWNER
+    security_opts:
+      - no-new-privileges:true
     detach: false
     cleanup: true
   register: molecule_helpers_openbao_chmod
@@ -296,8 +311,14 @@
       - "{{ molecule_helpers_openbao_data_dir }}:/openbao/data"
     published_ports:
       - "127.0.0.1:{{ molecule_helpers_openbao_host_port }}:8200"
+    # The set docker/openbao/ runs with: the image runs as the openbao user,
+    # and the bao binary carries cap_ipc_lock as a file capability.
+    cap_drop:
+      - ALL
     capabilities:
       - IPC_LOCK
+    security_opts:
+      - no-new-privileges:true
     env:
       BAO_SKIP_VERIFY: "true"
     state: started

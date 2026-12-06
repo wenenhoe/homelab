@@ -14,7 +14,11 @@ The plugin is pinned by pseudo-version in the `xcaddy` command, since it has no 
 
 1. A global `cert_issuer acme` block using the DigitalOcean DNS provider
    and public DNS resolvers, so certs come via DNS-01 (no port 80/443
-   exposure to a CA required).
+   exposure to a CA required). The resolvers are `caddy_dns_resolvers` in
+   `group_vars/all/main.yaml`, which the gateway play reads too: the gateway denies
+   direct DNS from the app hosts to anything else
+   ([`opnsense-gateway.md`](../infra/tofu/opnsense-gateway.md#what-it-writes)), so a
+   resolver is changed in that one variable.
 2. A reusable `tinyauth_forwarder` snippet — `forward_auth` to Tinyauth's
    `/api/auth/caddy`, forwarding host/proto/URI and copying back the
    `Remote-*` identity headers. If the host runs Tinyauth itself, its own

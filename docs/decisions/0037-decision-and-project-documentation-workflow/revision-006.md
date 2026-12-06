@@ -34,9 +34,9 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 
 **Accepted records are not merged or demoted.** Merge and demote leave the list of compacting operations. An accepted record stays whole, and a change to what it decided is a new revision that supersedes it. Condense is unchanged. The cut of a superseded revision to its frozen sections, which revision 5 made part of superseding, stands, and it is what keeps the revisions this rule adds small.
 
-**Lettered candidates have no new use.** Competing options live in an exploration until one is chosen. A lineage that already has lettered candidates keeps them until its generation is decided.
+**Lettered candidates have no new use.** Competing options live in an exploration until one is chosen, and the code that reads lettered candidates is removed.
 
-**The machinery for the retired operations is gone.** The merge link rewriter and its tests, the similar-problem and tight-cluster signals of the consolidation report with the table of records kept apart, and the removed-numbers ledger with demote are removed. The retired-number scan and its hook, `former_ids` and the generated index entries for the 17 numbers already retired, the frozen-section guard, the check that an accepted lineage does not leave the tree, and the helper that renumbers lineages in a patch series stay. The code that reads lettered candidates stays until the one lineage that has them is decided.
+**The machinery for the retired operations is gone.** The merge link rewriter and its tests, the similar-problem and tight-cluster signals of the consolidation report with the table of records kept apart, and the removed-numbers ledger with demote are removed. The retired-number scan and its hook, `former_ids` and the generated index entries for the 17 numbers already retired, the frozen-section guard, the check that an accepted lineage does not leave the tree, and the helper that renumbers lineages in a patch series stay.
 
 ## Alternatives considered
 

@@ -129,7 +129,7 @@ One scenario while working on it. It does not check the coverage floor, so a del
 
 [`molecule-testing.md`](../testing/molecule-testing.md) lists the scenarios.
 
-Not every role has been run in a session. Scenarios of `compose`, `bind9`, `caddy`, `compose_app`, `docker`, `secrets`, `host_hardening` and `apt` have passed there. `molecule-test-all.sh -j 4` has run `compose`, and `compose_app`, `bind9` and `caddy` together, and every scenario passed. Through `cloud_session.molecule`, `backup_agent` (`default` and `docker_api_rules`), `lldap_bootstrap/default`, `step_ca_cert/default`, `tinyauth/default`, `tinyauth_ca_trust/default` and `tailscale_node` (`default`, `client_node` and `drift`) have passed there. The [Mermaid render check](../documentation/doc-checks.md#mermaid-render-check) has not been tried there.
+Not every role has been run in a session. Scenarios of `compose`, `bind9`, `caddy`, `compose_app`, `docker`, `secrets`, `host_hardening` and `apt` have passed there. `molecule-test-all.sh -j 4` has run `compose`, and `compose_app`, `bind9` and `caddy` together, and every scenario passed. Through `cloud_session.molecule`, `backup_agent` (`default` and `docker_api_rules`), `lldap_bootstrap/default`, `step_ca_cert/default`, `tinyauth/default`, `tinyauth_ca_trust/default` and `tailscale_node` (`default`, `client_node` and `drift`) have passed there. The [Mermaid render check](../documentation/doc-checks.md#mermaid-render-check) has run there and rendered every block.
 
 ## Where it differs from CI
 

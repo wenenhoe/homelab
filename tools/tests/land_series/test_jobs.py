@@ -142,6 +142,32 @@ def test_the_doc_site_is_unavailable_when_git_cannot_list_the_changes(root: Path
         jobs.doc_site(context(root, Machine(), chrome=chrome, capture=broken))
 
 
+def test_the_mermaid_check_is_unavailable_without_docker(root: Path) -> None:
+    machine = Machine()
+
+    with pytest.raises(Unavailable, match="Docker is not installed"):
+        jobs.mermaid_check(context(root, machine))
+
+    assert machine.started == []
+
+
+def test_the_mermaid_check_runs_over_every_tracked_file_from_tools(root: Path) -> None:
+    machine = Machine()
+
+    code = jobs.mermaid_check(context(root, machine, which=lambda name: "/usr/bin/docker"))
+
+    assert (code, machine.words(), [cwd for _, cwd, _ in machine.started]) == (0, [f"{sys.executable} -m doc_scripts.check_mermaid"], [root / "tools"])
+
+
+def test_a_diagram_that_does_not_render_is_the_jobs_failure(root: Path) -> None:
+    assert jobs.mermaid_check(context(root, Machine({"check_mermaid": 1}), which=lambda name: "/usr/bin/docker")) == 1
+
+
+def test_the_mermaid_check_is_unavailable_when_docker_could_not_run_the_image(root: Path) -> None:
+    with pytest.raises(Unavailable, match="Docker could not run the mermaid-cli image"):
+        jobs.mermaid_check(context(root, Machine({"check_mermaid": 2}), which=lambda name: "/usr/bin/docker"))
+
+
 def test_the_checksums_are_unavailable_in_a_hosted_session(root: Path) -> None:
     machine = Machine()
 

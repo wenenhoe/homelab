@@ -97,10 +97,9 @@ fails a change that adds a project on a decision that is not `approved` unless
 it is a draft plan, and one that sets a project `building` without those; it reads only the docs the change adds for the first, so a project already
 waiting on a `working` revision is left alone until that revision is approved
 or the project is withdrawn
-([When a project finishes](#when-a-project-finishes)). More than the limit in
-[`generate_doc_indexes.py`](../../tools/doc_scripts/generate_doc_indexes.py)
-of projects at `building` or `de-risking` at once draws a warning from the
-generator: finished work comes before new work.
+([When a project finishes](#when-a-project-finishes)). Finished work comes before new
+work: no check counts the projects at `building` or `de-risking`, and the maintainer
+decides what starts.
 
 `blocked: true` with a `blocked_reason` is a flag, not a status: a
 current impediment that isn't another project (hardware, an external
@@ -147,22 +146,21 @@ separates them, such as hardware, or another project depends on the first alone.
 
 ### Sizing a project
 
-Size is a warning and a review, never a failure. The drift check warns on:
+Size is a review: no check warns or fails on it
+([`project-checks.md`](../topics/documentation/project-checks.md#project-size)). The maintainer
+applies these when a plan is confirmed, and a reviewer when a change adds a stage:
 
 - **One stage row,** unless another project depends on this one alone. Such a
   project is a stage of a neighbour, a single change that needs no project, or
   under-staged.
 - **More than six stages.** Review it for a split.
-- **A stage added after building starts** (the pull request check warns). Review
-  it for a split rather than growing the project.
+- **A stage added after building starts.** Review it for a split rather than growing
+  the project.
 - **Chained projects that name one revision,** unless another project depends on
   the first alone.
 - **A stage that waits on another project in prose,** by naming its id, its doc
   or a link to it. Move the stage, or make the waiting stages a project that
   `depends_on` the other. There are no stage-level dependencies.
-
-How and where the warnings run is in
-[`docs/topics/documentation/project-checks.md#project-size-warnings`](../topics/documentation/project-checks.md#project-size-warnings).
 
 ## What goes in one
 

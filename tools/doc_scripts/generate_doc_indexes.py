@@ -642,19 +642,6 @@ def generated_blocks(root: Path = ROOT) -> list[Generated]:
         ]
 
 
-# More projects than this at `building` or `de-risking` at once is reported (ADR 0037 revision 4).
-ACTIVE_PROJECT_LIMIT = 15
-
-
-def active_project_warnings(root: Path = ROOT) -> list[str]:
-    active = sorted(fm["id"] for _, fm in _load_projects(root).values() if fm["status"] in ("building", "de-risking"))
-    if len(active) <= ACTIVE_PROJECT_LIMIT:
-        return []
-    return [
-        f"warning: {len(active)} projects are building or de-risking, over the limit of {ACTIVE_PROJECT_LIMIT} — finish or pause one before starting another"
-    ]
-
-
 def validate_adrs(root: Path = ROOT) -> None:
     """Lineage revisions are validated by load_lineages(). Reading any
     file sitting directly under docs/decisions/ fails: only lineage
@@ -696,9 +683,6 @@ def main() -> int:
     with lineages_loaded_once():
         validate_adrs()
         views = write_views()
-        warnings = active_project_warnings(ROOT)
-    for warning in warnings:
-        print(warning, file=sys.stderr)
     print(f"Regenerated {', '.join(views)}.")
     return 0
 

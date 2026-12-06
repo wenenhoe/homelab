@@ -1,6 +1,6 @@
 # Project and Record Checks
 
-The hooks and jobs that keep project and decision records consistent: the project scope, size, close and start checks, the accepted-records check, the one command that runs them, the merge preparation that renumbers a patch series' lineages, and the helpers that suggest a project's scope and decision consolidations. The doc index, the drift check and the Mermaid render check are in [Doc Checks](doc-checks.md). How these sit in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md).
+The hooks and jobs that keep project and decision records consistent: the project scope, close and start checks, the accepted-records check, the one command that runs them, the merge preparation that renumbers a patch series' lineages, and the helpers that suggest a project's scope and decision consolidations. The doc index, the drift check and the Mermaid render check are in [Doc Checks](doc-checks.md). How these sit in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md).
 
 ## The four project and record checks as one command
 
@@ -47,14 +47,9 @@ The exempt revisions come from the base project doc and its `supersedes:`, never
 ([`doc_scope.lifecycle_paths`](../../../tools/doc_scripts/doc_scope.py)). A rename or a deletion counts
 as touching both paths.
 
-## Project size warnings
+## Project size
 
-[`tools/doc_scripts/doc_sizing.py`](../../../tools/doc_scripts/doc_sizing.py)
-holds the size rules of [ADR 0037 revision 5](../../decisions/0037-decision-and-project-documentation-workflow/revision-005.md),
-and [`docs/projects/README.md#sizing-a-project`](../../projects/README.md#sizing-a-project)
-lists what each warns about. None fails a check. `check_doc_drift.py` prints them as
-`::warning::`, and only when it has no errors. The [project start check](#project-start-check)
-warns when a stage is added to a project that was already building.
+No check reads a project's size, its chain of `depends_on` or the number of active projects ([ADR 0037 revision 7](../../decisions/0037-decision-and-project-documentation-workflow/revision-007.md)). The rules are in [`docs/projects/README.md#sizing-a-project`](../../projects/README.md#sizing-a-project), and the maintainer applies them when a plan is confirmed.
 
 ## Scope suggestions
 
@@ -160,10 +155,6 @@ when the project closes).
 
 It reads the docs as they stand after the change, and a doc that does not parse fails the check.
 
-The generator also warns, without failing, when more than
-`ACTIVE_PROJECT_LIMIT` projects (`generate_doc_indexes.py`) are `building` or
-`de-risking` at once.
-
 ## Accepted records check
 
 [`tools/doc_scripts/check_accepted_records.py`](../../../tools/doc_scripts/check_accepted_records.py) holds the rules for
@@ -190,6 +181,5 @@ fails the check.
 [`tools/doc_scripts/suggest_adr_consolidation.py`](../../../tools/doc_scripts/suggest_adr_consolidation.py)
 runs nowhere in CI and changes nothing. It lists accepted decisions that read like
 implementation detail (a Decision that names many files), which the maintainer may
-condense or move to a topic doc. With `--report` it adds whether too many projects
-are active. The limit is a constant at the top of the script. What a hit means is the
-maintainer's call.
+condense or move to a topic doc. With `--report` it adds where to find the approved
+revisions no project names. What a hit means is the maintainer's call.

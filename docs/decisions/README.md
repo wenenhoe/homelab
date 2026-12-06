@@ -271,7 +271,7 @@ revision, and a record that was only an implementation detail is not written as
 a decision ([Weights](#weights)).
 [`suggest_adr_consolidation.py`](../../tools/doc_scripts/suggest_adr_consolidation.py)
 lists accepted records that read like implementation detail and changes
-nothing, and with `--report` also says whether too many projects are active.
+nothing, and with `--report` also says where the approved revisions no project names are listed.
 
 - **Condense.** Shorten an `accepted` revision in place if
   what it decided is unchanged. Its title, its one-line `solution`, and its

@@ -7,21 +7,25 @@
     compose_deploy_dir: /opt/stacks
     compose_source_dir: "{{ playbook_dir }}/files/docker"
     project_root: "{{ playbook_dir }}"
-    app_catalog:
-      app_ok_1: {}
-      app_ok_2: {}
-      # References a config file that doesn't exist under
-      # files/docker/app_fail/configs/ — deliberately breaks this one app
-      # so the batch's per-app failure isolation actually gets exercised.
-      app_fail:
-        configs:
-          - src: missing.txt.j2
-            dest: missing.txt
-      # No fixture files exist for these at all. If compose_app's
-      # self-managed-app exclusion filter is broken, this scenario fails
-      # immediately and loudly rather than silently passing.
-      bind9: {}
-      caddy: {}
+    # bind9 and caddy come from the real catalog, with no fixture files at all.
+    # If compose_app's self-managed-app exclusion filter is broken, this
+    # scenario fails immediately and loudly rather than silently passing:
+    # their real entries (volumes, a config source that does not exist here)
+    # would otherwise be deployed. The rest are fixture-only apps, added with
+    # combine() (docs/topics/testing/molecule-fixtures.md).
+    # app_fail references a config file that doesn't exist under
+    # files/docker/app_fail/configs/ — deliberately breaks this one app
+    # so the batch's per-app failure isolation actually gets exercised.
+    app_catalog: >-
+      {{
+        (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+         | from_yaml).app_catalog
+        | combine({
+          'app_ok_1': {},
+          'app_ok_2': {},
+          'app_fail': {'configs': [{'src': 'missing.txt.j2', 'dest': 'missing.txt'}]}
+        })
+      }}
     compose_apps:
       - name: app_ok_1
       - name: app_ok_2

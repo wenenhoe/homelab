@@ -86,7 +86,7 @@ rest makes the destroys visible earlier.
    the same pull request.
 5. **The CD agent is not given Tofu here.** A plan-only job there needs a read-only
    credential and state it can reach, and that is its own decision, as ADR 0058 and
-   [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md)
+   [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)
    place Tofu on the operator host. The guard is the same command wherever it later runs.
 
 **Rules.** Evaluated over `resource_changes[]`:

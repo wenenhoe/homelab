@@ -20,7 +20,7 @@ related: [ADR-0020, ADR-0044, ADR-0047]
 SSH from `security` into a per-run temp file, so no CA copy is committed and
 nothing skips verification. That needs an SSH key to `security`.
 
-[ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000-c.md) runs
+[ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md) runs
 the freshness and rotation jobs on `cd_agent` as their own users, each holding
 only its own AppRole credential
 ([ADR 0020 revision 1 (Automation identity scope)](../0020-automation-identity-and-access-scope/revision-001.md)).

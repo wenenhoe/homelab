@@ -22,6 +22,8 @@ Revision 4 gave accepted records three ways to get smaller: condense, merge and 
 
 **A word-overlap search would not have caught them.** Run on the records as they stood before each merge, the overlap signal of the consolidation report flagged one of the eight groups, at 32% against a limit of 19%. The other seven scored 0% to 12%. Compared by title and summary alone, which is all a draft has, the nearest sibling scored 0% to 17% and ranked first in five of nine cases, in the top three in seven, and twelfth in two. Of the 12 pairs the report listed before the sweep, one became a merge.
 
+**The lineages written since do not repeat it.** Six that cite an earlier sibling each state a problem the sibling's Problem does not: 0114 (landing from a phone, with no standing power over `main`) against 0112 (the maintainer's own tool), 0123 (preparing a series) against 0112 (landing one), 0124 (cores per Molecule leg) against 0115 (balancing the shard table), 0125 (the shape of roles) against 0124, and 0126 (testing a playbook's own tasks) against 0125. Replacing the solution of any of them leaves its sibling standing. 0118 (the title of a layer's pull request) is the nearest: it adds a field to the series file that 0112 defines, and it is a small enough choice to be a topic doc, which the Weights rule already covers.
+
 **What merging cost against what it saved.** The sweep reduced the decision directory by about 770 lines, 5% of the corpus. The rewriter, the retired-number scan, the report and the removed-numbers ledger are about 1,500 lines with their tests, and the README carries the compaction sections and a table of eleven pairs read and kept apart. Demote has never been used and the ledger has no rows. Lettered candidates were used once, before explorations existed to hold competing options.
 
 ## Decision
@@ -49,9 +51,6 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 - **Claim:** A checklist item is enough to stop a new lineage being opened for a case of a question a cited sibling already answers.
   **Breaks if wrong:** Lineages keep being opened beside a cited sibling, and the step needs a reviewer that reads Problems and Decisions, such as a read-only subagent, as well as the checklist.
   **Checked by:** reading the lineages created after this revision is accepted, against the lineages they cite.
-- **Claim:** The lineages created after the sweep that cite an earlier sibling (0114, 0118 and 0123 against 0112; 0124, 0125 and 0126 against 0115 and one another) are separate problems.
-  **Breaks if wrong:** The pattern the sweep removed recurred after it, so there is a merge or a new revision owed now, and the step is checked against them.
-  **Checked by:** reading each against the lineage it cites.
 
 ## Consequences
 

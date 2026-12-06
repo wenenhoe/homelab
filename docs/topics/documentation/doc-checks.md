@@ -78,8 +78,8 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 
 | Check | Fails when |
 | :--- | :--- |
-| Lineages | A lineage breaks [its rules](../../decisions/README.md#lineages-and-revisions) or [states](../../decisions/README.md#revision-states): a missing generation or letter, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a bad `narrows`, `related` or `former_ids`, or a lineage absent from the index |
-| Headings | An unlettered revision 0 does not open `# NNNN. <title>`, or a revision has a `**Status:**` line |
+| Lineages | A lineage breaks [its rules](../../decisions/README.md#lineages-and-revisions) or [states](../../decisions/README.md#revision-states): a missing generation, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a bad `narrows`, `related` or `former_ids`, or a lineage absent from the index |
+| Headings | Revision 0 does not open `# NNNN. <title>`, or a revision has a `**Status:**` line |
 | Assumptions | An `approved` or `accepted` revision has a bullet under `Assumptions` ([the gate](../../decisions/README.md#assumptions)) |
 | Weight | `weight` is not `full` or `light`, or a `light` revision has a forbidden section or exceeds `LIGHT_MAX_WORDS` ([weights](../../decisions/README.md#weights)) |
 | Superseded shape | A `superseded` revision has a section beyond [the frozen ones](../../decisions/README.md#superseded-revisions) |

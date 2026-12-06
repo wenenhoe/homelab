@@ -138,12 +138,6 @@ class TestLineagesLoadedOnce:
             assert [lineage.id for lineage in fm_mod.load_lineages(root)] == ["ADR-0044"]
 
 
-def _lettered_file_without_a_candidate_field(root: Path) -> Path:
-    path = revision(root, "0047-x", 0, letter="a")
-    path.write_text(path.read_text(encoding="utf-8").replace("candidate: a\n", ""), encoding="utf-8")
-    return path
-
-
 class TestRevisionValidation:
     @pytest.mark.parametrize("status", sorted(fm_mod.ADR_REVISION_STATUS))
     def test_every_revision_status_is_accepted(self, root, status):
@@ -216,27 +210,6 @@ class TestRevisionValidation:
     def test_security_hardening_has_its_display_name(self):
         assert fm_mod.TOPICS["security-hardening"] == "Security & hardening"
 
-    def test_a_competing_candidate_file_and_its_frontmatter_agree(self, root):
-        ok = revision(root, "0044-x", 0, letter="a")
-        assert fm_mod.read_frontmatter(ok)["candidate"] == "a"
-        assert ok.name == "revision-000-a.md"
-
-    @pytest.mark.parametrize(
-        "build",
-        [
-            pytest.param(lambda root: revision(root, "0045-x", 0, letter="a", candidate="b"), id="lettered file, wrong candidate"),
-            pytest.param(_lettered_file_without_a_candidate_field, id="lettered file, no candidate field"),
-            pytest.param(lambda root: revision(root, "0046-x", 0, candidate="a"), id="unlettered file with a candidate field"),
-        ],
-    )
-    def test_a_competing_candidate_file_and_its_frontmatter_must_agree(self, root, build):
-        with pytest.raises(SystemExit):
-            fm_mod.read_frontmatter(build(root))
-
-    def test_references_may_name_a_lettered_candidate(self, root):
-        path = revision(root, "0044-x", 1, status="accepted", supersedes="0-b")
-        assert fm_mod.read_frontmatter(path)["supersedes"] == "0-b"
-
     @pytest.mark.parametrize(
         "overrides",
         [
@@ -257,8 +230,8 @@ class TestRevisionValidation:
         [
             pytest.param(0, "0", id="int-0"),
             pytest.param(3, "3", id="int-3"),
-            pytest.param("0-b", "0-b", id="str-0-b"),
-            pytest.param("12-z", "12-z", id="str-12-z"),
+            pytest.param("0-b", None, id="str-0-b"),
+            pytest.param("12-z", None, id="str-12-z"),
             pytest.param("0", None, id="str-0"),
             pytest.param("b", None, id="str-b"),
             pytest.param("0-B", None, id="str-0-B"),
@@ -272,17 +245,23 @@ class TestRevisionValidation:
     def test_ref_label(self, value, expected):
         assert fm_mod.ref_label(value) == expected
 
-    def test_lineage_loads_candidates_in_generation_then_letter_order(self, root):
-        revision(root, "0044-x", 1, status="working")
-        revision(root, "0044-x", 0, letter="b", status="abandoned")
-        revision(root, "0044-x", 0, letter="a", status="accepted")
+    def test_a_candidate_field_is_refused(self, root):
+        with pytest.raises(SystemExit, match="no longer a field"):
+            fm_mod.read_frontmatter(revision(root, "0046-x", 0, candidate="a"))
+
+    def test_a_lettered_revision_file_is_refused(self, root):
+        (root / "docs/decisions/0047-x").mkdir(parents=True)
+        (root / "docs/decisions/0047-x/revision-000-a.md").write_text("---\n---\n", encoding="utf-8")
+        with pytest.raises(SystemExit, match=r"revision-NNN\.md files"):
+            fm_mod.load_lineages(root)
+
+    def test_lineage_loads_revisions_in_generation_order(self, root):
+        revision(root, "0044-x", 1, status="working", supersedes=0)
+        revision(root, "0044-x", 0, status="accepted")
         (lineage,) = fm_mod.load_lineages(root)
-        assert [r.label for r in lineage.revisions] == ["0-a", "0-b", "1"]
-        assert [r.number for r in lineage.revisions] == [0, 0, 1]
-        assert lineage.get("0-b").status == "abandoned"
-        assert lineage.get(0) is None, "a generation with lettered candidates is not addressable by its bare number"
-        assert lineage.get(1).label == "1"
-        assert lineage.current().label == "0-a"
+        assert [r.label for r in lineage.revisions] == ["0", "1"]
+        assert lineage.get(0).status == "accepted"
+        assert lineage.current().label == "0"
         assert [r.label for r in lineage.pending_successors()] == ["1"]
 
     def test_the_original_is_revision_zero(self, root):

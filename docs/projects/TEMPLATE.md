@@ -7,7 +7,7 @@ plan: confirmed             # draft while the decision is working, else confirme
 blocked: false              # true only for an impediment that isn't another project
 # blocked_reason: "<the current impediment>"
 summary: "<one line; feeds the generated index>"
-# decision: ADR-NNNN/N      # the one revision this implements (its label: 0, or 0-b); omit if no ADR is needed
+# decision: ADR-NNNN/N      # the one revision this implements (its generation number: 0, 1, ...); omit if no ADR is needed
 # super_project: <slug>     # optional grouping of projects into an initiative
 # allowed_paths:          # set before status: building; the globs this work may change (see README.md#choosing-the-scope)
 #   - path/to/thing/**

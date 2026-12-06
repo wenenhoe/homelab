@@ -62,14 +62,13 @@ VALID_STATUS = {
 }
 KIND_TYPE = {"adr-revision": "adr", "project": "project", "exploration": "exploration"}
 
-REVISION_PATH_RE = re.compile(r"docs/decisions/(\d{4})-[a-z0-9-]+/revision-(\d{3})(?:-([a-z]))?\.md$")
+REVISION_PATH_RE = re.compile(r"docs/decisions/(\d{4})-[a-z0-9-]+/revision-(\d{3})\.md$")
 LINEAGE_DIR_RE = re.compile(r"^\d{4}-[a-z0-9-]+$")
-REVISION_FILE_RE = re.compile(r"^revision-(\d{3})(?:-([a-z]))?\.md$")
+REVISION_FILE_RE = re.compile(r"^revision-(\d{3})\.md$")
 ADR_ID_RE = re.compile(r"^ADR-\d{4}$")
 SHORT_NAME_MAX = 40
-# A revision is named by its label: the generation number, plus a candidate
-# letter when several competing solutions share that generation ("0", "1-b").
-REVISION_LABEL = r"(?:0|[1-9]\d*)(?:-[a-z])?"
+# A revision is named by its label: the generation number ("0", "1").
+REVISION_LABEL = r"(?:0|[1-9]\d*)"
 REVISION_REF_RE = re.compile(rf"^(ADR-\d{{4}})/({REVISION_LABEL})$")
 PROJECT_ID_RE = re.compile(r"^PROJ-[a-z0-9-]+$")
 EXPLORATION_ID_RE = re.compile(r"^EXP-([a-z0-9]+(?:-[a-z0-9]+)*)$")
@@ -100,12 +99,9 @@ def _is_int(value: object) -> bool:
 
 
 def ref_label(value: object) -> str | None:
-    """Normalizes a revision reference from frontmatter — an integer generation
-    (`0`) or a lettered candidate (`0-b`) — to its label, or None if malformed."""
+    """Normalizes a revision reference from frontmatter — an integer generation — to its label, or None if malformed."""
     if _is_int(value) and value >= 0:
         return str(value)
-    if isinstance(value, str) and re.fullmatch(r"(?:0|[1-9]\d*)-[a-z]", value):
-        return value
     return None
 
 
@@ -136,16 +132,13 @@ def _relies_on(path: Path, data: dict) -> None:
 
 def _validate_revision(path: Path, data: dict) -> None:
     m = REVISION_PATH_RE.search(path.as_posix())
-    lineage_no, revision_no, letter = m.group(1), int(m.group(2)), m.group(3)
-    own_label = f"{revision_no}-{letter}" if letter else str(revision_no)
+    lineage_no, revision_no = m.group(1), int(m.group(2))
     if data["id"] != f"ADR-{lineage_no}":
         _fail(path, f"id '{data['id']}' doesn't match its directory (expected ADR-{lineage_no})")
     if data.get("revision") != revision_no or not _is_int(data.get("revision")):
         _fail(path, f"'revision' must be {revision_no}, matching its filename")
-    if letter is None and "candidate" in data:
-        _fail(path, "'candidate' is only valid on a revision-NNN-x.md file")
-    if letter is not None and data.get("candidate") != letter:
-        _fail(path, f"'candidate' must be '{letter}', matching its filename")
+    if "candidate" in data:
+        _fail(path, "'candidate' is no longer a field: competing solutions are weighed in an exploration")
     if data.get("topic") not in TOPICS:
         _fail(path, f"topic '{data.get('topic')}' isn't one of {sorted(TOPICS)}")
     _require_text(path, data, "solution")
@@ -156,8 +149,8 @@ def _validate_revision(path: Path, data: dict) -> None:
     for field in ("supersedes", "superseded_by"):
         if field in data:
             label = ref_label(data[field])
-            if label is None or int(label.split("-")[0]) == revision_no:
-                _fail(path, f"'{field}' must name a revision in another generation of this lineage (like 0 or 1-b), not {own_label}")
+            if label is None or int(label) == revision_no:
+                _fail(path, f"'{field}' must name a revision in another generation of this lineage (like 0 or 1), not {revision_no}")
     if data["status"] == "superseded" and "superseded_by" not in data:
         _fail(path, "status: superseded needs a 'superseded_by' revision")
     if "superseded_by" in data and data["status"] != "superseded":
@@ -265,7 +258,6 @@ class Revision:
     path: Path
     number: int  # the generation
     fm: dict
-    candidate: str | None = None  # a letter when competing solutions share the generation
 
     @property
     def status(self) -> str:
@@ -273,7 +265,7 @@ class Revision:
 
     @property
     def label(self) -> str:
-        return f"{self.number}-{self.candidate}" if self.candidate else str(self.number)
+        return str(self.number)
 
     @property
     def weight(self) -> str:
@@ -320,9 +312,9 @@ def _read_lineages(root: Path) -> list[Lineage]:
         for f in lineage_dir.glob("*.md"):
             m = REVISION_FILE_RE.match(f.name)
             if not m:
-                raise SystemExit(f"{f}: lineage directories hold only revision-NNN.md and revision-NNN-x.md files")
-            revisions.append(Revision(f, int(m.group(1)), read_frontmatter(f), m.group(2)))
-        revisions.sort(key=lambda r: (r.number, r.candidate or ""))
+                raise SystemExit(f"{f}: lineage directories hold only revision-NNN.md files")
+            revisions.append(Revision(f, int(m.group(1)), read_frontmatter(f)))
+        revisions.sort(key=lambda r: r.number)
         if not revisions:
             raise SystemExit(f"{lineage_dir}: lineage directory has no revision files")
         lineages.append(Lineage(lineage_dir.name[:4], lineage_dir, tuple(revisions)))

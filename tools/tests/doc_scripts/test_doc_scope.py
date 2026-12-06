@@ -41,10 +41,10 @@ class TestGlob:
 
 
 class TestDecisionRevisionPath:
-    def test_resolves_plain_and_lettered_labels(self, root):
-        revision(root, "0044-trigger", 0, letter="b")
+    def test_resolves_a_generation_label(self, root):
+        revision(root, "0044-trigger", 0)
         revision(root, "0044-trigger", 1)
-        assert scope.decision_revision_path({"decision": "ADR-0044/0-b"}, root) == "docs/decisions/0044-trigger/revision-000-b.md"
+        assert scope.decision_revision_path({"decision": "ADR-0044/0"}, root) == "docs/decisions/0044-trigger/revision-000.md"
         assert scope.decision_revision_path({"decision": "ADR-0044/1"}, root) == "docs/decisions/0044-trigger/revision-001.md"
 
     def test_none_when_absent_or_unresolvable(self, root):
@@ -87,13 +87,6 @@ class TestLifecyclePaths:
         base[self.Y1] = {"supersedes": 0}
         found = scope.lifecycle_paths({"decision": "ADR-0001/0", "also_implements": ["ADR-0002/1"]}, base.get, root)
         assert found == {self.X0: "decision", self.Y1: "also_implements", self.Y0: "superseded"}
-
-    def test_a_lettered_predecessor_is_found(self, root, base):
-        revision(root, "0001-x", 0, letter="b")
-        revision(root, "0001-x", 1)
-        base[self.X1] = {"supersedes": "0-b"}
-        found = scope.lifecycle_paths({"decision": "ADR-0001/1"}, base.get, root)
-        assert found == {self.X1: "decision", "docs/decisions/0001-x/revision-000-b.md": "superseded"}
 
     def test_a_predecessor_with_no_file_is_left_out(self, root, base):
         revision(root, "0001-x", 1)

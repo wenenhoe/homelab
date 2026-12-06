@@ -92,12 +92,6 @@ class TestNoBlocker:
         project(root, "a", decision="ADR-0099/0")
         assert rows() == ["| [`a`](projects/a.md) | — | Not started | waiting on ADR-0099/0 | a summary |"]
 
-    def test_a_lettered_candidate_is_resolved_by_its_label(self, root, rows):
-        revision(root, "0013-secret-storage", 0, letter="a", status="abandoned")
-        revision(root, "0013-secret-storage", 0, letter="b", status="approved")
-        project(root, "a", decision="ADR-0013/0-b")
-        assert rows() == ["| [`a`](projects/a.md) | — | Not started | — | a summary |"]
-
     def test_an_existing_predecessor_means_waiting_not_ready(self, root, rows):
         project(root, "base", status="building")
         project(root, "next", depends_on=[{"project": "PROJ-base", "reason": "needs its output"}])
@@ -146,15 +140,6 @@ class TestWaitingOnADecisionLabel:
         project(root, "a", decision="ADR-0013/0", **fields)
         project(root, "b", **fields)
         assert f"| Not started | waiting on [ADR-0013/0 (0013-secret-storage)]({link}) |" in render(root)
-
-    def test_a_lettered_candidate_is_linked_by_its_label(self, root):
-        revision(root, "0013-secret-storage", 0, letter="a", status="abandoned")
-        revision(root, "0013-secret-storage", 0, letter="b", status="working")
-        project(root, "a", decision="ADR-0013/0-b")
-        assert (
-            "| Not started | waiting on [ADR-0013/0-b (0013-secret-storage)](decisions/0013-secret-storage/revision-000-b.md) |"
-            in gen.render_standalone_projects_table(root)
-        )
 
     @pytest.mark.parametrize(
         ("fields", "expected"),
@@ -591,15 +576,6 @@ class TestLineagesIndex:
         assert "| File cache | Accepted (original) | Revision 1 working |" in out
         assert "revision 0" not in out
 
-    def test_competing_candidates_are_shown_as_undecided(self, root):
-        revision(root, "0044-trigger", 0, letter="a", status="working", solution="Pull-based agent")
-        revision(root, "0044-trigger", 0, letter="b", status="working", solution="Private Gitea")
-        out = gen.render_lineages_index(root)
-        assert "[0044](decisions/0044-trigger/revision-000-a.md)" in out
-        assert "Undecided between: (000-a) Pull-based agent; or (000-b) Private Gitea" in out
-        assert "Working (000-a), Working (000-b)" in out
-        assert "| Private Gitea |" not in out  # the newest candidate must not be presented as the current solution
-
     def test_open_revisions_in_different_generations_are_also_undecided(self, root):
         revision(root, "0044-trigger", 0, status="working", solution="A")
         revision(root, "0044-trigger", 1, status="working", solution="B")
@@ -609,15 +585,6 @@ class TestLineagesIndex:
         revision(root, "0044-trigger", 0, status="approved", solution="A")
         revision(root, "0044-trigger", 1, status="working", supersedes=0, solution="B")
         assert "Approved (000), Working (001)" in gen.render_lineages_index(root)
-
-    def test_the_winning_candidate_is_labelled_and_pending_replacements_are_listed(self, root):
-        revision(root, "0044-trigger", 0, letter="a", status="accepted", solution="A")
-        revision(root, "0044-trigger", 0, letter="b", status="abandoned", solution="B")
-        revision(root, "0044-trigger", 1, letter="a", status="working", supersedes="0-a", solution="C")
-        revision(root, "0044-trigger", 1, letter="b", status="working", supersedes="0-a", solution="D")
-        out = gen.render_lineages_index(root)
-        assert "Undecided" not in out
-        assert "| A | Accepted (original (a)) | Revision 1-a working; Revision 1-b working |" in out
 
     def test_an_accepted_revision_means_not_undecided(self, root):
         revision(root, "0044-trigger", 0, status="accepted", solution="A")
@@ -716,10 +683,10 @@ class TestDecisionsByNumber:
         cells = [cell for cell in self.cells(root).values() if cell.startswith("[")]
         assert len(cells) == 4
 
-    def test_competing_candidates_link_to_the_first_open_one(self, root):
-        revision(root, "0044-trigger", 0, letter="a", status="working")
-        revision(root, "0044-trigger", 0, letter="b", status="working")
-        assert self.cells(root)[44] == "[0044](decisions/0044-trigger/revision-000-a.md)"
+    def test_open_revisions_link_to_the_first_open_one(self, root):
+        revision(root, "0044-trigger", 0, status="working")
+        revision(root, "0044-trigger", 1, status="working", supersedes=0)
+        assert self.cells(root)[44] == "[0044](decisions/0044-trigger/revision-000.md)"
 
     def test_a_link_prefix_follows_the_file_rendered_into(self, root):
         revision(root, "0001-a", 0, status="accepted")
@@ -752,12 +719,6 @@ class TestOpenDecisions:
         revision(root, "0001-a", 1, status="working", supersedes=0)
         assert gen.render_open_decisions(root).splitlines()[2].startswith("| [0001](decisions/0001-a/revision-001.md) | revision 1 |")
 
-    def test_a_lettered_candidate_is_matched_to_a_project_by_its_label(self, root):
-        revision(root, "0044-trigger", 0, letter="a", status="abandoned")
-        revision(root, "0044-trigger", 0, letter="b", status="approved")
-        project(root, "p", decision="ADR-0044/0-b")
-        assert gen.render_open_decisions(root).splitlines()[2].endswith("| original (b) | 0044-trigger | Approved | [`p`](projects/p.md) |")
-
 
 class TestHistory:
     def test_empty(self, root):
@@ -772,13 +733,12 @@ class TestHistory:
             "| [revision 1](decisions/0013-secret-storage/revision-001.md) |"
         ]
 
-    def test_an_abandoned_candidate_is_listed_and_the_current_revisions_are_not(self, root):
-        revision(root, "0044-trigger", 0, letter="a", status="abandoned")
-        revision(root, "0044-trigger", 0, letter="b", status="accepted")
+    def test_an_abandoned_revision_is_listed_and_the_current_revisions_are_not(self, root):
+        revision(root, "0044-trigger", 0, status="abandoned")
         revision(root, "0045-other", 0, status="working")
         rows = gen.render_history(root).splitlines()[2:]
         assert len(rows) == 1
-        assert rows[0].startswith("| [0044](decisions/0044-trigger/revision-000-a.md) | original (a) |")
+        assert rows[0].startswith("| [0044](decisions/0044-trigger/revision-000.md) | original |")
         assert rows[0].endswith("| Abandoned | — |")
 
 
@@ -835,8 +795,8 @@ class TestLineagesLoadedOnce:
         revision(root, "0001-a", 0, status="accepted", short="first")
         revision(root, "0001-a", 1, status="working", short="first", supersedes=0)
         revision(root, "0002-b", 0, status="approved", relies_on=[{"adr": "ADR-0003", "reason": "Presupposes its boundary."}], related=["ADR-0001"])
-        revision(root, "0003-c", 0, letter="a", status="working", topic="deployment-platform")
-        revision(root, "0003-c", 0, letter="b", status="working", topic="deployment-platform")
+        revision(root, "0003-c", 0, status="working", topic="deployment-platform")
+        revision(root, "0003-c", 1, status="working", supersedes=0, topic="deployment-platform")
         revision(root, "0004-d", 0, status="superseded", superseded_by=1)
         revision(root, "0004-d", 1, status="abandoned", supersedes=0)
         project(root, "p", status="building", decision="ADR-0002/0", super_project="s")

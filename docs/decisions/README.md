@@ -55,8 +55,8 @@ until one is chosen, so a lineage has no lettered candidates. A revision is
 named in `supersedes`, `superseded_by`, and a project's `decision:` by its
 number.
 
-An unlettered revision 0 opens with `# NNNN. <title>`, the lineage's
-number and its `title:`; a later or lettered revision opens with a
+Revision 0 opens with `# NNNN. <title>`, the lineage's
+number and its `title:`; a later revision opens with a
 heading that names its own solution. No revision repeats its state as a
 `**Status:**` line in the body: `status:` in the frontmatter is the only
 record. `check_doc_drift.py` fails both.
@@ -124,10 +124,9 @@ yet built.
   successor's content into the older revision, deletes the successor, and
   points every `decision:`, `also_implements:` and link at the older
   revision. `check_doc_drift.py` fails a lineage with two.
-- Competing candidates in one generation stay `working` until one is
-  `approved`; the others are then `abandoned`, because approval
-  authorizes one design and never two. Letters record the order the
-  candidates were written in, not which is preferred.
+- A generation has one revision. Competing solutions are weighed in an
+  [exploration](../explorations/README.md) and the chosen one is written as
+  the revision, with the others in its Alternatives.
 
 ### Relying on another lineage
 

@@ -1,7 +1,6 @@
 ---
 id: ADR-NNNN                 # the lineage: one per problem, identical in every revision
 revision: 0                  # the generation: 0 is the original solution; matches revision-NNN.md
-# candidate: a               # only when competing solutions share this generation (revision-NNN-a.md)
 type: adr
 title: "The problem, stated without naming a solution"   # identical in every revision
 short: "The problem in a few words"   # identical in every revision; one line, at most 40 characters, unique across lineages; the name a link to this lineage carries
@@ -9,7 +8,7 @@ solution: "This revision's answer, in one line"
 summary: "One line on what the problem covers; feeds the generated index"
 topic: secrets-store         # one of TOPICS in tools/doc_scripts/doc_frontmatter.py
 status: working              # working | approved | accepted | superseded | abandoned | retired
-# supersedes: 0              # a later generation: the revision it replaces (a label: 0, or 0-b)
+# supersedes: 0              # a later generation: the revision it replaces (a generation number: 0, 1, ...)
 # superseded_by: 1           # required once status: superseded
 # narrows: ADR-NNNN          # this lineage replaced part of another lineage's scope
 # related: [ADR-NNNN]

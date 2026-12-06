@@ -33,7 +33,6 @@ from doc_scripts.doc_explorations import load_explorations
 from doc_scripts.doc_frontmatter import DECISION_INDEX, PLANNING_VIEW, ROOT, TOPICS, Lineage, docs_in, lineages_loaded_once, load_lineages, read_frontmatter
 from doc_scripts.doc_graph import duplicate_lineage_errors
 from doc_scripts.doc_reliance import unmet_reliances
-from doc_scripts.doc_removed import LEDGER, ledger_numbers
 from doc_scripts.view_model import Block, Generated, Grid, GridCell, Groups, Note, Table
 
 # Project status -> display text for the regenerated table.
@@ -409,7 +408,7 @@ GRID_WIDTH = 10
 
 def _grid_cells(root: Path, prefix: str, lineages: list[Lineage]) -> dict[int, GridCell]:
     """What each number up to the highest stands for: a lineage links to its current revision, a number merged into another
-    says where it went and links to that lineage, a removed number says what became of it and links to the ledger, and a number
+    says where it went and links to that lineage, and a number
     nothing holds is a dash."""
     cells: dict[int, GridCell] = {}
     for lineage in lineages:
@@ -417,8 +416,6 @@ def _grid_cells(root: Path, prefix: str, lineages: list[Lineage]) -> dict[int, G
         for former in sorted({f for rev in lineage.revisions for f in rev.fm.get("former_ids", [])}):
             number = former.removeprefix("ADR-")
             cells[int(number)] = GridCell(f"{number} \u2192 {_lineage_link(lineage, prefix)}", "merged")
-    for number, (fate, _) in ledger_numbers(root).items():
-        cells[int(number)] = GridCell(f"{number} [{fate}]({prefix}{LEDGER})", "removed")
     return cells
 
 
@@ -666,8 +663,7 @@ def validate_adrs(root: Path = ROOT) -> None:
     number, which would otherwise be indexed side by side.
     """
     for path in docs_in(root / "docs/decisions"):
-        if path.name != LEDGER:
-            read_frontmatter(path)
+        read_frontmatter(path)
     errors = duplicate_lineage_errors(load_lineages(root), root)
     if errors:
         raise SystemExit("\n".join([*errors, "Renumber the lineage a patch series adds with `python3 -m doc_scripts.renumber_adr_patches`."]))

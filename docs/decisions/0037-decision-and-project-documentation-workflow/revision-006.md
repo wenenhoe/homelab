@@ -7,7 +7,7 @@ short: Decision and project workflow
 solution: "Accepted records stay whole and a new case of an existing question is a new revision of its lineage, checked when a lineage is created, so records are no longer merged or demoted"
 summary: "How a new decision finds the lineage it belongs to before a new one is made, and what that does to merging, demoting and lettered candidates."
 topic: documentation-process
-status: approved
+status: accepted
 supersedes: 5
 related: [ADR-0061, ADR-0080, ADR-0082]
 ---
@@ -36,7 +36,7 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 
 **Lettered candidates have no new use.** Competing options live in an exploration until one is chosen. A lineage that already has lettered candidates keeps them until its generation is decided.
 
-**The machinery for the retired operations is removed by a project.** The project removes the merge link rewriter and its tests, the similar-problem and tight-cluster signals of the consolidation report with the table of records kept apart, the removed-numbers ledger with demote, and the code that reads lettered candidates once none remains. It keeps the retired-number scan and its hook, `former_ids` and the generated index entries for the 17 numbers already retired, the frozen-section guard, the check that an accepted lineage does not leave the tree, and the helper that renumbers lineages in a patch series. Until the project lands, the tools stay in place and are not used to merge.
+**The machinery for the retired operations is gone.** The merge link rewriter and its tests, the similar-problem and tight-cluster signals of the consolidation report with the table of records kept apart, and the removed-numbers ledger with demote are removed. The retired-number scan and its hook, `former_ids` and the generated index entries for the 17 numbers already retired, the frozen-section guard, the check that an accepted lineage does not leave the tree, and the helper that renumbers lineages in a patch series stay. The code that reads lettered candidates stays until the one lineage that has them is decided.
 
 ## Alternatives considered
 
@@ -51,7 +51,6 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 
 - Lineages that carry several cases grow by revision, and each superseded revision is cut to its frozen sections.
 - The records kept apart need no table, since nothing reports them.
-- Removing the machinery is a project that builds on this revision once it is `approved`.
 - [`docs/decisions/README.md`](../README.md) states the creation step and drops the compacting sections it no longer needs.
 
 ## Invariants

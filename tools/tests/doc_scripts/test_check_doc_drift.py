@@ -537,7 +537,6 @@ class TestMainRunsEveryCheck:
         "project_errors",
         "exploration_errors",
         "record_errors",
-        "ledger_errors",
         "fetch_host_errors",
         "fetch_host_warnings",
         "reliance_warnings",

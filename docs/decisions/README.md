@@ -256,10 +256,12 @@ what was decided.
 
 ## Compacting accepted records
 
-An `accepted` revision cannot be edited, so the decision corpus only grows
-unless records are made smaller on purpose. These operations are the
-maintainer's, never an agent's working a project, and a pull request that
-makes one says which it is.
+An `accepted` revision cannot be edited, but it may be shortened in place if
+what it decided is unchanged. Condensing is the maintainer's, never an agent's
+working a project, and a pull request that does it says so. A record is never
+merged into another and never removed: a change to what it decided is a new
+revision, and a record that was only an implementation detail is not written as
+a decision ([Weights](#weights)).
 [`suggest_adr_consolidation.py`](../../tools/doc_scripts/suggest_adr_consolidation.py)
 lists accepted records that read like implementation detail and changes
 nothing, and with `--report` also says whether too many projects are active.
@@ -274,13 +276,10 @@ nothing, and with `--report` also says whether too many projects are active.
   text is not a change. A typo or a fact that was wrong at the time inside a
   frozen section is an editorial fix: a commit of the pull request carries an
   `Editorial-Fix: <path>` trailer naming the file.
-- **Demote.** A record that is an implementation detail moves to a topic doc
-  or the conventions first. Then it is deleted with its inbound links
-  rewritten, and its number is listed with where it went in
-  [`removed.md`](removed.md).
 
-Nothing is renumbered: a number identifies a problem for good, and git holds
-what a deleted record said.
+Nothing is renumbered: a number identifies a problem for good, and an
+accepted record stays in the tree. A record that is merely an implementation
+detail is not a decision: [Weights](#weights) says where such a choice goes.
 
 ## Partial supersession
 

@@ -2,8 +2,7 @@
 shared by check_retired_numbers.py.
 
 A number is retired when its lineage was merged into another (it is that
-lineage's `former_ids`) or demoted or dropped (it is listed in `removed.md`).
-Nothing redirects it: a reference to it names a record that is not there, and
+lineage's `former_ids`). Nothing redirects it: a reference to it names a record that is not there, and
 the link-target check does not see one written as text. This finds the three
 shapes a reference takes:
 
@@ -13,7 +12,7 @@ shapes a reference takes:
 - the same in a comment of code, a workflow or config, since every tracked
   text file is read.
 
-What is not a reference: the ledger itself, a `former_ids` field, the
+What is not a reference: a `former_ids` field, the
 `Formerly ADR-...` the generated indexes print, and, in a markdown fence, the
 hyphenated id (a schema example uses arbitrary ids). Tests of this tooling use
 arbitrary numbers too and are not read.
@@ -28,7 +27,6 @@ from pathlib import Path
 
 from doc_scripts.doc_frontmatter import REVISION_PATH_RE, ROOT, load_lineages
 from doc_scripts.doc_frozen import FROZEN_FIELDS, FROZEN_SECTIONS, HELD_STATUSES, split
-from doc_scripts.doc_removed import LEDGER, ledger_numbers
 
 EXCLUDE_PREFIXES = ("tools/tests/doc_scripts/",)
 
@@ -59,8 +57,6 @@ def retired_numbers(root: Path = ROOT) -> dict[str, tuple[str, str | None]]:
     A number a lineage holds is never retired, whatever else says."""
     lineages = load_lineages(root)
     retired: dict[str, tuple[str, str | None]] = {}
-    for number, (fate, where) in ledger_numbers(root).items():
-        retired[number] = (f"{fate} ({where})", None)
     for lineage in lineages:
         for rev in lineage.revisions:
             for former in rev.fm.get("former_ids", []):
@@ -71,11 +67,11 @@ def retired_numbers(root: Path = ROOT) -> dict[str, tuple[str, str | None]]:
 
 def tracked_text_files(root: Path = ROOT) -> list[tuple[str, str]]:
     """(path relative to root, text) of every tracked or new file that is text,
-    except the ledger and the doc tooling's own tests."""
+    except the doc tooling's own tests."""
     out = subprocess.run(["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard"], check=True, capture_output=True, text=True).stdout
     files = []
     for rel in sorted(set(out.splitlines())):
-        if rel == f"docs/decisions/{LEDGER}" or rel.startswith(EXCLUDE_PREFIXES) or not (root / rel).is_file():
+        if rel.startswith(EXCLUDE_PREFIXES) or not (root / rel).is_file():
             continue
         try:
             files.append((rel, (root / rel).read_text(encoding="utf-8")))

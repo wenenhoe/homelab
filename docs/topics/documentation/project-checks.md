@@ -179,10 +179,8 @@ It enforces two rules:
   `Editorial-Fix: <path>` trailer excuses a file. Whitespace is collapsed
   before the comparison.
 - **Removed lineages.** A lineage that held an `accepted` or `superseded`
-  revision on the base and is gone afterwards must be a `former_ids` entry of
-  a lineage that remains, or be listed in
-  [`removed.md`](../../decisions/removed.md). The drift check also fails a
-  number listed there that a lineage holds, or that is a former id too.
+  revision on the base must still exist afterwards: an accepted record stays
+  in the tree, and a change to what it decided is a new revision.
 
 It reads the docs as they stand after the change for the removal rule, and a doc that does not parse
 fails the check.

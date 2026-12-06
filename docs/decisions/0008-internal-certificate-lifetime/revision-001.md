@@ -7,7 +7,7 @@ short: Internal certificate lifetime
 solution: A 240h default claim duration, within what the renewal heartbeat's margin tolerates
 summary: How long certificates from the internal CA live, given the renewal automation that now exists.
 topic: ingress-tls-pki
-status: approved
+status: accepted
 supersedes: 0
 related: [ADR-0007]
 ---
@@ -19,13 +19,9 @@ related: [ADR-0007]
 [ADR 0008 (Internal certificate lifetime)](revision-000.md) set step-ca's default
 provisioner claim duration to 720h instead of step-ca's own 24h
 default, because at the time nothing in this repo renewed certs
-automatically — a 24h cert would have expired unattended. That ADR
-already flags itself "Accepted, flagged for review": the renewal
-automation it was routing around not having now exists and live
-(`step_ca_cert`'s `cert-renewer@` systemd timer, one instance each for
-`lldap` and `openbao` — confirmed via `docs/topics/services/lldap.md`'s and
-`docs/topics/security/openbao/deployment.md`'s own reference to it), and the duration was never
-reconsidered afterward.
+automatically — a 24h cert would have expired unattended. That automation
+now exists: `step_ca_cert`'s `cert-renewer@` systemd timer, one instance each
+for `lldap` and `openbao`.
 
 The duration is set once, provisioner-wide
 (`step ca provisioner update --x509-default-dur`, per
@@ -76,9 +72,6 @@ scope here.
 
 ## Consequences
 
-- Once decided, [ADR 0008 (Internal certificate lifetime)](revision-000.md)'s
-  "flagged for review" status line should be updated to point here
-  rather than staying an open-ended flag with no tracked resolution.
 - The value is `STEP_CA_DEFAULT_CERT_DURATION` in `docker/step-ca/compose.yaml.j2`
   and `ansible/tests/test_step_ca_entrypoint.py`. `step_ca_cert_heartbeat_margin`
   stays 72h, and the topic docs that quote 720h
@@ -88,3 +81,7 @@ scope here.
 - A renewal outage longer than 80h now expires certificates, where 720h
   tolerated 480h. The failure alert on `cert-renewer@` and the daily
   heartbeat exist to catch it well before that.
+- A renewal keeps the lifetime of the certificate it renews, so a certificate
+  issued under an earlier default keeps it until `step_ca_cert` issues again.
+  The `lldap` and `openbao` certificates were reissued at 240h and a forced
+  renewal kept it.

@@ -7,7 +7,7 @@ short: Proxied-app certificates
 solution: One wildcard certificate per host with no exception, including tinyauth's own lab domain
 summary: How Caddy-proxied apps get TLS certificates, and whether each app hostname is exposed in public Certificate Transparency logs.
 topic: ingress-tls-pki
-status: approved
+status: accepted
 supersedes: 0
 ---
 
@@ -15,17 +15,11 @@ supersedes: 0
 
 ## Context
 
-[ADR 0003 (Proxied-app certificates)](revision-000.md) flags its own
-`tinyauth` exception as "worth revisiting as a deliberate follow-up" —
-folding `tinyauth` into the same per-host wildcard vhost everything
-else uses, to close the one remaining CT-log exposure that ADR's
-wildcard-by-default reasoning was meant to close entirely.
-
-Checked against the actual template
-(`ansible/roles/caddy/templates/Caddyfile.j2`) and `app_catalog.yaml`'s
-own comment on the entry: `tinyauth` isn't excluded by convention or
-left over from an unfinished migration — it's excluded because it
-lives at a genuinely different domain level. Every other app's `handle`
+[ADR 0003 (Proxied-app certificates)](revision-000.md) routes apps through one
+wildcard vhost per host so no app hostname is individually logged to public
+Certificate Transparency logs. `tinyauth` was the one exception, and it is
+not excluded by convention or a leftover migration: it lives at a different
+domain level. Every other app's `handle`
 block matches `{{ route.host }}.{{ caddy_domain }}`, and `caddy_domain`
 is **host-scoped** (e.g. `security`'s is `sec.{{ lan_domain }}`,
 confirmed in that role's own Molecule fixtures). `tinyauth_forwarder`'s
@@ -34,12 +28,10 @@ confirmed in that role's own Molecule fixtures). `tinyauth_forwarder`'s
 every host in the fleet, not scoped to whichever host happens to be
 rendering its own Caddyfile. `*.{{ caddy_domain }}`'s wildcard cert
 genuinely cannot cover `tinyauth.{{ lan_domain }}`; these are different
-certificate scopes, not a stylistic inconsistency. ADR 0003's "worth
-revisiting" framing undersold this — folding `tinyauth` into any one
-host's existing wildcard vhost was never actually on the table.
+certificate scopes, and folding `tinyauth` into any one host's existing
+wildcard vhost is not possible.
 
-The CT-log exposure ADR 0003 cares about is still real, though: closing
-it means requesting a *second* wildcard — `*.{{ lan_domain }}` — rather
+Closing the CT-log exposure means requesting a *second* wildcard — `*.{{ lan_domain }}` — rather
 than putting `tinyauth` inside an existing one. `lan_domain`
 (`lan.{{ main_domain }}`) has exactly one inhabitant today
 (`tinyauth`); nothing else in this repo's `app_catalog.yaml` or
@@ -70,22 +62,16 @@ matched the same way the per-host wildcard vhosts already are, with
 inside it, followed by the same `handle` fallback the per-host wildcard
 vhost has (`respond "Access Denied" 403`), so a name that matches the
 wildcard but is not `tinyauth`'s is refused rather than proxied. This requests one wildcard cert for `*.{{ lan_domain }}`
-instead of an exact-name cert for `tinyauth.{{ lan_domain }}` — closing
-the CT-log exposure the same way per-host wildcards already do for
-every other app, without touching `caddy_domain`'s per-host scoping at
-all.
+instead of an exact-name cert for `tinyauth.{{ lan_domain }}`, closing
+the CT-log exposure the same way per-host wildcards do for every other
+app, without touching `caddy_domain`'s per-host scoping.
 
 ## Consequences
 
 - `tinyauth`'s hostname stops being individually logged to public CT
-  logs, closing ADR 0003's originally-stated gap in full.
-- `app_catalog.yaml`'s comment on the `tinyauth` entry
-  ("isn't routed through the `*.{{ caddy_domain }}` wildcard vhost...")
-  needs updating once this lands — it's still accurate about *why*
-  (different domain level) but the routing mechanism it describes
-  changes.
+  logs, closing the gap in full.
 - A future app that needs a `lan_domain`-level hostname needs its own
   `handle` block in this site block, or a revisit of this Decision; until
   then the 403 fallback refuses it loudly.
-- Once this lands, ADR 0003's Consequences section should be updated
-  to point here rather than still reading as an open thread.
+- The exact-name certificate Caddy already held for `tinyauth` stays in its
+  storage until it expires or the `data` volume is rebuilt, unused.

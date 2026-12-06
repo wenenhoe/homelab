@@ -54,7 +54,7 @@ a test fails when the two differ.
 
 | Object | Content |
 | :--- | :--- |
-| Aliases | One per zone's network; one for the operator hosts, the CD agent and the gateway's management ports; one for the app hosts' addresses (the inventory's `app_hosts`, whose addresses the generated `tofu-hosts.yaml` holds, so the play stops without it) and one for the challenge resolvers (`caddy_dns_resolvers` in `group_vars/all/main.yaml`, which the Caddyfile's `resolvers` line reads too) |
+| Aliases | One per zone's network; one for the operator hosts, the CD agent and the gateway's management ports; one for the app hosts' addresses (the inventory's `app_hosts`, at the addresses the generated `tofu-hosts.yaml` holds, or at the `host_*` aliases' when a run has no such file) and one for the challenge resolvers (`caddy_dns_resolvers` in `group_vars/all/main.yaml`, which the Caddyfile's `resolvers` line reads too) |
 | Guard rule | A floating quick pass at sequence 1 admitting the operator hosts to the gateway's SSH and API ports |
 | Per-zone rules | DNS, NTP and ping to the gateway. A zone marked `gateway_dns: false` is given NTP and ping only, since the gateway's Unbound forwards the internal zones and would show them to it |
 | Flows | The flows between zones in `opnsense_gateway_flows`: a pass rule on the source zone's interfaces, each matched by its name. One marked `enabled: false` is written but not in force |

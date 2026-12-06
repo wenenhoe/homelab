@@ -7,7 +7,7 @@ short: Decision and project workflow
 solution: "Accepted records stay whole and a new case of an existing question is a new revision of its lineage, checked when a lineage is created, so records are no longer merged or demoted"
 summary: "How a new decision finds the lineage it belongs to before a new one is made, and what that does to merging, demoting and lettered candidates."
 topic: documentation-process
-status: working
+status: approved
 supersedes: 5
 related: [ADR-0061, ADR-0080, ADR-0082]
 ---
@@ -21,6 +21,8 @@ Revision 4 gave accepted records three ways to get smaller: condense, merge and 
 **Finding a sibling was not what failed.** In all nine later records of that sweep, the record already cited an earlier sibling in `related:` or in prose. The checklist before creating a lineage asks whether the problem is stated without a solution, whether a different solution could answer it, and whether replacing the solution replaces the whole record. It does not ask whether the cited sibling is the same question.
 
 **A word-overlap search would not have caught them.** Run on the records as they stood before each merge, the overlap signal of the consolidation report flagged one of the eight groups, at 32% against a limit of 19%. The other seven scored 0% to 12%. Compared by title and summary alone, which is all a draft has, the nearest sibling scored 0% to 17% and ranked first in five of nine cases, in the top three in seven, and twelfth in two. Of the 12 pairs the report listed before the sweep, one became a merge.
+
+**The lineages written since do not repeat it.** Six that cite an earlier sibling each state a problem the sibling's Problem does not: 0114 (landing from a phone, with no standing power over `main`) against 0112 (the maintainer's own tool), 0123 (preparing a series) against 0112 (landing one), 0124 (cores per Molecule leg) against 0115 (balancing the shard table), 0125 (the shape of roles) against 0124, and 0126 (testing a playbook's own tasks) against 0125. Replacing the solution of any of them leaves its sibling standing. 0118 (the title of a layer's pull request) is the nearest: it adds a field to the series file that 0112 defines, and it is a small enough choice to be a topic doc, which the Weights rule already covers.
 
 **What merging cost against what it saved.** The sweep reduced the decision directory by about 770 lines, 5% of the corpus. The rewriter, the retired-number scan, the report and the removed-numbers ledger are about 1,500 lines with their tests, and the README carries the compaction sections and a table of eleven pairs read and kept apart. Demote has never been used and the ledger has no rows. Lettered candidates were used once, before explorations existed to hold competing options.
 
@@ -42,22 +44,14 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 - **A helper that ranks a draft's title and summary against existing records.** It would have put the sibling in the top three in seven of nine cases and missed two, and the author had already cited the sibling in all nine, so it adds nothing the author lacked. Rejected.
 - **Keep records whole with no creation step, and stop cutting superseded revisions.** Costs a corpus that only grows and readers who follow supersession chains. Stopping the cut would keep Context that a successor already carries. Rejected for the creation step and for keeping the cut.
 - **Prevent at creation and keep a manual merge with no tooling.** The stale references the rewriter and the scan were written to catch come back. Rejected.
+- **A read-only reviewer that reads Problems and Decisions for each new lineage, beside the checklist.** It could see a match with no shared words, but it runs only in a hosted session and each answer needs checking. Not adopted now; it is the next step if the checklist alone does not hold.
 - **Drop the retired-number scan with the rest.** It guards a closed set of 17 numbers that a series written against an older tree can still cite, and it costs nothing to run. Rejected for now.
-
-## Assumptions
-
-- **Claim:** A checklist item is enough to stop a new lineage being opened for a case of a question a cited sibling already answers.
-  **Breaks if wrong:** Lineages keep being opened beside a cited sibling, and the step needs a reviewer that reads Problems and Decisions, such as a read-only subagent, as well as the checklist.
-  **Checked by:** reading the lineages created after this revision is accepted, against the lineages they cite.
-- **Claim:** The lineages created after the sweep that cite an earlier sibling (0114, 0118 and 0123 against 0112; 0124, 0125 and 0126 against 0115 and one another) are separate problems.
-  **Breaks if wrong:** The pattern the sweep removed recurred after it, so there is a merge or a new revision owed now, and the step is checked against them.
-  **Checked by:** reading each against the lineage it cites.
 
 ## Consequences
 
 - Lineages that carry several cases grow by revision, and each superseded revision is cut to its frozen sections.
 - The records kept apart need no table, since nothing reports them.
-- Removing the machinery is a project that waits on this revision being `approved`.
+- Removing the machinery is a project that builds on this revision once it is `approved`.
 - [`docs/decisions/README.md`](../README.md) states the creation step and drops the compacting sections it no longer needs.
 
 ## Invariants
@@ -79,7 +73,7 @@ Everything in revisions 0 to 5 stands except where this revision says otherwise.
 
 ## Reconsideration triggers
 
-- Records written after this revision still open a new lineage for a case of a question a cited sibling answers.
+- Records written after this revision still open a new lineage for a case of a question a cited sibling answers, which adds the read-only reviewer to the step.
 - A merge turns out to be needed that a check at creation could not have shown.
 - A new revision per case makes a lineage's Decision too long to read.
 

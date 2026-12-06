@@ -31,7 +31,7 @@ read -r -p 'shell script: ' file && uvx --from shellcheck-py shellcheck -x "$fil
 - Skip hooks that cannot run with `SKIP=<id>,<id>`, and say which were skipped.
 - The doc tools use Python 3.14 syntax, so an older `python3` fails the hooks: keep `--python 3.14`. Run one tool by itself as `uv run python -m doc_scripts.<tool>` from `tools/`, and ruff and `uv run pytest` from there too.
 - Run pre-commit twice: a hook that fixes a file fails the first time.
-- Use a clone with the whole history: in a shallow one `check-moved-files` says so and passes.
+- Use a clone with the whole history: in a shallow one `check-moved-files` says so and passes. A cloud session's hook [fetches it](hosted-sessions.md#what-the-hook-prepares); elsewhere run `git fetch --unshallow origin main`.
 
 ## Linters run by hand
 

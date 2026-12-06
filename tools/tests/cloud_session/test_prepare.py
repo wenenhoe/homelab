@@ -359,3 +359,69 @@ def test_the_apt_proxy_is_started_after_the_daemon_and_its_failure_is_reported(m
     report = prepare.prepare(machine, None)
 
     assert report[-2:] == ["dockerd started", "FAILED to start the apt proxy: no port"]
+
+
+@pytest.fixture
+def shallow(machine: prepare.Machine, tmp_path: Path) -> prepare.Machine:
+    """A depth-1 clone of an `origin` whose `main` has three commits, on a branch `session` of its own."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    for name in ("first", "second", "third"):
+        git(origin, "commit", "-q", "--allow-empty", "-m", name)
+    git(tmp_path, "clone", "-q", "--depth", "1", f"file://{origin}", "no-checkout")
+    git(machine.repo, "switch", "-q", "-c", "session")
+    return machine
+
+
+def commit_count(machine: prepare.Machine) -> int:
+    return int(git(machine.repo, "rev-list", "--count", "HEAD"))
+
+
+def test_a_shallow_clone_gets_the_whole_history_of_main(shallow: prepare.Machine) -> None:
+    assert commit_count(shallow) == 1
+
+    assert prepare.deepen_history(shallow) == "the clone's whole history was fetched"
+
+    assert (commit_count(shallow), git(shallow.repo, "rev-parse", "--is-shallow-repository")) == (3, "false")
+
+
+def test_a_clone_with_its_whole_history_is_left_as_it_is(shallow: prepare.Machine) -> None:
+    prepare.deepen_history(shallow)
+
+    assert prepare.deepen_history(shallow) == "the clone has its whole history"
+
+
+def test_a_failed_fetch_is_an_error_that_says_what_skips(shallow: prepare.Machine, tmp_path: Path) -> None:
+    git(shallow.repo, "remote", "set-url", "origin", str(tmp_path / "nowhere"))
+
+    with pytest.raises(RuntimeError, match=r"check-moved-files skips itself until `git fetch --unshallow origin main` works"):
+        prepare.deepen_history(shallow)
+
+    assert commit_count(shallow) == 1
+
+
+def test_a_branch_fetched_shallow_from_elsewhere_gets_its_whole_history_too(shallow: prepare.Machine, tmp_path: Path) -> None:
+    other = tmp_path / "origin"
+    git(other, "switch", "-q", "--orphan", "trial")
+    git(other, "commit", "-q", "--allow-empty", "-m", "trial base")
+    git(other, "commit", "-q", "--allow-empty", "-m", "trial work")
+    git(shallow.repo, "fetch", "-q", "--depth", "1", "origin", "trial")
+    git(shallow.repo, "switch", "-q", "--detach", "FETCH_HEAD")
+
+    prepare.deepen_history(shallow)
+
+    assert (commit_count(shallow), git(shallow.repo, "rev-parse", "--is-shallow-repository")) == (2, "false")
+
+
+def test_a_directory_that_is_no_checkout_gets_no_history(machine: prepare.Machine) -> None:
+    assert prepare.deepen_history(machine).endswith("is not a git checkout: no history to fetch")
+
+
+def test_the_preparation_deepens_the_history_with_the_other_steps(shallow: prepare.Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(prepare, "start_docker", create_autospec(prepare.start_docker, return_value="dockerd started"))
+
+    report = prepare.prepare(shallow, None)
+
+    assert "the clone's whole history was fetched" in report
+    assert commit_count(shallow) == 3

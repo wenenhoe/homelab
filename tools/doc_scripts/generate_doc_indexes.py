@@ -340,11 +340,11 @@ ADR_STATUS_DISPLAY = {
 
 def _revision_label(rev) -> str:
     base = "original" if rev.number == 0 else f"revision {rev.number}"
-    return f"{base} ({rev.candidate})" if rev.candidate else base
+    return base
 
 
 def _short_label(rev) -> str:
-    return f"{rev.number:03d}" + (f"-{rev.candidate}" if rev.candidate else "")
+    return f"{rev.number:03d}"
 
 
 def _cell(text: str) -> str:
@@ -357,9 +357,8 @@ def _lineage_link(lineage: Lineage, prefix: str = "") -> str:
 
 def _adr_solution_cells(lineage: Lineage, prefix: str = "") -> tuple[str, str, str]:
     """(adr_cell, solution, status) for one lineage's row, shared by every
-    generated ADR table. Several open candidates with nothing accepted yet
-    say so explicitly, rather than showing the alphabetically-last one as
-    if it had won (Lineage.current() would otherwise pick it by construction).
+    generated ADR table. Several open revisions with nothing accepted yet
+    say so explicitly, rather than showing the newest one as if it had won.
     prefix is a path prefix for a caller rendering outside docs/decisions/
     (docs/project-planning.md, not docs/decisions/README.md).
     """

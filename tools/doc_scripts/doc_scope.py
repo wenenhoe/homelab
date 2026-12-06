@@ -124,8 +124,7 @@ def revision_path(ref: object, root: Path) -> str | None:
     m = REVISION_REF_RE.match(ref) if isinstance(ref, str) else None
     if not m:
         return None
-    number, _, letter = m.group(2).partition("-")
-    filename = f"revision-{int(number):03d}{'-' + letter if letter else ''}.md"
+    filename = f"revision-{int(m.group(2)):03d}.md"
     found = sorted((root / "docs" / "decisions").glob(f"{m.group(1)[4:]}-*/{filename}"))
     return found[0].relative_to(root).as_posix() if found else None
 

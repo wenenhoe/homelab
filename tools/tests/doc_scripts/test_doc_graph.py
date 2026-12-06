@@ -38,60 +38,6 @@ class TestLineageErrors:
         revision(root, "0002-b", 2)
         assert any("0002-b" in e and "no gaps" in e for e in graph.lineage_errors(root))
 
-    def test_competing_candidates_are_lettered_from_a_with_none_missing(self, root):
-        revision(root, "0001-a", 0, letter="a")
-        revision(root, "0001-a", 0, letter="b")
-        assert graph.lineage_errors(root) == []
-        revision(root, "0002-b", 0, letter="a")
-        revision(root, "0002-b", 0, letter="c")
-        assert_one_error(graph.lineage_errors(root), "none missing")
-
-    def test_a_competing_generation_cannot_mix_lettered_and_unlettered(self, root):
-        revision(root, "0001-a", 0)
-        revision(root, "0001-a", 0, letter="b")
-        assert_one_error(graph.lineage_errors(root), "competing candidates")
-
-    def test_a_lone_candidate_may_be_unlettered_or_a_but_not_b(self, root):
-        revision(root, "0001-a", 0, letter="a")
-        revision(root, "0002-b", 0)
-        assert graph.lineage_errors(root) == []
-        revision(root, "0003-c", 0, letter="b")
-        assert_one_error(graph.lineage_errors(root), "only candidate")
-
-    def test_generations_not_files_must_be_contiguous(self, root):
-        revision(root, "0001-a", 0, letter="a", status="abandoned")
-        revision(root, "0001-a", 0, letter="b", status="working")
-        revision(root, "0001-a", 1, status="working")
-        assert graph.lineage_errors(root) == []
-        revision(root, "0002-b", 0, letter="a", status="abandoned")
-        revision(root, "0002-b", 0, letter="b", status="working")
-        revision(root, "0002-b", 2, status="working")
-        assert any("0002-b" in e and "no gaps" in e for e in graph.lineage_errors(root))
-
-    @pytest.mark.parametrize("chosen", ["approved", "accepted"])
-    def test_choosing_one_candidate_requires_abandoning_the_others(self, root, chosen):
-        revision(root, "0001-a", 0, letter="a", status=chosen)
-        revision(root, "0001-a", 0, letter="b", status="working")
-        assert_one_error(graph.lineage_errors(root), "competes with 0-a, which is decided")
-        revision(root, "0001-a", 0, letter="b", status="abandoned")  # overwrites the same file
-        assert graph.lineage_errors(root) == []
-
-    def test_two_approved_candidates_are_never_valid(self, root):
-        revision(root, "0001-a", 0, letter="a", status="approved")
-        revision(root, "0001-a", 0, letter="b", status="approved")
-        assert any("more than one decided" in e for e in graph.lineage_errors(root))
-
-    def test_working_candidates_may_all_stay_open(self, root):
-        revision(root, "0001-a", 0, letter="a", status="working")
-        revision(root, "0001-a", 0, letter="b", status="working")
-        revision(root, "0001-a", 0, letter="c", status="abandoned")
-        assert graph.lineage_errors(root) == []
-
-    def test_only_one_candidate_per_generation_may_be_decided(self, root):
-        revision(root, "0001-a", 0, letter="a", status="retired")
-        revision(root, "0001-a", 0, letter="b", status="retired")
-        assert any("more than one decided" in e for e in graph.lineage_errors(root))
-
     def test_a_later_revision_stays_working_beside_an_approved_one(self, root):
         revision(root, "0001-a", 0, status="approved")
         revision(root, "0001-a", 1, status="working", supersedes=0)
@@ -106,18 +52,6 @@ class TestLineageErrors:
         revision(root, "0001-a", 0, status="accepted")
         revision(root, "0001-a", 1, status="approved", supersedes=0)
         assert graph.lineage_errors(root) == []
-
-    def test_supersession_names_the_winning_candidate(self, root):
-        revision(root, "0001-a", 0, letter="a", status="superseded", superseded_by=1)
-        revision(root, "0001-a", 0, letter="b", status="abandoned")
-        revision(root, "0001-a", 1, status="accepted", supersedes="0-a")
-        assert graph.lineage_errors(root) == []
-
-    def test_successor_must_name_the_candidate_that_was_superseded(self, root):
-        revision(root, "0001-a", 0, letter="a", status="superseded", superseded_by=1)
-        revision(root, "0001-a", 0, letter="b", status="abandoned")
-        revision(root, "0001-a", 1, status="accepted", supersedes="0-b")
-        assert any("must declare 'supersedes: 0-a'" in e for e in graph.lineage_errors(root))
 
     def test_revision_zero_is_a_valid_original_and_first_supersession_target(self, root):
         revision(root, "0001-a", 0, status="superseded", superseded_by=1)
@@ -407,21 +341,6 @@ class TestProjectErrors:
         revision_path.write_text(revision_path.read_text(encoding="utf-8").replace("status: approved", "status: working"), encoding="utf-8")
         assert_one_error(graph.project_errors(root), "needs decision ADR-0001/0 to be approved")
 
-    def test_a_project_can_target_one_candidate_by_label(self, root):
-        revision(root, "0001-x", 0, letter="a", status="approved")
-        revision(root, "0001-x", 0, letter="b", status="abandoned")
-        project(root, "p", status="building", decision="ADR-0001/0-a")
-        assert graph.project_errors(root) == []
-        (root / "docs/projects/p.md").unlink()
-        project(root, "p", status="building", decision="ADR-0001/0-b")
-        assert_one_error(graph.project_errors(root), "but it is abandoned")
-
-    def test_a_bare_generation_does_not_resolve_when_it_has_lettered_candidates(self, root):
-        revision(root, "0001-x", 0, letter="a", status="approved")
-        revision(root, "0001-x", 0, letter="b", status="abandoned")
-        project(root, "p", status="building", decision="ADR-0001/0")
-        assert_one_error(graph.project_errors(root), "doesn't resolve")
-
     def test_unresolvable_decision(self, root):
         project(root, "p", status="building", decision="ADR-0099/0")
         assert_one_error(graph.project_errors(root), "doesn't resolve")
@@ -458,14 +377,6 @@ class TestProjectErrors:
         project(root, "other", status="not-started", decision="ADR-0001/1", plan="draft")
         assert_one_error(graph.project_errors(root), "another project not at done names it")
 
-    def test_a_sibling_on_a_different_candidate_is_not_a_sibling(self, root):
-        revision(root, "0001-x", 0, letter="a", status="approved")
-        revision(root, "0001-x", 0, letter="b", status="abandoned")
-        project(root, "closing", status="done", decision="ADR-0001/0-a")
-        project(root, "other", status="not-started", decision="ADR-0001/0-b")
-        errors = graph.project_errors(root)
-        assert any("closing.md" in e and "another project not at done names it" in e for e in errors), errors
-
     def test_a_sibling_does_not_let_done_name_a_working_revision(self, root):
         revision(root, "0001-x", 0, status="working")
         project(root, "closing", status="done", decision="ADR-0001/0", plan="draft")
@@ -501,11 +412,9 @@ class TestHeadingErrors:
         revision(root, "0013-secret-storage", 0, body=f"{heading}\n")
         assert_one_error(graph.heading_errors(root), "revision-000.md", "'# 0013. Secret storage'")
 
-    def test_a_later_or_lettered_revision_names_its_own_solution(self, root):
+    def test_a_later_revision_names_its_own_solution(self, root):
         revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1, body="# 0013. Secret storage\n")
         revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0, body="# A different heading\n")
-        revision(root, "0014-other", 0, letter="a", body="# Pull-based agent, not a runner\n")
-        revision(root, "0014-other", 0, letter="b", body="# Gitea Actions instead\n")
         assert graph.heading_errors(root) == []
 
     def test_a_status_body_line_is_refused_in_any_revision(self, root):

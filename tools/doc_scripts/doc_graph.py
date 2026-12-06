@@ -74,39 +74,17 @@ def _supersession_errors(lineage: Lineage, rev: Revision, root: Path) -> list[st
 
 
 def _generation_errors(lineage: Lineage, root: Path) -> list[str]:
-    """Generations run 000..NNN with no gaps. Within one, competing candidates
-    are lettered a, b, c… with none missing (a lone one may be unlettered or
-    `a`), and once one is chosen — approved, or beyond — every other candidate
-    is abandoned: approval authorizes one design, never two."""
+    """Generations run 000..NNN with no gaps."""
     rel = lineage.dir.relative_to(root)
-    errors = []
     generations = sorted({r.number for r in lineage.revisions})
     if generations != list(range(len(generations))):
-        errors.append(f"{rel}: revision numbers must run 000..NNN with no gaps, found {generations}")
-    for generation in generations:
-        candidates = [r for r in lineage.revisions if r.number == generation]
-        letters = [r.candidate for r in candidates]
-        if len(candidates) == 1:
-            if letters[0] not in (None, "a"):
-                errors.append(f"{rel}: revision {generation:03d} is the only candidate, so it is unlettered or 'a', not '{letters[0]}'")
-        elif None in letters or sorted(letters) != [chr(97 + i) for i in range(len(letters))]:
-            errors.append(
-                f"{rel}: revision {generation:03d} has {len(candidates)} competing candidates; "
-                f"each needs a letter, a, b, c… with none missing (found {letters})"
-            )
-        decided = [r for r in candidates if r.status in ("approved", "accepted", "superseded", "retired")]
-        if len(decided) > 1:
-            errors.append(f"{rel}: revision {generation:03d} has more than one decided candidate ({', '.join(r.label for r in decided)})")
-        for r in candidates:
-            if decided and r not in decided and r.status != "abandoned":
-                errors.append(f"{r.path.relative_to(root)}: competes with {decided[0].label}, which is decided — mark this candidate abandoned")
-    return errors
+        return [f"{rel}: revision numbers must run 000..NNN with no gaps, found {generations}"]
+    return []
 
 
 def _approval_errors(lineage: Lineage, root: Path) -> list[str]:
     """At most one revision of a lineage is `approved`: approval authorizes one design to be built, never two.
-    A later revision waits as `working` beside an approved one, and is approved once the earlier is `accepted`.
-    Two approved candidates of one generation are reported by `_generation_errors`."""
+    A later revision waits as `working` beside an approved one, and is approved once the earlier is `accepted`."""
     approved = [r for r in lineage.revisions if r.status == "approved"]
     if len({r.number for r in approved}) < 2:
         return []
@@ -176,8 +154,8 @@ _STATUS_LINE_RE = re.compile(r"^\*\*Status:\*\*", re.MULTILINE)
 
 
 def heading_errors(root: Path = ROOT) -> list[str]:
-    """An unlettered revision 0 opens with `# NNNN. <title>`, the lineage's
-    number and frontmatter title. A later or lettered revision names its own
+    """Revision 0 opens with `# NNNN. <title>`, the lineage's
+    number and frontmatter title. A later revision names its own
     solution in its H1, so only revision 0 is checked. No revision repeats its
     state as a `**Status:**` body line: the frontmatter `status` is the one record.
     """
@@ -186,7 +164,7 @@ def heading_errors(root: Path = ROOT) -> list[str]:
         for rev in lineage.revisions:
             rel = rev.path.relative_to(root)
             body = rev.path.read_text(encoding="utf-8").split("\n---\n", 1)[-1]
-            if rev.number == 0 and rev.candidate is None:
+            if rev.number == 0:
                 h1 = _H1_RE.search(body)
                 expected = f"{lineage.number}. {rev.fm['title']}"
                 if not h1 or h1.group(1) != expected:

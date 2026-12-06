@@ -107,13 +107,13 @@ class TestCloseErrors:
         project(root, "merged", decision="ADR-0074/0", also_implements=["ADR-0075/0"])
         assert errors_for(decision="ADR-0075/0") == []
 
-    def test_a_project_naming_a_different_revision_or_candidate_is_not_a_sibling(self, root, errors_for):
-        revision(root, "0001-x", 0, letter="a", status="approved")
-        revision(root, "0001-x", 0, letter="b", status="abandoned")
+    def test_a_project_naming_a_different_revision_is_not_a_sibling(self, root, errors_for):
+        revision(root, "0001-x", 0, status="approved")
+        revision(root, "0001-x", 1, status="working", supersedes=0)
         revision(root, "0002-y", 0, status="approved")
-        project(root, "other-candidate", decision="ADR-0001/0-b")
+        project(root, "other-revision", decision="ADR-0001/1", plan="draft")
         project(root, "other-lineage", decision="ADR-0002/0")
-        assert_one_error(errors_for(decision="ADR-0001/0-a"), "ADR-0001/0-a")
+        assert_one_error(errors_for(decision="ADR-0001/0"), "ADR-0001/0")
 
     def test_a_revision_missing_from_the_result_cannot_be_closed_against(self, errors_for):
         assert_one_error(errors_for(decision="ADR-0099/0"), "is absent")

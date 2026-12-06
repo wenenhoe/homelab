@@ -18,15 +18,15 @@ def page(tree, path: str = "0001-a/revision-000") -> str:
     return build(tree)[f"decisions/{path}/index.html"].decode()
 
 
-def test_each_revision_has_a_page_at_its_path_and_a_candidate_has_its_own(tree):
-    revision(tree, "0003-c", 0, letter="a")
-    revision(tree, "0003-c", 0, letter="b")
+def test_each_revision_has_a_page_at_its_path(tree):
+    revision(tree, "0003-c", 0)
+    revision(tree, "0003-c", 1, supersedes=0)
     pages = {path for path in build(tree) if path.startswith("decisions/")}
     assert pages == {
         "decisions/0001-a/revision-000/index.html",
         "decisions/0002-b/revision-000/index.html",
-        "decisions/0003-c/revision-000-a/index.html",
-        "decisions/0003-c/revision-000-b/index.html",
+        "decisions/0003-c/revision-000/index.html",
+        "decisions/0003-c/revision-001/index.html",
     }
 
 

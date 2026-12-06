@@ -7,7 +7,7 @@ short: DNS-01 challenge lookups
 solution: A pass rule above the direct-DNS deny, from the app hosts to the two public resolvers Caddy is configured with, with the resolver list defined once for the rule and for Caddy
 summary: How Caddy's DNS-01 challenges reach the public resolvers they look zones and records up through, when the gateway denies direct DNS everywhere else.
 topic: ingress-tls-pki
-status: approved
+status: accepted
 narrows: ADR-0089
 related: [ADR-0003, ADR-0089, ADR-0094]
 relies_on:

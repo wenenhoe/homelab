@@ -4,15 +4,15 @@ A review by `repo-reader` ([read-only subagents](hosted-sessions.md#read-only-su
 
 ## Asking for one
 
-The session gives `repo-reader` one subject, one checklist below, and the format below. A second subject is a second spawn, so several series, or several Molecule scenarios, are read in parallel and each report stays small. The checklist is read from its doc, not pasted into the prompt, so the rule has one home.
+The session gives `repo-reader` one subject, one checklist below, and the format below. A second subject is a second spawn, so several series, or several Molecule scenarios, are read in parallel and each report stays small. A mechanical edit repeated across many roles is read in a sample of three or four of them, not all. The checklist is read from its doc, not pasted into the prompt, so the rule has one home.
 
 **The subject is what the change touches.** For a series that is its diff and the scenarios or tests those lines belong to, not the whole role or file. A reader asked about a whole role finds the gaps that were there before the change, which the series may not be allowed to close. Reading a whole subject is a calibration and is not counted in [the trial](#the-trial).
 
-**The format.** Each finding names the rule it applies (the doc and heading), cites `path:line`, and says whether a script could decide it. A subject with no finding says what was read. The session opens every cited line before relying on a finding, and says in its handover which findings came from the reviewer and what became of each:
+**The format.** Each finding names the rule it applies (the doc and heading), cites `path:line` in the file as it is now and not in a diff hunk, and says whether a script could decide it. A subject with no finding says what was read. The session opens every cited line before relying on a finding, and says in its handover which findings came from the reviewer and what became of each:
 
 - **Acted on:** the session changed the series because of it.
 - **Valid, outside this change:** the line says what the finding claims, and the gap is not one the series made or is allowed to close. It goes to a backlog.
-- **Dismissed,** with one reason: a wrong citation, a duplicate of a script (named), already justified by a stated reason in the code or docs, or taste.
+- **Dismissed,** with one reason: wrong, because the citation or the claim is false, a duplicate of a script (named), already justified by a stated reason in the code or docs, or taste.
 
 A finding that repeats another counts once.
 
@@ -33,7 +33,7 @@ Not read: the commit form, the stop list, the scope and the base, which [`delive
 Subject: the scenarios of one role, and the fixtures they use. Rules: [scenarios on a platform](../testing/ansible-tests.md#scenarios-on-a-platform), [scenarios on the control node](../testing/ansible-tests.md#scenarios-on-the-control-node), [fixtures for hardened containers](../testing/molecule-fixtures.md#fixtures-for-hardened-containers), [`app_catalog` entries](../testing/molecule-fixtures.md#app_catalog-entries) and [the shared rules](../testing/ansible-tests.md#rules-shared-with-python-tests).
 
 - A side effect is asserted, not only an exit code.
-- A control matches the message the real refusal prints, and a negative path asserts the failed task.
+- A control matches the message the real refusal prints, and a negative path asserts the failed task. A cleanup task that tolerates failure asserts its result.
 - A read that fails has a scenario that makes it fail for another reason than the expected one.
 - Each branch of the role's contract that a scenario can reach has a case.
 - A behaviour is tested once, at the lowest layer that shows it. A repeat that states what only the scenario shows, such as real S3 or `gpg`, is not a finding.
@@ -74,4 +74,4 @@ Not read: a change to a frozen section of an `accepted` revision without the tra
 
 Each checklist is tried on the subjects it fits until ten of its findings have been judged. The tally counts each outcome above and the number of spawns, and the handover of each series carries it with the findings and what became of each. A finding is valid when it was acted on or is valid outside the change.
 
-A checklist stays when at least half of its findings are valid and no more than one in five cited a line that does not say what the finding claims. A checklist that misses either is removed from this page. The share acted on is reported with the spawns it took, and read by the maintainer against that cost. A kind of finding acted on three times, or found in three spawns of one series, is made a script check when a script can decide it. The maintainer may ask for the reviewer's own report behind any dismissal, and keeps the tally.
+A checklist stays when at least half of its findings are valid and no more than one in five were wrong. A checklist that misses either is removed from this page. The share acted on is reported with the spawns it took, and read by the maintainer against that cost. A kind of finding acted on three times, or found in three spawns of one series, is made a script check when a script can decide it. The maintainer may ask for the reviewer's own report behind any dismissal, and keeps the tally.

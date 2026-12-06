@@ -45,8 +45,8 @@ Stage status is `Not started`, `In progress`, or `Done`.
 ## Acceptance criteria
 
 - [x] A workflow's cron changed without its row, or a row left after its workflow loses its trigger, fails the drift check, verified by a test with a control.
-- [ ] A series that breaks a Mermaid block fails the replay before landing.
-- [ ] The suite still runs every rule the removed test's hook runs, since the hook is unchanged.
+- [x] A series that breaks a Mermaid block fails the replay before landing.
+- [x] The suite still runs every rule the removed test's hook runs, since the hook is unchanged.
 
 ## Agent handoff
 
@@ -61,7 +61,7 @@ without being restated here.
 
 ## Open items
 
-- Two topic docs outside `allowed_paths` still describe the replay's job list as three jobs: `docs/topics/engineering/landing-a-series.md` (the paragraph and table under "CI jobs in the replay") and `docs/topics/engineering/checks-without-docker.md` (the `shell-tests`, `doc-site`, `release-checksums` row, and the Mermaid render row). Widening `allowed_paths` to them is its own change; the stage and the project close after it.
+None.
 
 ## Closing checklist
 

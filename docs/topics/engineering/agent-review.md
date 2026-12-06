@@ -6,7 +6,15 @@ A review by `repo-reader` ([read-only subagents](hosted-sessions.md#read-only-su
 
 The session gives `repo-reader` one subject, one checklist below, and the format below. A second subject is a second spawn, so several series, or several Molecule scenarios, are read in parallel and each report stays small. The checklist is read from its doc, not pasted into the prompt, so the rule has one home.
 
-**The format.** Each finding names the rule it applies (the doc and heading), cites `path:line`, and says whether a script could decide it. A subject with no finding says what was read. The session opens each cited line before relying on a finding, and says in its handover which findings came from the reviewer and what became of each: acted on, or dismissed as a wrong citation, a duplicate of a script, or taste.
+**The subject is what the change touches.** For a series that is its diff and the scenarios or tests those lines belong to, not the whole role or file. A reader asked about a whole role finds the gaps that were there before the change, which the series may not be allowed to close. Reading a whole subject is a calibration and is not counted in [the trial](#the-trial).
+
+**The format.** Each finding names the rule it applies (the doc and heading), cites `path:line`, and says whether a script could decide it. A subject with no finding says what was read. The session opens every cited line before relying on a finding, and says in its handover which findings came from the reviewer and what became of each:
+
+- **Acted on:** the session changed the series because of it.
+- **Valid, outside this change:** the line says what the finding claims, and the gap is not one the series made or is allowed to close. It goes to a backlog.
+- **Dismissed,** with one reason: a wrong citation, a duplicate of a script (named), already justified by a stated reason in the code or docs, or taste.
+
+A finding that repeats another counts once.
 
 ## Series
 
@@ -64,4 +72,6 @@ Not read: a change to a frozen section of an `accepted` revision without the tra
 
 ## The trial
 
-Each checklist is tried on the subjects it fits until ten of its findings have been judged. It stays when at least half were acted on and no more than one in five cited a line that does not say what the finding claims. A checklist that misses either is removed from this page. A kind of finding acted on three times is made a script check. The handover of each series carries its findings and what became of each, and the maintainer keeps the tally.
+Each checklist is tried on the subjects it fits until ten of its findings have been judged. The tally counts each outcome above and the number of spawns, and the handover of each series carries it with the findings and what became of each. A finding is valid when it was acted on or is valid outside the change.
+
+A checklist stays when at least half of its findings are valid and no more than one in five cited a line that does not say what the finding claims. A checklist that misses either is removed from this page. The share acted on is reported with the spawns it took, and read by the maintainer against that cost. A kind of finding acted on three times, or found in three spawns of one series, is made a script check when a script can decide it. The maintainer may ask for the reviewer's own report behind any dismissal, and keeps the tally.

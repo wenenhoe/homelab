@@ -42,40 +42,33 @@
     # eligible app rather than just documenting an intent to.
     restore_discovery_excluded_apps: [excluded_app]
 
-    # caddy: no backup: key -> excluded by discovery itself, no
-    # allow-list involved. plain_app: no cloud_targets override
-    # -> both default targets. override_app: restricted to target_a
-    # only -> must NOT show up under target_b. step-ca: the real app
-    # name (not a placeholder) — the only one discovery must hoist to
-    # the front regardless of where it sits in host/compose_apps
-    # iteration order; also multi-volume, standing in for step-ca's own
-    # real backup.volumes. excluded_app: has a backup: key but is
-    # opted out via restore_discovery_excluded_apps above.
-    app_catalog:
-      caddy:
-        volumes: []
-      plain_app:
-        volumes:
-          - name: data
-        backup:
-          volumes: [data]
-      override_app:
-        volumes:
-          - name: backups
-        backup:
-          volumes: [backups]
-          cloud_targets: [target_a]
-      step-ca:
-        volumes:
-          - name: data
-          - name: certs
-        backup:
-          volumes: [data, certs]
-      excluded_app:
-        volumes:
-          - name: data
-        backup:
-          volumes: [data]
+    # The production entries of caddy, lldap and step-ca, taken from the real
+    # catalog so they cannot drift from it; combine() adds the placeholder
+    # apps, which have no real entry.
+    #   caddy: no backup: key -> excluded by discovery itself, no allow-list
+    #     involved.
+    #   lldap: two backup volumes (data, certs), the multi-volume case.
+    #   step-ca: the one app discovery must hoist to the front wherever it
+    #     sits in host/compose_apps iteration order.
+    #   plain_app: no cloud_targets override -> both default targets.
+    #   override_app: restricted to target_a only -> must NOT show up under
+    #     target_b.
+    #   excluded_app: has a backup: key but is opted out via
+    #     restore_discovery_excluded_apps above.
+    app_catalog: >-
+      {{
+        (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+         | from_yaml).app_catalog
+        | dict2items | selectattr('key', 'in', ['caddy', 'lldap', 'step-ca']) | list | items2dict
+        | combine({
+            'plain_app': {'volumes': [{'name': 'data'}], 'backup': {'volumes': ['data']}},
+            'override_app': {
+              'volumes': [{'name': 'backups'}],
+              'backup': {'volumes': ['backups'], 'cloud_targets': ['target_a']},
+            },
+            'excluded_app': {'volumes': [{'name': 'data'}], 'backup': {'volumes': ['data']}},
+          })
+      }}
   tasks:
     - name: Register ephemeral inventory hosts (two managed hosts + a storage stand-in) so hostvars[...] resolves like production
       ansible.builtin.add_host:
@@ -96,6 +89,7 @@
           compose_apps:
             - name: caddy
             - name: plain_app
+            - name: lldap
             - name: excluded_app
         - name: beta-host
           groups: [managed_hosts]
@@ -105,9 +99,12 @@
         - name: storage
           groups: [molecule_fake_storage]
           cloud_sync_targets:
+            # The only target with a region: rclone.conf.j2 writes a region
+            # line for it and for no other.
             target_a:
               bucket: molecule-bucket-a
               endpoint: https://a.example.invalid
+              region: molecule-region-1
             target_b:
               bucket: molecule-bucket-b
               endpoint: https://b.example.invalid

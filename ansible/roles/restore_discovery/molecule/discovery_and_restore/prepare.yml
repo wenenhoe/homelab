@@ -1,0 +1,216 @@
+---
+# The fixture the role under test needs: rclone and gpg, a real SeaweedFS
+# target, GPG-encrypted backup objects in two buckets, and the driver that
+# reads what the role renders. It is built here, not in converge.yml, so the
+# idempotence run repeats only the two runs of the role under test.
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+- name: Prepare the fixture
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/aws_cli.yml"
+  tasks:
+    # Both packages come from this base image's default apt sources (Ubuntu
+    # universe), at versions that have `rclone lsjson`, `--config` and batch
+    # GPG key generation.
+    - name: Install rclone and gnupg
+      ansible.builtin.apt:
+        name: [rclone, gnupg2]
+        update_cache: true
+
+    - name: Generate a real, passphrase-less GPG keypair (test stand-in for the offline backup key)
+      ansible.builtin.copy:
+        dest: /tmp/gpg-genkey-params
+        mode: "0600"
+        content: |
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 2048
+          Name-Real: molecule-test
+          Name-Email: test@molecule.local
+          Expire-Date: 0
+          %commit
+      changed_when: false
+
+    - name: Generate the test GPG key
+      ansible.builtin.command: gpg --batch --gen-key /tmp/gpg-genkey-params  # noqa: command-instead-of-module — no ansible.builtin module generates GPG keys
+      changed_when: true
+
+    # A real identity config with THREE identities on one SeaweedFS
+    # server — one admin (bucket creation + upload via the aws-cli
+    # sidecar below), two read-only, each scoped to its own bucket. The
+    # scoping itself is what proves [seaweedfs] vs [fallback_target] in
+    # rclone.conf really are separate, independently-authenticated
+    # remotes, not just two names for the same access.
+    - name: Start a real SeaweedFS S3 target standing in for both SeaweedFS itself and a cloud fallback
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: start_seaweedfs_test_target.yaml
+      vars:
+        molecule_helpers_seaweedfs_identity_json: |
+          {
+            "identities": [
+              {
+                "name": "test-admin",
+                "credentials": [{"accessKey": "{{ seaweedfs_admin_access_key }}", "secretKey": "{{ seaweedfs_admin_secret_key }}"}],
+                "actions": [
+                  "Admin:{{ molecule_primary_bucket }}", "Write:{{ molecule_primary_bucket }}",
+                  "Read:{{ molecule_primary_bucket }}", "List:{{ molecule_primary_bucket }}",
+                  "Admin:{{ molecule_fallback_bucket }}", "Write:{{ molecule_fallback_bucket }}",
+                  "Read:{{ molecule_fallback_bucket }}", "List:{{ molecule_fallback_bucket }}"
+                ]
+              },
+              {
+                "name": "primary-reader",
+                "credentials": [{"accessKey": "{{ seaweedfs_primary_reader_access_key }}", "secretKey": "{{ seaweedfs_primary_reader_secret_key }}"}],
+                "actions": ["Read:{{ molecule_primary_bucket }}", "List:{{ molecule_primary_bucket }}"]
+              },
+              {
+                "name": "fallback-reader",
+                "credentials": [{"accessKey": "{{ seaweedfs_fallback_reader_access_key }}", "secretKey": "{{ seaweedfs_fallback_reader_secret_key }}"}],
+                "actions": ["Read:{{ molecule_fallback_bucket }}", "List:{{ molecule_fallback_bucket }}"]
+              }
+            ]
+          }
+        molecule_helpers_seaweedfs_access_key: unused
+        molecule_helpers_seaweedfs_secret_key: unused
+        molecule_helpers_seaweedfs_bucket: "{{ molecule_primary_bucket }}"
+
+
+    - name: Ensure the shared fixtures dir exists (bind-mounted into the aws-cli sidecar below)
+      ansible.builtin.file:
+        path: "{{ restore_test_fixtures_dir }}"
+        state: directory
+        mode: "0755"
+
+    # Content is the assertion target in verify.yml — proves gpg
+    # --decrypt in restore_all.py round-trips real data, not just "some
+    # file appeared". Filenames follow backup_agent's real convention
+    # (schedule.env.j2's BACKUP_FILENAME + the .gpg suffix
+    # docker-volume-backup appends — see restore_all.py's own header
+    # comment on _TIMESTAMP_RE for the confirmed source).
+    - name: Write the plaintext fixture markers
+      ansible.builtin.copy:
+        dest: "{{ restore_test_fixtures_dir }}/{{ item.plain }}"
+        content: "{{ item.marker }}"
+        mode: "0644"
+      loop:
+        - { plain: happy-marker.txt, marker: "HAPPY-PATH-MARKER" }
+        - { plain: older-marker.txt, marker: "OLDER-MARKER-should-not-be-picked" }
+        - { plain: newer-marker.txt, marker: "NEWER-MARKER-should-be-picked" }
+      loop_control:
+        label: "{{ item.plain }}"
+    - name: Encrypt each fixture to its real backup-object filename
+      ansible.builtin.command: >-
+        gpg --batch --yes --trust-model always
+        -o {{ restore_test_fixtures_dir }}/{{ item.encrypted }}
+        -e -r molecule-test
+        {{ restore_test_fixtures_dir }}/{{ item.plain }}
+      changed_when: true
+      loop:
+        - { plain: happy-marker.txt, encrypted: "alpha-kms-2026-03-01T04-00-00.tar.gz.gpg" }
+        - { plain: older-marker.txt, encrypted: "beta-lldap-2026-01-01T00-00-00.tar.gz.gpg" }
+        - { plain: newer-marker.txt, encrypted: "beta-lldap-2026-06-15T12-00-00.tar.gz.gpg" }
+      loop_control:
+        label: "{{ item.encrypted }}"
+
+    - name: Start a persistent aws-cli utility container, sharing the fixtures dir
+      community.docker.docker_container:
+        name: restore-discovery-test-admin-cli
+        image: "{{ molecule_helpers_aws_cli_image }}"
+        entrypoint: ["sleep"]
+        command: ["infinity"]
+        env:
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
+          AWS_DEFAULT_REGION: us-east-1
+        volumes:
+          - "{{ restore_test_fixtures_dir }}:/fixtures:ro"
+        state: started
+        detach: true
+
+    - name: Create both test buckets
+      community.docker.docker_container_exec:
+        container: restore-discovery-test-admin-cli
+        command: "aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333 s3 mb s3://{{ item }}"
+      changed_when: true
+      loop:
+        - "{{ molecule_primary_bucket }}"
+        - "{{ molecule_fallback_bucket }}"
+
+
+    - name: Upload the happy-path object to the primary bucket
+      community.docker.docker_container_exec:
+        container: restore-discovery-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3 cp /fixtures/alpha-kms-2026-03-01T04-00-00.tar.gz.gpg
+          s3://{{ molecule_primary_bucket }}/alpha-kms/alpha-kms-2026-03-01T04-00-00.tar.gz.gpg
+      changed_when: false
+
+    # Fallback bucket only — the primary bucket has nothing under
+    # beta-lldap/, so "SeaweedFS unreachable" (via the deliberately bad
+    # seaweedfs_s3_endpoint passed to the role's fallback run
+    # below) is what forces the fallback path, not a missing prefix.
+    - name: Upload both lldap objects (older + newer) to the fallback bucket only
+      community.docker.docker_container_exec:
+        container: restore-discovery-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3 cp /fixtures/{{ item }}
+          s3://{{ molecule_fallback_bucket }}/beta-lldap/{{ item }}
+      loop:
+        - beta-lldap-2026-01-01T00-00-00.tar.gz.gpg
+        - beta-lldap-2026-06-15T12-00-00.tar.gz.gpg
+      changed_when: false
+
+    - name: Ensure the test root's ansible/scripts/ directory exists (ansible.builtin.copy doesn't create parent dirs)
+      ansible.builtin.file:
+        path: "{{ restore_test_root }}/ansible/scripts"
+        state: directory
+        mode: "0755"
+
+    - name: "Copy restore_all.py into the test root at the path its own module docstring assumes: {{ restore_test_root ~ '/ansible/scripts/restore_all.py' }}"
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../../../scripts/restore_all.py"
+        dest: "{{ restore_test_root }}/ansible/scripts/restore_all.py"
+        mode: "0755"
+
+    # Drives restore_all.load_manifest() + discover_and_decrypt()
+    # directly against the two REAL manifest.json/rclone.conf pairs the
+    # role just rendered above — the unit under test is that pairing,
+    # not the CLI's argparse/subprocess-to-ansible-playbook plumbing
+    # around it (already covered by roles/restore's own scenarios once
+    # restore_all.py hands it a real decrypted path). MANIFEST_PATH/
+    # RCLONE_CONF_PATH/SCRATCH_DIR are reassigned per phase so one
+    # process can exercise both the happy path and the fallback path
+    # against the two different role outputs.
+    - name: Write the discovery test driver script
+      ansible.builtin.copy:
+        dest: /tmp/discovery_test.py
+        mode: "0644"
+        content: |
+          import json
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "{{ restore_test_root }}/ansible/scripts")
+          import restore_all
+
+          def run(label, restore_dir, app_name, scratch_dir):
+              restore_all.MANIFEST_PATH = Path(restore_dir) / "manifest.json"
+              restore_all.RCLONE_CONF_PATH = Path(restore_dir) / "rclone.conf"
+              restore_all.SCRATCH_DIR = Path(scratch_dir)
+              seaweedfs_bucket, entries = restore_all.load_manifest()
+              entry = next(e for e in entries if e.app == app_name)
+              result = restore_all.discover_and_decrypt(entry, seaweedfs_bucket)
+              Path(f"/tmp/{label}-result.json").write_text(json.dumps({
+                  "source": result.source,
+                  "object_name": result.object_name,
+                  "decrypted_content": Path(result.decrypted_path).read_text(),
+              }))
+
+          run("happy", "{{ restore_test_root }}/happy", "kms", "/tmp/scratch-happy")
+          run("fallback", "{{ restore_test_root }}/fallback", "lldap", "/tmp/scratch-fallback")

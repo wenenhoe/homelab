@@ -1,0 +1,28 @@
+---
+# Both guards under test read only the role's own variables and the hosts the
+# converge registers, so the play runs on the control node and no platform is
+# created. Check mode keeps a guard that stopped working from rendering files.
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: localhost
+provisioner:
+  name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
+  playbooks:
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
+    converge: converge.yml
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - prepare
+    - converge

@@ -29,7 +29,7 @@
           # converge.yml's own compose_apps ordering — only the role's
           # step-ca-first hoist puts it ahead of plain_app/override_app
           # here.
-          - restore_discovery_manifest_parsed.apps | map(attribute='app') | list == ['step-ca', 'plain_app', 'override_app']
+          - restore_discovery_manifest_parsed.apps | map(attribute='app') | list == ['step-ca', 'plain_app', 'lldap', 'override_app']
           - (restore_discovery_manifest_parsed.apps | selectattr('app', 'equalto', 'override_app') | first).host == 'beta-host'
           - (restore_discovery_manifest_parsed.apps | selectattr('app', 'equalto', 'plain_app') | first).host == 'alpha-host'
           - (restore_discovery_manifest_parsed.apps | selectattr('app', 'equalto', 'override_app') | first).seaweedfs_path == 'beta-host-override_app'
@@ -41,11 +41,11 @@
           - restore_discovery_manifest_parsed.apps | map(attribute='timezone') | unique | list == ['Asia/Singapore']
         fail_msg: "Manifest: {{ restore_discovery_manifest_parsed }}"
 
-    - name: Confirm volume names get the app_ prefix, including the multi-volume (step-ca) case
+    - name: Confirm volume names get the app_ prefix, including the multi-volume (lldap) case
       ansible.builtin.assert:
         that:
           - (restore_discovery_manifest_parsed.apps | selectattr('app', 'equalto', 'plain_app') | first).volumes == ['plain_app_data']
-          - (restore_discovery_manifest_parsed.apps | selectattr('app', 'equalto', 'step-ca') | first).volumes == ['step-ca_data', 'step-ca_certs']
+          - (restore_discovery_manifest_parsed.apps | selectattr('app', 'equalto', 'lldap') | first).volumes == ['lldap_data', 'lldap_certs']
         fail_msg: "Manifest: {{ restore_discovery_manifest_parsed }}"
 
     - name: Confirm cloud-target fan-out — plain_app gets both defaults, override_app is restricted to target_a only
@@ -80,3 +80,35 @@
           - "'access_key_id = molecule-target-b-read-ak' in (restore_discovery_rclone_conf_raw.content | b64decode)"
           - "'endpoint = https://a.example.invalid' in (restore_discovery_rclone_conf_raw.content | b64decode)"
         fail_msg: "rclone.conf: {{ restore_discovery_rclone_conf_raw.content | b64decode }}"
+
+    - name: Confirm only target_a's section carries a region line
+      ansible.builtin.assert:
+        that:
+          - target_a_section is search('\\nregion = molecule-region-1\\n')
+          # Control: target_b's section was found, so the absence below is not
+          # an empty match.
+          - target_b_section is search('access_key_id = molecule-target-b-read-ak')
+          - target_b_section is not search('region')
+        fail_msg: "rclone.conf: {{ restore_discovery_rclone_conf_raw.content | b64decode }}"
+      vars:
+        target_a_section: "{{ restore_discovery_rclone_conf_raw.content | b64decode | regex_search('(?s)\\[target_a\\].*?(?=\\n\\[|\\Z)') }}"
+        target_b_section: "{{ restore_discovery_rclone_conf_raw.content | b64decode | regex_search('(?s)\\[target_b\\].*?(?=\\n\\[|\\Z)') }}"
+
+    - name: Stat the rendered output
+      ansible.builtin.stat:
+        path: "{{ project_root }}/ansible/files/restore{{ item }}"
+      register: restore_discovery_verify_modes
+      delegate_to: localhost
+      become: false
+      loop: ["", /manifest.json, /rclone.conf]
+
+    # rclone.conf holds read credentials and the manifest names every backup
+    # location, so neither is readable by another user.
+    - name: Confirm the directory is 0700 and both files are 0600
+      ansible.builtin.assert:
+        that:
+          - restore_discovery_verify_modes.results[0].stat.isdir
+          - restore_discovery_verify_modes.results[0].stat.mode == '0700'
+          - restore_discovery_verify_modes.results[1].stat.mode == '0600'
+          - restore_discovery_verify_modes.results[2].stat.mode == '0600'
+        fail_msg: "Modes: {{ restore_discovery_verify_modes.results | map(attribute='stat.mode') | list }}"

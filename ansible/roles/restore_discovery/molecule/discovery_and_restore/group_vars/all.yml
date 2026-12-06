@@ -1,0 +1,46 @@
+---
+# Shared by prepare.yml, converge.yml and verify.yml, each of which is its own
+# playbook run, so a value set in one is not seen by the next.
+ansible_user: root
+server_timezone: Etc/UTC  # noqa: var-naming[no-role-prefix]
+molecule_primary_bucket: molecule-test-primary  # noqa: var-naming[no-role-prefix]
+molecule_fallback_bucket: molecule-test-fallback  # noqa: var-naming[no-role-prefix]
+
+seaweedfs_admin_access_key: molecule-test-admin-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_admin_secret_key: molecule-test-admin-sk  # noqa: var-naming[no-role-prefix]
+seaweedfs_primary_reader_access_key: molecule-test-primary-reader-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_primary_reader_secret_key: molecule-test-primary-reader-sk  # noqa: var-naming[no-role-prefix]
+seaweedfs_fallback_reader_access_key: molecule-test-fallback-reader-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_fallback_reader_secret_key: molecule-test-fallback-reader-sk  # noqa: var-naming[no-role-prefix]
+
+restore_test_root: /tmp/restore-molecule-discovery  # noqa: var-naming[no-role-prefix]
+restore_test_fixtures_dir: /tmp/restore-molecule-fixtures  # noqa: var-naming[no-role-prefix]
+
+# What the two runs of restore_discovery read. kms stands in for the happy
+# path (SeaweedFS reachable), lldap for the fallback path (SeaweedFS
+# unreachable, cloud_targets -> fallback_target).
+secrets_generated: # noqa: var-naming[no-role-prefix]
+  seaweedfs-s3-access-key-cloud-sync-reader: "{{ seaweedfs_primary_reader_access_key }}"
+  seaweedfs-s3-secret-key-cloud-sync-reader: "{{ seaweedfs_primary_reader_secret_key }}"
+restore_discovery_cloud_read_credentials:
+  fallback_target:
+    access_key: "{{ seaweedfs_fallback_reader_access_key }}"
+    secret_key: "{{ seaweedfs_fallback_reader_secret_key }}"
+# What group_vars/all's backup_defaults supplies in production. Only
+# cloud_targets matters here (the fan-out for an app that names none);
+# the other keys just satisfy backup_plan.
+backup_defaults: # noqa: var-naming[no-role-prefix]
+  cron: "30 4 * * *"
+  retention_days: 7
+  compression: gz
+  stop_during_backup: false
+  cloud_targets: [fallback_target]
+
+# The production entries of kms and lldap, taken from the real catalog so they
+# cannot drift from it.
+app_catalog: >-  # noqa: var-naming[no-role-prefix]
+  {{
+    (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+     | from_yaml).app_catalog
+    | dict2items | selectattr('key', 'in', ['kms', 'lldap']) | list | items2dict
+  }}

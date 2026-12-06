@@ -45,28 +45,31 @@
     # via add_host, carrying only what cloud_sync itself reads
     # (backup_plan), not a full fake inventory.
 
-    # happy_app_no_backup (caddy-equivalent) declares no backup: key at
+    # caddy is the real catalog's entry, which declares no backup: key at
     # all — confirms cloud_sync's own job-building `when` guard excludes
-    # it, same shape as backup_agent's own equivalent test app.
+    # it, same shape as backup_agent's own equivalent test app. The other
+    # two are fixture-only apps, added with combine()
+    # (docs/topics/testing/molecule-fixtures.md).
     # happy_app_default_targets (kms-equivalent) has no
     # cloud_targets override — must fan out to both
     # backup_defaults.cloud_targets. happy_app_override_targets
     # (minecraft-equivalent) overrides to target_a only — must NOT show
     # up under target_b at all.
-    app_catalog:
-      caddy:
-        volumes: []
-      happy_app_default_targets:
-        volumes:
-          - name: data
-        backup:
-          volumes: [data]
-      happy_app_override_targets:
-        volumes:
-          - name: backups
-        backup:
-          volumes: [backups]
-          cloud_targets: [target_a]
+    app_catalog: >-
+      {{
+        (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+         | from_yaml).app_catalog
+        | combine({
+          'happy_app_default_targets': {
+            'volumes': [{'name': 'data'}],
+            'backup': {'volumes': ['data']}
+          },
+          'happy_app_override_targets': {
+            'volumes': [{'name': 'backups'}],
+            'backup': {'volumes': ['backups'], 'cloud_targets': ['target_a']}
+          }
+        })
+      }}
   tasks:
     - name: Register alpha-host/beta-host as ephemeral inventory hosts so hostvars[...].backup_plan resolves like production
       # add_host is pure in-memory bookkeeping for this run — it has no

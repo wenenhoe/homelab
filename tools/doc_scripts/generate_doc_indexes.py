@@ -241,12 +241,6 @@ def initiatives_block(root: Path = ROOT) -> Block:
     labelled = sorted(entries, key=lambda e: (e[0], e[1], e[2]))
     if not labelled:
         return Note("No project is grouped into an initiative.")
-    counts: dict[str, int] = {}
-    for initiative, *_ in labelled:
-        counts[initiative] = counts.get(initiative, 0) + 1
-    for initiative, n in counts.items():
-        if n == 1:
-            print(f"warning: super_project '{initiative}' is used by one project only — a typo, or not yet an initiative", file=sys.stderr)
     # Renders into docs/project-planning.md, one level above docs/projects/ — every link needs that prefix.
     # The sort above already groups an initiative's rows; blank its label on every row after the
     # first of a run so the table reads as one block per initiative.

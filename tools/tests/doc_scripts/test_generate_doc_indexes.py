@@ -273,12 +273,11 @@ class TestInitiativesTable:
         project(root, "b", super_project="t")
         assert order() == ["a", "b"]
 
-    def test_single_use_label_warns_but_still_renders(self, root):
-        project(root, "a", super_project="typo-label")
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            table = gen.render_initiatives_table(root)
-        assert "typo-label" in err.getvalue()
-        assert "`typo-label`" in table
+    def test_a_label_used_by_one_project_renders_without_a_warning(self, root, capsys):
+        project(root, "a", super_project="one-project")
+        table = gen.render_initiatives_table(root)
+        assert "`one-project`" in table
+        assert capsys.readouterr().err == ""
 
     def test_no_labels(self, root):
         project(root, "a")

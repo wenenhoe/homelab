@@ -24,7 +24,7 @@ Every workflow with a `schedule` trigger, listed by the time of day of its first
 | `trivy-scheduled.yml` | `0 20 * * 0` | Sunday 20:00 | Monday 04:00 | Report-only Ansible misconfiguration and secret scan ([Trivy security scans](#trivy-security-scans)). |
 | `warm-caches.yml` | `0 20 * * 0,3` | Sunday and Wednesday 20:00 | Monday and Thursday 04:00 | Restores the `main` caches so GitHub doesn't evict them for going 7 days unaccessed ([base-branch warming](pipeline.md#base-branch-warming)). |
 
-A workflow that gains, loses or changes a `schedule` trigger changes its row in the same pull request. No check compares this table to the workflows.
+A workflow that gains, loses or changes a `schedule` trigger changes its row in the same pull request. The [drift check](../../documentation/doc-checks.md#indexes-and-reference-tables) fails a scheduled workflow with no row, a row for a workflow with no `schedule` trigger, and a row whose cron differs from the workflow's.
 
 To see a workflow's recent runs, or run it now (each of these accepts `workflow_dispatch`):
 

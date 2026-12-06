@@ -36,7 +36,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Schedule table check | Not started | `check_doc_drift` fails when a workflow with a `schedule` trigger has no row in the scheduled-jobs table, a row names no such workflow, or a row's cron differs from the workflow's; the line saying no check compares them is gone |
+| 1 | Schedule table check | Done | `check_doc_drift` fails when a workflow with a `schedule` trigger has no row in the scheduled-jobs table, a row names no such workflow, or a row's cron differs from the workflow's; the line saying no check compares them is gone |
 | 2 | Duplicate and constant-pinning tests | Not started | `test_the_real_registry_covers_every_playbook` is gone, the two release-age tests that only pin `3 days` are one test, and the Caddy-module test states what breaks without it |
 | 3 | Mermaid render in the replay | In progress | `land_series.jobs` has a `mermaid-check` job behind the `mermaid_check` filter, once per series, reporting itself not run when Docker is absent; the hosted-session page no longer says the check has not been tried there |
 
@@ -44,7 +44,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Acceptance criteria
 
-- [ ] A workflow's cron changed without its row, or a row left after its workflow loses its trigger, fails the drift check, verified by a test with a control.
+- [x] A workflow's cron changed without its row, or a row left after its workflow loses its trigger, fails the drift check, verified by a test with a control.
 - [ ] A series that breaks a Mermaid block fails the replay before landing.
 - [ ] The suite still runs every rule the removed test's hook runs, since the hook is unchanged.
 

@@ -263,6 +263,26 @@ and how to run them and what the harness does is in
 - **Lint.** The `shellcheck` hook reads the `.bats` files and the harness
   as it reads the scripts; no other hook is involved.
 
+## What a check must earn
+
+A script, test or hook stays only if it passes the first line below that fits
+it. A warning that never fails is made to fail or removed.
+
+1. **Guardrail.** It protects security, data, delivery integrity or an
+   agent-safety rule. It stays and states the failure it prevents.
+2. **Industry practice.** A standard tool at its defaults stays. A practice the
+   industry finds bad goes.
+3. **Bespoke.** It stays when it names a failure that happens without it, runs
+   quietly and nothing else holds the same rule. It goes when it hinders
+   development: a warning nobody acts on, a false failure, or a cost on every
+   commit larger than what it catches.
+4. **Placement.** A rule that is fuzzy, noisy or rare is judged by a reviewer
+   ([the checklists](agent-review.md)), not a script. A rule a reviewer keeps applying that a script can decide is
+   made a script.
+
+A test that runs a gate over the real tree stays only if it guards the gate's
+parsing or its exception table. One that repeats the hook's own run is removed.
+
 ## Commits
 
 Every patch the maintainer applies has one form, whichever repository it is for. A change to this repository is delivered as a series ([`writing-a-series.md`](writing-a-series.md)); the form below is what each of its commits carries.

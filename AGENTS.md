@@ -94,7 +94,8 @@ access, see
 - **Delegate reading to `repo-reader`.** The `repo-reader` subagent reads files and
   reports, and changes nothing. Use it for a sweep for a term, comparing
   `allowed_paths`, docs a superseded revision leaves stale, an independent read of a
-  finished series, or a saved check log. Give it the question and ask for `path:line`
+  finished series, Molecule scenarios or tests against
+  [`agent-review.md`](docs/topics/engineering/agent-review.md), or a saved check log. Give it the question and ask for `path:line`
   for each claim. Open each cited line before relying on it, and say in the handover
   which findings came from it. Apart from `vendor-docs` below, no other subagent
   starts; what it is and why is in

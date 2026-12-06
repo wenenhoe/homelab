@@ -7,7 +7,7 @@ short: DNS-01 challenge lookups
 solution: A pass rule above the direct-DNS deny, from the app hosts to the two public resolvers Caddy is configured with, with the resolver list defined once for the rule and for Caddy
 summary: How Caddy's DNS-01 challenges reach the public resolvers they look zones and records up through, when the gateway denies direct DNS everywhere else.
 topic: ingress-tls-pki
-status: approved
+status: accepted
 narrows: ADR-0089
 related: [ADR-0003, ADR-0089, ADR-0094]
 relies_on:
@@ -23,13 +23,10 @@ Caddy obtains every wildcard certificate by a DNS-01 challenge. To write the cha
 
 ## Context
 
-- **What the challenge asks.** The record itself is written through the DNS provider's HTTPS API. Before that, the plugin asks for SOA records up the challenge name to find the zone, and later asks for the TXT record, through the resolvers the global issuer names: `resolvers 1.1.1.1 8.8.8.8` (`ansible/roles/caddy/templates/Caddyfile.j2`). A query is UDP first and TCP when that fails.
-- **Who asks.** Caddy runs on every app host (`managed_hosts`), and each host holds its own wildcard certificates. Addresses are static and derived from the VMID, so a source address names a host ([`vm-provisioning.md`](../../topics/infra/vm-provisioning.md#vmid--vlan--ip-scheme)).
-- **What the gateway denies.** [ADR 0089 (OPNsense configuration)](../0089-how-the-opnsense-gateway-is-configured/revision-000.md) has the play deny direct DNS (53 and 853) out of the VLANs except to the gateway. The rule is `opnsense_gateway_rule_names.direct_dns` at sequence 150, after the zone's service rules (from 100) and before the declared flows (from 200), so a flow cannot be an exception to it (`ansible/roles/opnsense_gateway/defaults/main.yaml`).
-- **Why the gateway is not the resolver.** The gateway's Unbound forwards `lan_domain` and each host's `caddy_domain` to the internal BIND9 servers ([`opnsense-gateway.md`](../../topics/infra/tofu/opnsense-gateway.md)), while the DNS provider holds only the public `main_domain` zone. An SOA lookup for `lan_domain` through the gateway names the internal BIND9 server, and through a public resolver names no zone there, so a zone lookup through the gateway finds the internal zone, not the one the record has to be written in.
-- **What the challenge needs.** With nothing but this rule changed, a wildcard challenge through the two public resolvers completes: port 53 over UDP and TCP to those two addresses, with the provider's HTTPS API, is all it asks.
-- **The check also has to wait.** A resolver caches a no-such-record answer for the zone's negative TTL, so a propagation check that starts before the provider serves the new record fails every later check of that challenge. The ACME issuer waits before its first check (`propagation_delay` in `Caddyfile.j2`).
-- **The rest of the Internet rule is wide.** An Internet zone reaches everything outside the private ranges except direct DNS ([`opnsense-gateway.md`](../../topics/infra/tofu/opnsense-gateway.md#zone-policy)), so an app host already reaches these resolvers' HTTPS endpoints.
+- **What the challenge asks.** Through the resolvers the global issuer names (`resolvers` in `ansible/roles/caddy/templates/Caddyfile.j2`), the plugin asks for SOA records up the challenge name to find the public zone, and later for the TXT record. The record itself is written through the DNS provider's HTTPS API. A query is UDP first and TCP when that fails.
+- **Who asks.** Caddy runs on every app host (`managed_hosts`), each with its own wildcard certificates. Addresses are static and derived from the VMID, so a source address names a host ([`vm-provisioning.md`](../../topics/infra/vm-provisioning.md#vmid--vlan--ip-scheme)).
+- **What the gateway denies.** [ADR 0089 (OPNsense configuration)](../0089-how-the-opnsense-gateway-is-configured/revision-000.md) has the play deny direct DNS (53 and 853) out of the VLANs except to the gateway, after the zone's service rules and before the declared flows, so a flow cannot be an exception to it.
+- **Why the gateway is not the resolver.** Its Unbound forwards `lan_domain` and each host's `caddy_domain` to the internal BIND9 servers, while the DNS provider holds only the public `main_domain` zone, so a zone lookup through the gateway finds the internal zone, not the one the record has to be written in.
 
 ## Decision
 
@@ -55,7 +52,6 @@ The deny rule and its sequence stay as [ADR 0089](../0089-how-the-opnsense-gatew
 
 - An app host can query the two resolvers directly. It could already reach their HTTPS endpoints, so the rule adds a plain-DNS path to two named addresses, not a new reach.
 - Changing a resolver is one variable, and the Caddy role and the play both read it.
-- The `Internet zones` and `internet-wan` rows of [`opnsense-gateway.md`](../../topics/infra/tofu/opnsense-gateway.md#zone-policy) name this exception when it lands.
 
 ## Invariants
 
@@ -71,7 +67,7 @@ The deny rule and its sequence stay as [ADR 0089](../0089-how-the-opnsense-gatew
 
 ## Validation
 
-[ADR 0094 (Network boundary checks)](../0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)'s canaries are not app hosts, so they keep showing that an outside resolver is refused. The scheduled drift check shows the rule as declared. That a challenge passes is shown by the certificate Caddy obtains and by `caddy_cert_expiry`.
+The scheduled drift check shows the rule as declared, and the gateway play's policy tests pin its sequence, port, source and destination. [ADR 0094 (Network boundary checks)](../0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)'s flow list holds no direct-DNS deny, since a deny needs a control that passes and no canary can pass one. That a challenge passes is shown by the certificate Caddy obtains and by `caddy_cert_expiry`.
 
 ## Reconsideration triggers
 

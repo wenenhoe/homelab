@@ -8,11 +8,11 @@ The session gives `repo-reader` one subject, one checklist below, and the format
 
 **The subject is what the change touches.** For a series that is its diff and the scenarios or tests those lines belong to, not the whole role or file. A reader asked about a whole role finds the gaps that were there before the change, which the series may not be allowed to close. Reading a whole subject is a calibration and is not counted in [the trial](#the-trial).
 
-**The format.** Each finding names the rule it applies (the doc and heading), cites `path:line` in the file as it is now and not in a diff hunk, and says whether a script could decide it. A subject with no finding says what was read. The session opens every cited line before relying on a finding, and says in its handover which findings came from the reviewer and what became of each:
+**The format.** Each finding names the rule it applies (the doc and heading), cites `path:line` in the file as it is now and not in a diff hunk, and says whether a script could decide it. A subject with no finding says what was read. A finding holds one claim, so a report that packs several is split before it is judged. The session opens every cited line before relying on a finding, and says in its handover which findings came from the reviewer and what became of each:
 
 - **Acted on:** the session changed the series because of it.
 - **Valid, outside this change:** the line says what the finding claims, and the gap is not one the series made or is allowed to close. It goes to a backlog.
-- **Dismissed,** with one reason: wrong, because the citation or the claim is false, a duplicate of a script (named), already justified by a stated reason in the code or docs, or taste.
+- **Dismissed,** with one reason: wrong, because the citation or the claim is false, a duplicate of a script (named), already justified by a stated reason in the code or docs, or taste. Taste means no rule in the docs supports the finding: a finding whose line and claim are true and that a documented rule supports is valid, however small its effect.
 
 A finding that repeats another counts once.
 

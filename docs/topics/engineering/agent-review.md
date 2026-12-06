@@ -50,6 +50,18 @@ Subject: one test file and the code it tests, or the tests a change adds. Rules:
 
 Not read: a test with no check, a `sys.path` edit, a `TestCase` or `subTest`, a broad `raises`, a `raises` block of more than one statement, and a unittest-style assertion, which `test_test_style.py` and Ruff hold, and a bare mock call, which the style check no longer counts.
 
+## Decision records
+
+Subject: the changes a finished series makes to `approved` or `accepted` revisions. Rules: [assumptions](../../decisions/README.md#assumptions), [editing a revision](../../decisions/README.md#editing-a-revision), [diagrams and tables](../../decisions/README.md#diagrams-and-tables) and [compacting accepted records](../../decisions/README.md#compacting-accepted-records).
+
+- A change to an `accepted` revision is one of: an appended open assumption, a diagram or table, a short name in a link's text, a link target or moved-file note, or metadata. Any other change is reported with its line, whether or not a trailer is present.
+- A section of an `accepted` revision outside the frozen ones (Context, Alternatives, Consequences, Validation, revision notes) is not cut or reworded unless the series says the maintainer asked for the condensing.
+- A diagram or table added to either state restates the prose and adds no claim, and the sentence before it says it shows the design as decided.
+- An `Editorial-Fix:` trailer names a typo or a fact that was wrong at the time, not a change of meaning.
+- A change to the Decision of an `approved` revision that a project builds on is reported, since that project stops under [its stop conditions](../../projects/README.md#stop-conditions).
+
+Not read: a change to a frozen section of an `accepted` revision without the trailer, a status or `superseded` cut, and the assumption gate, which `check_accepted_records.py` and `check_doc_drift.py` hold.
+
 ## The trial
 
 Each checklist is tried on the subjects it fits until ten of its findings have been judged. It stays when at least half were acted on and no more than one in five cited a line that does not say what the finding claims. A checklist that misses either is removed from this page. A kind of finding acted on three times is made a script check. The handover of each series carries its findings and what became of each, and the maintainer keeps the tally.

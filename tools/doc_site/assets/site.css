@@ -134,7 +134,7 @@ details.fold>summary{cursor:pointer;min-height:44px;margin:0 0 .5rem;padding:0;b
 .num-row li a{display:block;font-weight:600}
 .num-row li.n-none{border-color:transparent}
 .num-row li.n-gap{color:var(--text-light)}
-.num-row li.n-merged,.num-row li.n-removed{background:var(--accent-bg);font-size:.85rem}
+.num-row li.n-merged{background:var(--accent-bg);font-size:.85rem}
 @media (max-width:640px){.num-row{grid-template-columns:1fr;gap:.2rem}.num-row ol{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .tabs{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 1rem}
 .tab{display:contents}

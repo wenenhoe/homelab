@@ -37,7 +37,7 @@ Update at the start and end of each PR that works a stage.
 | 1 | The target services and helpers in `molecule_helpers` | Done | Each sets `cap_drop: [ALL]`, `no-new-privileges:true` and the capabilities its image needs, taken from the production compose file of the same image where one exists. The chmod container mounts only the files it changes. Every scenario that uses a target passes in CI, and a target is started, stopped and started again once with the set on, on a fresh volume and on a populated one |
 | 2 | The generic compose fixtures | Done | Each fixture that is not a symlink sets both defaults, and the scenario that deploys it passes, including its idempotence step |
 | 3 | The one-off containers in scenario playbooks | Done | Each `docker_container` task in a `converge.yml`, `verify.yml` or `prepare.yml` sets both defaults, and its scenario passes |
-| 4 | The check and the docs | Not started | A test fails for a container in these places that sets neither default, and fails when a task that sets them is changed to drop them. The Molecule and container-hardening docs say the defaults apply to what a scenario starts |
+| 4 | The check and the docs | Done | A test fails for a container in these places that sets neither default, and fails when a task that sets them is changed to drop them. The Molecule and container-hardening docs say the defaults apply to what a scenario starts |
 
 Stage status is `Not started`, `In progress`, or `Done`. Stages 1 to 3 are independent and can merge in any order; stage 4 comes last, because it fails until they are done.
 

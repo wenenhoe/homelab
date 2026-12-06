@@ -483,6 +483,67 @@ class TestCiJobsTable:
         assert_one_error(drift.errors, "couldn't find the ## Jobs table")
 
 
+class TestScheduledJobsTable:
+    HEAD = "# Scheduled jobs\n\n## Schedule overview\n\n| Workflow | Cron (UTC) | Does |\n| :--- | :--- | :--- |\n"
+
+    def _write(self, repo, rows: list[str], workflows: dict[str, str]) -> None:
+        for name, body in workflows.items():
+            repo.write(f".github/workflows/{name}", body)
+        repo.write("docs/topics/engineering/ci/scheduled-jobs.md", self.HEAD + "\n".join(rows) + "\n\n## Next\n\n| `other.yml` | `1 1 * * *` | x |\n")
+
+    @staticmethod
+    def _workflow(*crons: str) -> str:
+        schedule = "".join(f'    - cron: "{cron}"\n' for cron in crons)
+        return f"name: w\non:\n  schedule:\n{schedule}  workflow_dispatch: {{}}\njobs: {{}}\n"
+
+    def test_a_row_per_scheduled_workflow_with_its_cron_passes(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |"], {"a.yml": self._workflow("0 1 * * 0")})
+        drift.check_scheduled_jobs_table()
+        assert drift.errors == []
+
+    def test_a_workflow_with_several_crons_lists_each_in_its_row(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` and `0 2 * * 3` | x |"], {"a.yml": self._workflow("0 1 * * 0", "0 2 * * 3")})
+        drift.check_scheduled_jobs_table()
+        assert drift.errors == []
+
+    def test_a_scheduled_workflow_without_a_row_fails(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |"], {"a.yml": self._workflow("0 1 * * 0"), "b.yml": self._workflow("0 2 * * 0")})
+        drift.check_scheduled_jobs_table()
+        assert_one_error(drift.errors, "missing a row for b.yml")
+
+    def test_a_row_for_a_workflow_that_lost_its_trigger_fails(self, repo):
+        push_only = "name: w\non:\n  push:\n    branches: [main]\njobs: {}\n"
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |"], {"a.yml": push_only})
+        drift.check_scheduled_jobs_table()
+        assert_one_error(drift.errors, "documents a.yml, which has no schedule trigger")
+
+    def test_a_row_for_a_missing_workflow_fails(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |", "| `gone.yml` | `0 2 * * 0` | x |"], {"a.yml": self._workflow("0 1 * * 0")})
+        drift.check_scheduled_jobs_table()
+        assert_one_error(drift.errors, "documents gone.yml, which has no schedule trigger")
+
+    def test_a_changed_cron_fails_and_names_both_values(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |"], {"a.yml": self._workflow("0 5 * * 0")})
+        drift.check_scheduled_jobs_table()
+        assert_one_error(drift.errors, "a.yml's row has cron ['0 1 * * 0'], but the workflow has ['0 5 * * 0']")
+
+    def test_a_cron_added_to_the_workflow_but_not_the_row_fails(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |"], {"a.yml": self._workflow("0 1 * * 0", "0 2 * * 3")})
+        drift.check_scheduled_jobs_table()
+        assert_one_error(drift.errors, "a.yml's row has cron")
+
+    def test_a_row_below_the_overview_section_is_not_read(self, repo):
+        self._write(repo, ["| `a.yml` | `0 1 * * 0` | x |"], {"a.yml": self._workflow("0 1 * * 0")})
+        drift.check_scheduled_jobs_table()
+        assert drift.errors == []
+
+    def test_a_missing_table_fails(self, repo):
+        repo.write(".github/workflows/a.yml", self._workflow("0 1 * * 0"))
+        repo.write("docs/topics/engineering/ci/scheduled-jobs.md", "# Scheduled jobs\n")
+        drift.check_scheduled_jobs_table()
+        assert_one_error(drift.errors, "couldn't find the ## Schedule overview table")
+
+
 class TestHeadingSlugs:
     @pytest.mark.parametrize(
         ("heading", "slug"),
@@ -523,6 +584,7 @@ class TestMainRunsEveryCheck:
         "check_idempotence_exceptions",
         "check_deploy_flow",
         "check_ci_jobs_table",
+        "check_scheduled_jobs_table",
         "check_no_stale_anchors",
         "check_doc_path_mentions",
         "check_adr_link_names",

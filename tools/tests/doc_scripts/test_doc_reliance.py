@@ -81,6 +81,7 @@ class TestTheCheckCommand:
             "check_idempotence_exceptions",
             "check_deploy_flow",
             "check_ci_jobs_table",
+            "check_scheduled_jobs_table",
             "check_no_stale_anchors",
             "check_doc_path_mentions",
             "check_adr_link_names",

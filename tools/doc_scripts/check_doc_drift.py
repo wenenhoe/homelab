@@ -269,6 +269,38 @@ def check_ci_jobs_table() -> None:
         fail(f"ci/pipeline.md Jobs table: documents '{job}', which isn't a job in pr-checks.yml")
 
 
+def check_scheduled_jobs_table() -> None:
+    """docs/topics/engineering/ci/scheduled-jobs.md's Schedule overview table against the workflows with a
+    `schedule` trigger: a row per such workflow, none for a workflow without one, and the cron in each row
+    equal to the workflow's. A workflow with several crons lists each in its row's cron cell.
+    """
+    # PyYAML reads the bare `on` key as the boolean True, so a workflow's triggers sit under either key.
+    scheduled: dict[str, set[str]] = {}
+    for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+        loaded = yaml.safe_load(read(path)) or {}
+        triggers = loaded.get(True) or loaded.get("on") or {}
+        entries = triggers.get("schedule") if isinstance(triggers, dict) else None
+        if entries:
+            scheduled[path.name] = {entry["cron"] for entry in entries}
+
+    section = re.search(r"## Schedule overview\n(.*?)(?=\n## |\Z)", read(ROOT / "docs/topics/engineering/ci/scheduled-jobs.md"), re.DOTALL)
+    if not section:
+        fail("ci/scheduled-jobs.md: couldn't find the ## Schedule overview table")
+        return
+    documented = {
+        name: set(re.findall(r"`([^`]+)`", cron_cell))
+        for name, cron_cell in re.findall(r"^\| `([\w.-]+\.ya?ml)` \| ([^|]*) \|", section.group(1), re.MULTILINE)
+    }
+
+    for name in sorted(scheduled.keys() - documented.keys()):
+        fail(f"ci/scheduled-jobs.md Schedule overview: missing a row for {name}, which has a schedule trigger")
+    for name in sorted(documented.keys() - scheduled.keys()):
+        fail(f"ci/scheduled-jobs.md Schedule overview: documents {name}, which has no schedule trigger")
+    for name in sorted(scheduled.keys() & documented.keys()):
+        if scheduled[name] != documented[name]:
+            fail(f"ci/scheduled-jobs.md Schedule overview: {name}'s row has cron {sorted(documented[name])}, but the workflow has {sorted(scheduled[name])}")
+
+
 def _slugify(heading: str) -> str:
     """Approximates GitHub's heading-to-anchor algorithm: lowercase,
     drop anything that isn't a word char/space/hyphen, then turn every
@@ -500,6 +532,7 @@ def main(argv: list[str] | None = None) -> int:
     check_idempotence_exceptions()
     check_deploy_flow()
     check_ci_jobs_table()
+    check_scheduled_jobs_table()
     check_no_stale_anchors()
     check_view_links()
     check_doc_path_mentions()

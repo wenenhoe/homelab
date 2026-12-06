@@ -32,6 +32,13 @@ argument_specs:
         description: >-
           The internal zones the gateway forwards, the host zone and the lan zone, which derive from a
           secret the play does not read. An assertion refuses an empty list and a string.
+      caddy_dns_resolvers:
+        type: list
+        elements: str
+        required: true
+        description: >-
+          The public resolvers Caddy asks for the DNS challenge, from `group_vars/all`. The play passes
+          plain DNS from the app hosts to these addresses and denies it to every other.
       opnsense_gateway_release:
         type: str
         description: >-

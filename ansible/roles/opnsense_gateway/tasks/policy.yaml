@@ -15,6 +15,32 @@
       {{ opnsense_gateway_flows | rejectattr('scratch_wan', 'defined') | list
       + (opnsense_gateway_flows | selectattr('scratch_wan', 'defined') | list if opnsense_gateway_scratch_wan | bool else []) }}
 
+# The app hosts are the inventory's app_hosts group, whose addresses the generated
+# tofu-hosts.yaml holds. A run without it has no address to admit, and an empty alias
+# would pass nothing, so the play stops instead.
+- name: Require an address for every app host
+  ansible.builtin.assert:
+    that:
+      - groups['app_hosts'] | length > 0
+      - groups['app_hosts'] | map('extract', hostvars) | selectattr('ansible_host', 'defined') | list | length == groups['app_hosts'] | length
+    quiet: true
+    fail_msg: >-
+      An app host has no address. The inventory loads it from ansible/inventory/tofu-hosts.yaml, which
+      python -m tofu_inventory writes from the Tofu outputs. The rule that admits the challenge resolvers
+      to the app hosts is written from those addresses.
+
+- name: Find the app hosts' addresses
+  ansible.builtin.set_fact:
+    opnsense_gateway_app_host_addresses: "{{ groups['app_hosts'] | map('extract', hostvars, 'ansible_host') | list }}"
+
+# A zone is 192.168.<vlan>.0/24, so the third octet of an address names its zone. Only a zone
+# with Internet access has the direct-DNS deny this rule sits above.
+- name: Find the zones that hold an app host
+  ansible.builtin.set_fact:
+    opnsense_gateway_challenge_zones: >-
+      {{ opnsense_gateway_live_zones | selectattr('internet')
+      | selectattr('vlan', 'in', opnsense_gateway_app_host_addresses | map('split', '.') | map(attribute=2) | map('int') | list) | list }}
+
 - name: Require the addresses the guard rule admits
   ansible.builtin.assert:
     that:
@@ -83,6 +109,8 @@
     - { name: cd_agent_hosts, type: host, content: "{{ opnsense_gateway_cd_agent_hosts }}", description: Hosts the CD agent runs from }
     - { name: gateway_management_ports, type: port, content: ["22", "443"], description: The gateway's SSH and API ports }
     - { name: proxmox_node_ports, type: port, content: ["22", "8006"], description: The Proxmox node's SSH and API ports }
+    - { name: app_hosts, type: host, content: "{{ opnsense_gateway_app_host_addresses }}", description: Hosts that run Caddy }
+    - { name: challenge_resolvers, type: host, content: "{{ caddy_dns_resolvers }}", description: Public resolvers Caddy asks for the DNS challenge }
     - { name: direct_dns_ports, type: port, content: ["53", "853"], description: Plain and TLS DNS }
     - { name: private_networks, type: network, content: "{{ opnsense_gateway_private_networks }}", description: Private ranges }
   loop_control:
@@ -166,6 +194,30 @@
   loop_control:
     loop_var: opnsense_gateway_pair
     label: "{{ opnsense_gateway_pair.0.name }}: {{ opnsense_gateway_pair.1.name }}"
+
+# Above the deny below, so it is the one exception to it: only the app hosts, only the resolvers
+# Caddy is configured with, and port 53 only (853 and every other destination stay denied).
+- name: Let the app hosts ask the challenge resolvers for DNS, from each zone that holds one
+  oxlorg.opnsense.rule:
+    description: "{{ opnsense_gateway_rule_names.challenge_dns | format(opnsense_gateway_zone.name) }}"
+    match_fields: [description]
+    sequence: "{{ opnsense_gateway_sequences.challenge_dns }}"
+    state: "{{ 'present' if opnsense_gateway_zone in opnsense_gateway_challenge_zones else 'absent' }}"
+    action: pass
+    quick: true
+    interface: ["{{ opnsense_gateway_zone.interface }}"]
+    direction: in
+    ip_protocol: inet
+    protocol: TCP/UDP
+    source_net: app_hosts
+    destination_net: challenge_resolvers
+    destination_port: "53"
+    log: false
+    reload: true
+  loop: "{{ opnsense_gateway_live_zones }}"
+  loop_control:
+    loop_var: opnsense_gateway_zone
+    label: "{{ opnsense_gateway_zone.name }}"
 
 - name: Pass the flows between zones
   oxlorg.opnsense.rule:
@@ -281,6 +333,9 @@
       {%- endfor -%}
       {%- for flow in opnsense_gateway_live_flows -%}
       {%- set _ = wanted.append(flow.name) -%}
+      {%- endfor -%}
+      {%- for zone in opnsense_gateway_challenge_zones -%}
+      {%- set _ = wanted.append(opnsense_gateway_rule_names.challenge_dns | format(zone.name)) -%}
       {%- endfor -%}
       {%- for zone in opnsense_gateway_live_zones if zone.internet | bool -%}
       {%- set _ = wanted.append(opnsense_gateway_rule_names.direct_dns | format(zone.name)) -%}

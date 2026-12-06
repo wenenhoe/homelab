@@ -202,6 +202,7 @@ opnsense_gateway_rule_names:
   guard: "guard: operator hosts to the gateway's management ports"
   cd_agent: "%s: CD agent to the gateway's API"
   zone_service: "%s: %s to the gateway"
+  challenge_dns: "%s: app hosts to the challenge resolvers over DNS"
   direct_dns: "%s: direct DNS to anywhere but the gateway"
   internet: "%s: Internet"
 
@@ -212,6 +213,7 @@ opnsense_gateway_sequences:
   guard: 1
   cd_agent: 2
   zone_services: 100
+  challenge_dns: 120
   direct_dns: 150
   flows: 200
   internet: 300

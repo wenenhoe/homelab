@@ -180,10 +180,11 @@ def test_flow_names_are_distinct_because_the_play_matches_rules_by_name(defaults
 
 def test_each_family_of_rules_fits_before_the_next_one_starts(defaults):
     sequences = defaults["opnsense_gateway_sequences"]
-    order = ["guard", "cd_agent", "zone_services", "direct_dns", "flows", "internet"]
+    order = ["guard", "cd_agent", "zone_services", "challenge_dns", "direct_dns", "flows", "internet"]
 
     assert [sequences[name] for name in order] == sorted(sequences[name] for name in order)
-    assert sequences["zone_services"] + len(defaults["opnsense_gateway_zone_services"]) <= sequences["direct_dns"]
+    assert sequences["zone_services"] + len(defaults["opnsense_gateway_zone_services"]) <= sequences["challenge_dns"]
+    assert sequences["challenge_dns"] + 1 <= sequences["direct_dns"]
     assert sequences["flows"] + len(defaults["opnsense_gateway_flows"]) <= sequences["internet"]
 
 
@@ -347,6 +348,8 @@ def _rule_env():
     env.filters["product"] = lambda first, second: list(itertools.product(first, second))
     env.filters["bool"] = lambda value: str(value).lower() in {"true", "1", "yes"}
     env.filters["to_json"] = json.dumps
+    env.filters["split"] = lambda value, separator=None: value.split(separator)
+    env.filters["extract"] = lambda key, container, attribute: container[key][attribute]
     return env
 
 
@@ -356,7 +359,17 @@ def _expression(env, source, scope):
 
 def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True) -> dict:
     """The role's defaults with the facts its tasks set, which the rule tasks and the removal read."""
-    scope = {**defaults, "opnsense_gateway_cd_agent_management": cd_agent, "opnsense_gateway_scratch_wan": scratch_wan}
+    group_vars = yaml.safe_load((INVENTORY / "group_vars/all/main.yaml").read_text())
+    app_hosts = yaml.safe_load((INVENTORY / "inventory.yaml").read_text())["all"]["children"]["managed_hosts"]["hosts"]
+    addresses = tofu_vm_addresses()
+    scope = {
+        **defaults,
+        "opnsense_gateway_cd_agent_management": cd_agent,
+        "opnsense_gateway_scratch_wan": scratch_wan,
+        "caddy_dns_resolvers": group_vars["caddy_dns_resolvers"],
+        "groups": {"app_hosts": list(app_hosts)},
+        "hostvars": {name: {"ansible_host": addresses[name]} for name in app_hosts},
+    }
     for task in _policy_tasks():
         for name, source in task.get("ansible.builtin.set_fact", {}).items():
             scope[name] = _expression(_rule_env(), source, scope)
@@ -634,3 +647,76 @@ def test_a_switch_is_accepted_only_as_a_real_boolean(value, accepted):
     env.globals["lookup"] = lambda _plugin, name: {"opnsense_gateway_scratch_wan": value}[name]
 
     assert env.compile_expression(condition)(opnsense_gateway_switch="opnsense_gateway_scratch_wan") is accepted
+
+
+# The pass rule for the challenge resolvers (ADR 0127): the one exception to the direct-DNS deny.
+
+
+def _rule_task(description_key: str) -> dict:
+    return next(
+        task["oxlorg.opnsense.rule"]
+        for task in _policy_tasks()
+        if "oxlorg.opnsense.rule" in task and description_key in task["oxlorg.opnsense.rule"]["description"]
+    )
+
+
+def _alias_content(name: str) -> str:
+    aliases = next(task for task in _policy_tasks() if task.get("name") == "Name the management hosts and ports")["loop"]
+    return next(alias["content"] for alias in aliases if alias["name"] == name)
+
+
+def test_the_challenge_rule_is_written_for_each_zone_with_internet_that_holds_an_app_host_and_for_no_other(defaults):
+    pattern = defaults["opnsense_gateway_rule_names"]["challenge_dns"]
+    written = _written_descriptions(defaults, cd_agent=False)
+
+    assert [name for name in written if name in {pattern % zone["name"] for zone in defaults["opnsense_gateway_zones"]}] == [pattern % "services"]
+
+
+def test_a_zone_without_internet_is_not_given_the_challenge_rule_even_when_it_holds_an_app_host(defaults):
+    zones = [{**zone, "internet": zone["name"] != "services"} for zone in defaults["opnsense_gateway_zones"]]
+    changed = {**defaults, "opnsense_gateway_zones": zones}
+
+    assert defaults["opnsense_gateway_rule_names"]["challenge_dns"] % "services" not in _written_descriptions(changed, cd_agent=False)
+
+
+def test_the_app_hosts_alias_holds_the_inventorys_app_hosts_addresses_and_the_zone_that_holds_them_is_services(defaults):
+    scope = _scope(defaults, cd_agent=False)
+
+    assert sorted(scope["opnsense_gateway_app_host_addresses"]) == sorted(
+        defaults["opnsense_gateway_hosts"][f"host_{name}"] for name in ("services", "play", "security", "storage")
+    )
+    assert [zone["name"] for zone in scope["opnsense_gateway_challenge_zones"]] == ["services"]
+    assert _alias_content("app_hosts") == "{{ opnsense_gateway_app_host_addresses }}"
+
+
+def test_the_resolver_alias_and_the_caddyfile_read_the_one_variable(defaults):
+    caddyfile = (REPO / "ansible/roles/caddy/templates/Caddyfile.j2").read_text()
+    group_vars = yaml.safe_load((INVENTORY / "group_vars/all/main.yaml").read_text())
+
+    assert _alias_content("challenge_resolvers") == "{{ caddy_dns_resolvers }}"
+    assert "resolvers {{ caddy_dns_resolvers | join(' ') }}" in caddyfile
+    assert group_vars["caddy_dns_resolvers"] == ["1.1.1.1", "8.8.8.8"]
+    assert "caddy_dns_resolvers" not in defaults
+
+
+def test_the_challenge_rule_passes_only_port_53_over_tcp_and_udp_from_the_app_hosts_to_the_resolvers_and_sits_above_the_deny(defaults):
+    rule = _rule_task("challenge_dns")
+    deny = _rule_task("direct_dns")
+    sequences = defaults["opnsense_gateway_sequences"]
+
+    assert (rule["action"], rule["quick"], rule["direction"], rule["protocol"]) == ("pass", True, "in", "TCP/UDP")
+    assert (rule["source_net"], rule["destination_net"], rule["destination_port"]) == ("app_hosts", "challenge_resolvers", "53")
+    assert rule["sequence"] == "{{ opnsense_gateway_sequences.challenge_dns }}"
+    assert sequences["challenge_dns"] < sequences["direct_dns"]
+    assert deny["destination_port"] == "direct_dns_ports"
+    assert "853" in next(
+        a["content"]
+        for a in next(t for t in _policy_tasks() if t.get("name") == "Name the management hosts and ports")["loop"]
+        if a["name"] == "direct_dns_ports"
+    )
+
+
+def test_the_gateway_play_requires_the_resolver_variable_in_its_argument_spec():
+    spec = yaml.safe_load((REPO / "ansible/roles/opnsense_gateway/meta/argument_specs.yml").read_text())["argument_specs"]["main"]["options"]
+
+    assert spec["caddy_dns_resolvers"]["required"] is True

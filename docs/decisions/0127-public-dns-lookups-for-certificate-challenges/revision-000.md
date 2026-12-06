@@ -71,7 +71,7 @@ The deny rule and its sequence stay as [ADR 0089](../0089-how-the-opnsense-gatew
 
 ## Validation
 
-[ADR 0094 (Network boundary checks)](../0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)'s canaries are not app hosts, so they keep showing that an outside resolver is refused. The scheduled drift check shows the rule as declared. That a challenge passes is shown by the certificate Caddy obtains and by `caddy_cert_expiry`.
+The scheduled drift check shows the rule as declared, and the gateway play's policy tests pin its sequence, port, source and destination. [ADR 0094 (Network boundary checks)](../0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)'s flow list holds no direct-DNS deny, since a deny needs a control that passes and no canary can pass one, so the canaries do not show that an outside resolver is refused. That a challenge passes is shown by the certificate Caddy obtains and by `caddy_cert_expiry`.
 
 ## Reconsideration triggers
 

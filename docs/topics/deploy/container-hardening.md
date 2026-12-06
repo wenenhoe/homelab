@@ -16,6 +16,8 @@ The `check-compose-hardening` pre-commit hook enforces the pair on every service
 
 A `community.docker.docker_container` task that starts a container is held to the same pair, with its own `EXCEPTIONS` in [`docker_container_rules.py`](../../../tools/ci/gates/docker_container_rules.py), through the `check-docker-container-hardening` hook; see [`ci/gates.md`](../engineering/ci/gates.md#docker_container-rules).
 
+The same pair applies to what a Molecule scenario starts besides its platform: the compose fixtures, the `docker_container` tasks and the `docker run` commands in a scenario's playbooks, and the `molecule_helpers` tasks. The production hooks do not read Molecule paths, so [`test_molecule_container_hardening.py`](../../../ansible/tests/test_molecule_container_hardening.py) does. It exempts a task that only restarts an existing container (a `docker_container` task with no `image`), and a compose file that is a symlink to a production one, which `check-compose-hardening` holds. The scenario platforms are not covered.
+
 ## Choosing what to add back
 
 ```mermaid

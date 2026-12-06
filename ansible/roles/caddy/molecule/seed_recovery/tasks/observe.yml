@@ -7,6 +7,10 @@
 
 - name: Read the Caddyfile in the volume
   community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
     name: caddy-volume-read
     image: "{{ molecule_helpers_alpine_image }}"
     volumes:

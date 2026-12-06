@@ -11,6 +11,10 @@
   tasks:
     - name: Delete the observer account directly in lldap
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: lldap-bootstrap-delete-observer
         image: "{{ molecule_helpers_curl_image }}"
         entrypoint:

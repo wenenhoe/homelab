@@ -115,6 +115,10 @@
 
     - name: Look for the bundle's marker in the volume, which a throwaway container reads
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: tinyauth-ca-trust-volume-read
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

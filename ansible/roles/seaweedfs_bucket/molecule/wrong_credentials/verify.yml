@@ -38,6 +38,10 @@
     # scenario's equivalent check.
     - name: Confirm the bucket was NOT created (expect NoSuchBucket)
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: seaweedfs-bucket-wrong-creds-verify-listing
         image: "{{ molecule_helpers_aws_cli_image }}"
         env:

@@ -20,7 +20,7 @@
       register: docker_info
 
     - name: Run a real container end-to-end to prove the daemon works, not just the unit file
-      ansible.builtin.command: docker run --rm hello-world
+      ansible.builtin.command: docker run --rm --cap-drop ALL --security-opt no-new-privileges:true hello-world
       register: hello_world
       changed_when: false
       failed_when: "'Hello from Docker!' not in hello_world.stdout"
@@ -61,6 +61,10 @@
     # contents. The probe is created and never started.
     - name: Create a container that sets no logging options of its own
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: molecule-daemon-defaults-probe
         image: hello-world
         state: present

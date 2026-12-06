@@ -55,6 +55,14 @@
           - docker
           - run
           - --rm
+          - --cap-drop
+          - ALL
+          # Root overwrites a cert and key the lldap user owns, as the role's own
+          # issuance does.
+          - --cap-add
+          - DAC_OVERRIDE
+          - --security-opt
+          - no-new-privileges:true
           - --user
           - root
           - --network

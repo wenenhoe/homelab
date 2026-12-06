@@ -14,6 +14,10 @@
 
 - name: List objects uploaded to the test SeaweedFS bucket, waiting for both schedules
   community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
     name: backup-agent-s3-listing
     image: "{{ molecule_helpers_aws_cli_image }}"
     networks:
@@ -88,6 +92,10 @@
 
 - name: Start a persistent aws-cli utility container to list+download the archive in
   community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
     name: backup-agent-gpg-aws
     image: "{{ molecule_helpers_aws_cli_image }}"
     networks:
@@ -145,6 +153,10 @@
 
 - name: Start a persistent utility container to inspect the downloaded archive in
   community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
     name: backup-agent-gpg-check
     image: "{{ molecule_helpers_alpine_image }}"
     volumes:

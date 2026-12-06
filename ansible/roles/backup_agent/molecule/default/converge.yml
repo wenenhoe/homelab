@@ -178,6 +178,10 @@
     # resource.
     - name: Start a persistent aws-cli utility container to run the bucket-creation command in
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: backup-agent-bucket-create
         image: "{{ molecule_helpers_aws_cli_image }}"
         networks:

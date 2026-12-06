@@ -48,6 +48,10 @@
     # holds the archive's content, not the stale pre-restore content.
     - name: Read back the volume's content post-restore
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: restore-uncompressed-content-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

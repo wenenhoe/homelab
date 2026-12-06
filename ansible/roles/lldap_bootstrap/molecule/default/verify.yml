@@ -16,6 +16,10 @@
     # own check doesn't.
     - name: Query the observer account's groups as admin
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: lldap-bootstrap-verify-groups
         image: "{{ molecule_helpers_curl_image }}"
         entrypoint:

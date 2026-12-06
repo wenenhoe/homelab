@@ -60,6 +60,8 @@ recurring shapes are shared under `molecule_helpers/fixtures/`:
 
 Every service of these fixtures sets `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]`, the pair [`container-hardening.md`](../deploy/container-hardening.md) sets for every service. A scenario that has to set an owner inside a fixture's volume does it from a throwaway container that holds `CHOWN` alone, with the `chmod`s first and the `chown` of a directory last, since root with only `CHOWN` cannot reach a file inside a `0700` directory it has just given away.
 
+A one-off container a scenario starts to read or write a volume is held to the same pair, and adds back only what the file ownership it meets needs. Root reads a `0600` file or searches a `0700` directory that another user owns only with `DAC_READ_SEARCH`; a read-only `stat` or `cat` of a file root owns needs none. A container that restarts or inspects one the scenario already started sets nothing, since the module would recreate it.
+
 ## Container discovery without `container_name`
 
 A shared fixture can't carry a distinct `container_name`, so `converge.yml`/`verify.yml` find

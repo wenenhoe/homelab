@@ -40,6 +40,10 @@
     # not the unrelated app's directory, and no leftover stale content.
     - name: Read back the certs volume's content post-restore
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: restore-multi-certs-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:
@@ -53,6 +57,10 @@
 
     - name: Read back the creds volume's content post-restore
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: restore-multi-creds-check
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:
@@ -97,6 +105,10 @@
 
     - name: Read back each restored marker's owner inside its volume
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: "restore-multi-{{ item.volume }}-owner-check"
         image: "{{ molecule_helpers_alpine_image }}"
         volumes:

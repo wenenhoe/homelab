@@ -23,7 +23,7 @@
     # --- Sanity: both volumes carry the fixture content before any reset ---
     - name: Confirm reset_app_a's volume has both seeded config and runtime state
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "cat /vol/seeded.txt && cat /vol/runtime.db"  # noqa: command-instead-of-module
       register: compose_reset_a_before
       changed_when: false
@@ -33,7 +33,7 @@
 
     - name: Confirm reset_app_b's volume has runtime state (no seeded content declared)
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_b_cache:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_b_cache:/vol {{ molecule_helpers_alpine_image }}
         sh -c "cat /vol/runtime.db"  # noqa: command-instead-of-module
       register: compose_reset_b_before
       changed_when: false
@@ -79,7 +79,7 @@
 
     - name: Confirm the volume's content is untouched by the refused attempt
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "cat /vol/seeded.txt && cat /vol/runtime.db"  # noqa: command-instead-of-module
       register: compose_reset_a_untouched
       changed_when: false
@@ -107,7 +107,7 @@
 
     - name: Confirm the seeded config was restored but runtime state was not
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "test -f /vol/runtime.db && echo RUNTIME_SURVIVED || cat /vol/seeded.txt"  # noqa: command-instead-of-module
       register: compose_reset_a_after
       changed_when: false
@@ -149,7 +149,7 @@
 
     - name: Confirm reset_app_b's volume came back genuinely empty
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_b_cache:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_b_cache:/vol {{ molecule_helpers_alpine_image }}
         sh -c "ls -A /vol"  # noqa: command-instead-of-module
       register: compose_reset_b_after
       changed_when: false
@@ -173,7 +173,7 @@
     # --- volume_file_rm.yaml: named files out of one volume ----------------
     - name: Put three files into reset_app_a's volume
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "echo a > /vol/gone.db && echo b > /vol/gone.db-wal && echo c > /vol/kept.txt"  # noqa: command-instead-of-module
       changed_when: false
 
@@ -210,7 +210,7 @@
 
     - name: Confirm the refused attempts left all three files and created no volume
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "ls /vol/gone.db /vol/gone.db-wal /vol/kept.txt"  # noqa: command-instead-of-module
       changed_when: false
 
@@ -232,7 +232,7 @@
 
     - name: Confirm only the named files went and the stack is running again
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "test ! -e /vol/gone.db && test ! -e /vol/gone.db-wal && cat /vol/kept.txt"  # noqa: command-instead-of-module
       register: compose_file_rm_after
       changed_when: false
@@ -259,7 +259,7 @@
 
     - name: Confirm the file went and the stack kept running
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "test ! -e /vol/kept.txt"  # noqa: command-instead-of-module
       changed_when: false
 
@@ -292,7 +292,7 @@
 
     - name: Confirm the reset ran, so the seeded file is back and the runtime state is gone
       ansible.builtin.command: >-
-        docker run --rm -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
+        docker run --rm --cap-drop ALL --security-opt no-new-privileges:true -v reset_app_a_data:/vol {{ molecule_helpers_alpine_image }}
         sh -c "test ! -e /vol/runtime.db && cat /vol/seeded.txt"  # noqa: command-instead-of-module
       register: compose_volume_reset_after
       changed_when: false

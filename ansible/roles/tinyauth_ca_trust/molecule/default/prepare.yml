@@ -75,6 +75,10 @@
 
     - name: Issue a real cert for lldap-test from step-ca-test
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: tinyauth-ca-trust-issue-cert
         image: "{{ molecule_helpers_step_cli_image }}"
         command:
@@ -120,6 +124,15 @@
 
     - name: Run a real lldap-test target using the step-ca-issued cert
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        # The entrypoint chowns /app as root, then drops to lldap's uid.
+        capabilities:
+          - CHOWN
+          - SETGID
+          - SETUID
+        security_opts:
+          - no-new-privileges:true
         name: lldap-test
         image: "{{ molecule_helpers_lldap_image }}"
         env:

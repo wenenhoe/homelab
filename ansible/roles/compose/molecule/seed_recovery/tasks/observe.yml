@@ -19,6 +19,10 @@
 # on the app's container being there.
 - name: Read the volume
   community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
     name: seedapp-volume-read
     image: "{{ compose_recovery_reader_image }}"
     volumes:

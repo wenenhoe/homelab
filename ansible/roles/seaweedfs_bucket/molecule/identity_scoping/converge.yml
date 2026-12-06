@@ -101,6 +101,10 @@
     # don't carry over between the two, not containers.
     - name: Start one persistent aws-cli container per identity
       community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
         name: "identity-scoping-{{ item.name }}-cli"
         image: "{{ molecule_helpers_aws_cli_image }}"
         entrypoint: ["sleep"]

@@ -1,0 +1,43 @@
+---
+# One admin GraphQL call against lldap-test, behind the role's back. Takes
+# lldap_bootstrap_graphql_name (the helper container), lldap_bootstrap_graphql_query and
+# lldap_bootstrap_graphql_expect, a string the response must hold: lldap answers 200
+# with an `errors` list for a refused mutation, so the status alone says
+# nothing.
+- name: "Call lldap's GraphQL API as admin: {{ lldap_bootstrap_graphql_name }}"
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: "{{ lldap_bootstrap_graphql_name }}"
+    image: "{{ molecule_helpers_curl_image }}"
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - >-
+        set -e;
+        TOKEN=$(curl -sf --request POST
+        --url http://lldap-test:17170/auth/simple/login
+        --header 'Content-Type: application/json'
+        --data "{\"username\":\"admin\",\"password\":\"$ADMIN_PW\"}"
+        | sed -n 's/.*"token":"\([^"]*\)".*/\1/p');
+        curl -sf --request POST
+        --url http://lldap-test:17170/api/graphql
+        --header "Authorization: Bearer $TOKEN"
+        --header 'Content-Type: application/json'
+        --data "$BODY"
+    env:
+      ADMIN_PW: "{{ lldap_ldap_user_pass }}"
+      BODY: "{{ {'query': lldap_bootstrap_graphql_query} | to_json }}"
+    networks:
+      - name: caddy-proxy
+    detach: false
+    cleanup: true
+  register: lldap_bootstrap_graphql_result
+  no_log: true
+  changed_when: false
+  failed_when: >-
+    lldap_bootstrap_graphql_result is failed
+    or lldap_bootstrap_graphql_expect not in (lldap_bootstrap_graphql_result.container.Output | default(''))

@@ -35,7 +35,7 @@ The private certificate authority for internal TLS, on `security`. Its initialis
 
 ## Disaster recovery
 
-Recovery tier 1. The `data` volume is backed up on the generic schedule ([`backup.md`](../disaster-recovery/backup.md)). A rebuild of `security` needs the CA archive fetched and decrypted by hand before any secret is reachable ([`rebuild-runbook.md`](../disaster-recovery/rebuild-runbook.md#still-done-by-hand)). Acceptable loss: one day, the interval between nightly archives. The keys and configuration rarely change, so what a restore can lose is the issuance records since the last archive, and the certificates they describe stay valid. Acceptable downtime: 72 hours. Certificates last 240 hours and the renewer runs every 15 minutes, so a consumer keeps running while the CA is down; only renewal and new issuance wait, and the heartbeat alerts once a certificate is within 72 hours of expiring.
+Recovery tier 1. The `data` volume is backed up on the generic schedule, with the container stopped during the archive ([`backup.md`](../disaster-recovery/backup.md)). A rebuild of `security` needs the CA archive fetched and decrypted by hand before any secret is reachable ([`rebuild-runbook.md`](../disaster-recovery/rebuild-runbook.md#still-done-by-hand)). Acceptable loss: one day, the interval between nightly archives. The keys and configuration rarely change, so what a restore can lose is the issuance records since the last archive, and the certificates they describe stay valid. Acceptable downtime: 72 hours. Certificates last 240 hours and the renewer runs every 15 minutes, so a consumer keeps running while the CA is down; only renewal and new issuance wait, and the heartbeat alerts once a certificate is within 72 hours of expiring.
 
 ## Lifecycle
 

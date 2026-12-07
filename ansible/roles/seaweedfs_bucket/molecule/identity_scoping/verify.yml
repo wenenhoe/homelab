@@ -163,6 +163,7 @@
       ansible.builtin.assert:
         that:
           - "'remove_bucket:' not in (seaweedfs_bucket_alpha_admin_action.stdout ~ seaweedfs_bucket_alpha_admin_action.stderr)"
+          - (seaweedfs_bucket_alpha_admin_action.stdout ~ seaweedfs_bucket_alpha_admin_action.stderr) is search('(?i)accessdenied|access denied|forbidden|403')
           - not ((seaweedfs_bucket_survives.stdout ~ seaweedfs_bucket_survives.stderr) is search('(?i)nosuchbucket|accessdenied|access denied'))
         fail_msg: >-
           alpha's scoped identity was able to remove the bucket, or the

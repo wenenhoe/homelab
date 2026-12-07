@@ -59,18 +59,18 @@
         # credentials one - would leave the same marker behind and read
         # as a pass. ansible_failed_result is only populated inside
         # rescue - assert it's specifically amazon.aws.s3_bucket's own
-        # single-attempt 4xx (the exact condition seaweedfs_bucket's
+        # single-attempt 403 (the exact 4xx condition seaweedfs_bucket's
         # own until: stops retrying on, see that role's tasks/main.yaml)
         # before trusting the "expected" label at all.
-        - name: Confirm the failure was seaweedfs_bucket's own single-attempt 4xx, not something else entirely
+        - name: Confirm the failure was seaweedfs_bucket's own single-attempt 403, not something else entirely
           ansible.builtin.assert:
             that:
               - ansible_failed_result.attempts | default(0) == 1
-              - (ansible_failed_result.response_metadata.http_status_code | default(0) | int) >= 400
-              - (ansible_failed_result.response_metadata.http_status_code | default(0) | int) < 500
+              - (ansible_failed_result.response_metadata.http_status_code | default(0) | int) == 403
+              - "'Failed to determine if bucket exists (permission denied)' in ansible_failed_result.msg | default('')"
             fail_msg: >-
               seaweedfs_bucket failed, but not for the reason this scenario exists
-              to test. Expected a single-attempt 4xx from amazon.aws.s3_bucket;
+              to test. Expected a single-attempt 403 permission-denied refusal from amazon.aws.s3_bucket;
               got attempts={{ ansible_failed_result.attempts | default('unknown') }},
               http_status_code={{ ansible_failed_result.response_metadata.http_status_code | default('unknown') }}.
 

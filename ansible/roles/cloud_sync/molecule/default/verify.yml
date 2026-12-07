@@ -43,6 +43,15 @@
           - "'endpoint = http://' + cloud_sync_test_ip + ':8333' in (cloud_sync_rclone_conf_raw.content | b64decode)"
         fail_msg: "rclone.conf: {{ cloud_sync_rclone_conf_raw.content | b64decode }}"
 
+    # The section pattern is the control: target_b's region line is found in
+    # its own section, so target_a's missing one is a real absence.
+    - name: Confirm only the target that declares a region gets a region line
+      ansible.builtin.assert:
+        that:
+          - (cloud_sync_rclone_conf_raw.content | b64decode) is search('(?s)\[target_b\][^\[]*\nregion = us-east-1\n')
+          - (cloud_sync_rclone_conf_raw.content | b64decode) is not search('(?s)\[target_a\][^\[]*region =')
+        fail_msg: "rclone.conf: {{ cloud_sync_rclone_conf_raw.content | b64decode }}"
+
     - name: List the rendered job manifest
       ansible.builtin.slurp:
         path: "{{ compose_deploy_dir }}/cloud-sync/jobs.txt"

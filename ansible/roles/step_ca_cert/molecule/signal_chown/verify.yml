@@ -261,8 +261,17 @@
         name: openbao
       register: step_ca_cert_verify_restart_before
 
-    - name: Run the exact command ExecStartPost would run for RENEW_ACTION=signal
-      ansible.builtin.command: docker kill --signal=HUP openbao
+    - name: Run the unit's own RENEW_ACTION= ExecStartPost= line for openbao
+      ansible.builtin.shell: |
+        set -o pipefail
+        set -a
+        . /etc/cert-renewer/openbao.env
+        set +a
+        line=$(systemctl cat cert-renewer@openbao.service | sed -n 's/^ExecStartPost=//p' | grep -F 'RENEW_ACTION' | sed 's/%i/openbao/g')
+        [ -n "$line" ] || exit 99
+        bash -c "$line"
+      args:
+        executable: /bin/bash
       changed_when: true
 
     - name: Record openbao's start time after

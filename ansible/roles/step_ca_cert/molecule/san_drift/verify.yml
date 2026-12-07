@@ -36,6 +36,13 @@
           The cert or the app changed even though the names-differ guard
           fired - the guard must leave both untouched.
 
+    # The same stat finds the directory the unit would be installed in.
+    - name: Confirm the stat finds the systemd unit directory
+      ansible.builtin.stat:
+        path: /etc/systemd/system
+      register: step_ca_cert_san_drift_unit_dir
+      failed_when: not step_ca_cert_san_drift_unit_dir.stat.isdir | default(false)
+
     - name: Confirm step_ca_cert never got as far as installing any renewal unit
       ansible.builtin.stat:
         path: /etc/systemd/system/cert-renewer@.service

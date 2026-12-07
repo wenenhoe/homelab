@@ -9,11 +9,26 @@
       register: step_ca_cert_probe_fails_marker
       failed_when: not step_ca_cert_probe_fails_marker.stat.exists
 
+    # The same module finds the stand-in app, so the issue container's absence
+    # below is a real answer and not a lookup that cannot match.
+    - name: Confirm the container lookup finds a container that exists
+      community.docker.docker_container_info:
+        name: widget-test
+      register: step_ca_cert_probe_fails_app
+      failed_when: not step_ca_cert_probe_fails_app.exists
+
     - name: Confirm nothing was issued
       community.docker.docker_container_info:
         name: step-ca-cert-issue-widget
       register: step_ca_cert_probe_fails_issue
       failed_when: step_ca_cert_probe_fails_issue.exists
+
+    # The same stat finds the directory the unit would be installed in.
+    - name: Confirm the stat finds the systemd unit directory
+      ansible.builtin.stat:
+        path: /etc/systemd/system
+      register: step_ca_cert_probe_fails_unit_dir
+      failed_when: not step_ca_cert_probe_fails_unit_dir.stat.isdir | default(false)
 
     - name: Confirm step_ca_cert never got as far as installing any renewal unit
       ansible.builtin.stat:

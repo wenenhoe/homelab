@@ -28,6 +28,8 @@
       ansible.builtin.assert:
         that: not caddy_unreg_served.stat.exists
 
+    # `default`'s verify.yml is the control for this query: it finds a caddy
+    # container when one is deployed.
     - name: Confirm no caddy container was deployed
       community.docker.docker_container_info:
         name: caddy

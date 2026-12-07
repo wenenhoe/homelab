@@ -86,3 +86,72 @@
       community.docker.docker_container:
         name: molecule-daemon-defaults-probe
         state: absent
+
+    # --- A key dockerd does not recognise -----------------------------------------------
+    # The validation stops the merge before the file is replaced, so the daemon keeps the
+    # file it runs on. These last two cases change the daemon's file, so they are here and
+    # not in converge.yml, which the idempotence run repeats.
+    - name: "Merge a key dockerd does not know [block / rescue] (failure is deliberate and expected)"
+      block:
+        - name: Include the daemon config of the docker role with an unknown key
+          ansible.builtin.include_role:
+            name: docker
+            tasks_from: daemon_config
+          vars:
+            docker_daemon_defaults:
+              molecule-unknown-key: true
+        - name: Fail, since the role accepted a key dockerd does not know
+          ansible.builtin.fail:
+            msg: "ACCEPTED: the docker role merged a key dockerd does not know"
+      rescue:
+        - name: Note where the run stopped
+          ansible.builtin.set_fact:
+            docker_verify_stopped_at: "{{ ansible_failed_task.name }}"
+            docker_verify_stopped_msg: "{{ ansible_failed_result.msg | default('') }}"
+            docker_verify_stopped_stderr: "{{ ansible_failed_result.stderr | default('') }}"
+
+    - name: Read the daemon's file after the refused merge
+      ansible.builtin.slurp:
+        path: /etc/docker/daemon.json
+      register: docker_verify_refused_file
+
+    - name: Confirm the merge was refused on the key and the daemon's file is as it was
+      ansible.builtin.assert:
+        that:
+          - docker_verify_stopped_at == "Merge the daemon defaults into /etc/docker/daemon.json"
+          - docker_verify_stopped_msg is search('failed to validate')
+          - docker_verify_stopped_stderr is search('molecule-unknown-key')
+          # Control: the file is read, and holds the keys it had.
+          - "'fuse-overlayfs' in (docker_verify_refused_file.content | b64decode)"
+          - "'molecule-unknown-key' not in (docker_verify_refused_file.content | b64decode)"
+        fail_msg: "Stopped at '{{ docker_verify_stopped_at }}': {{ docker_verify_stopped_msg }} {{ docker_verify_stopped_stderr }}"
+
+    # --- No daemon file yet -------------------------------------------------------------
+    # The nested daemon needs its storage driver to start again, so it is among the defaults
+    # of this run; they are all the file holds afterwards.
+    - name: Remove the daemon's file
+      ansible.builtin.file:
+        path: /etc/docker/daemon.json
+        state: absent
+
+    - name: Include the daemon config of the docker role with no file to merge into
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: daemon_config
+      vars:
+        docker_daemon_defaults:
+          storage-driver: fuse-overlayfs
+          no-new-privileges: true
+
+    - name: Read the file the role wrote
+      ansible.builtin.slurp:
+        path: /etc/docker/daemon.json
+      register: docker_verify_written_file
+
+    - name: Confirm the file holds the defaults and nothing else
+      ansible.builtin.assert:
+        that:
+          - >-
+            (docker_verify_written_file.content | b64decode | from_json)
+            == {'storage-driver': 'fuse-overlayfs', 'no-new-privileges': true}
+        fail_msg: "daemon.json: {{ docker_verify_written_file.content | b64decode }}"

@@ -1,0 +1,17 @@
+---
+# Removes what the scenario leaves on the controller, which nothing driver-managed
+# touches. Runs through Molecule's own `cleanup` step, before the scenario and after it.
+- name: Cleanup
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Remove the staged archive contents
+      ansible.builtin.file:
+        path: /tmp/restore-molecule-confirmation-declined-staging
+        state: absent
+
+    - name: Remove the archive
+      ansible.builtin.file:
+        path: /tmp/restore-molecule-confirmation-declined-archive.tar.gz
+        state: absent

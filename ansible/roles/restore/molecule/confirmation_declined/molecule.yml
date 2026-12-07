@@ -18,6 +18,7 @@ provisioner:
           localhost:
             ansible_connection: local
   playbooks:
+    cleanup: cleanup.yml
     prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
     converge: converge.yml
 verifier:
@@ -25,9 +26,11 @@ verifier:
 scenario:
   # The archive is built once, so a second converge changes nothing.
   test_sequence:
+    - cleanup
     - dependency
     - destroy
     - syntax
     - prepare
     - converge
     - idempotence
+    - cleanup

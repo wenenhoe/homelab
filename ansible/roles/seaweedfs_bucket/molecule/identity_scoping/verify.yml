@@ -25,21 +25,14 @@
 
     # Every check below execs into one of the four persistent aws-cli
     # containers converge.yml created (identity-scoping-<alpha|beta|admin|reader>-cli,
-    # each with that identity's credentials already baked in at
-    # creation time) via community.docker.docker_container_exec, not
-    # community.docker.docker_container with detach:false — that module
-    # hard-crashes the whole play ("Module failed", not a normal
-    # failed:true result) on ANY nonzero exit from the containerized
-    # command, confirmed live. docker_container_exec instead returns a
-    # normal result (.rc/.stdout/.stderr) regardless of exit code — the
-    # same reliable pattern this repo's own molecule_helpers already
-    # established (see its header comment) after hitting the
-    # docker_container problem twice before switching to it. Every
-    # assertion checks aws-cli's own distinct success-message prefixes
-    # (upload:/download:/make_bucket:/remove_bucket:) alongside denial
-    # text in .stdout/.stderr — not just .rc — since a check that only
-    # confirms "something failed" can't distinguish access being
-    # correctly denied from an unrelated error.
+    # each with that identity's credentials set at creation) via
+    # community.docker.docker_container_exec, which returns .rc, .stdout and
+    # .stderr whatever the exit code (see converge.yml for why it is used
+    # here). Every assertion checks aws-cli's own distinct success-message
+    # prefixes (upload:/download:/make_bucket:/remove_bucket:) alongside
+    # denial text in .stdout/.stderr, not just .rc, since a check that only
+    # confirms "something failed" can't distinguish access being correctly
+    # denied from an unrelated error.
 
     # --- alpha can read/write its own prefix -----------------------------
     - name: Alpha writes into its own prefix — must succeed
@@ -96,13 +89,10 @@
         container: identity-scoping-alpha-cli
         command: "aws --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333 s3 cp /etc/hostname s3://{{ molecule_test_bucket }}/beta-owned.txt"
       register: seaweedfs_bucket_alpha_write_beta
-      # A nonzero exit here is the expected, desired outcome (denial).
-      # community.docker.docker_container_exec fails-by-default on
-      # nonzero rc, same as ansible.builtin.command — confirmed live
-      # (the error output itself showed a normal populated
-      # rc/stdout/stderr result, unlike community.docker.docker_container's
-      # true hard-crash shape, so this override is the right fix here,
-      # not a workaround for something deeper).
+      # A nonzero exit here is the expected, desired outcome (denial), and
+      # docker_container_exec fails the task on it like
+      # ansible.builtin.command does, so the override is needed. The
+      # assertion below decides whether it was the denial.
       failed_when: false
 
     - name: Confirm the cross-prefix write was actually denied, not silently succeeding

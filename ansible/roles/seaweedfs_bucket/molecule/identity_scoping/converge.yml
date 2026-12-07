@@ -83,22 +83,20 @@
       ansible.builtin.set_fact:
         seaweedfs_bucket_test_ip: "{{ molecule_helpers_seaweedfs_ip }}"
 
-    # One persistent container per identity, credentials baked in at
-    # creation time (env: is proven reliable there — this is how it
-    # already worked before, just now idling instead of running the
-    # real command directly) rather than one ephemeral container per
-    # check. verify.yml execs the actual aws commands into these via
-    # community.docker.docker_container_exec, not
-    # community.docker.docker_container with detach:false — that
-    # module hard-crashes the whole play ("Module failed", not a normal
-    # failed:true result) on ANY nonzero exit from the containerized
-    # command, confirmed live — fatal for "must be denied" checks where
-    # a nonzero exit is the entire point, and also for bucket creation
-    # itself once a bucket already exists (aws s3 mb's
-    # BucketAlreadyOwnedByYou case itself exits nonzero). Survive from
-    # this run into verify.yml's separate ansible-playbook invocation
-    # the same way seaweedfs-test itself already does — only facts
-    # don't carry over between the two, not containers.
+    # One persistent container per identity, with its credentials set once at
+    # creation, and verify.yml execs the aws commands into them with
+    # community.docker.docker_container_exec. That module returns the exit
+    # code, stdout and stderr of the command as separate fields, which the
+    # "must be denied" checks match on, and a command that exits nonzero (a
+    # denial, or `aws s3 mb` on a bucket that exists) is an ordinary failed
+    # result a `failed_when` decides. community.docker.docker_container with
+    # detach: false reports the same nonzero exit as an ordinary failed result
+    # too (checked on the pinned 5.4.1: `status`, `msg` and
+    # `container.Output`, `failed_when` overrides it), but runs a new
+    # container for every check and gives the output as one string. The
+    # containers outlive this playbook the way seaweedfs-test does, since
+    # verify.yml is a separate ansible-playbook run and only facts are lost
+    # between the two.
     - name: Start one persistent aws-cli container per identity
       community.docker.docker_container:
         cap_drop:

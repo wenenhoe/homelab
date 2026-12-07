@@ -90,3 +90,18 @@ def test_the_column_headings_of_a_long_table_stay_on_screen(tree, tmp_path, heig
         top = page.evaluate("document.querySelector('article.doc thead th').getBoundingClientRect().top")
         below = page.evaluate("document.querySelector('header.bar').getBoundingClientRect().bottom") if bar else 0
     assert top == pytest.approx(below, abs=1)
+
+
+def test_inline_code_is_set_smaller_than_the_prose_around_it(tree, tmp_path):
+    # A monospace face looks larger than the prose at the same size.
+    (tree / "docs/topics/infra/network.md").write_text("# Code\n\nThe `controller`'s role.\n", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
+        sizes = page.evaluate("['article.doc p', 'article.doc p code'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize))")
+    assert sizes[1] < sizes[0]
+
+
+def test_code_in_a_column_heading_is_no_smaller_than_the_least_size(tree, tmp_path):
+    (tree / "docs/topics/infra/network.md").write_text("# Code\n\n| `name` | Covers |\n| :--- | :--- |\n| a | b |\n", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
+        size = page.evaluate("parseFloat(getComputedStyle(document.querySelector('article.doc th code')).fontSize)")
+    assert size >= layout.MIN_FONT_PX

@@ -1,0 +1,76 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    caddy_domain: home.example
+    compose_deploy_dir: /opt/stacks
+    step_ca_provisioner_name: admin
+    step_ca_provisioner_password: molecule-unused-password
+    step_ca_client_root_cert_path: /etc/step-ca/root_ca.crt
+    telegram_topic_id_certs: ""
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+  tasks:
+    # The issuance container mounts this file as the CA's root, so it has to
+    # be a real certificate: a missing path becomes a directory, and `step`
+    # would fail on that before it ever tried to reach the CA.
+    - name: Create a root certificate for the issuance container to mount
+      ansible.builtin.shell: |
+        set -o pipefail
+        mkdir -p /etc/step-ca
+        openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=molecule-unreachable-ca \
+          -keyout /dev/null -out /etc/step-ca/root_ca.crt
+      args:
+        executable: /bin/bash
+        creates: /etc/step-ca/root_ca.crt
+
+    - name: Create the network the issuance container joins
+      community.docker.docker_network:
+        name: caddy-proxy
+        state: present
+
+    # A plain container stands in for the app, so the role's first guard
+    # passes, and its certs volume is empty, so the role goes on to issue.
+    - name: Start a stand-in for the app
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: widget-test
+        image: "{{ molecule_helpers_alpine_image }}"
+        command: [sleep, infinity]
+        state: started
+
+    - name: "Run step_ca_cert [block / rescue] (the CA cannot be reached, failure is deliberate and expected)"
+      block:
+        - name: Run step_ca_cert against a step-ca url that does not resolve
+          ansible.builtin.include_role:
+            name: step_ca_cert
+          vars:
+            step_ca_cert_app_name: widget
+            step_ca_cert_common_name: widget
+            step_ca_cert_container_name: widget-test
+            step_ca_cert_step_ca_url: https://step-ca-unreachable.invalid:9000
+      rescue:
+        # A bare rescue accepts ANY failure inside the block, so assert on
+        # the exact task before trusting the "expected" label at all.
+        - name: Confirm the failure came from the issuance itself
+          ansible.builtin.assert:
+            that:
+              - 'ansible_failed_task.name == "Request the initial cert from step-ca"'
+              - "'failed: dial tcp: lookup step-ca-unreachable.invalid' in ansible_failed_result.msg"
+              - "'no such host' in ansible_failed_result.msg"
+            fail_msg: >-
+              step_ca_cert failed, but not for the reason this scenario
+              exists to test. Expected the issuance to fail; got task
+              "{{ ansible_failed_task.name | default('unknown') }}" with
+              message: {{ ansible_failed_result.msg | default('(no msg)') }}
+
+        - name: Leave a marker proving the issuance failed as expected
+          ansible.builtin.copy:
+            dest: /tmp/step_ca_cert_issue_fails_halt_marker
+            content: "unreachable CA caught as expected\n"
+            mode: "0644"

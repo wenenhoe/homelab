@@ -9,7 +9,7 @@ bind9:
   - [secondary]
   - [default, invalid_host_records]
 step_ca_cert:
-  - [default, renewal_timing, probe_fails, not_running]
+  - [default, renewal_timing, issue_fails, probe_fails, not_running]
   - [signal_chown, renew_restarts_after, san_drift]
 compose:
   - [seed_recovery, restart_after, scripts]

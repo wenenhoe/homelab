@@ -1,9 +1,24 @@
-// Row filter, the menu drawer, the contents list and a folded list, which are open in the markup and closed here on a narrow screen, and a copy button on each code block. Without scripts the pages are complete: the links show as a plain navigation and code is selected by hand.
+// Row filter, the menu drawer, the contents list, a folded list and the folds of the planning page, which are open in the markup and closed here on a narrow screen, and a copy button on each code block. Without scripts the pages are complete: the links show as a plain navigation and code is selected by hand.
 (function () {
+  var folds = document.querySelectorAll('details.fold');
+  var roomy = window.matchMedia && window.matchMedia('(min-width: 62rem)');
+  // A fold that holds what the address names, or is held by it, is opened: a link to a section shows the section.
+  var reveal = function () {
+    var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    var fold = target && (target.closest('details') || target.querySelector('details.fold'));
+    if (fold) { fold.open = true; }
+  };
+  var rest = function () {
+    if (!roomy) { return; }
+    folds.forEach(function (f) { f.open = roomy.matches; });
+    reveal();
+  };
   var q = document.getElementById('q');
   if (q) {
     q.addEventListener('input', function (e) {
       var v = e.target.value.toLowerCase();
+      // A row that matches inside a closed fold would not be seen.
+      if (v) { folds.forEach(function (f) { f.open = true; }); } else { rest(); }
       document.querySelectorAll('tbody tr').forEach(function (r) {
         r.hidden = v && r.textContent.toLowerCase().indexOf(v) < 0;
       });
@@ -22,13 +37,11 @@
     sync();
     wide.addEventListener('change', sync);
   }
-  var folds = document.querySelectorAll('details.fold');
-  if (folds.length && window.matchMedia) {
-    var roomy = window.matchMedia('(min-width: 62rem)');
-    var open = function () { folds.forEach(function (f) { f.open = roomy.matches; }); };
-    open();
-    roomy.addEventListener('change', open);
-  }
+  // The overview is on a narrow screen only, so its folds start closed at any width.
+  document.querySelectorAll('details.init').forEach(function (d) { d.open = false; });
+  rest();
+  if (roomy) { roomy.addEventListener('change', rest); }
+  window.addEventListener('hashchange', reveal);
   var d = document.getElementById('drawer');
   var b = document.querySelector('.menu-btn');
   if (d && b && d.showModal) {

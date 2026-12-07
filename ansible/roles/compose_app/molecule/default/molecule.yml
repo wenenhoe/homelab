@@ -1,7 +1,7 @@
 ---
 # compose_app is a thin batch-orchestration layer over the compose role, so
-# this needs the same Docker-in-Docker setup: install Docker first (via
-# converge.yml), privileged + systemd + cgroups exposed.
+# this needs the same Docker-in-Docker setup: the pre-baked image already
+# runs Docker, with the platform privileged, systemd and cgroups exposed.
 driver:
   name: docker
 platforms:

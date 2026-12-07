@@ -6,6 +6,24 @@ argument_specs:
       - Called by the Docker-in-Docker `prepare` playbook. Takes no inputs.
     options: {}
 
+  force_remove_tmp_dirs:
+    short_description: Remove directories under /tmp that a scenario's containers filled as another uid
+    description:
+      - >-
+        Called by a scenario's `cleanup` playbook. Removes each directory from inside a throwaway
+        container as root, then from the host, since the host user cannot enter the `0700` entries
+        the OpenBao containers leave.
+    options:
+      molecule_helpers_force_remove_dirs:
+        type: list
+        elements: str
+        required: true
+        description: The directories to remove, each directly under /tmp.
+      molecule_helpers_force_remove_alpine:
+        type: str
+        required: true
+        description: The Alpine image the container runs, the calling playbook's own `molecule_helpers_alpine_image`.
+
   install_docker_api_requests:
     short_description: Install the Python library the Docker modules need on the host
     description:

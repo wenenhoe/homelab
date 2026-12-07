@@ -202,7 +202,7 @@ wheels = [
 
 [[package]]
 name = "b2sdk"
-version = "2.13.5"
+version = "2.13.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-types" },
@@ -210,9 +210,9 @@ dependencies = [
     { name = "logfury" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d4/fc/2a7b07726d88b488e41de6b8a7b983976aeb78d8913a018a2c6928b92082/b2sdk-2.13.5.tar.gz", hash = "sha256:584a5746be087476fd6106cc7635c2da032d484b73634f7e6afc5758f25c2b5b", size = 210994, upload-time = "2026-11-17T21:51:03.46Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b6/29/3a3daf5489c6a58adef5022c12910f43c8809faa3dedf7a06196aed475a3/b2sdk-2.13.6.tar.gz", hash = "sha256:e355f8b32a8c64ceda42fb251b94ee3a1f0d3c4d2732df54782fadbe408e4e04", size = 218114, upload-time = "2026-12-02T17:26:53.443Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9c/00/8f825646f6866dd7f7777f7241c753dbabfea767655ca3a11bdad370991c/b2sdk-2.13.5-py3-none-any.whl", hash = "sha256:589124c52eea92ff69930d1539d5a2fe041c62a1146cf0dd7a1d1d8cb0d70868", size = 302048, upload-time = "2026-11-17T21:51:02.238Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/16/b327286ea38890a39282d4ef13e769b211dadf908143e812627d05f76e58/b2sdk-2.13.6-py3-none-any.whl", hash = "sha256:a2f98132a22024bda8cb928fb181487ca0bf94e68d23af8c475c9e9bcb145e44", size = 309458, upload-time = "2026-12-02T17:26:52.174Z" },
 ]
 
 [[package]]
@@ -1007,7 +1007,7 @@ wheels = [
 
 [[package]]
 name = "molecule"
-version = "26.11.1"
+version = "26.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ansible-compat" },
@@ -1022,9 +1022,9 @@ dependencies = [
     { name = "rich" },
     { name = "wcmatch" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/19/d1/c9e0c748e2158dc58508188bc36ebbc88cdceacdfc7df77fe4b5a90b699c/molecule-26.11.1.tar.gz", hash = "sha256:34035f2852f1c0461539051ec1dd2398492c1e4f370ba507b81a781f322e4147", size = 4737608, upload-time = "2026-11-25T11:16:19.718Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/83/c7/27ff59f92bbae7ebd7549d0553edf93217909cba6562176450962c8039e6/molecule-26.12.0.tar.gz", hash = "sha256:da1121b573ca78643888ba79d73b2251fba7c1e6b038357972af4062fd987362", size = 4741517, upload-time = "2026-12-02T13:37:50.903Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/74/b6975aaef1f5a7b0305e8ccc7c922cae07961faeff93fa0c730a8efa6d53/molecule-26.11.1-py3-none-any.whl", hash = "sha256:dcd147fb60bb66c060e0bf6a3eaa18f34433a18254a6f56f25ac254fb7980f64", size = 163664, upload-time = "2026-11-25T11:16:17.719Z" },
+    { url = "https://files.pythonhosted.org/packages/27/8f/7055cf365d812369bf7c5318948d184d10d78b8bfe4ee9d8259926572ab3/molecule-26.12.0-py3-none-any.whl", hash = "sha256:4dc536b27e5a44b8ff3fbbb56035402cbbd6cf16da8d96f03969b4d4b8985fde", size = 163665, upload-time = "2026-12-02T13:37:48.852Z" },
 ]
 
 [[package]]

@@ -8,7 +8,7 @@ driver:
   name: docker
 platforms:
   - name: tailscale-node-drift
-    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:47553d130c5db960db99e52d8a5b1fc9f228e0c3b3e6bc627c0b174303aa1c8d
+    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:754912f17802de9d99212b36d2e89b34676d1d1009cfc3d8462f1e8e063db829
     privileged: true
     cgroupns_mode: host
     volumes:

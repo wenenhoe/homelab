@@ -25,6 +25,10 @@ services:
       - caddy-proxy
     entrypoint: /scripts/entrypoint.sh
     restart: unless-stopped
+    labels:
+      # Value must match this app's name in app_catalog.yaml exactly —
+      # ansible/roles/backup_agent keys each app's stop label on it.
+      - docker-volume-backup.stop-during-backup=step-ca
     cap_add:
       - NET_BIND_SERVICE
     cap_drop:

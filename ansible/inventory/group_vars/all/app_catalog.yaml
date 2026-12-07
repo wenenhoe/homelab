@@ -227,6 +227,7 @@ app_catalog:
         no_log: true
     backup:
       volumes: [data]
+      stop_during_backup: true
     # No routes: entry — reachable directly on caddy-proxy by container
     # name (step-ca:9000), the same no-Caddy-frontend pattern bind9
     # uses. See docs/topics/services/step-ca.md.

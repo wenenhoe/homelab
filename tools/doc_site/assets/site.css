@@ -1,5 +1,5 @@
 :root{--radius:.75rem;--ok:#1a7f37;--info:#0b5cad;--warn:#9a6700;--mute:#59636e;--bad:#b3261e;--shadow:0 1px 2px rgb(0 0 0/.08),0 1px 8px rgb(0 0 0/.04)}
-@media (prefers-color-scheme:dark){:root{--ok:#4ac26b;--info:#6cb0ff;--warn:#e3b341;--mute:#9aa4af;--bad:#ff8a80;--shadow:0 1px 2px rgb(0 0 0/.5)}}
+@media (prefers-color-scheme:dark){:root{--accent:#6cb0ff;--accent-hover:#a8d0ff;--ok:#4ac26b;--info:#6cb0ff;--warn:#e3b341;--mute:#9aa4af;--bad:#ff8a80;--shadow:0 1px 2px rgb(0 0 0/.5)}}
 html{scroll-padding-top:4.5rem}
 body{display:block;grid-template-columns:none;margin:0;font-size:1rem}
 body>*{grid-column:auto}

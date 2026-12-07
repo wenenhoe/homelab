@@ -113,3 +113,10 @@ def test_the_first_paragraph_of_a_document_stands_clear_of_its_title(tree, tmp_p
         title, text = (page.locator(selector).first.bounding_box() for selector in ("main h1", "article.doc p"))
         gap = text["y"] - (title["y"] + title["height"])
     assert gap >= 12
+
+
+@pytest.mark.parametrize(("scheme", "colour"), [("light", "rgb(13, 71, 161)"), ("dark", "rgb(108, 176, 255)")])
+def test_a_link_is_blue_in_both_colour_schemes(tree, tmp_path, scheme, colour):
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/", 1280) as page:
+        page.emulate_media(color_scheme=scheme)
+        assert page.evaluate("getComputedStyle(document.querySelector('article.doc a')).color") == colour

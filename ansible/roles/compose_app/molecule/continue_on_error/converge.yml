@@ -67,6 +67,40 @@
               "{{ ansible_failed_task.name | default('unknown') }}" with message:
               {{ ansible_failed_result.msg | default('(no msg)') }}
 
+        # The batch records only that app_fail failed, not why, so the cause
+        # is read from what it left. Its config source is absent on the
+        # controller; its compose file reached the host (init got past the
+        # copy) and its config did not (the template task is where it
+        # stopped). A failure before the copy leaves no compose file, and a
+        # fixture whose config source exists leaves the config.
+        - name: Look for app_fail's config source on the controller
+          ansible.builtin.stat:
+            path: "{{ compose_source_dir }}/app_fail/configs/missing.txt.j2"
+          register: compose_app_fail_source
+          delegate_to: localhost
+          become: false
+
+        - name: Look for what app_fail's init left on the host
+          ansible.builtin.stat:
+            path: "{{ compose_deploy_dir }}/app_fail/{{ item }}"
+          register: compose_app_fail_left
+          loop:
+            - compose.yaml
+            - missing.txt
+
+        - name: Confirm app_fail failed on its missing config source
+          ansible.builtin.assert:
+            that:
+              - not compose_app_fail_source.stat.exists
+              - compose_app_fail_left.results[0].stat.exists
+              - not compose_app_fail_left.results[1].stat.exists
+            fail_msg: >-
+              app_fail failed, but not on the missing config source the fixture
+              builds: source present on the controller
+              {{ compose_app_fail_source.stat.exists }}, compose.yaml on the host
+              {{ compose_app_fail_left.results[0].stat.exists }}, missing.txt on
+              the host {{ compose_app_fail_left.results[1].stat.exists }}.
+
         - name: Leave a marker proving the batch actually reported the expected failure
           ansible.builtin.copy:
             dest: /tmp/compose_app_batch_failed_marker

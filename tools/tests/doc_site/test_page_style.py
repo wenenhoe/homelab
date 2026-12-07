@@ -105,3 +105,11 @@ def test_code_in_a_column_heading_is_no_smaller_than_the_least_size(tree, tmp_pa
     with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
         size = page.evaluate("parseFloat(getComputedStyle(document.querySelector('article.doc th code')).fontSize)")
     assert size >= layout.MIN_FONT_PX
+
+
+def test_the_first_paragraph_of_a_document_stands_clear_of_its_title(tree, tmp_path):
+    (tree / "docs/topics/infra/network.md").write_text("# Title\n\nThe first paragraph.\n", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
+        title, text = (page.locator(selector).first.bounding_box() for selector in ("main h1", "article.doc p"))
+        gap = text["y"] - (title["y"] + title["height"])
+    assert gap >= 12

@@ -181,6 +181,7 @@ details.fold>summary{cursor:pointer;min-height:44px;margin:0 0 .5rem;padding:0;b
 .facts .rely{display:block}.facts .why{display:block;font-size:.85rem;color:var(--text-light)}
 .notice{margin:1rem 0;padding:.6rem 1rem;border-left:4px solid var(--mute);background:color-mix(in srgb,var(--mute) 12%,transparent);border-radius:0 .4rem .4rem 0}
 .doc{border:0;margin:0;padding:0;max-width:none}
+main h1+.doc,main h1+.with-toc{margin-top:.75rem}
 /* prose of a document keeps one reading measure; tables, code and figures use the width */
 main:has(.doc) .lede,main:has(.doc) .notice,.doc>:is(p,ul,ol,blockquote,dl,h1,h2,h3,h4,h5,h6){max-width:72ch}
 .doc>:first-child{margin-top:0}

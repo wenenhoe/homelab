@@ -38,7 +38,14 @@
     - name: Confirm every entry carries the timezone its host stamps archive names in
       ansible.builtin.assert:
         that:
-          - restore_discovery_manifest_parsed.apps | map(attribute='timezone') | unique | list == ['Asia/Singapore']
+          # alpha-host sets none and takes the play-wide server_timezone.
+          - >-
+            restore_discovery_manifest_parsed.apps | selectattr('host', 'equalto', 'alpha-host')
+            | map(attribute='timezone') | unique | list == ['Asia/Singapore']
+          # beta-host sets its own.
+          - >-
+            restore_discovery_manifest_parsed.apps | selectattr('host', 'equalto', 'beta-host')
+            | map(attribute='timezone') | unique | list == ['America/New_York']
         fail_msg: "Manifest: {{ restore_discovery_manifest_parsed }}"
 
     - name: Confirm volume names get the app_ prefix, including the multi-volume (lldap) case

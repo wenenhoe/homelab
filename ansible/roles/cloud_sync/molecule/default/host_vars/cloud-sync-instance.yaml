@@ -42,3 +42,6 @@ cloud_sync_targets:  # noqa: var-naming[no-role-prefix]
     endpoint: "http://{{ cloud_sync_test_ip }}:8333"
     access_key: molecule-test-dest-b-ak
     secret_key: molecule-test-dest-b-sk
+    # Only target_b names a region, so the template's optional line is
+    # rendered for it and left out of target_a's section.
+    region: us-east-1

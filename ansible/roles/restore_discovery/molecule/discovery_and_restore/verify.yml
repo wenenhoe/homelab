@@ -85,3 +85,15 @@
         - /tmp/scratch-happy/alpha-kms-2026-03-01T04-00-00.tar.gz.gpg
         - /tmp/scratch-fallback/beta-lldap-2026-06-15T12-00-00.tar.gz.gpg
       failed_when: restore_discovery_test_leftover_encrypted.stat.exists
+
+    # Control for the absence above: the decrypted copy discover_and_decrypt leaves beside
+    # the removed encrypted one, which the driver read, is in the same scratch directories,
+    # so a stat of these paths can find a file there.
+    - name: Confirm the scratch directories held the downloaded objects, so the cleanup check could have matched
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: restore_discovery_test_decrypted_copy
+      loop:
+        - /tmp/scratch-happy/alpha-kms-2026-03-01T04-00-00.tar.gz
+        - /tmp/scratch-fallback/beta-lldap-2026-06-15T12-00-00.tar.gz
+      failed_when: not restore_discovery_test_decrypted_copy.stat.exists

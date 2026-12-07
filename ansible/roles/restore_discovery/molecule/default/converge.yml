@@ -78,6 +78,7 @@
         resolved_apps: "{{ (item.compose_apps | resolve_apps(app_catalog)) if item.compose_apps is defined else omit }}"
         backup_plan: "{{ (item.compose_apps | resolve_apps(app_catalog) | backup_plan(backup_defaults)) if item.compose_apps is defined else omit }}"
         cloud_sync_targets: "{{ item.cloud_sync_targets | default(omit) }}"
+        server_timezone: "{{ item.server_timezone | default(omit) }}"
       changed_when: false
       loop:
         # step-ca deliberately listed on the SECOND host, after
@@ -91,8 +92,11 @@
             - name: plain_app
             - name: lldap
             - name: excluded_app
+        # Its own server_timezone, which the manifest must prefer to the
+        # play-wide one that alpha-host falls back to.
         - name: beta-host
           groups: [managed_hosts]
+          server_timezone: America/New_York
           compose_apps:
             - name: override_app
             - name: step-ca

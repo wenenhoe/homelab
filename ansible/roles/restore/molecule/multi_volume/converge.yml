@@ -181,6 +181,7 @@
         - name: Record which task failed
           ansible.builtin.set_fact:
             restore_multi_stop_failed_task: "{{ ansible_failed_task.name }}"
+            restore_multi_stop_failed_msg: "{{ ansible_failed_result.msg | default('') }}"
 
     - name: Look for the archive copy the failed attempt put on the target
       ansible.builtin.stat:
@@ -191,6 +192,7 @@
       ansible.builtin.assert:
         that:
           - restore_multi_stop_failed_task | default('') == "Stop the app's compose stack so nothing writes during restore"
+          - restore_multi_stop_failed_msg is search('/opt/stacks/restore_multi_nostack" is not a directory')
           - not restore_multi_stop_failed_copy.stat.exists
 
     # The absent volume is listed last: without the check ahead of the
@@ -212,6 +214,7 @@
         - name: Record which task failed
           ansible.builtin.set_fact:
             restore_multi_absent_failed_task: "{{ ansible_failed_task.name }}"
+            restore_multi_absent_failed_msg: "{{ ansible_failed_result.msg | default('') }}"
 
     - name: Read both volumes after the refused restore
       community.docker.docker_container:
@@ -238,6 +241,7 @@
       ansible.builtin.assert:
         that:
           - restore_multi_absent_failed_task | default('') == 'Check the archive holds a directory for every targeted volume'
+          - restore_multi_absent_failed_msg is search('no directory named restore_multi_absent found in the archive')
           - restore_multi_untouched.results[0].container.Output | trim == 'stale-certs'
           - restore_multi_untouched.results[1].container.Output | trim == 'stale-creds'
 

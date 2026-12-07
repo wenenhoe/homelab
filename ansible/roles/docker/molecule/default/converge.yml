@@ -14,6 +14,28 @@
         name: molecule_test_user
         state: present
 
+    # A key other than the pinned one stops the role before it reaches the repository.
+    - name: "Run the docker role [block / rescue] (the pinned fingerprint is not the one Docker serves, failure is deliberate and expected)"
+      block:
+        - name: Include docker role with a fingerprint that is not Docker's
+          ansible.builtin.include_role:
+            name: docker
+          vars:
+            docker_apt_key_fingerprint: "0000000000000000000000000000000000000000"
+        - name: Fail, since the role accepted a key that is not the pinned one
+          ansible.builtin.fail:
+            msg: "ACCEPTED: the docker role ran with a key that does not match its pin"
+      rescue:
+        - name: Confirm the key check refused it
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == "Stop unless the staging file holds Docker's pinned key and no other"
+              - "'not only 0000000000000000000000000000000000000000' in ansible_failed_result.msg"
+            fail_msg: >-
+              The role failed, but not on the key check. Got task
+              "{{ ansible_failed_task.name | default('unknown') }}" with message:
+              {{ ansible_failed_result.msg | default('(no msg)') }}
+
     - name: Include docker role
       ansible.builtin.include_role:
         name: docker

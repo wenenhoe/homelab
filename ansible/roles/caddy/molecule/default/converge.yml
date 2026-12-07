@@ -20,17 +20,17 @@
       {{
         (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
          | from_yaml).app_catalog
-        | combine({'tinyauth': {}, 'authed_app': {}, 'public_app': {}, 'readonly_app': {}})
+        | combine({'authed_app': {}, 'public_app': {}, 'readonly_app': {}})
       }}
     # Extracted from the real catalog rather than hand-copied — see
     # docs/topics/testing/molecule-fixtures.md and bind9's own
-    # host_vars for why. combine() adds the synthetic
-    # tinyauth/authed_app/public_app entries this scenario needs, none
-    # of which exist in the real catalog.
+    # host_vars for why. combine() adds the synthetic apps
+    # this scenario needs, none of which exist in the real catalog; tinyauth
+    # is the real entry, as the production host's bare `- name: tinyauth`
+    # uses it.
     compose_apps:
       - name: caddy
       - name: tinyauth
-        upstream: "tinyauth:3000"
       - name: authed_app
         routes:
           default:

@@ -10,14 +10,12 @@ task, and they are privileged systemd containers by design.
 
 from __future__ import annotations
 
-import os
 import shlex
 from pathlib import Path
 
 import pytest
 import yaml
-
-ROLES = Path(__file__).resolve().parents[1] / "roles"
+from _molecule_scenarios import ROLES, file_violations, load_yaml, mappings, regular_files
 
 CONTAINER_MODULES = ("community.docker.docker_container", "docker_container")
 SHELL_MODULES = (
@@ -29,18 +27,6 @@ SHELL_MODULES = (
     "shell",
 )
 NO_NEW_PRIVILEGES = ("no-new-privileges:true", "no-new-privileges=true")
-
-
-class _TaskLoader(yaml.SafeLoader):
-    """Reads a task file as text-valued YAML: a tag such as `!vault` keeps its scalar and is not a parse error."""
-
-
-_TaskLoader.add_multi_constructor("!", lambda loader, suffix, node: loader.construct_scalar(node))
-
-
-def _load(text: str):
-    """`text` as YAML, tags ignored; `_TaskLoader` is a `SafeLoader`, so no object is built."""
-    return yaml.load(text, Loader=_TaskLoader)  # noqa: S506
 
 
 def _is_derived_from(value, key: str) -> bool:
@@ -63,7 +49,7 @@ def _sets_no_new_privileges(value) -> bool:
 
 def compose_violations(text: str) -> list[str]:
     """The services of a compose file that lack either default, by name."""
-    services = (_load(text) or {}).get("services") or {}
+    services = (load_yaml(text) or {}).get("services") or {}
     missing = []
     for name, service in services.items():
         if not _sets_cap_drop_all(service.get("cap_drop")):
@@ -71,17 +57,6 @@ def compose_violations(text: str) -> list[str]:
         if not _sets_no_new_privileges(service.get("security_opt")):
             missing.append(f"service {name} does not set security_opt: [no-new-privileges:true]")
     return missing
-
-
-def _task_nodes(node):
-    """Every mapping in a parsed task file, at any depth, so `block`, `rescue`, `always` and plays are all reached."""
-    if isinstance(node, dict):
-        yield node
-        for value in node.values():
-            yield from _task_nodes(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from _task_nodes(item)
 
 
 def _verb_after(words: list[str], docker_at: int) -> str | None:
@@ -128,7 +103,7 @@ def task_violations(text: str) -> list[str]:
     would recreate it with other settings, so it is left alone.
     """
     missing = []
-    for node in _task_nodes(_load(text)):
+    for node in mappings(load_yaml(text)):
         label = node.get("name", "<unnamed task>")
         for module in CONTAINER_MODULES:
             args = node.get(module)
@@ -150,38 +125,15 @@ def task_violations(text: str) -> list[str]:
     return missing
 
 
-def _files(*patterns: str, skip_names: tuple[str, ...] = ()) -> list[Path]:
-    """The regular files under the roles that match, symlinks left out: a symlinked fixture is a production or
-    shared file that is held where it lives, and a symlinked directory would list its files twice."""
-    found = []
-    for directory, _, names in os.walk(ROLES, followlinks=False):
-        for name in names:
-            path = Path(directory) / name
-            if path.is_symlink() or name in skip_names:
-                continue
-            if any(path.match(pattern) for pattern in patterns):
-                found.append(path)
-    return sorted(found)
-
-
 def compose_fixtures() -> list[Path]:
-    return _files("*/molecule/*/files/*/compose*.y*ml", "*/molecule/*/files/*/*/compose*.y*ml", "molecule_helpers/fixtures/*/compose*.y*ml")
+    return regular_files("*/molecule/*/files/*/compose*.y*ml", "*/molecule/*/files/*/*/compose*.y*ml", "molecule_helpers/fixtures/*/compose*.y*ml")
 
 
 def scenario_task_files() -> list[Path]:
     """The playbooks and task files of the scenarios and of `molecule_helpers`; `molecule.yml`, `host_vars` and `group_vars` define no task."""
-    scenarios = _files("*/molecule/*/*.y*ml", "*/molecule/*/tasks/*.y*ml", skip_names=("molecule.yml", "molecule.yaml"))
-    helpers = _files("molecule_helpers/tasks/*.y*ml", "molecule_helpers/playbooks/*.y*ml")
+    scenarios = regular_files("*/molecule/*/*.y*ml", "*/molecule/*/tasks/*.y*ml", skip_names=("molecule.yml", "molecule.yaml"))
+    helpers = regular_files("molecule_helpers/tasks/*.y*ml", "molecule_helpers/playbooks/*.y*ml")
     return [path for path in scenarios + helpers if "host_vars" not in path.parts and "group_vars" not in path.parts]
-
-
-def file_violations(path: Path, check) -> list[str]:
-    """`check` over one file, as lines that name it. A file that does not parse is a violation, not a skip."""
-    name = str(path.relative_to(ROLES.parent)) if path.is_relative_to(ROLES.parent) else path.name
-    try:
-        return [f"{name}: {line}" for line in check(path.read_text())]
-    except yaml.YAMLError as error:
-        return [f"{name}: does not parse ({type(error).__name__})"]
 
 
 def test_every_container_a_scenario_starts_sets_both_defaults():

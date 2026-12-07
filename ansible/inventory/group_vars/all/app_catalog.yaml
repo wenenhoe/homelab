@@ -224,7 +224,6 @@ app_catalog:
     recovery_tier: 1
     volumes:
       - name: data
-      - name: config
       - name: certs
     configs:
       - src: openbao.hcl.j2

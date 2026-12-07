@@ -6,7 +6,7 @@ services:
     container_name: openbao
     volumes:
       - data:/openbao/data
-      - config:/openbao/config
+      - ./config/openbao.hcl:/openbao/config/openbao.hcl:ro
       - certs:/openbao/certs
     environment:
       TZ: "{{ server_timezone }}"
@@ -79,9 +79,6 @@ volumes:
   data:
     external: true
     name: openbao_data
-  config:
-    external: true
-    name: openbao_config
   certs:
     external: true
     name: openbao_certs

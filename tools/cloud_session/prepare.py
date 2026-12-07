@@ -46,6 +46,8 @@ class Machine:
     hosts: Path = Path("/etc/hosts")
     cgroup: Path = Path("/sys/fs/cgroup")
     pid_file: Path = Path("/var/run/docker.pid")
+    containerd_dir: Path = Path("/run/docker/containerd")
+    docker_socket: Path = Path("/run/docker.sock")
     processes: Path = Path("/proc")
     log: Path = Path("/var/log/cloud-session-dockerd.log")
     repo: Path = REPO_ROOT
@@ -167,13 +169,40 @@ def docker_info() -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
-def clear_stale_pid_file(machine: Machine) -> None:
+def process_name(machine: Machine, pid: str) -> str | None:
+    """The name of the live process numbered `pid`, or None when no process has that number."""
+    comm = machine.processes / pid / "comm"
+    return comm.read_text().strip() if pid.isdigit() and comm.exists() else None
+
+
+def clear_stale_pid_file(machine: Machine) -> str | None:
     # A restored session keeps the file but not the process, and dockerd refuses to start while the number names any process.
     if not machine.pid_file.exists():
-        return
-    command = machine.processes / machine.pid_file.read_text().strip() / "comm"
-    if not command.exists() or command.read_text().strip() != "dockerd":
-        machine.pid_file.unlink()
+        return None
+    pid = machine.pid_file.read_text().strip()
+    if process_name(machine, pid) == "dockerd":
+        return None
+    machine.pid_file.unlink()
+    return f"removed a stale dockerd pid {pid}"
+
+
+def clear_stale_containerd(machine: Machine) -> str | None:
+    # A restored session keeps containerd's pid file and sockets but not the process. dockerd then waits 15 s for the
+    # "still running" containerd to answer and exits with "timeout waiting for containerd to start".
+    pid_file = machine.containerd_dir / "containerd.pid"
+    if not pid_file.exists():
+        return None
+    pid = pid_file.read_text().strip()
+    if process_name(machine, pid) == "containerd":
+        return None
+    pid_file.unlink()
+    stale = [*machine.containerd_dir.glob("containerd.sock*"), machine.containerd_dir / "containerd-debug.sock"]
+    # dockerd's own socket goes too, unless a dockerd is alive that holds it.
+    if not any(process_name(machine, entry.name) == "dockerd" for entry in machine.processes.glob("[0-9]*")):
+        stale.append(machine.docker_socket)
+    for path in stale:
+        path.unlink(missing_ok=True)
+    return f"removed a stale containerd pid {pid}"
 
 
 def daemon_command(machine: Machine, wrapped: bool) -> list[str]:
@@ -192,16 +221,17 @@ def start_docker(machine: Machine, wrapped: bool) -> str:
         if wrapped and runtime != RUNTIME:
             raise RuntimeError("a dockerd without the certificate wrapper is already running; stop it and run this again")
         return "dockerd was already running"
-    clear_stale_pid_file(machine)
+    removed = [note for note in (clear_stale_pid_file(machine), clear_stale_containerd(machine)) if note]
+    note = "".join(f"; {entry}" for entry in removed)
     with machine.log.open("ab") as log:
         # Its own session and a log file, so it outlives the hook and holds none of the hook's pipes.
         daemon = subprocess.Popen(daemon_command(machine, wrapped), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     deadline = time.monotonic() + START_TIMEOUT_SECONDS
     while time.monotonic() < deadline and daemon.poll() is None:
         if docker_info() is not None:
-            return "dockerd started"
+            return f"dockerd started{note}"
         time.sleep(1)
-    raise RuntimeError(f"dockerd did not start; see {machine.log}")
+    raise RuntimeError(f"dockerd did not start; see {machine.log}{note}")
 
 
 def prepare(machine: Machine, env_file: str | None) -> list[str]:

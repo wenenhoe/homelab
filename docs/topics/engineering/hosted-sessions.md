@@ -100,6 +100,35 @@ The environment's network list has to reach each of these. `pkgs.tailscale.com` 
 
 Run this way it cannot set the proxy exceptions of later commands and says so.
 
+## When no Docker daemon answers
+
+The report says `FAILED to start dockerd: dockerd did not start; see /var/log/cloud-session-dockerd.log`, and `docker info` finds no daemon. A restored session keeps `/run`'s files but not the processes, and the log shows which file is left over:
+
+```text
+containerd is still running binary=/usr/bin/containerd ... pid=226
+failed to start containerd: timeout waiting for containerd to start
+```
+
+`dockerd` finds `/run/docker/containerd/containerd.pid`, sees a number, waits 15 s for that containerd and exits. The preparation removes a pid file of containerd or dockerd that names no live process of that name, with containerd's sockets and `/run/docker.sock`, and says `removed a stale containerd pid 226` in its report. A session whose checkout lacks that code does it by hand.
+
+Check that nothing runs under the number in the log, where `226` is the pid the log names:
+
+```bash
+pgrep -a 'dockerd|containerd'; ps -p 226
+```
+
+Only when neither finds a process, remove the files:
+
+```bash
+rm -f /run/docker/containerd/containerd.pid /run/docker/containerd/containerd.sock* /run/docker/containerd/containerd-debug.sock /run/docker.sock /var/run/docker.pid
+```
+
+Then run the preparation again:
+
+```bash
+(cd tools && python3 -m cloud_session.prepare)
+```
+
 ## Running Molecule
 
 The dependencies are not installed by the hook. In each new session, from the repository root:

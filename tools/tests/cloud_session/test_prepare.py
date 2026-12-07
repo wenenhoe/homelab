@@ -43,6 +43,8 @@ def machine(tmp_path: Path) -> prepare.Machine:
         hosts=tmp_path / "hosts",
         cgroup=tmp_path / "cgroup",
         pid_file=tmp_path / "docker.pid",
+        containerd_dir=tmp_path / "containerd",
+        docker_socket=tmp_path / "docker.sock",
         processes=tmp_path / "proc",
         log=tmp_path / "dockerd.log",
         repo=tmp_path / "no-checkout",
@@ -159,9 +161,69 @@ def test_a_pid_file_that_names_no_daemon_is_removed(machine: prepare.Machine, ow
     (machine.processes / "41").mkdir(parents=True)
     (machine.processes / "41/comm").write_text(f"{owner}\n")
 
-    prepare.clear_stale_pid_file(machine)
+    said = prepare.clear_stale_pid_file(machine)
 
     assert machine.pid_file.exists() is kept
+    assert said == (None if kept else "removed a stale dockerd pid 41")
+
+
+def start_process(machine: prepare.Machine, pid: str, name: str) -> None:
+    (machine.processes / pid).mkdir(parents=True)
+    (machine.processes / pid / "comm").write_text(f"{name}\n")
+
+
+@pytest.fixture
+def containerd(machine: prepare.Machine) -> prepare.Machine:
+    """What a restored session keeps of containerd and dockerd: the pid file and the sockets, as `/run` holds them."""
+    machine.processes.mkdir()
+    machine.containerd_dir.mkdir()
+    (machine.containerd_dir / "containerd.pid").write_text("226")
+    for name in ("containerd.sock", "containerd.sock.ttrpc", "containerd-debug.sock", "containerd.toml"):
+        (machine.containerd_dir / name).write_text("")
+    machine.docker_socket.write_text("")
+    return machine
+
+
+def test_a_containerd_pid_that_names_no_process_is_removed_with_the_sockets(containerd: prepare.Machine) -> None:
+    said = prepare.clear_stale_containerd(containerd)
+
+    assert said == "removed a stale containerd pid 226"
+    assert not (containerd.containerd_dir / "containerd.pid").exists()
+    assert not list(containerd.containerd_dir.glob("containerd*.sock*"))
+    assert not containerd.docker_socket.exists()
+    assert (containerd.containerd_dir / "containerd.toml").exists()
+
+
+def test_a_containerd_pid_taken_by_another_process_is_stale(containerd: prepare.Machine) -> None:
+    start_process(containerd, "226", "bash")
+
+    assert prepare.clear_stale_containerd(containerd) == "removed a stale containerd pid 226"
+    assert not (containerd.containerd_dir / "containerd.pid").exists()
+
+
+def test_a_running_containerd_keeps_its_pid_file_and_sockets(containerd: prepare.Machine) -> None:
+    start_process(containerd, "226", "containerd")
+
+    assert prepare.clear_stale_containerd(containerd) is None
+    assert (containerd.containerd_dir / "containerd.pid").read_text() == "226"
+    assert (containerd.containerd_dir / "containerd.sock").exists()
+    assert (containerd.containerd_dir / "containerd-debug.sock").exists()
+    assert containerd.docker_socket.exists()
+
+
+def test_the_docker_socket_of_a_running_dockerd_is_kept_when_containerd_is_stale(containerd: prepare.Machine) -> None:
+    start_process(containerd, "300", "dockerd")
+
+    assert prepare.clear_stale_containerd(containerd) == "removed a stale containerd pid 226"
+    assert not (containerd.containerd_dir / "containerd.sock").exists()
+    assert containerd.docker_socket.exists()
+
+
+def test_a_machine_with_no_containerd_pid_file_is_left_as_it_is(machine: prepare.Machine) -> None:
+    machine.docker_socket.write_text("")
+
+    assert prepare.clear_stale_containerd(machine) is None
+    assert machine.docker_socket.exists()
 
 
 def test_a_daemon_already_running_with_the_wrapper_is_left_running(machine: prepare.Machine, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -281,7 +343,8 @@ class TestStartDocker:
     def popen(self, monkeypatch: pytest.MonkeyPatch):
         fake = create_autospec(subprocess.Popen, instance=False)
         monkeypatch.setattr(prepare.subprocess, "Popen", fake)
-        monkeypatch.setattr(prepare, "clear_stale_pid_file", create_autospec(prepare.clear_stale_pid_file))
+        monkeypatch.setattr(prepare, "clear_stale_pid_file", create_autospec(prepare.clear_stale_pid_file, return_value=None))
+        monkeypatch.setattr(prepare, "clear_stale_containerd", create_autospec(prepare.clear_stale_containerd, return_value=None))
         return fake
 
     def test_the_daemon_is_started_detached_with_its_output_in_the_log(self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -299,6 +362,21 @@ class TestStartDocker:
         assert call.kwargs["start_new_session"] is True
         assert call.kwargs["stdout"].name == str(machine.log)
         assert sleeps == [1]
+
+    def test_what_was_cleared_before_the_start_is_in_the_report_and_in_the_failure(
+        self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        prepare.clear_stale_containerd.return_value = "removed a stale containerd pid 226"
+        popen.return_value.poll.return_value = None
+        monkeypatch.setattr(prepare, "docker_info", create_autospec(prepare.docker_info, side_effect=[None, "ca"]))
+
+        assert prepare.start_docker(machine, True) == "dockerd started; removed a stale containerd pid 226"
+
+        popen.return_value.poll.return_value = 1
+        prepare.docker_info.side_effect = None
+        prepare.docker_info.return_value = None
+        with pytest.raises(RuntimeError, match=r"did not start; see .*; removed a stale containerd pid 226"):
+            prepare.start_docker(machine, True)
 
     def test_the_command_is_built_for_whether_the_wrapper_is_installed(self, machine: prepare.Machine, popen, monkeypatch: pytest.MonkeyPatch) -> None:
         popen.return_value.poll.return_value = None

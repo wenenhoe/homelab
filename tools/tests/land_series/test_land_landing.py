@@ -776,9 +776,16 @@ def test_the_command_line_keeps_then_lands_a_series_and_prints_each_pull_request
     assert run(series, repo, "--land", "--yes") == 0
 
     sha = git(repo.path, "log", "-1", "--format=%H", "origin/main^2")
-    assert capsys.readouterr().out.splitlines() == ["0001  merged  https://example.test/pull/1", f"  {sha}  docs: write one", f"deleted {series}"]
+    assert capsys.readouterr().out.splitlines() == [
+        "0001  merged  https://example.test/pull/1",
+        f"  {sha}  docs: write one",
+        f"deleted {series}",
+        "main moved to origin/main",
+    ]
     assert github.file_on_main("a.txt") == "one"
     assert not series.exists()
+    assert git(repo.path, "rev-parse", "main") == git(repo.path, "rev-parse", "origin/main")
+    assert (repo.path / "a.txt").read_text() == "one\n"
 
 
 def test_with_no_terminal_the_command_line_stops_before_the_merge_and_says_where(
@@ -797,6 +804,7 @@ def test_with_no_terminal_the_command_line_stops_before_the_merge_and_says_where
     assert "stopped before merging pull request 0001" in captured.err
     assert github.merges_on_main() == []
     assert series.exists()
+    assert "moved to" not in captured.out
 
 
 def test_a_series_that_fails_the_replay_leaves_nothing_to_land(
@@ -828,6 +836,21 @@ def test_keep_leaves_the_series_file_after_everything_has_landed(github: FakeGit
 
     assert github.merges_on_main() == ["Merge pull request #1"]
     assert series.exists()
+
+
+def test_the_setting_leaves_the_local_branch_where_it_was_after_a_landing(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    series = one_kept_series(repo, author, tmp_path)
+    before = git(repo.path, "rev-parse", "main")
+    git(repo.path, "config", "--local", "land-series.fast-forward", "false")
+    capsys.readouterr()
+
+    assert run(series, repo, "--land", "--yes") == 0
+
+    assert "moved to" not in capsys.readouterr().out
+    assert git(repo.path, "rev-parse", "main") == before
+    assert github.merges_on_main() == ["Merge pull request #1"]
 
 
 def test_every_file_of_a_series_is_deleted_once_it_has_all_landed(github: FakeGitHub, repo: Repo, author: Author, tmp_path) -> None:

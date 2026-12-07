@@ -38,6 +38,7 @@ app_catalog: >-
 (`testapp` has no real entry). A scenario with a real production counterpart extracts it this way.
 The exceptions keep their own entries: `caddy_cert_expiry`'s `no_routed_apps`, whose empty stubs are
 never read past the guard it tests, and scenarios for apps that don't exist in production.
+[`test_molecule_app_catalog.py`](../../../ansible/tests/test_molecule_app_catalog.py) fails for an `app_catalog` entry typed by hand, as a literal mapping or as a `combine` key, for an app the real catalog has. The `no_routed_apps` stubs are its one table row, with its reason; a scenario for an app that is not in production has no such entry to flag.
 
 ## Cross-scenario generic fixtures
 

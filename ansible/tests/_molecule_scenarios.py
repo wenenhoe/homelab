@@ -11,6 +11,7 @@ import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import jinja2
 import yaml
 
 ROLES = Path(__file__).resolve().parents[1] / "roles"
@@ -63,5 +64,5 @@ def file_violations(path: Path, check: Callable[[str], list[str]]) -> list[str]:
     name = display_name(path)
     try:
         return [f"{name}: {line}" for line in check(path.read_text())]
-    except yaml.YAMLError as error:
+    except (yaml.YAMLError, jinja2.TemplateSyntaxError) as error:
         return [f"{name}: does not parse ({type(error).__name__})"]

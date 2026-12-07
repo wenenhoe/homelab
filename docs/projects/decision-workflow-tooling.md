@@ -2,10 +2,28 @@
 id: PROJ-decision-workflow-tooling
 title: "Decision workflow tooling"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Derive the links between decisions from their text, remove the `narrows` and `related` fields, make a project declare its initiative when it is added, and add the helper that lists a draft decision's siblings, then accept the decision."
 decision: ADR-0037/8
+allowed_paths:
+  - tools/doc_scripts/**
+  - tools/doc_site/**
+  - tools/tests/doc_scripts/**
+  - tools/tests/doc_site/**
+  - docs/decisions/README.md
+  - docs/decisions/TEMPLATE.md
+  - docs/decisions/TEMPLATE-light.md
+  - docs/decisions/*/revision-*.md
+  - docs/projects/README.md
+  - docs/projects/TEMPLATE.md
+  - docs/topics/documentation/**
+  - docs/topics/engineering/ci/pipeline.md
+sweep_terms:
+  - narrows
+  - Narrowed by
+  - '"related"'
+  - 'related:'
 ---
 
 # Decision workflow tooling
@@ -36,6 +54,8 @@ Not in scope:
 - A project doc already in the tree. The four without an initiative are decided by the maintainer, outside the check.
 - Merging or demoting accepted records, and a requirement that a lineage cite its nearest sibling.
 
+Not in: `docs/explorations/`, whose `related:` stays, which `tools/doc_scripts/doc_explorations.py` reads and keeps. Every other hit of a sweep term is the plain word with no connection to a decision revision's fields: `.github/`, `ansible/`, `docker/openbao/watcher/rotation_read_watcher.py`, `tools/ci/`, `tools/cloud_credentials/`, `tools/tests/ci/`, `tools/tests/land_series/`, `tools/tests/network_checks/`, `tools/tests/openbao_utils/`, `tools/tests/progress_log/`, `docs/topics/disaster-recovery/backup.md`, `docs/topics/engineering/agent-review.md`, `docs/topics/monitoring/gatus.md`, `docs/topics/security/cloud-credentials/scoping.md`, `docs/topics/services/lldap.md` and `docs/topics/testing/`.
+
 ## Decision
 
 [ADR 0037 revision 8 (Decision and project workflow)](../decisions/0037-decision-and-project-documentation-workflow/revision-008.md),
@@ -47,7 +67,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Cites and cited by | Not started | The generator builds, for each lineage, the lineages its current revision links and the lineages whose current revision links it, counting a link to any revision, and the decision index and each decision page show both beside the existing notes; unit tests over fixture lineages cover a link to a superseded revision, a lineage that cites nothing, and a link in a section a superseded revision no longer keeps; the topic doc that describes the pages names the two views. Nothing is removed. |
+| 1 | Cites and cited by | In progress | The generator builds, for each lineage, the lineages its current revision links and the lineages whose current revision links it, counting a link to any revision, and the decision index and each decision page show both beside the existing notes; unit tests over fixture lineages cover a link to a superseded revision, a lineage that cites nothing, and a link in a section a superseded revision no longer keeps; the topic doc that describes the pages names the two views. Nothing is removed. |
 | 2 | Remove `narrows` and `related` | Not started | `check_doc_drift.py` fails a revision that carries `narrows:` or `related:` as a field that no longer exists, and passes on the tree with no revision carrying either; the validation, the two index notes, the graph checks, the templates and the README sections are gone; the frontmatter and graph tests drop the two fields and test the failure; each `narrows` entry is replaced by a `relies_on:` entry only where the rule above allows, and `check_accepted_records.py` passes, so no frozen section changed. |
 | 3 | The grouping check | Not started | `check_project_start.py` fails an added project doc that declares neither or both of `super_project:` and `standalone:`, and a `standalone:` doc with a `depends_on` link to another project or a `decision:` or `also_implements:` lineage another project names, with a message that names the signal and the two ways out; it passes a doc that joins an initiative, one that forms an initiative with an unlabelled project in the same change, and a `standalone:` doc with no signal; a project doc already in the tree is not judged; the generator groups `standalone:` projects with their reason; the frontmatter tests accept the field; the projects README and the template state the declaration. |
 | 4 | The sibling helper | Not started | A helper reads a draft revision 0, ranks the lineages of its `topic:` by the words their `short`, `summary` and Problem share with it, leaves out those the draft cites, and prints the top few with their summaries; its tests rank only same-topic lineages, leave out a cited one and change no file; it runs in no hook and no CI job; item 4 of the checklist before a lineage names it and the pipeline page lists it with the other `suggest_` helpers. |
@@ -81,7 +101,7 @@ without being restated here.
 
 ## Open items
 
-- `allowed_paths` and `sweep_terms` are set in the change that starts building. The names the work removes are `narrows`, `Narrowed by` and the `related` field of a decision revision.
+None.
 
 ## Closing checklist
 

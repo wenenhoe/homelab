@@ -129,11 +129,9 @@
     # cloud-sync.service is Type=oneshot with no RemainAfterExit —
     # `systemctl start` (and this module, which shells out to it)
     # blocks until the ExecStart itself completes, standard systemd
-    # semantics for that combination. Not exhaustively re-verified here
-    # the way the docker_container/docker_container_exec distinction
-    # was earlier in this project — if this assumption is wrong, the
-    # bucket-listing checks below will simply find nothing and fail
-    # clearly, which is itself the signal to revisit this.
+    # semantics for that combination, so the bucket listings below read
+    # the finished run. A service that returned early would leave them
+    # empty and fail them, not pass them.
     - name: Trigger the real cloud-sync.service once
       ansible.builtin.systemd:
         name: cloud-sync.service

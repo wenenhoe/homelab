@@ -29,10 +29,10 @@ A Fabric game server with a map viewer and an in-stack backup container, on `pla
 
 ## Disaster recovery
 
-Backed up: only the `backups` volume, which `mc-backup` fills at 04:00 and the host archives at 04:30; the cloud copy goes to OCI only ([`backup.md`](../disaster-recovery/backup.md), [`cloud-sync.md`](../disaster-recovery/cloud-sync.md)). The restore has two steps: the volume restore, then `restore-minecraft-world.yaml` unpacks the newest tar into `data` ([`restore.md`](../disaster-recovery/restore.md)). Acceptable loss and downtime: Unknown; check [`exercises.md`](../disaster-recovery/exercises.md).
+Backed up: only the `backups` volume, which `mc-backup` fills at 04:00 and the host archives at 04:30; the cloud copy goes to OCI only ([`backup.md`](../disaster-recovery/backup.md), [`cloud-sync.md`](../disaster-recovery/cloud-sync.md)). The restore has two steps: the volume restore, then `restore-minecraft-world.yaml` unpacks the newest tar into `data` ([`restore.md`](../disaster-recovery/restore.md)). Acceptable loss: up to one day of world progress, since the world is archived at 04:00 and the host copies it at 04:30. Acceptable downtime: 7 days.
 
 ## Lifecycle
 
-- Upgrade: the upgrade script and `compose.upgrade.yaml` run a dry run first (`test-upgrade`); the version is set in the compose file. Unknown: the full procedure; check `docker/minecraft/scripts/run_upgrade.sh`.
+- Upgrade: the upgrade script and `compose.upgrade.yaml` run a dry run first (`test-upgrade`); the version is set in the compose file. `run_upgrade.sh` runs `test-upgrade` with the candidate `VERSION`, which downloads that server jar and every listed mod and checks their dependencies, then exits without touching the world; a clean exit means the version can be bumped in the compose file and deployed.
 - Removal: delete the catalog entry and run `cleanup.yaml`; the world goes with the volumes.
 - Waits on the server before the backup and map containers.

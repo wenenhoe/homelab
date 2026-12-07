@@ -32,7 +32,7 @@ Holds the user accounts, groups and password hashes in the `data` volume, and it
 
 ## Disaster recovery
 
-Not tier 1, but backed up: `data` and `certs` at the default schedule ([`backup.md`](../disaster-recovery/backup.md)). It is restored with `deploy.yaml` and `restore.yaml`, together with `tinyauth` and `beszel-hub` on a rebuilt `security`. Acceptable loss and downtime: Unknown; check [`exercises.md`](../disaster-recovery/exercises.md).
+Not tier 1, but backed up: `data` and `certs` at the default schedule ([`backup.md`](../disaster-recovery/backup.md)). It is restored with `deploy.yaml` and `restore.yaml`, together with `tinyauth` and `beszel-hub` on a rebuilt `security`. Acceptable loss: one day of account changes, the interval between nightly archives. Acceptable downtime: 4 hours, since nobody can log in through `tinyauth` without it.
 
 ## Lifecycle
 

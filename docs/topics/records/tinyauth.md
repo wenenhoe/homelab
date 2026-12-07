@@ -34,7 +34,7 @@ The forward-auth gate in front of every Caddy route that does not set `auth: fal
 
 ## Disaster recovery
 
-Backed up: `data`, with the container stopped during the archive so SQLite is not copied mid-write ([`backup.md`](../disaster-recovery/backup.md)). It is restored together with `lldap`. Losing it loses the sessions, not the accounts. Acceptable loss and downtime: Unknown; check [`exercises.md`](../disaster-recovery/exercises.md).
+Backed up: `data`, with the container stopped during the archive so SQLite is not copied mid-write ([`backup.md`](../disaster-recovery/backup.md)). It is restored together with `lldap`. Losing it loses the sessions, not the accounts. Acceptable loss: one day, since the last nightly archive. Acceptable downtime: 4 hours, as for `lldap`, which it is restored with.
 
 ## Lifecycle
 

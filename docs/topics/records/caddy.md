@@ -32,7 +32,7 @@ The reverse proxy and TLS terminator that runs on every managed host and fronts 
 
 ## Disaster recovery
 
-Not backed up; recovery tier 3. The Caddyfile is rendered from the repository and certificates are issued again by DNS-01, so a redeploy rebuilds it. Unknown: whether a rebuild of several hosts at once could hit the certificate authority's issuance limits; check the provider's published limits. Acceptable loss and downtime: Unknown; check [`exercises.md`](../disaster-recovery/exercises.md).
+Not backed up; recovery tier 3. The Caddyfile is rendered from the repository and certificates are issued again by DNS-01, so a redeploy rebuilds it. Unknown: whether a rebuild of several hosts at once could hit the certificate authority's issuance limits; check the provider's published limits. Acceptable loss: none, since the Caddyfile is rendered from the repository. Acceptable downtime: 24 hours per host, the time its routes are unavailable.
 
 ## Lifecycle
 

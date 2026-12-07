@@ -18,8 +18,8 @@ cd_agent_controller_machine_id: "{{ lookup('ansible.builtin.file', '/etc/machine
 # The sha256 is the one published beside the release asset,
 # uv-x86_64-unknown-linux-gnu.tar.gz.sha256. Bump both together: Renovate
 # (.github/renovate.json5) moves both from that file.
-cd_agent_uv_version: "0.13.10"
-cd_agent_uv_sha256: "bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c"
+cd_agent_uv_version: "0.13.13"
+cd_agent_uv_sha256: "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
 
 # The sha256 is the rclone-v<version>-linux-amd64.zip line of the release's
 # signed SHA256SUMS. Bump both together: Renovate (.github/renovate.json5) moves

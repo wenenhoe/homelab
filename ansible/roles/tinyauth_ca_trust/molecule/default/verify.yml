@@ -235,3 +235,38 @@
         fail_msg: >-
           System bundle read: '{{ tinyauth_ca_trust_bundle_stopped_at }}': {{ tinyauth_ca_trust_bundle_stopped_msg }};
           root certificate read: '{{ tinyauth_ca_trust_root_stopped_at }}': {{ tinyauth_ca_trust_root_stopped_msg }}
+
+    # --- A tinyauth that exists and is stopped ----------------------------------------------
+    # The guard wants a running container, which a stopped one is not.
+    - name: Stop tinyauth
+      community.docker.docker_container:
+        name: tinyauth
+        state: stopped
+
+    - name: "Run tinyauth_ca_trust [block / rescue] (tinyauth is stopped, failure is deliberate and expected)"
+      block:
+        - name: Run the role against a stopped tinyauth
+          ansible.builtin.include_role:
+            name: tinyauth_ca_trust
+          vars:
+            tinyauth_ca_trust_system_bundle_path: /tmp/alt-ca-bundle.pem
+        - name: Fail, since the role ran against a stopped container
+          ansible.builtin.fail:
+            msg: "ACCEPTED: tinyauth_ca_trust ran with tinyauth stopped"
+      rescue:
+        - name: Note where the run stopped
+          ansible.builtin.set_fact:
+            tinyauth_ca_trust_stopped_container_at: "{{ ansible_failed_task.name }}"
+            tinyauth_ca_trust_stopped_container_msg: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: Start tinyauth again
+      community.docker.docker_container:
+        name: tinyauth
+        state: started
+
+    - name: Confirm the run stopped at the guard
+      ansible.builtin.assert:
+        that:
+          - tinyauth_ca_trust_stopped_container_at == "Fail loudly if tinyauth isn't running yet"
+          - tinyauth_ca_trust_stopped_container_msg is search('No running "tinyauth" container found')
+        fail_msg: "Stopped at '{{ tinyauth_ca_trust_stopped_container_at }}': {{ tinyauth_ca_trust_stopped_container_msg }}"

@@ -127,7 +127,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `docker_api_rules` | The proxy image started on the role's rules file in front of a fake Docker socket: each allowed call arrives and each refused call is stopped, call by call. |
 | `cloud_sync` | `default` | Syncs each host's apps to their cloud targets; the job's real side effects, and repair of hand-edited units. |
 | `restore` | `default` | Stop, extract, overwrite, redeploy, with the archive's owners and modes. |
-| | `multi_volume` | Several volumes from one archive, ignoring a decoy and another app. |
+| | `multi_volume` | Several volumes from one archive, ignoring a decoy and another app, each keeping the archive's owner. A scratch volume an earlier attempt left is reset before extracting, and a refused run removes it. |
 | | `uncompressed_archive` | The same restore from a plain `.tar`. |
 | | `validation_failure` | A missing or unreadable archive blocks every destructive step. |
 | | `confirmation_declined` | `restore_confirm: false` blocks every destructive step. |

@@ -72,6 +72,31 @@
       register: restore_multi_creds_check
       changed_when: false
 
+    - name: List what the certs volume holds, to see nothing of an earlier attempt came with it
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: restore-multi-certs-list
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - restore_multi_certs:/data:ro
+        command: ls /data
+        detach: false
+        cleanup: true
+        output_logs: true
+      register: restore_multi_certs_listing
+      changed_when: false
+
+    - name: Confirm the scratch volume an earlier attempt left did not reach the restored volume
+      ansible.builtin.assert:
+        that:
+          # Control: the listing shows what the volume holds.
+          - "'marker.txt' in restore_multi_certs_listing.container.Output"
+          - "'leftover.txt' not in restore_multi_certs_listing.container.Output"
+        fail_msg: "certs volume holds: {{ restore_multi_certs_listing.container.Output }}"
+
     - name: Confirm certs got its own restored content — not creds', not the decoy, not stale
       ansible.builtin.assert:
         that:

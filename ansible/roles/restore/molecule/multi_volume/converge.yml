@@ -129,37 +129,27 @@
       delegate_to: localhost
       become: false
 
-    # See default/converge.yml's equivalent task for why this is captured
-    # rather than asserted as a fixed value, and why it must survive
-    # restore unchanged.
-    - name: Capture each staged marker's real ownership, for verify.yml to compare against
-      ansible.builtin.stat:
-        path: "{{ item.path }}"
-      register: restore_multi_owner_stats
-      loop:
-        - path: "{{ restore_staging_dir }}/offsite-source/restore_multi_certs/marker.txt"
-          marker: "{{ restore_multi_certs_owner_marker }}"
-        - path: "{{ restore_staging_dir }}/offsite-source/nested/deeper/restore_multi_creds/marker.txt"
-          marker: "{{ restore_multi_creds_owner_marker }}"
-      loop_control:
-        label: "{{ item.path }}"
-      delegate_to: localhost
-      become: false
-
-    - name: Persist each source marker's owner for verify.yml to compare against
+    # The archive records uid:gid 1000:1000 for every entry (--owner and --group in the tar
+    # command below), as a backup of volumes owned by the app's own user does. An archive of
+    # files the controller's user owns would pass without any capability to chown, and
+    # verify.yml checks each volume's restore on its own. See default/converge.yml's
+    # equivalent task.
+    - name: Persist the owner the archive records for each volume, for verify.yml to compare against
       ansible.builtin.copy:
-        dest: "{{ item.item.marker }}"
-        content: "{{ item.stat.uid }}:{{ item.stat.gid }}"
+        dest: "{{ item }}"
+        content: "1000:1000"
         mode: "0644"
-      loop: "{{ restore_multi_owner_stats.results }}"
-      loop_control:
-        label: "{{ item.item.marker }}"
+      loop:
+        - "{{ restore_multi_certs_owner_marker }}"
+        - "{{ restore_multi_creds_owner_marker }}"
 
     - name: Build the plain .tar.gz — this is what a real operator hands the playbook after gpg --decrypt
       ansible.builtin.command: # noqa: command-instead-of-module — creating a tar.gz, not extracting one;
         # unarchive only extracts, and this project has no community.general dependency
         # (the only module that creates archives) declared in requirements.yml.
-        cmd: "tar -czf {{ restore_test_archive }} -C {{ restore_staging_dir }} offsite-source"
+        cmd: >-
+          tar -czf {{ restore_test_archive }} --owner=1000 --group=1000 --numeric-owner
+          -C {{ restore_staging_dir }} offsite-source
       changed_when: true
       delegate_to: localhost
       become: false
@@ -194,6 +184,34 @@
           - restore_multi_stop_failed_task | default('') == "Stop the app's compose stack so nothing writes during restore"
           - restore_multi_stop_failed_msg is search('/opt/stacks/restore_multi_nostack" is not a directory')
           - not restore_multi_stop_failed_copy.stat.exists
+
+    # What a killed attempt leaves: a scratch volume still holding that attempt's extraction,
+    # which the next run must not extract over.
+    - name: Leave a scratch volume behind, holding a file the archive does not
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: restore-multi-leave-scratch
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - restore_multi_restore_scratch:/scratch
+        command: sh -c 'mkdir -p /scratch/offsite-source/restore_multi_certs && echo leftover > /scratch/offsite-source/restore_multi_certs/leftover.txt'
+        network_mode: none
+        detach: false
+        cleanup: true
+      changed_when: true
+
+    - name: Look for the scratch volume left behind
+      community.docker.docker_volume_info:
+        name: restore_multi_restore_scratch
+      register: restore_multi_left_scratch
+
+    - name: Confirm the scratch volume was left behind
+      ansible.builtin.assert:
+        that:
+          - restore_multi_left_scratch.exists
 
     # The absent volume is listed last: without the check ahead of the
     # per-volume restores, certs and creds would be overwritten first.
@@ -237,13 +255,36 @@
         - certs
         - creds
 
-    - name: Confirm the restore was refused with every volume still holding its old content
+    - name: Look for the scratch volume after the refused restore
+      community.docker.docker_volume_info:
+        name: restore_multi_restore_scratch
+      register: restore_multi_refused_scratch
+
+    - name: Confirm the restore was refused with every volume still holding its old content, and the scratch volume gone
       ansible.builtin.assert:
         that:
+          # Control: the volume existed before the run, so its absence now is the role's cleanup.
+          - not restore_multi_refused_scratch.exists
           - restore_multi_absent_failed_task | default('') == 'Check the archive holds a directory for every targeted volume'
           - restore_multi_absent_failed_msg is search('no directory named restore_multi_absent found in the archive')
           - restore_multi_untouched.results[0].container.Output | trim == 'stale-certs'
           - restore_multi_untouched.results[1].container.Output | trim == 'stale-creds'
+
+    - name: Leave a scratch volume behind again, as a killed attempt would
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: restore-multi-leave-scratch
+        image: "{{ molecule_helpers_alpine_image }}"
+        volumes:
+          - restore_multi_restore_scratch:/scratch
+        command: sh -c 'mkdir -p /scratch/offsite-source/restore_multi_certs && echo leftover > /scratch/offsite-source/restore_multi_certs/leftover.txt'
+        network_mode: none
+        detach: false
+        cleanup: true
+      changed_when: true
 
     - name: Run the restore role for both volumes out of the one archive
       ansible.builtin.include_role:

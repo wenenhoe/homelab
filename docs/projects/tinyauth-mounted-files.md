@@ -14,6 +14,13 @@ allowed_paths:
   - docs/topics/records/tinyauth.md
   - docs/topics/deploy/volumes.md
   - docs/topics/services/lldap.md
+  - ansible/playbooks/deploy.yaml
+  - ansible/roles/compose/tasks/init.yaml
+  - ansible/roles/compose/tasks/seed_pending.yaml
+  - ansible/roles/compose/tasks/restart_pending.yaml
+  - ansible/roles/compose/meta/argument_specs.yml
+  - docs/topics/deploy/deployment-flow.md
+  - docs/topics/testing/molecule-testing.md
 super_project: compose-stack-files
 ---
 

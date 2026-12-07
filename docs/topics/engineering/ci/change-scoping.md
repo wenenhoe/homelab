@@ -19,7 +19,7 @@ How `detect-changes` decides which jobs a PR queues: the scoped outputs it feeds
 | `release_checksums` | The checksum verifier and keys, or a file holding a pinned hash or apt key fingerprint ([release checksum check](release-checksum-check.md)) | no |
 | `image_provenance` | The provenance checker and keys, or a file that can pin an image ([provenance check](image-provenance-check.md)) | no |
 | `licences` | The licence checker and registry, or a file that can hold a pinned image, binary, package, provider, hook, collection or action ([licence check](licence-check.md)) | no |
-| `python_unit_tests` | Controller-side Python and what its tests read: `tools/`, `ansible/tests/`, scripts, filter plugins, shared modules, workflows, the shard tables, the lockfile | yes |
+| `python_unit_tests` | Anything the Python tests read: `ansible/`, `docker/`, `docs/`, `tofu/`, `tools/`, `.github/`, `.config/`, `.claude/`, the root `conftest.py`, `.gitignore`, the pre-commit config link, the lockfile. See [what the unit tests read](#what-the-unit-tests-read) | yes |
 | `mermaid_check` | A `.md` file or [`check_mermaid.py`](../../../../tools/doc_scripts/check_mermaid.py), which holds the image pin ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check)) | no |
 | `renovate_config` | `renovate.json5`, `renovate.yml` or the check ([validating the config](renovate.md#validating-the-config)) | no |
 | `doc_site` | The renderer, the generator and what it reads (all of `docs/`, the root `README.md`, the inventory), `pages.yml`, the lockfile ([publishing](../../documentation/doc-site.md#publishing)) | no |
@@ -30,6 +30,12 @@ How `detect-changes` decides which jobs a PR queues: the scoped outputs it feeds
 `compose_apps` is computed by [`compose_apps.py`](../../../../tools/ci/scope/compose_apps.py), the one reader of the exclusion list. A directory with no compose file is not an app. The `compose` role stages `configs/` and `scripts/` before the stack boots, and the boot test builds the `Dockerfile` in place of the published image, so each changes what it exercises.
 
 A few paths queue *every* role: `ansible/requirements.yml`, `pyproject.toml` and `uv.lock` (which pin `ansible-core`), `.config/molecule/`, and everything that base config points scenarios at (`molecule_helpers`' requirements files, `ansible.cfg`, the coverage callback plugin). The last group is read from the config on each run (`base_config_paths`), not listed.
+
+### What the unit tests read
+
+The tests in `ansible/tests/` and `tools/tests/` check the repository's own files, not only code they import: the Molecule scenarios and their fixtures, role tasks and templates, compose files, the docs, the OpenTofu files, the workflows and the lint config. A change under any of those trees can turn a test red with no Python edited, so `python_unit_tests` is one glob per tree plus the shared root files. A path list narrower than the tests' reads lets such a change merge without queueing the tests and leaves `main` red, and every later `deliver_series` replay then fails on it.
+
+The globs are checked against what the tests do, not against what someone remembers they read. The root `conftest.py` installs a `Recorder` ([`read_coverage.py`](../../../../tools/ci/scope/read_coverage.py)) that notes each repository file a run opens for reading, and fails the session, listing the files, when one matches no `python_unit_tests` glob. A change that makes a test read a new tree is itself a `tools/**` or `ansible/tests/` change, so the tests run in that change and it fails there until the glob is added. Absent files, files under `.git`, `.venv` or `__pycache__`, and files only written are not counted. The recorder sees opens in the pytest process; a file only a subprocess reads is not seen. Its tests are in `tools/tests/ci/scope/test_read_coverage.py`.
 
 ### Molecule watch sets
 

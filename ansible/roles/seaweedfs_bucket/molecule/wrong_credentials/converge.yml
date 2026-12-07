@@ -6,35 +6,21 @@
     ansible_user: root
     server_timezone: "Etc/UTC"
 
-    seaweedfs_s3_bucket: molecule-test-ensure-bucket
     seaweedfs_s3_proto: "http"
-    # The identity actually configured on the SeaweedFS server below —
-    # deliberately NOT what gets passed to the role (see the block
-    # below), so the role's request is genuinely unauthenticated/wrong,
-    # not just testing against a nonexistent bucket.
-    seaweedfs_real_access_key: molecule-test-real-access-key
-    seaweedfs_real_secret_key: molecule-test-real-secret-key
+    seaweedfs_s3_bucket: molecule-test-ensure-bucket
   tasks:
-    # See molecule_helpers/tasks/start_seaweedfs_test_target.yaml for what
-    # this does and why. Configured with the REAL credentials — the role
-    # under test gets deliberately wrong ones below.
-    - name: Start a real SeaweedFS S3 target for this scenario
-      ansible.builtin.include_role:
-        name: molecule_helpers
-        tasks_from: start_seaweedfs_test_target.yaml
-      vars:
-        molecule_helpers_seaweedfs_access_key: "{{ seaweedfs_real_access_key }}"
-        molecule_helpers_seaweedfs_secret_key: "{{ seaweedfs_real_secret_key }}"
-        molecule_helpers_seaweedfs_bucket: "{{ seaweedfs_s3_bucket }}"
+    # prepare.yml started the target; facts do not carry over from it.
+    - name: Discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_wrong_creds_info
 
-    # molecule_helpers_seaweedfs_ip is exposed by the shared task above —
-    # no need to re-discover it here.
     - name: Point this scenario's endpoint at the discovered IP
       # noqa: var-naming[no-role-prefix] — see the identical comment in
       # ../default/converge.yml; same fixed global var name, same
       # unavoidable runtime-discovery override.
       ansible.builtin.set_fact:
-        seaweedfs_s3_endpoint: "{{ molecule_helpers_seaweedfs_ip }}:8333"
+        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_wrong_creds_info.container.NetworkSettings.Networks.bridge.IPAddress }}:8333"
 
     # The role under test — deliberately given credentials that don't
     # match the identity actually configured on the server, wrapped in

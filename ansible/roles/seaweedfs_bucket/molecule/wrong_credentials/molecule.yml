@@ -22,7 +22,7 @@ platforms:
 provisioner:
   name: ansible
   playbooks:
-    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+    prepare: prepare.yml
     converge: converge.yml
     verify: verify.yml
 verifier:

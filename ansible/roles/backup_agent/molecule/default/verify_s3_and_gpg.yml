@@ -114,11 +114,9 @@
 # Re-listing and downloading in one shell invocation (rather than reusing
 # the key captured by the earlier listing task, further up this file)
 # keeps the gap between "find the key" and "use the key" as small as
-# possible. Wrapped in until/retries via docker_container_exec — unlike
-# docker_container with detach:false, this returns a normal .rc instead
-# of hard-crashing the play on the first nonzero exit, so a transient
-# miss (upload/listing propagation lag) gets retried instead of failing
-# the whole run outright.
+# possible. Wrapped in until/retries via docker_container_exec, which
+# returns .rc for the `until` to read, so a transient miss (upload/listing
+# propagation lag) gets retried instead of failing the whole run outright.
 - name: List the current newest happy_app_nostop archive and download it, retrying to absorb any propagation lag
   community.docker.docker_container_exec:
     container: backup-agent-gpg-aws
@@ -174,12 +172,9 @@
   changed_when: false
   failed_when: backup_agent_gpg_size_check.rc != 0
 
-# docker_container with detach:false hard-crashes the whole play on ANY
-# nonzero exit (same gotcha converge.yml's bucket-create step hits).
-# docker_container_exec avoids that hard crash, but its default
-# failed_when still fails the task itself on nonzero rc — same as
-# converge.yml's bucket-create task, which carries its own explicit
-# failed_when for the same reason. Needed here because a nonzero
+# docker_container_exec fails the task itself on a nonzero rc, as
+# ansible.builtin.command does, so it carries an explicit failed_when, as
+# converge.yml's bucket-create task does. Needed here because a nonzero
 # exit is the EXPECTED, passing outcome; the real pass/fail check is
 # the assert below, not this task.
 - name: Attempt to list the downloaded archive as a plain tar.gz — this must FAIL if it's really GPG-encrypted

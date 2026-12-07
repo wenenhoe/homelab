@@ -108,10 +108,8 @@
            molecule_helpers_seaweedfs_network_name | default('bridge', true)
          ].IPAddress }}
 
-# .rc is a proven-reliable field for docker_container_exec (already used
-# elsewhere in this project) — unlike docker_container's murkier
-# detach:false failure shape, which didn't behave as assumed on two
-# earlier attempts. `until` retries either way.
+# docker_container_exec returns the command's exit code as .rc, which the
+# `until` below reads. `until` retries either way.
 #
 # command: must be a plain string here, not a YAML list, unlike
 # docker_container's command: — confirmed the hard way: a list rendered

@@ -85,10 +85,12 @@
         state: started
         detach: true
 
-    # community.docker.docker_container_exec, not
-    # community.docker.docker_container with detach:false: the latter
-    # hard-crashes the whole play on ANY nonzero exit from the containerized
-    # command (see seaweedfs_bucket/tasks/main.yaml's own header comment).
+    # community.docker.docker_container_exec returns the command's exit code,
+    # stdout and stderr as separate fields, and a nonzero exit is an ordinary
+    # failed result a failed_when decides. community.docker.docker_container
+    # with detach:false does the same for a nonzero exit, but runs a new
+    # container for every command and returns one output string (see
+    # seaweedfs_bucket/molecule/identity_scoping/converge.yml).
     # changed_when: false throughout: these are fixture-setup steps, not the
     # role under test.
     - name: Create the three test buckets

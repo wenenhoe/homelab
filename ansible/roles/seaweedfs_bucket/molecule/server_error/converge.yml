@@ -1,0 +1,70 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    server_timezone: "Etc/UTC"
+
+    seaweedfs_s3_bucket: molecule-test-server-error-bucket
+    seaweedfs_s3_proto: "http"
+    seaweedfs_s3_endpoint: "127.0.0.1:8333"
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+  tasks:
+    # Answers every request, whatever it is, with a 503 and logs one line for
+    # it, so verify.yml can count the requests the role made.
+    - name: Start a gateway that answers every request with 503
+      ansible.builtin.shell:
+        cmd: |
+          nohup python3 - <<'PY' > /dev/null 2>&1 &
+          import http.server
+
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def _refuse(self):
+                  with open("/tmp/seaweedfs_bucket_stub_requests", "a") as log:
+                      log.write(self.command + " " + self.path + "\n")
+                  self.send_response(503)
+                  self.send_header("Content-Length", "0")
+                  self.end_headers()
+
+              do_GET = do_PUT = do_HEAD = do_POST = do_DELETE = _refuse
+
+              def log_message(self, *args):
+                  pass
+
+          http.server.ThreadingHTTPServer(("127.0.0.1", 8333), Handler).serve_forever()
+          PY
+          for _ in $(seq 20); do
+            (exec 3<>/dev/tcp/127.0.0.1/8333) 2>/dev/null && exit 0
+            sleep 0.5
+          done
+          exit 1
+        executable: /bin/bash
+      changed_when: false
+
+    - name: "Run seaweedfs_bucket [block / rescue] (the 503s outlast the retries, failure is deliberate and expected)"
+      block:
+        - name: Run seaweedfs_bucket against the 503 gateway
+          ansible.builtin.include_role:
+            name: seaweedfs_bucket
+      rescue:
+        # Any failure inside the block, a missing library or a bad argument
+        # included, would otherwise read as the expected one.
+        - name: Confirm the failure was a 503 that was retried until the attempts ran out
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('Create the backup bucket')
+              - ansible_failed_result.attempts | default(0) | int == 15
+              - ansible_failed_result.response_metadata.http_status_code | default(0) | int == 503
+            fail_msg: >-
+              seaweedfs_bucket failed, but not as a 503 retried to the end.
+              task={{ ansible_failed_task.name | default('unknown') }},
+              attempts={{ ansible_failed_result.attempts | default('unknown') }},
+              http_status_code={{ ansible_failed_result.response_metadata.http_status_code | default('unknown') }}.
+
+        - name: Leave a marker proving the failure surfaced
+          ansible.builtin.copy:
+            dest: /tmp/seaweedfs_bucket_server_error_halt_marker
+            content: "503 failure caught as expected\n"
+            mode: "0644"

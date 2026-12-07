@@ -1,0 +1,39 @@
+---
+# A bucket that already has versioning enabled, which the role must suspend.
+# Every other scenario starts with no bucket, so none of them can tell the
+# role's `versioning: false` from the module leaving a never-versioned bucket
+# alone. prepare.yml makes the bucket and enables versioning, converge.yml is
+# the role alone.
+driver:
+  name: docker
+platforms:
+  - name: seaweedfs-bucket-versioned-instance
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /tmp
+    command: /lib/systemd/systemd
+    pre_build_image: true
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

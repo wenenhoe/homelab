@@ -75,7 +75,8 @@
 # changes nothing on one that doesn't. It must not be true: with versioning
 # enabled, the plain DeleteObject behind backup_agent's BACKUP_RETENTION_DAYS
 # prune only adds a delete marker and the archive stays stored forever; with
-# it suspended the delete removes the data. Both confirmed live against the
+# it suspended the delete removes the data and leaves only a delete marker
+# whose id is "null". Both confirmed live against the
 # pinned SeaweedFS image (docker/seaweedfs/compose.yaml.j2). Trivy's AWS-0090
 # flags this setting; see .config/.trivyignore.
 #

@@ -1,0 +1,37 @@
+---
+# The 5xx half of the role's retry condition: a gateway that answers every
+# request with 503 is retried until the attempts run out, where a 4xx stops
+# at once (../wrong_credentials). The gateway here is a stub, since no real
+# SeaweedFS answers a request with a 5xx on demand.
+driver:
+  name: docker
+platforms:
+  - name: seaweedfs-bucket-server-error-instance
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /tmp
+    command: /lib/systemd/systemd
+    pre_build_image: true
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - verify
+    - destroy

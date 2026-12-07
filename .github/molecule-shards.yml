@@ -15,3 +15,6 @@ compose:
 backup_agent:
   - [default]
   - [no_stop_apps, varying_cron, docker_api_rules]
+seaweedfs_bucket:
+  - [server_error, default, wrong_credentials]
+  - [cold_start, identity_scoping, versioning_suspended]

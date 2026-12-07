@@ -1,0 +1,56 @@
+---
+# Removes directories under /tmp that a scenario's containers filled as
+# another uid, from inside a throwaway container as root: the host user
+# cannot enter the 0700 entries the OpenBao containers leave, so
+# `file: state: absent` alone fails on them.
+#
+# Required vars:
+#   molecule_helpers_force_remove_dirs — the directories to remove, each
+#     directly under /tmp.
+#   molecule_helpers_force_remove_alpine — the Alpine image the container runs,
+#     passed from the calling playbook's own `molecule_helpers_alpine_image`
+#     (vars/images/alpine.yml), since a play loads the pins it uses.
+#
+# The container mounts /tmp itself and removes from inside: a mount of only
+# a target directory lets the container empty it but not remove the mount
+# point itself.
+#
+# Each capability does one thing:
+# - DAC_OVERRIDE is for the entries inside. The OpenBao containers leave
+#   0700 entries owned by their own uid, and root can enter and delete them
+#   only with it.
+# - The top-level directories need no capability. /tmp is sticky, which
+#   restricts removing an entry to the entry's owner, the directory's owner
+#   or a process with FOWNER; /tmp is owned by uid 0 and so is the
+#   container's root, so the sticky bit does not apply to it. Under a
+#   sticky directory owned by another uid, FOWNER would be needed.
+- name: Force-remove the directories as root, inside a throwaway container
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --cap-drop
+      - ALL
+      - --cap-add
+      - DAC_OVERRIDE
+      - --security-opt
+      - no-new-privileges:true
+      - -v
+      - /tmp:/tmp
+      - "{{ molecule_helpers_force_remove_alpine }}"
+      - rm
+      - -rf
+      - "{{ item }}"
+  loop: "{{ molecule_helpers_force_remove_dirs }}"
+  register: molecule_helpers_force_remove_result
+  changed_when: molecule_helpers_force_remove_result.rc == 0
+  failed_when: false
+
+# Normally a no-op by the time this runs; it still removes the directories
+# when Docker is not reachable.
+- name: Remove the directories from the host
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ molecule_helpers_force_remove_dirs }}"

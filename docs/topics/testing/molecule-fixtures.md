@@ -110,6 +110,7 @@ Scaffolding for scenarios, not a role under test:
 | `tasks/start_seaweedfs_test_target.yaml` | Starts a real throwaway SeaweedFS S3 target with a real identity config (single-identity default, or a caller-supplied `molecule_helpers_seaweedfs_identity_json` for scenarios testing scoping across multiple identities — `identity_scoping` and `cloud_sync` both use this); exposes its IP as `molecule_helpers_seaweedfs_ip`. |
 | `tasks/start_lldap_test_target.yaml` | Starts a real throwaway lldap target with a self-signed LDAPS cert, reachable under a caller-chosen network alias (needed for TLS hostname verification); exposes its IP as `molecule_helpers_lldap_ip`. |
 | `tasks/reset_coverage_data.yaml` | Clears a scenario's `molecule-coverage` JSONL at `prepare` time (the callback appends, doesn't truncate). No-op if `MOLECULE_COVERAGE_DIR` isn't set. |
+| `tasks/force_remove_tmp_dirs.yaml` | Removes the directories in `molecule_helpers_force_remove_dirs` (each directly under `/tmp`) from inside a throwaway container as root, then from the host as a fallback. The `secrets` scenarios' cleanup playbooks use it for the OpenBao cert and data directories, whose 0700 entries belong to another uid. |
 | `tasks/start_*_test_target.yaml` | Every helper's container start retries three times, since it pulls an image, and each wait or call that follows a start retries until it answers: an OpenBao call after the unseal for up to 20 s, a health or port wait for up to a minute. A call that never succeeds still fails the scenario, with its last result. |
 | `vars/helper_names.yml` | Container names and host directories for the step-ca and OpenBao helpers, derived from the role and scenario so scenarios can run side by side. A scenario loads it in its converge, verify and cleanup playbooks; the helpers read the variables it defines, and keep their old fixed names where a scenario does not load it. |
 | `vars/images/<name>.yml` | One file per image the Molecule playbooks run directly (`alpine`, `aws_cli`, `curl`, `lldap`, `step_cli`), each defining `molecule_helpers_<name>_image`. See [Shared image pins](#shared-image-pins). |
@@ -118,7 +119,7 @@ Scaffolding for scenarios, not a role under test:
 
 ### Hardened helper containers
 
-Every container the `start_*_test_target.yaml` helpers start sets `cap_drop: [ALL]` and `no-new-privileges:true`, then adds back what its process needs on the kernel the scenarios run on ([`container-hardening.md`](../deploy/container-hardening.md)):
+Every container the `start_*_test_target.yaml` helpers and `force_remove_tmp_dirs.yaml` start sets `cap_drop: [ALL]` and `no-new-privileges:true`, then adds back what its process needs on the kernel the scenarios run on ([`container-hardening.md`](../deploy/container-hardening.md)):
 
 | Container | Adds back | Why |
 | :--- | :--- | :--- |
@@ -128,6 +129,7 @@ Every container the `start_*_test_target.yaml` helpers start sets `cap_drop: [AL
 | SeaweedFS | `SETGID`, `SETUID` | The entrypoint drops to the seaweed user. `docker/seaweedfs/` also adds `CHOWN` for the volume it mounts, which the helper's own `/data` does not need. |
 | OpenBao's chmod container | `FOWNER` | Root owns neither cert file, so chmod needs it. It mounts only the two files it changes. Without `FOWNER` it exits 1, which fails the task. |
 | OpenBao's step-cli container | none | It runs as its own non-root user. |
+| The force-remove container | `DAC_OVERRIDE` | Root enters and deletes the 0700 entries another uid owns only with it. Why no `FOWNER` is in [the helper's header](../../../ansible/roles/molecule_helpers/tasks/force_remove_tmp_dirs.yaml). |
 
 The OpenBao helper's certs and data directories stay `0777`: the step-cli and `openbao` users write them under uids the host user is not, so a narrower mode fails the first write.
 

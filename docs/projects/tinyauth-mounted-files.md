@@ -44,9 +44,44 @@ Update at the start and end of each PR that works a stage.
 | :-: | :--- | :--- | :--- |
 | 1 | Config file | Done | `config.yaml` is mounted read-only from the stack directory at mode `0600` with `no_log`, `TINYAUTH_CONFIGFILE` points at it, and the `data` volume no longer receives it; a changed file recreates `tinyauth` in the same deploy run and logins still work |
 | 2 | CA bundle | Done | `tinyauth_ca_trust` writes `ca-bundle.pem` to the `ca` directory of the stack, which exists before `tinyauth` first starts, `tinyauth` mounts that directory read-only and `SSL_CERT_FILE` points into it; LDAPS verification against step-ca-issued certificates still passes and a changed bundle recreates `tinyauth` |
-| 3 | Files left in the volume on the running host | Not started | `config.yaml` and `ca-bundle.pem` are removed from `tinyauth_data`, with `_staging/data` and the seed record, on `security`, and no doc names them there |
+| 3 | Files left in the volume on the running host | In progress | `config.yaml` and `ca-bundle.pem` are removed from `tinyauth_data`, with `_staging/data` and the seed record, on `security`, and no doc names them there |
 
 Stage status is `Not started`, `In progress`, or `Done`.
+
+### Stage 3 on `security`
+
+The code for the other stages leaves `config.yaml` and `ca-bundle.pem` in the `tinyauth_data` volume, and their copies in `_staging/data` and the seed record in `_seed/data`, where nothing reads them. The run is the maintainer's, after the two stages above are deployed to `security` and `tinyauth` is healthy on its mounted files, since removing them earlier leaves it without a config. Nothing in the repository removes them: `volume-file-rm.yaml` reaches the volume and not the stack directory ([`cleanup.md`](../topics/deploy/cleanup.md#pruning-stale-volumes-on-stacks-that-are-still-deployed)).
+
+Preview the removal from the volume, which stops `tinyauth` and starts it again:
+
+```sh
+cd ansible
+ansible-playbook playbooks/volume-file-rm.yaml --limit security,localhost -e volume_rm_app=tinyauth -e volume_rm_volume=data -e '{"volume_rm_paths": ["config.yaml", "ca-bundle.pem"]}' -e volume_rm_confirm=true --check
+```
+
+Remove them:
+
+```sh
+ansible-playbook playbooks/volume-file-rm.yaml --limit security,localhost -e volume_rm_app=tinyauth -e volume_rm_volume=data -e '{"volume_rm_paths": ["config.yaml", "ca-bundle.pem"]}' -e volume_rm_confirm=true
+```
+
+Remove the staged copies and the seed record from the stack directory:
+
+```sh
+ssh security 'sudo rm -r /opt/stacks/tinyauth/_staging/data /opt/stacks/tinyauth/_seed/data'
+```
+
+Then show that nothing is left and `tinyauth` is healthy. The first command lists the volume, so it must print `tinyauth.db` and no other file this project moved:
+
+```sh
+ssh security 'sudo docker run --rm -v tinyauth_data:/data:ro alpine ls -A /data'
+```
+
+```sh
+ssh security 'sudo docker inspect -f "{{.State.Health.Status}}" tinyauth'
+```
+
+Mark the stage `Done` when both answer as stated.
 
 ## Acceptance criteria
 

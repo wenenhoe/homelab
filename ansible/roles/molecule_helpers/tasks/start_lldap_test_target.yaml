@@ -111,7 +111,7 @@
     name: lldap-test
     # Pinned independently of docker/lldap/compose.yaml's own tag — see
     # that file if this ever needs bumping alongside it.
-    image: ghcr.io/lldap/lldap:2026-09-22-alpine@sha256:bb6e509b4a44e8e9985acfd95d83a85e252ed81879254d9751b9926e3ac26c62
+    image: ghcr.io/lldap/lldap:2026-12-05-alpine@sha256:078a1704462c531aedd94fa6f2706b11e5541e9a2e889fff9d58a9cf2bc19073
     env:
       LLDAP_LDAP_BASE_DN: "{{ molecule_helpers_lldap_base_dn }}"
       LLDAP_LDAP_USER_PASS: "{{ molecule_helpers_lldap_admin_password }}"

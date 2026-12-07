@@ -14,24 +14,24 @@ The hub of the host and container monitor, running once on `security`. The conne
 
 ## Exposure
 
-- Its Caddy route sets `auth: false`, because the agent handshake at `/api/beszel/agent-connect` is machine to machine and Tinyauth would block it. The dashboard is gated by the hub's own login ([`beszel.md`](../monitoring/beszel.md#why-the-hub-skips-tinyauth)).
+- Its Caddy route sets `auth: false`, because the agent handshake at `/api/beszel/agent-connect` is machine to machine and Tinyauth would block it. The dashboard is gated by the hub's own login ([`beszel.md`](../monitoring/beszel.md#why-the-hub-skips-tinyauth)). The route also reaches the superuser dashboard at `/_/`, which the fingerprint fix uses ([`beszel.md`](../monitoring/beszel.md#rebuilding-a-host)).
 - Outbound, it sends alerts to Telegram ([`telegram-notifications.md`](../monitoring/telegram-notifications.md)).
 - It drops every capability and exposes port 8090 to Caddy only.
 
 ## Threat model
 
-- Anyone who reaches the route can attempt the hub login or the handshake. The handshake needs the token and the hub's key, and the dashboard needs the admin password. Unknown: whether the login has rate limiting; check PocketBase's settings.
+- Anyone who reaches the route can attempt the hub login or the handshake. The handshake needs the token and the hub's key, and the dashboard needs the admin password. Unknown: whether the hub's login and its `/_/` superuser login have rate limiting; check PocketBase's rate-limit setting on the running hub.
 - A stolen agent token lets a rogue host report as a system. The fingerprint a system first connects with is saved, so a different machine is refused ([`beszel.md`](../monitoring/beszel.md#rebuilding-a-host)).
 - Rotating the key or token means wiping the volume and redoing the bootstrap.
 
 ## Observability
 
-- The hub's own health check runs in the container, and the `security` agent reports the container, but both come from the hub itself. Unknown: what alerts if the hub is down. Check for an external probe; Gatus's endpoints are heartbeats ([`gatus.md`](../monitoring/gatus.md)).
+- The hub's own health check runs in the container, and the `security` agent reports the container, but both come from the hub itself. Nothing outside the hub alerts when it is down: Gatus's endpoints are heartbeats and none covers the hub ([`gatus.md`](../monitoring/gatus.md)), and the archive stops the container each night, so a hub that does not start again goes unnoticed.
 - It is the notifier for the host and container monitoring topic, so a failure that stops it raises no alert from here.
 
 ## Disaster recovery
 
-Backed up: `data` at the default schedule, with the container stopped while it is archived ([`backup.md`](../disaster-recovery/backup.md)). After a rebuild of `security`, restore the hub first so the fingerprint can be fixed ([`beszel.md`](../monitoring/beszel.md#rebuilding-a-host)). Acceptable loss and downtime: Unknown; check [`exercises.md`](../disaster-recovery/exercises.md).
+Backed up: `data` at the default schedule, with the container stopped while it is archived ([`backup.md`](../disaster-recovery/backup.md)). After a rebuild of `security`, restore the hub first so the fingerprint can be fixed ([`beszel.md`](../monitoring/beszel.md#rebuilding-a-host)). Acceptable loss: up to one day of metrics and alert history, since the last nightly archive, and any setting changed since then; the fingerprints are fixed by hand after a rebuild. Acceptable downtime: 24 hours, as for `beszel-agent`; the agents retry meanwhile, but the hub is the notifier for host and container alerts, so none are sent while it is down.
 
 ## Lifecycle
 

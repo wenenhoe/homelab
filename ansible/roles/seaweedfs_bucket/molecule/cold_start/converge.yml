@@ -1,0 +1,74 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    server_timezone: "Etc/UTC"
+
+    seaweedfs_s3_bucket: molecule-test-cold-start-bucket
+    seaweedfs_s3_proto: "http"
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+    # How long the gateway's port refuses connections. botocore retries a
+    # refused connection a few times by itself, so this is long enough that
+    # the role's own retry has to take over.
+    seaweedfs_bucket_cold_start_outage_seconds: 30
+  tasks:
+    - name: Start a real SeaweedFS S3 target for this scenario
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: start_seaweedfs_test_target.yaml
+      vars:
+        molecule_helpers_seaweedfs_access_key: "{{ seaweedfs_admin_access_key }}"
+        molecule_helpers_seaweedfs_secret_key: "{{ seaweedfs_admin_secret_key }}"
+        molecule_helpers_seaweedfs_bucket: "{{ seaweedfs_s3_bucket }}"
+
+    - name: Point this scenario's endpoint at the discovered IP
+      # noqa: var-naming[no-role-prefix] — see the identical comment in
+      # ../default/converge.yml.
+      ansible.builtin.set_fact:
+        seaweedfs_s3_endpoint: "{{ molecule_helpers_seaweedfs_ip }}:8333"
+
+    # The helper has already waited for the filer, so the target is healthy
+    # and only its S3 port is closed: the connection is refused at once, the
+    # failure a gateway that is not listening yet gives, with no HTTP response
+    # to carry a status code.
+    - name: Refuse connections to the gateway's S3 port
+      ansible.builtin.command:
+        argv: [iptables, -I, OUTPUT, -d, "{{ molecule_helpers_seaweedfs_ip }}", -p, tcp, --dport, "8333", -j, REJECT, --reject-with, tcp-reset]
+      changed_when: false
+
+    - name: Reopen the port after the outage, without waiting for it
+      ansible.builtin.shell:
+        cmd: >-
+          sleep {{ seaweedfs_bucket_cold_start_outage_seconds }} &&
+          iptables -D OUTPUT -d {{ molecule_helpers_seaweedfs_ip }} -p tcp --dport 8333 -j REJECT --reject-with tcp-reset
+      async: 300
+      poll: 0
+      changed_when: false
+      register: seaweedfs_bucket_cold_start_reopen
+
+    - name: Run seaweedfs_bucket
+      ansible.builtin.include_role:
+        name: seaweedfs_bucket
+
+    # The role's own task result: more than one attempt, and the last one a
+    # success. The bucket's existence is verify.yml's.
+    - name: Confirm the role retried through the outage and then succeeded
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_create is succeeded
+          - seaweedfs_bucket_create.attempts | int > 1
+        fail_msg: >-
+          The role did not retry through the outage: attempts
+          {{ seaweedfs_bucket_create.attempts | default('unknown') }}.
+
+    - name: Wait for the port to be reopened
+      ansible.builtin.async_status:
+        jid: "{{ seaweedfs_bucket_cold_start_reopen.ansible_job_id }}"
+      register: seaweedfs_bucket_cold_start_reopened
+      until: seaweedfs_bucket_cold_start_reopened.finished
+      retries: 30
+      delay: 2
+      changed_when: false

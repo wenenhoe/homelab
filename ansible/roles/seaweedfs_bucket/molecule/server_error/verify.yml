@@ -1,0 +1,26 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Confirm the failure was caught, not swallowed
+      ansible.builtin.stat:
+        path: /tmp/seaweedfs_bucket_server_error_halt_marker
+      register: seaweedfs_bucket_server_error_marker
+      failed_when: not seaweedfs_bucket_server_error_marker.stat.exists
+
+    # Each attempt of the role reached the gateway, so the 503 count is the
+    # retry count and not one failure reported 15 times. botocore may repeat a
+    # request itself, so the lower bound is one request for each attempt.
+    - name: Count the requests the gateway received
+      ansible.builtin.command: wc -l /tmp/seaweedfs_bucket_stub_requests
+      register: seaweedfs_bucket_server_error_requests
+      changed_when: false
+
+    - name: Confirm the role asked at least once for each of its 15 attempts
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_server_error_requests.stdout.split()[0] | int) >= 15
+        fail_msg: >-
+          The gateway saw {{ seaweedfs_bucket_server_error_requests.stdout }}
+          requests, fewer than the role's 15 attempts.

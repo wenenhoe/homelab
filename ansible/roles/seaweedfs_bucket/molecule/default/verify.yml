@@ -165,3 +165,66 @@
           A plain delete left the probe stored, which is what a versioned
           bucket does and what retention pruning must not meet. listing:
           {{ seaweedfs_bucket_probe_after.container.Output | default('') }}
+
+    # The control for the two absence checks above: the same listing, on a
+    # bucket that does keep versions, writes both strings. Versioning is
+    # switched on only now, after every check of the role's own state, and
+    # the control object is written and deleted under it, so the listing
+    # holds a version and a delete marker.
+    - name: Switch versioning on to build the control, after the checks
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: seaweedfs-bucket-verify-control-versioning
+        image: "{{ molecule_helpers_aws_cli_image }}"
+        env:
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
+          AWS_DEFAULT_REGION: us-east-1
+        command: >-
+          --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
+          s3api put-bucket-versioning --bucket {{ seaweedfs_s3_bucket }}
+          --versioning-configuration Status=Enabled
+        detach: false
+        cleanup: true
+        output_logs: true
+      changed_when: false
+
+    - name: Write and plainly delete a control object, then list its versions
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: "seaweedfs-bucket-verify-control-{{ item.name }}"
+        image: "{{ molecule_helpers_aws_cli_image }}"
+        env:
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
+          AWS_DEFAULT_REGION: us-east-1
+        command: >-
+          --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
+          s3api {{ item.command }}
+        detach: false
+        cleanup: true
+        output_logs: true
+      loop:
+        - { name: put, command: "put-object --bucket {{ seaweedfs_s3_bucket }} --key retention-control/archive.bin --body /etc/hostname" }
+        - { name: delete, command: "delete-object --bucket {{ seaweedfs_s3_bucket }} --key retention-control/archive.bin" }
+        - { name: list, command: "list-object-versions --bucket {{ seaweedfs_s3_bucket }} --prefix retention-control/" }
+      loop_control:
+        label: "{{ item.name }}"
+      register: seaweedfs_bucket_control
+      changed_when: false
+
+    - name: Confirm the listing writes the strings the absence checks search for
+      ansible.builtin.assert:
+        that:
+          - "'\"Versions\"' in seaweedfs_bucket_control.results[2].container.Output"
+          - "'\"DeleteMarkers\"' in seaweedfs_bucket_control.results[2].container.Output"
+        fail_msg: >-
+          The listing of a versioned bucket does not hold "Versions" and
+          "DeleteMarkers", so the absence checks above could not have failed.
+          listing: {{ seaweedfs_bucket_control.results[2].container.Output | default('') }}

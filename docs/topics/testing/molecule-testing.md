@@ -101,7 +101,10 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. A zone change whose seed fails is seeded and restarted onto by the next run. A run with nothing to change is the idempotence run, and `compose`'s `seed_recovery` covers one after a recovery. |
 | | `secondary` | Primary and secondary: keyed transfers only, matching serials, and a new record arrives without a restart. |
 | | `invalid_host_records` | The role hands its checks its own values: a bad name, a name held twice and a missing host zone are each refused by the check that names it, and a valid host passes. Every case is tested in [`test_bind9_host_records.py`](../../../ansible/tests/test_bind9_host_records.py). |
-| `seaweedfs_bucket` | `default` | Creates a missing bucket; a plain delete leaves no version or delete marker, so a prune frees space. |
+| `seaweedfs_bucket` | `default` | Creates a missing bucket; a plain delete leaves no version or delete marker, so a prune frees space. The listing is shown to write both strings on a versioned bucket, so their absence means something. |
+| | `versioning_suspended` | A bucket that already has versioning enabled is suspended, keeps what it held, and a plain delete leaves no stored version. |
+| | `cold_start` | A gateway whose S3 port refuses connections for the first seconds is retried until it answers, and the bucket is then created. |
+| | `server_error` | A gateway that answers every request with 503 is retried until the attempts run out. |
 | | `wrong_credentials` | Bad credentials fail at once instead of being retried. |
 | | `identity_scoping` | The production `s3-identity.json.j2`: each host reaches only its own prefix, and the cloud-sync reader cannot write. |
 | `step_ca_client` | `default` | The cached root certificate matches the CA's byte for byte. |
@@ -169,7 +172,7 @@ These scenarios have no `idempotence` step:
 
 | Why | Scenarios |
 | :--- | :--- |
-| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}` |
+| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}`, `seaweedfs_bucket/server_error` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |
@@ -188,6 +191,7 @@ One more is narrower than it looks:
 | `tailscale_node` | The client is a stub answering from a state file, since a join needs a control plane. Its preference keys and values are those recorded in [`network-infra.md`](../infra/network-infra.md); real `tailscaled` runs but nothing talks to it. |
 | `cloud_sync` | SeaweedFS stands in for R2, B2 and OCI, whose credentials CI does not have. |
 | `caddy_cert_expiry` | The internal CA's certificates are too short-lived for the production threshold, so the live pass uses `caddy_cert_expiry_threshold_days: 0`. |
+| `seaweedfs_bucket/cold_start`, `seaweedfs_bucket/server_error` | The port that refuses connections is closed by a firewall rule, and the 503s come from a stub: the retry condition is shown, not what SeaweedFS or Caddy send while starting or overloaded. |
 | `step_ca_cert/default` | Runs the renewal commands directly; only `renewal_timing` exercises the timer's `needs-renewal` gate. |
 | `host_hardening`, `qemu_guest_agent` | Service tasks do not run in these containers. |
 

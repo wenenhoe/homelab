@@ -1,0 +1,94 @@
+---
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+# The fixture the role under test needs: a real SeaweedFS target holding a
+# bucket whose versioning is already enabled. It is built here, not in
+# converge.yml, so the idempotence run repeats only the role.
+- name: Prepare the fixture
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/aws_cli.yml"
+  vars:
+    seaweedfs_s3_bucket: molecule-test-versioned-bucket
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+  tasks:
+    - name: Start a real SeaweedFS S3 target for this scenario
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: start_seaweedfs_test_target.yaml
+      vars:
+        molecule_helpers_seaweedfs_access_key: "{{ seaweedfs_admin_access_key }}"
+        molecule_helpers_seaweedfs_secret_key: "{{ seaweedfs_admin_secret_key }}"
+        molecule_helpers_seaweedfs_bucket: "{{ seaweedfs_s3_bucket }}"
+
+    # One idle container holding the admin credentials, which prepare, verify
+    # and the assertions on its output all exec into. It outlives this
+    # playbook the way seaweedfs-test does.
+    - name: Start the aws-cli container the setup and verify steps exec into
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: seaweedfs-bucket-versioned-cli
+        image: "{{ molecule_helpers_aws_cli_image }}"
+        entrypoint: ["sleep"]
+        command: ["infinity"]
+        env:
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
+          AWS_DEFAULT_REGION: us-east-1
+        state: started
+        detach: true
+
+    - name: Create the bucket before the role runs
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-versioned-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3api create-bucket --bucket {{ seaweedfs_s3_bucket }}
+      changed_when: false
+
+    - name: Enable versioning on it
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-versioned-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3api put-bucket-versioning --bucket {{ seaweedfs_s3_bucket }}
+          --versioning-configuration Status=Enabled
+      changed_when: false
+
+    # An object written while versioning is on has a real version id. The
+    # role must leave it alone, and verify.yml's search for a version id
+    # that is not "null" is shown to match one.
+    - name: Write an object while the bucket is versioned
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-versioned-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3api put-object --bucket {{ seaweedfs_s3_bucket }}
+          --key written-while-versioned/archive.bin --body /etc/hostname
+      changed_when: false
+
+    - name: Read the versioning state back
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-versioned-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3api get-bucket-versioning --bucket {{ seaweedfs_s3_bucket }}
+      register: seaweedfs_bucket_versioned_before
+      changed_when: false
+
+    # Without this the scenario could pass on a bucket that was never
+    # versioned, which is the case it exists to exclude.
+    - name: Confirm the bucket is versioned before the role runs
+      ansible.builtin.assert:
+        that:
+          - "'\"Status\": \"Enabled\"' in seaweedfs_bucket_versioned_before.stdout"
+        fail_msg: >-
+          The fixture bucket is not versioned, so the role has nothing to
+          suspend. get-bucket-versioning: {{ seaweedfs_bucket_versioned_before.stdout }}
+          {{ seaweedfs_bucket_versioned_before.stderr }}

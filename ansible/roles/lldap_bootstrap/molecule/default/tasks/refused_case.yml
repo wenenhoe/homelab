@@ -1,6 +1,6 @@
 ---
 # Runs the role with the variables of one case (lldap_bootstrap_case: name, task,
-# expect, and optionally password and network) and requires it to stop at
+# expect, and optionally password, admin_password and network) and requires it to stop at
 # the named task with that task's message, so a Docker error or a failure
 # elsewhere in the role does not pass for the one the case is about.
 - name: "Run the role with {{ lldap_bootstrap_case.name }}"
@@ -14,6 +14,7 @@
         lldap_bootstrap_container_name: lldap-test
         lldap_bootstrap_network_name: "{{ lldap_bootstrap_case.network | default('caddy-proxy') }}"
         tinyauth_ldap_observer_password: "{{ lldap_bootstrap_case.password | default(lldap_bootstrap_scenario_observer_password) }}"
+        lldap_ldap_user_pass: "{{ lldap_bootstrap_case.admin_password | default(lldap_bootstrap_scenario_admin_password) }}"
 
     - name: Fail, since the role accepted it
       ansible.builtin.fail:

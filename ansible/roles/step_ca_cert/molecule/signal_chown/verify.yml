@@ -388,3 +388,126 @@
           — 'failed' here just means curl couldn't reach the real API
           (expected in CI), 'not-found' or 'masked' would mean the unit
           itself is broken.
+
+# The openbao.hcl the container is given is the one on the host, mounted read-only, and openbao reads a changed one
+# after the run that deploys it (ADR 0087). The changed source is the production template with one line added, made here so
+# it cannot drift from production.
+- name: Verify the mounted openbao.hcl
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    compose_deploy_dir: /opt/stacks
+    compose_source_dir: "{{ playbook_dir }}/files/docker"
+    project_root: "{{ playbook_dir }}"
+  tasks:
+    - name: Read the openbao container
+      community.docker.docker_container_info:
+        name: openbao
+      register: step_ca_cert_verify_hcl_before
+
+    - name: Read the config as the container sees it
+      community.docker.docker_container_exec:
+        container: openbao
+        command: cat /openbao/config/openbao.hcl
+      register: step_ca_cert_verify_hcl_seen
+      changed_when: false
+
+    - name: Read the config on the host
+      ansible.builtin.slurp:
+        src: "{{ compose_deploy_dir }}/openbao/config/openbao.hcl"
+      register: step_ca_cert_verify_hcl_host
+
+    - name: Confirm openbao mounts the host's config read-only and reads it
+      vars:
+        step_ca_cert_verify_hcl_mount: >-
+          {{ step_ca_cert_verify_hcl_before.container.Mounts
+             | selectattr('Destination', 'equalto', '/openbao/config/openbao.hcl') | list }}
+      ansible.builtin.assert:
+        that:
+          - step_ca_cert_verify_hcl_mount | length == 1
+          - step_ca_cert_verify_hcl_mount[0].Type == 'bind'
+          - step_ca_cert_verify_hcl_mount[0].Source == compose_deploy_dir ~ '/openbao/config/openbao.hcl'
+          - not step_ca_cert_verify_hcl_mount[0].RW
+          - step_ca_cert_verify_hcl_seen.stdout | trim == (step_ca_cert_verify_hcl_host.content | b64decode | trim)
+          - step_ca_cert_verify_hcl_seen.stdout is search('storage "raft"')
+
+    # A write is refused by the filesystem, which the mount's own flags do not show. The control shows the same
+    # command writes where the mount is not read-only.
+    - name: Try to write to the config, and to a path the container may write
+      community.docker.docker_container_exec:
+        container: openbao
+        user: root
+        command: "sh -c ': >> {{ item }}'"
+      register: step_ca_cert_verify_hcl_writes
+      changed_when: false
+      failed_when: false
+      loop:
+        - /openbao/config/openbao.hcl
+        - /tmp/write-control
+
+    - name: Confirm the config is read-only and the control path is writable
+      ansible.builtin.assert:
+        that:
+          - step_ca_cert_verify_hcl_writes.results[0].rc != 0
+          - step_ca_cert_verify_hcl_writes.results[0].stderr is search('Read-only file system')
+          - step_ca_cert_verify_hcl_writes.results[1].rc == 0
+
+    - name: Make a source tree whose openbao.hcl.j2 differs from the repository's by one line
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Make a directory for it on the controller
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: openbao-changed-
+          register: step_ca_cert_verify_changed_dir
+
+        - name: Make the app's configs directory in it
+          ansible.builtin.file:
+            path: "{{ step_ca_cert_verify_changed_dir.path }}/openbao/configs"
+            state: directory
+            mode: "0755"
+
+        - name: Link the compose file
+          ansible.builtin.file:
+            src: "{{ playbook_dir }}/files/docker/openbao/compose.yaml.j2"
+            dest: "{{ step_ca_cert_verify_changed_dir.path }}/openbao/compose.yaml.j2"
+            state: link
+
+        - name: Write the changed template
+          ansible.builtin.copy:
+            content: "{{ lookup('file', playbook_dir ~ '/files/docker/openbao/configs/openbao.hcl.j2') }}\n# changed by the scenario\n"
+            dest: "{{ step_ca_cert_verify_changed_dir.path }}/openbao/configs/openbao.hcl.j2"
+            mode: "0644"
+
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    - name: Deploy openbao from the changed source
+      ansible.builtin.include_role:
+        name: openbao
+      vars:
+        compose_source_dir: "{{ step_ca_cert_verify_changed_dir.path }}"  # noqa: var-naming[no-role-prefix]
+
+    - name: Read the config the recreated container sees
+      community.docker.docker_container_exec:
+        container: openbao
+        command: cat /openbao/config/openbao.hcl
+      register: step_ca_cert_verify_hcl_seen_after
+      changed_when: false
+
+    - name: Confirm openbao reads the changed config
+      ansible.builtin.assert:
+        that:
+          - step_ca_cert_verify_hcl_seen_after.stdout is search('# changed by the scenario')
+          - step_ca_cert_verify_hcl_seen.stdout is not search('# changed by the scenario')
+
+    - name: Remove the changed source tree
+      ansible.builtin.file:
+        path: "{{ step_ca_cert_verify_changed_dir.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false

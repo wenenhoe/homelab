@@ -14,9 +14,11 @@ Single-node, integrated raft storage, on `security` — same trust tier
 as `step-ca`/`tinyauth`/`lldap`
 ([0111](../../../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md)'s Context).
 `docker/openbao/configs/openbao.hcl.j2` renders the raft/listener
-config; `app_catalog.yaml`'s `openbao` entry seeds it into a `config`
-named volume the same way `dashy` seeds its `conf.yml`
-([`volumes.md`](../../deploy/volumes.md)). `data` (raft state) and `certs` (TLS
+config; `app_catalog.yaml`'s `openbao` entry writes it to `config/openbao.hcl` in
+the stack directory, which the container mounts read-only at
+`/openbao/config/openbao.hcl`, and a changed file recreates the container
+([`volumes.md`](../../deploy/volumes.md#files-mounted-read-only-from-the-stack-directory)).
+`data` (raft state) and `certs` (TLS
 material) are separate named volumes — `data` must never be wiped by
 `cleanup.yaml`/a volume reset outside a deliberate restore; recovering
 it means restoring from the raft snapshot backup

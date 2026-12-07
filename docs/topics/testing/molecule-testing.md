@@ -106,7 +106,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `not_running` | No step-ca: the first guard fails. |
 | `step_ca_cert` | `default` | First certificate for lldap on an empty volume, recovery from its crash loop, and the renewal unit's commands and effects. |
 | | `renewal_timing` | The timer skips a certificate that is not due and renews one that is. |
-| | `signal_chown` | OpenBao: ownership returns to `openbao` and the listener serves the renewed certificate without a restart. |
+| | `signal_chown` | OpenBao: ownership returns to `openbao` and the listener serves the renewed certificate without a restart; the container mounts its `openbao.hcl` read-only from the stack directory, refuses a write to it, and reads a changed one after the deploy. |
 | | `not_running` | No target container: fails before anything touches step-ca. |
 | | `san_drift` | A certificate for other names fails with the reissue command and is left unchanged. |
 | | `probe_fails` | A probe that cannot run stops the role instead of issuing over a certificate. |

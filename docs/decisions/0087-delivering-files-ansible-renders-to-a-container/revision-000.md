@@ -7,7 +7,7 @@ short: Ansible-rendered files in containers
 solution: Read-only bind mounts from the stack directory; volumes only for state the app writes
 summary: Where a file Ansible renders for a container lives, so a config file needs no volume of its own.
 topic: deployment-platform
-status: approved
+status: accepted
 narrows: ADR-0005
 ---
 
@@ -94,12 +94,10 @@ A bind mount of a file behaves in three ways a volume does not:
 
 ## Consequences
 
-The compose role's change detection covers seeded volumes only, so it must learn
-to cover a changed bind-mounted file. A running host keeps the volumes this
-revision makes unnecessary until they are removed, and the cleanup playbook keeps
-a stale volume by default ([`cleanup.md`](../../topics/deploy/cleanup.md)).
-[`volumes.md`](../../topics/deploy/volumes.md) describes what stays a bind mount
-and changes with the implementation.
+A running host keeps the volumes this revision makes unnecessary until they are
+removed, and the cleanup playbook keeps a stale volume by default
+([`cleanup.md`](../../topics/deploy/cleanup.md)).
+[`volumes.md`](../../topics/deploy/volumes.md) describes what stays a bind mount.
 
 ## Invariants
 

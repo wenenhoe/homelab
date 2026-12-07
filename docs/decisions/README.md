@@ -162,11 +162,9 @@ short name in a link's text under [Citing a decision](#citing-a-decision).
 What holds that limit differs by state. In an `accepted` revision a frozen
 part is held by `check_accepted_records.py`
 ([Compacting accepted records](#compacting-accepted-records)), and any other
-change outside the allowance is the maintainer's to read, with the
-[decision records checklist](../topics/engineering/agent-review.md#decision-records)
-run before delivery. In an `approved` revision a material edit in place is
-allowed ([Editing a revision](#editing-a-revision)) and no script limits who
-makes it, so for an agent not implementing the project it is the
+change outside the allowance is the maintainer's to read before delivery.
+In an `approved` revision a material edit in place is allowed
+([Editing a revision](#editing-a-revision)) and no script limits who makes it, so for an agent not implementing the project it is the
 maintainer's reading of the series.
 
 ## Editing a revision

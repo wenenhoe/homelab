@@ -24,7 +24,6 @@
 #                                           that are never compose_apps entries
 #
 # Usage:
-#   ansible-playbook cleanup.yaml --check --diff              # see what --check would do
 #   ansible-playbook cleanup.yaml -e compose_cleanup_dry_run=true
 #   ansible-playbook cleanup.yaml --limit services,localhost
 #   (localhost required in --limit — see bootstrap-secrets.yaml, imported below)

@@ -55,13 +55,7 @@ replaced alone: rotating either means wiping the volume and bootstrapping again,
 losing the history. Check the hub's `Settings → Keys` for a regenerate option first,
 which would be a much smaller blast radius.
 
-1. Wipe the hub back to an un-booted state, previewing first:
-
-   ```sh
-   # from ansible/: preview
-   ansible-playbook playbooks/volume-reset.yaml --limit security,localhost \
-     -e volume_reset_app=beszel-hub -e volume_reset_volume=data -e volume_reset_confirm=true --check
-   ```
+1. Wipe the hub back to an un-booted state:
 
    ```sh
    # from ansible/: destructive

@@ -34,9 +34,8 @@
 #     -e '{"volume_rm_paths": ["app.db", "app.db-wal", "app.db-shm"]}' \
 #     -e volume_rm_confirm=true
 #
-#   Add --check first to preview — both docker_compose_v2 and
-#   docker_container fully support check mode, so nothing is actually
-#   stopped/removed until you drop --check.
+#   --check is not supported: the secrets play imported below fails under it
+#   (docs/topics/deploy/ansible.md).
 
 - name: Play 0 - Secrets
   ansible.builtin.import_playbook: bootstrap-secrets.yaml

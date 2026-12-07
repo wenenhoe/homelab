@@ -17,7 +17,8 @@
 #     -e volume_reset_app=myapp -e volume_reset_volume=data \
 #     -e volume_reset_confirm=true
 #
-#   Add --check first to preview.
+#   --check is not supported: the secrets play imported below fails under it
+#   (docs/topics/deploy/ansible.md).
 
 - name: Play 0 - Secrets
   ansible.builtin.import_playbook: bootstrap-secrets.yaml

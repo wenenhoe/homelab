@@ -90,15 +90,13 @@ compose_cleanup_dry_run: true              # default: report only, see below
 flowchart TD
     run["cleanup.yaml"] --> dry{"compose_cleanup_dry_run? (default true)"}
     dry -- yes --> report["report what would be kept or deleted"]
-    dry -- no --> check{"--check?"}
-    check -- yes --> sim["Ansible check mode"]
-    check -- no --> down["stop each orphaned stack"]
+    dry -- no --> down["stop each orphaned stack"]
     down --> keep{"remove content? (default no)"}
     keep -- yes --> del["delete directory and volumes"]
     keep -- no --> left["leave both, report preserved"]
 ```
 
-A plain run is already a dry run. `--check --diff` is Ansible's own preview, and the two combine.
+A plain run is already a dry run. `--check` is not supported, since the secrets play the playbook imports fails under it ([`ansible.md`](ansible.md)).
 
 ## Usage
 
@@ -106,12 +104,6 @@ From `ansible/`. A dry run, which is the default:
 
 ```bash
 ansible-playbook playbooks/cleanup.yaml
-```
-
-Ansible check mode:
-
-```bash
-ansible-playbook playbooks/cleanup.yaml --check --diff
 ```
 
 Tear down orphaned stacks, on one host:

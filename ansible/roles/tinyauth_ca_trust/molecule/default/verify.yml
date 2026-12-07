@@ -103,6 +103,7 @@
         - name: Note where the run stopped
           ansible.builtin.set_fact:
             tinyauth_ca_trust_stopped_at: "{{ ansible_failed_task.name }}"
+            tinyauth_ca_trust_stopped_msg: "{{ ansible_failed_result.msg | default('') }}"
       always:
         - name: Put the compose file back
           ansible.builtin.command: mv /opt/stacks/tinyauth/compose.yaml.away /opt/stacks/tinyauth/compose.yaml
@@ -140,6 +141,7 @@
       ansible.builtin.assert:
         that:
           - tinyauth_ca_trust_stopped_at is search('Restart if a seed is pending')
+          - tinyauth_ca_trust_stopped_msg is search('/opt/stacks/tinyauth" does not contain compose.yaml')
           - tinyauth_ca_trust_marker.container.Output | trim == '1'
           - tinyauth_ca_trust_interrupted.container.State.StartedAt == tinyauth_ca_trust_before.container.State.StartedAt
           - tinyauth_ca_trust_owed.stat.exists

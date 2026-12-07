@@ -80,15 +80,6 @@ The stack is stopped before removal and restarted after by default
 (`volume_rm_stop_app`, default `true`) — the app should not have the
 database file open while it's deleted out from under it.
 
-## Preview before deleting
+## No preview
 
-```sh
-ansible-playbook playbooks/volume-file-rm.yaml --limit services,localhost \
-  -e volume_rm_app=myapp -e volume_rm_volume=data \
-  -e '{"volume_rm_paths": ["app.db"]}' \
-  -e volume_rm_confirm=true --check
-```
-
-`docker_compose_v2` and `docker_container` both fully support check
-mode, so `--check` previews the stop/remove/restart sequence without
-actually running it.
+Neither playbook can be previewed with `--check`: both import the secrets play, which fails under it ([`ansible.md`](ansible.md)). Name the files with care, since the removal is not previewed, and list the volume first with a throwaway container if the paths are in doubt.

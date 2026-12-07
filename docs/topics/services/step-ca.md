@@ -25,6 +25,8 @@ for why: the stock auto-init can't keep the CA's own password and the
 provisioner's password independent, and has no flag for claim
 durations.
 
+The script is mounted read-only from the stack directory, not seeded into a volume, and a change to it recreates the container in the same deploy ([`volumes.md`](../deploy/volumes.md#files-mounted-read-only-from-the-stack-directory)).
+
 The claim duration itself is set to 240h, not step-ca's own 24h
 default — see
 [ADR 0008 (Internal certificate lifetime)](../../decisions/0008-internal-certificate-lifetime/revision-001.md).

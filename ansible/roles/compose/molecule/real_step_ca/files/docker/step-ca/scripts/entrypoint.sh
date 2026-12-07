@@ -1,0 +1,1 @@
+../../../../../../../../../docker/step-ca/scripts/entrypoint.sh

@@ -4,13 +4,13 @@ The reverse proxy and TLS terminator that runs on every managed host and fronts 
 
 ## Dependencies
 
-- Needs the `caddy-proxy` network, the `caddyfile`, `data` and `config` volumes, and the DigitalOcean DNS credential in its `.env` (from OpenBao) for the DNS-01 certificate challenge. The image is built in this repository with the DigitalOcean plugin.
+- Needs the `caddy-proxy` network, the `data` and `config` volumes, and the DigitalOcean DNS credential in its `.env` (from OpenBao) for the DNS-01 certificate challenge. The image is built in this repository with the DigitalOcean plugin.
 - Needs `tinyauth` for every route that does not set `auth: false`: it calls Tinyauth's forward-auth endpoint ([`caddy.md`](../services/caddy.md#caddyfile-generation)).
 - Needed by every app with a route, and by the operator's access to the dashboards.
 
 ## Data
 
-- Certificates and the ACME account in the `data` volume; the rendered Caddyfile in `caddyfile`. Certificate private keys and the DNS credential are secrets.
+- Certificates and the ACME account in the `data` volume; the rendered Caddyfile is a file in the stack directory, mounted read-only. Certificate private keys and the DNS credential are secrets.
 
 ## Exposure
 

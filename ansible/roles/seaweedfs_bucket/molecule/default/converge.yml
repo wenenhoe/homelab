@@ -6,31 +6,21 @@
     ansible_user: root
     server_timezone: "Etc/UTC"
 
-    seaweedfs_s3_bucket: molecule-test-ensure-bucket
     seaweedfs_s3_proto: "http"
+    # The identity prepare.yml configured the target with.
+    seaweedfs_s3_bucket: molecule-test-ensure-bucket
     seaweedfs_admin_access_key: molecule-test-access-key
     seaweedfs_admin_secret_key: molecule-test-secret-key
   tasks:
-    # --- Real S3 target for this scenario ---------------------------------
-    # See molecule_helpers/tasks/start_seaweedfs_test_target.yaml for what
-    # this does and why. No custom network name given, so this lands on
-    # Docker's default bridge network — reachable by IP from the DinD
-    # instance itself, which is where the role's own amazon.aws.s3_bucket
-    # task actually runs (no container of its own anymore, see below).
-    - name: Start a real SeaweedFS S3 target for this scenario
-      ansible.builtin.include_role:
-        name: molecule_helpers
-        tasks_from: start_seaweedfs_test_target.yaml
-      vars:
-        molecule_helpers_seaweedfs_access_key: "{{ seaweedfs_admin_access_key }}"
-        molecule_helpers_seaweedfs_secret_key: "{{ seaweedfs_admin_secret_key }}"
-        molecule_helpers_seaweedfs_bucket: "{{ seaweedfs_s3_bucket }}"
+    # prepare.yml started the target; facts do not carry over from it.
+    - name: Discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_test_info
 
-    # molecule_helpers_seaweedfs_ip is exposed by the shared task above —
-    # no need to re-discover it here.
     - name: Alias the discovered IP under this scenario's own name
       ansible.builtin.set_fact:
-        seaweedfs_bucket_test_ip: "{{ molecule_helpers_seaweedfs_ip }}"
+        seaweedfs_bucket_test_ip: "{{ seaweedfs_bucket_test_info.container.NetworkSettings.Networks.bridge.IPAddress }}"
 
     - name: Point this scenario's endpoint at the discovered IP
       # noqa: var-naming[no-role-prefix] — seaweedfs_s3_endpoint is a

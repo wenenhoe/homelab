@@ -1,0 +1,120 @@
+---
+# converge.yml deployed the real SeaweedFS stack.
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Wait for SeaweedFS to report healthy
+      community.docker.docker_container_info:
+        name: seaweedfs
+      register: compose_seaweedfs_container
+      until: (compose_seaweedfs_container.container.State.Health.Status | default('')) == 'healthy'
+      retries: 30
+      delay: 5
+
+    - name: Read the image's own uid and gid for the seaweed user
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        command: "sh -c 'id -u seaweed; id -g seaweed'"
+      register: compose_seaweedfs_ids
+      changed_when: false
+
+    - name: Name them
+      ansible.builtin.set_fact:
+        compose_seaweedfs_uid: "{{ compose_seaweedfs_ids.stdout_lines[0] }}"
+        compose_seaweedfs_gid: "{{ compose_seaweedfs_ids.stdout_lines[1] }}"
+
+    - name: Read the identity file on the host
+      ansible.builtin.stat:
+        path: "{{ compose_deploy_dir }}/seaweedfs/s3-identity.json"
+      register: compose_seaweedfs_identity_stat
+
+    - name: Confirm the file is the seaweed user's alone, mounted read-only from the stack directory
+      vars:
+        compose_seaweedfs_mount: >-
+          {{ compose_seaweedfs_container.container.Mounts
+             | selectattr('Destination', 'equalto', '/etc/seaweedfs/s3-identity.json') | list }}
+      ansible.builtin.assert:
+        that:
+          - compose_seaweedfs_identity_stat.stat.mode == '0600'
+          - compose_seaweedfs_identity_stat.stat.uid | string == compose_seaweedfs_uid
+          - compose_seaweedfs_identity_stat.stat.gid | string == compose_seaweedfs_gid
+          - compose_seaweedfs_mount | length == 1
+          - compose_seaweedfs_mount[0].Type == 'bind'
+          - compose_seaweedfs_mount[0].Source == compose_deploy_dir ~ '/seaweedfs/s3-identity.json'
+          - not compose_seaweedfs_mount[0].RW
+
+    # The container starts as root with no DAC_OVERRIDE, so only the file's owner reads a 0600 file.
+    - name: Read the file as root, as the seaweed user and as another user
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        user: "{{ item }}"
+        command: cat /etc/seaweedfs/s3-identity.json
+      register: compose_seaweedfs_reads
+      changed_when: false
+      failed_when: false
+      loop:
+        - root
+        - "{{ compose_seaweedfs_uid }}"
+        - "65534"
+
+    - name: Confirm only the seaweed user can read it
+      ansible.builtin.assert:
+        that:
+          - compose_seaweedfs_reads.results[0].rc != 0
+          - compose_seaweedfs_reads.results[0].stderr is search('Permission denied')
+          - compose_seaweedfs_reads.results[1].rc == 0
+          - compose_seaweedfs_reads.results[1].stdout is search('seaweedfs-bucket-admin')
+          - compose_seaweedfs_reads.results[2].rc != 0
+          - compose_seaweedfs_reads.results[2].stderr is search('Permission denied')
+
+    - name: List the processes in the container
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        command: ps
+      register: compose_seaweedfs_ps
+      changed_when: false
+
+    # With the identities loaded, an unsigned request is refused; a server that did not read the file would serve it.
+    - name: Make an unsigned S3 request
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        command: wget -S -q -O /dev/null http://seaweedfs:8333/
+      register: compose_seaweedfs_anonymous
+      changed_when: false
+      failed_when: false
+
+    - name: Confirm the server runs as the seaweed user and enforces the identities it read
+      ansible.builtin.assert:
+        that:
+          - compose_seaweedfs_ps.stdout_lines | select('search', 'weed') | select('match', '^\s*\d+\s+seaweed\s') | list | length > 0
+          - compose_seaweedfs_anonymous.rc != 0
+          - compose_seaweedfs_anonymous.stderr is search('403')
+
+    # The hardened service is restarted once and must read the identity file again after it drops privileges.
+    - name: Restart SeaweedFS
+      ansible.builtin.command: docker restart seaweedfs  # noqa: command-instead-of-module
+      changed_when: true
+
+    - name: Wait for SeaweedFS to report healthy again
+      community.docker.docker_container_info:
+        name: seaweedfs
+      register: compose_seaweedfs_restarted
+      until: (compose_seaweedfs_restarted.container.State.Health.Status | default('')) == 'healthy'
+      retries: 30
+      delay: 5
+
+    - name: Make an unsigned S3 request after the restart
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        command: wget -S -q -O /dev/null http://seaweedfs:8333/
+      register: compose_seaweedfs_anonymous_again
+      changed_when: false
+      failed_when: false
+
+    - name: Confirm the restart counted nothing and the identities are still enforced
+      ansible.builtin.assert:
+        that:
+          - compose_seaweedfs_restarted.container.RestartCount == 0
+          - compose_seaweedfs_anonymous_again.rc != 0
+          - compose_seaweedfs_anonymous_again.stderr is search('403')

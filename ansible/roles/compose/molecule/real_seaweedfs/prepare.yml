@@ -1,0 +1,14 @@
+---
+# The caddy-proxy network the compose file declares external. The role does not create it, so it is made here and the
+# idempotence run does not repeat it.
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+- name: Prepare the fixture
+  hosts: all
+  become: true
+  tasks:
+    - name: Create the caddy-proxy network
+      community.docker.docker_network:
+        name: caddy-proxy
+        state: present

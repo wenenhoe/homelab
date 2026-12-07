@@ -1,4 +1,10 @@
 ---
+# Shared by prepare.yml, which deploys the fixture, and converge.yml.
+ansible_user: root
+compose_deploy_dir: /opt/stacks
+compose_source_dir: "{{ playbook_dir }}/files/docker"
+project_root: "{{ playbook_dir }}"
+
 # Must live here, not in converge.yml's play `vars:` — same reasoning as
 # tinyauth/molecule/default's own host_vars: keeps every var resolvable
 # the same way real inventory data is.
@@ -20,7 +26,7 @@ lldap_key_seed: molecule-test-key-seed
 lldap_ldap_user_pass: molecule-test-admin-password
 
 # The throwaway step-ca-test instance's own bootstrap password
-# (molecule_helpers_step_ca_password in converge.yml) doubles as its
+# (molecule_helpers_step_ca_password in prepare.yml) doubles as its
 # stock DOCKER_STEPCA_INIT_PASSWORD-derived provisioner password, and its
 # default provisioner is named "admin" — matching the official image's
 # own DOCKER_STEPCA_INIT_PROVISIONER_NAME default, not production's

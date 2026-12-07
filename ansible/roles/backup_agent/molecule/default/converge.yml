@@ -195,17 +195,15 @@
         state: started
         detach: true
 
-    # community.docker.docker_container with detach:false hard-crashes
-    # the whole play ("Module failed", not a normal failed:true result)
-    # on ANY nonzero exit from the containerized command — confirmed
-    # live, not assumed. That's not an edge case here: aws s3 mb on an
-    # already-existing bucket (BucketAlreadyOwnedByYou) itself exits
-    # nonzero, which is exactly the idempotence re-run's own path.
-    # community.docker.docker_container_exec instead returns a normal
-    # result (.rc/.stdout/.stderr) regardless of exit code — the same
-    # reliable pattern this repo's own molecule_helpers already
-    # established (see its header comment) after hitting the
-    # docker_container problem twice before.
+    # aws s3 mb on an already-existing bucket (BucketAlreadyOwnedByYou)
+    # exits nonzero, which is exactly the idempotence re-run's own path, so
+    # the task needs a failed_when that reads the output.
+    # community.docker.docker_container_exec returns .rc, .stdout and
+    # .stderr as separate fields whatever the exit code, which that
+    # failed_when matches on. community.docker.docker_container with
+    # detach:false reports a nonzero exit as an ordinary failed result too
+    # (status, msg and container.Output), but runs a new container for every
+    # command (checked on the pinned 5.4.1).
     - name: Create the test bucket in SeaweedFS ahead of time
       community.docker.docker_container_exec:
         container: backup-agent-bucket-create

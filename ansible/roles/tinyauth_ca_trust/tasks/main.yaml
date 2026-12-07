@@ -25,7 +25,7 @@
       No running "{{ tinyauth_ca_trust_container_name }}" container found
       on this host — tinyauth_ca_trust must run after tinyauth's own
       compose deploy (see deploy.yaml's Play ordering).
-  when: not tinyauth_ca_trust_container_info.exists
+  when: not (tinyauth_ca_trust_container_info.exists and tinyauth_ca_trust_container_info.container.State.Running)
 
 - name: Read the host's system CA bundle
   ansible.builtin.slurp:

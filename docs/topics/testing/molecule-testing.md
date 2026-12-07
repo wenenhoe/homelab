@@ -119,7 +119,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `not_running` | No `openbao` container: fails before downloading anything. |
 | `tinyauth` | `default` | Real tinyauth binds to a throwaway lldap and reports healthy, on a `/data` volume owned by the unprivileged account that seeds it in production, with `tinyauth.db` created there; a restart leaves it healthy with no restart counted. |
 | | `missing_app` | A host whose apps do not include `tinyauth`: the role's first guard names the apps it was given. |
-| `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle seeded by a run whose restart failed is restarted onto by the next run, and a run after that restarts nothing. |
+| `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle seeded by a run whose restart failed is restarted onto by the next run, and a run after that restarts nothing. A stopped tinyauth, and a system bundle or root certificate that cannot be read, stop the run at the guard or the read. |
 | | `not_running` | No tinyauth: the guard fails before any CA bundle work. |
 | `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, stale-schedule removal and the freshness push. |
 | | `no_stop_apps` | With no app to stop, no Docker API proxy or rules file is rendered; a changed schedule recreates the agent. |

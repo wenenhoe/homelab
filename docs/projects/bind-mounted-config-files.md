@@ -21,11 +21,18 @@ allowed_paths:
   - ansible/filter_plugins/compose_mounts.py
   - ansible/tests/test_compose_mounts.py
   - ansible/tests/test_resolved_apps_consumers.py
+  - ansible/tests/test_app_deploy_plan.py
+  - tools/tests/shell/run_restore.bats
   - docs/topics/deploy/**
   - docs/topics/services/caddy.md
   - docs/topics/services/step-ca.md
   - docs/topics/security/openbao/deployment.md
   - docs/topics/disaster-recovery/backup.md
+  - docs/topics/records/caddy.md
+  - docs/topics/records/minecraft.md
+  - docs/topics/records/openbao.md
+  - docs/topics/records/step-ca.md
+  - docs/topics/engineering/ci/pipeline.md
   - docs/topics/testing/molecule-testing.md
 ---
 

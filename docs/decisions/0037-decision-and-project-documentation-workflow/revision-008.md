@@ -7,7 +7,7 @@ short: Decision and project workflow
 solution: "A project declares its initiative or why it has none when it is added, a helper lists a draft lineage's same-topic siblings, and the relations between lineages come from the text, with `narrows` and `related` removed"
 summary: "How a new project is placed in an initiative, how a new lineage finds its siblings, and how decisions are shown to be connected."
 topic: documentation-process
-status: working
+status: approved
 supersedes: 7
 related: [ADR-0080, ADR-0082]
 ---
@@ -34,8 +34,7 @@ Everything in revisions 0 to 7 stands except where this revision says otherwise.
 **A project says where it belongs when it is added.** Every project doc declares exactly one of `super_project: <name>` and `standalone: <reason>`, a one-line reason. The check that runs when a project doc is added fails a doc that declares neither or both, and a doc that declares `standalone:` while a coupling signal ties it to another project. The signals are those the doc already carries:
 
 - a `depends_on` entry between the added project and another, in either direction;
-- the same `decision:` or `also_implements:` lineage as another project;
-- `allowed_paths` that overlap another project's, when both declare them.
+- the same `decision:` or `also_implements:` lineage as another project.
 
 The failure names the project and the signal and gives the two ways out. The project joins the initiative of the project it is coupled with. Or, when that project has no initiative, the same change gives both a `super_project:` and adds the initiative to the Initiatives list with what it delivers, which the generator already requires. A topic shared with other projects is not a signal.
 
@@ -54,6 +53,7 @@ Merging and demoting accepted records stay retired, as revision 6 decided, and `
 - **A warning when a project is added with no initiative.** A warning that never fails is made to fail or removed, so it would be removed again. Rejected.
 - **An initiative for every project.** A one-project initiative exists only to fill the field, which [the projects README](../../projects/README.md#hierarchy) already says not to add for naming's sake. Rejected; `standalone:` stays an allowed answer.
 - **A trailer that excuses `standalone:` when a signal is present.** A reason a script cannot read would pass the check without anyone judging it. Rejected until a failure shows it is needed; see the triggers.
+- **A signal from overlapping `allowed_paths`.** A project is added before it builds, and the field is set when building starts, so it holds nothing when the check runs. Rejected.
 - **Taking the initiative from `topic:`.** Topics belong to decisions, there are nine, and an initiative is a few projects. Rejected.
 - **A reviewer checklist for siblings.** The one tried on decision records missed its bar, and ranking candidates is deterministic work for a script. The read-only reviewer that revision 6 names stays the next step if records still duplicate. Rejected for now.
 - **Keep `related:` and prune the uncited entries.** The entries are hand-kept and one-sided, so the same drift returns. Rejected.

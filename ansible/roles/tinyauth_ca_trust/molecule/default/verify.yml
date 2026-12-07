@@ -3,7 +3,6 @@
   hosts: all
   become: true
   vars_files:
-    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
     # The root certificate the role reads is where step_ca_client cached it in converge.yml.
     - "{{ playbook_dir }}/../../../step_ca_client/defaults/main.yaml"
   vars:
@@ -28,56 +27,42 @@
       retries: 30
       delay: 3
 
-    # Unlike tinyauth/molecule/default (which asserts RestartCount == 0,
-    # since its dependency is fully ready before tinyauth ever starts),
-    # this scenario deliberately has no CA bundle seeded before tinyauth's
-    # own first boot — see converge.yml's comment. Multiple process starts
-    # are the *expected* shape here, not a symptom of something wrong;
-    # exactly one would actually be suspicious (it'd mean tinyauth somehow
-    # verified successfully before tinyauth_ca_trust ever ran).
-    #
-    # Deliberately NOT RestartCount, despite step_ca_cert's own `default`
-    # scenario's verify.yml already having established it doesn't
-    # *increment* on a manual restart — confirmed live here that it's
-    # worse than that: a manual
-    # `docker compose restart` (which tinyauth_ca_trust's own role always
-    # performs once it seeds the bundle) resets the counter to 0
-    # outright, even after genuine earlier crash-loop restarts. Counting
-    # "Starting Tinyauth" lines in the container's own log instead is
-    # unaffected by that reset — Docker's logs are append-only regardless
-    # of how many times the container itself has been restarted.
-    - name: Count tinyauth's actual process starts
-      ansible.builtin.shell:
-        cmd: set -o pipefail && docker logs tinyauth 2>&1 | grep -c 'Starting Tinyauth' || true
-        executable: /bin/bash
-      register: tinyauth_ca_trust_verify_start_count
-      changed_when: false
-
-    - name: Confirm tinyauth actually went through the expected cold-start race
-      ansible.builtin.assert:
-        that:
-          - (tinyauth_ca_trust_verify_start_count.stdout | trim | int) >= 2
-        fail_msg: >-
-          Expected at least 2 process starts (cold boot with insecure:false
-          and no CA bundle yet should fail LDAP verification and restart at
-          least once before tinyauth_ca_trust seeds the bundle) — only
-          {{ tinyauth_ca_trust_verify_start_count.stdout | trim }} found in
-          tinyauth's logs. Exactly 1 would mean tinyauth verified
-          successfully before the bundle existed, which shouldn't be
-          possible and would need investigating, not treating as a pass.
-
-    - name: Confirm the CA bundle actually landed in tinyauth's volume
+    # The bundle is read through the container's own mount, so this shows the
+    # running container has it, read-only, and that it is not in the data volume.
+    - name: Confirm the container reads the bundle from its read-only mount
       community.docker.docker_container_exec:
         container: tinyauth
-        command: test -s /data/ca-bundle.pem
+        command: test -s /etc/tinyauth/ca/ca-bundle.pem
       register: tinyauth_ca_trust_verify_bundle
       changed_when: false
       failed_when: tinyauth_ca_trust_verify_bundle.rc != 0
 
-    # --- A run that stops after seeding, before the restart -----------------------------
+    - name: Read tinyauth's mounts
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_ca_trust_verify_mounts
+
+    - name: Look for the bundle in the data volume
+      ansible.builtin.stat:
+        path: "{{ (tinyauth_ca_trust_verify_mounts.container.Mounts | selectattr('Destination', 'equalto', '/data') | first).Source }}/ca-bundle.pem"
+      register: tinyauth_ca_trust_verify_in_volume
+
+    - name: Assert the bundle is mounted read-only from the stack directory and not in the volume
+      vars:
+        tinyauth_ca_trust_verify_ca_mount: >-
+          {{ tinyauth_ca_trust_verify_mounts.container.Mounts
+             | selectattr('Destination', 'equalto', '/etc/tinyauth/ca') | list }}
+      ansible.builtin.assert:
+        that:
+          - tinyauth_ca_trust_verify_ca_mount | length == 1
+          - tinyauth_ca_trust_verify_ca_mount[0].Source == '/opt/stacks/tinyauth/ca'
+          - not tinyauth_ca_trust_verify_ca_mount[0].RW
+          - not tinyauth_ca_trust_verify_in_volume.stat.exists
+
+    # --- A run that stops after writing the bundle, before the deploy -------------------
     # The system bundle the role reads is replaced by a copy with a marker line, so the
     # bundle changes. The stack's compose file is moved away for the run, which makes the
-    # restart fail after the new bundle was seeded.
+    # deploy fail after the new bundle was written.
     - name: Make a system bundle that differs from the host's
       ansible.builtin.shell:
         cmd: set -o pipefail && { cat /etc/ssl/certs/ca-certificates.crt; echo '# interrupted-run marker'; } > /tmp/alt-ca-bundle.pem
@@ -103,7 +88,6 @@
         - name: Note where the run stopped
           ansible.builtin.set_fact:
             tinyauth_ca_trust_stopped_at: "{{ ansible_failed_task.name }}"
-            tinyauth_ca_trust_stopped_msg: "{{ ansible_failed_result.msg | default('') }}"
       always:
         - name: Put the compose file back
           ansible.builtin.command: mv /opt/stacks/tinyauth/compose.yaml.away /opt/stacks/tinyauth/compose.yaml
@@ -114,37 +98,18 @@
         name: tinyauth
       register: tinyauth_ca_trust_interrupted
 
-    - name: Look for the bundle's marker in the volume, which a throwaway container reads
-      community.docker.docker_container:
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        name: tinyauth-ca-trust-volume-read
-        image: "{{ molecule_helpers_alpine_image }}"
-        volumes:
-          - tinyauth_data:/data:ro
-        command: grep -c "interrupted-run marker" /data/ca-bundle.pem
-        detach: false
-        cleanup: true
-        output_logs: true
+    - name: Count the marker in the written bundle
+      ansible.builtin.command: grep -c "interrupted-run marker" /opt/stacks/tinyauth/ca/ca-bundle.pem
       register: tinyauth_ca_trust_marker
       changed_when: false
-      failed_when: false
 
-    - name: Look for the restart that is owed
-      ansible.builtin.stat:
-        path: /opt/stacks/tinyauth/_seed/data/restart-pending
-      register: tinyauth_ca_trust_owed
-
-    - name: Confirm the bundle was seeded, tinyauth was not restarted, and the restart is owed
+    - name: Confirm the bundle was written, the run stopped at the deploy, and tinyauth was left alone
       ansible.builtin.assert:
         that:
-          - tinyauth_ca_trust_stopped_at is search('Restart if a seed is pending')
-          - tinyauth_ca_trust_stopped_msg is search('/opt/stacks/tinyauth" does not contain compose.yaml')
-          - tinyauth_ca_trust_marker.container.Output | trim == '1'
+          - tinyauth_ca_trust_stopped_at is search('Read the deployed compose file')
+          - tinyauth_ca_trust_marker.stdout | trim == '1'
           - tinyauth_ca_trust_interrupted.container.State.StartedAt == tinyauth_ca_trust_before.container.State.StartedAt
-          - tinyauth_ca_trust_owed.stat.exists
+          - tinyauth_ca_trust_interrupted.container.Id == tinyauth_ca_trust_before.container.Id
 
     - name: Run the role again against the same bundle
       ansible.builtin.include_role:
@@ -157,16 +122,18 @@
         name: tinyauth
       register: tinyauth_ca_trust_finished
 
-    - name: Look for the restart that is owed now
-      ansible.builtin.stat:
-        path: /opt/stacks/tinyauth/_seed/data/restart-pending
-      register: tinyauth_ca_trust_owed_now
+    - name: Confirm tinyauth was recreated and reads the new bundle
+      community.docker.docker_container_exec:
+        container: tinyauth
+        command: grep -c "interrupted-run marker" /etc/tinyauth/ca/ca-bundle.pem
+      register: tinyauth_ca_trust_finished_marker
+      changed_when: false
 
-    - name: Confirm tinyauth was restarted and nothing is owed
+    - name: Confirm the container is a new one
       ansible.builtin.assert:
         that:
-          - tinyauth_ca_trust_finished.container.State.StartedAt != tinyauth_ca_trust_interrupted.container.State.StartedAt
-          - not tinyauth_ca_trust_owed_now.stat.exists
+          - tinyauth_ca_trust_finished.container.Id != tinyauth_ca_trust_interrupted.container.Id
+          - tinyauth_ca_trust_finished_marker.stdout | trim == '1'
 
     - name: Run the role a third time against the same bundle
       ansible.builtin.include_role:
@@ -179,13 +146,13 @@
         name: tinyauth
       register: tinyauth_ca_trust_idle
 
-    - name: Confirm that run restarted nothing
+    - name: Confirm that run recreated nothing
       ansible.builtin.assert:
-        that: tinyauth_ca_trust_idle.container.State.StartedAt == tinyauth_ca_trust_finished.container.State.StartedAt
+        that: tinyauth_ca_trust_idle.container.Id == tinyauth_ca_trust_finished.container.Id
 
     # --- A read that fails -----------------------------------------------------------------
     # A bundle or root certificate that cannot be read stops the run at the read, and does
-    # not seed a bundle without it or restart tinyauth.
+    # not write a bundle without it or recreate tinyauth.
     - name: "Run tinyauth_ca_trust [block / rescue] (the host's system bundle is missing, failure is deliberate and expected)"
       block:
         - name: Run the role with a system bundle path that holds no file
@@ -224,14 +191,14 @@
         name: tinyauth
       register: tinyauth_ca_trust_refused
 
-    - name: Confirm each run stopped at its read, and tinyauth was not restarted
+    - name: Confirm each run stopped at its read, and tinyauth was not recreated
       ansible.builtin.assert:
         that:
           - tinyauth_ca_trust_bundle_stopped_at == "Read the host's system CA bundle"
           - tinyauth_ca_trust_bundle_stopped_msg is search('/tmp/no-such-system-bundle.pem')
           - tinyauth_ca_trust_root_stopped_at == "Read step-ca's cached root cert"
           - tinyauth_ca_trust_root_stopped_msg is search('/tmp/no-such-root-cert.crt')
-          - tinyauth_ca_trust_refused.container.State.StartedAt == tinyauth_ca_trust_idle.container.State.StartedAt
+          - tinyauth_ca_trust_refused.container.Id == tinyauth_ca_trust_idle.container.Id
         fail_msg: >-
           System bundle read: '{{ tinyauth_ca_trust_bundle_stopped_at }}': {{ tinyauth_ca_trust_bundle_stopped_msg }};
           root certificate read: '{{ tinyauth_ca_trust_root_stopped_at }}': {{ tinyauth_ca_trust_root_stopped_msg }}

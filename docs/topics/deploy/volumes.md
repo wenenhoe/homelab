@@ -109,8 +109,6 @@ stack directory, runs `caddy validate` on it on every run, and copies it to
 not served, on that run or a later one. Caddy mounts `Caddyfile` read-only, and
 the deploy recreates it when the file changed
 ([below](#files-mounted-read-only-from-the-stack-directory)).
-`tinyauth_ca_trust` stages `ca-bundle.pem` into tinyauth's `data` volume and
-seeds and restarts the same way, once tinyauth is up.
 
 Under `--tags`, the seed tasks are tagged `infra` and run with the role that
 stages the volume, and the restart is tagged `infra` too. `--tags images` brings
@@ -146,6 +144,8 @@ A running container keeps the old content of a file that Ansible replaced, becau
 - A changed label recreates that service in the same run and no other. The label is derived from the files and not from a task's `changed` result, so the run after one that failed between writing a file and deploying recreates it too.
 - An app with no such mount gets no override file, and one left from before is removed.
 - The label is readable by anything with access to the Docker API, so a file that holds a secret is mounted this way only when every secret in it is a generated random value.
+
+`tinyauth` mounts the directory `ca`, not the file inside it, for its CA bundle: `tinyauth_ca_trust` writes `ca/ca-bundle.pem` once step-ca's root exists, which is after tinyauth first starts, and a file mounted before it exists becomes a directory. The catalog's `create_dirs` makes `ca` before the first start, and the deploy recreates `tinyauth` when the bundle in it changes.
 
 A mounted secret is owned by the user its container's process reads it as, which the catalog entry names with `owner` and `group`, since nothing in the container chowns a file mounted from the stack directory. `seaweedfs` mounts `s3-identity.json` at mode `0600`, `no_log`, owned by uid and gid 1000, the image's `seaweed` user: the container starts as root without `DAC_OVERRIDE` and drops to that user before it reads the file, so a file owned by anyone else is unreadable there.
 

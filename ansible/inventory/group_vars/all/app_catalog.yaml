@@ -173,6 +173,10 @@ app_catalog:
     doc: docs/topics/records/tinyauth.md
     volumes:
       - name: data
+    # Holds ca-bundle.pem, which tinyauth_ca_trust writes once step-ca's root
+    # exists; the directory has to be there before tinyauth first starts.
+    create_dirs:
+      - ca
     configs:
       # Mounted read-only from the stack directory. The process runs as root
       # with DAC_OVERRIDE, so the owner of this 0600 file does not decide

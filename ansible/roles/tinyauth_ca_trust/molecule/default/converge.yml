@@ -1,7 +1,7 @@
 ---
 # The role under test, against the fixture prepare.yml built: tinyauth is running
-# and cannot yet verify lldap's certificate, so the role seeds the bundle and
-# restarts it.
+# and cannot yet verify lldap's certificate, so the role writes the bundle and
+# recreates it.
 - name: Converge
   hosts: all
   become: true

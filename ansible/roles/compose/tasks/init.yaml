@@ -176,9 +176,8 @@
 # A volume with staged content is seeded when its staged tree is not what was
 # last seeded into it (seed_pending.yaml), whether or not a file changed in this
 # run, so a run that stopped between staging and seeding is finished by the next
-# one. Only volumes that the catalog stages into are considered: caddy, bind9 and
-# tinyauth_ca_trust stage their own volumes' content and seed it after their own
-# checks.
+# one. Only volumes that the catalog stages into are considered: caddy and bind9
+# stage their own volumes' content and seed it after their own checks.
 - name: Seed volumes whose staged content is not what they hold ({{ compose_app_item.name }})
   ansible.builtin.include_tasks: seed_pending.yaml
   loop: >-

@@ -95,8 +95,8 @@ argument_specs:
     short_description: Seed one volume when its staged content is not what it holds
     description:
       - >-
-        Called by `init` for each volume it staged into, and by `caddy`, `bind9` and
-        `tinyauth_ca_trust` for the volume they stage themselves. Seeds a volume and leaves a
+        Called by `init` for each volume it staged into, and by `caddy` and `bind9`
+        for the volume they stage themselves. Seeds a volume and leaves a
         restart pending when what was last seeded into it is not its staged tree.
     options:
       compose_app_item:
@@ -119,7 +119,7 @@ argument_specs:
     short_description: Restart one app when a seed left a restart pending
     description:
       - >-
-        Called by `deploy` and by `tinyauth_ca_trust` after it seeds. Restarts the stack when a
+        Called by `deploy`. Restarts the stack when a
         restart is pending, records the restart the apps that hold a connection to it are owed,
         and clears the mark.
     options:

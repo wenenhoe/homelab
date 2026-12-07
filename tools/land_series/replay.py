@@ -72,10 +72,11 @@ class TipCheck:
     """A check that runs once, at the last commit of a pull request, and only when CI would run the job behind it.
 
     `gate` prints `<filter>=true|false` as detect-changes does, for the range from `PULL_BASE` to the pull request's last commit;
-    `run` is the job's own command and runs only when the gate says true. `name` is the job's name in progress lines.
+    `run` is the job's own command and runs only when the gate says true. A job CI runs on every pull request has no gate.
+    `name` is the job's name in progress lines.
     """
 
-    gate: Check
+    gate: Check | None
     run: Check
     name: str = ""
 
@@ -248,9 +249,9 @@ def unavailable_reason(output: str) -> str:
 
 
 def _run_tip_check(tree: Path, tip: TipCheck, layer: Layer, pull_base: str, progress: Progress, display: Display) -> None:
-    gate, check = tip.gate.at(pull_base), tip.run.at(pull_base)
+    check = tip.run.at(pull_base)
     name = tip.name or str(check)
-    if not _gate_is_true(tree, gate, layer):
+    if tip.gate is not None and not _gate_is_true(tree, tip.gate.at(pull_base), layer):
         progress(f"commit {layer.id}: `{check}` skipped, CI would not run it for this pull request")
         return
     progress(f"commit {layer.id}: running `{check}` on the pull request's last commit")

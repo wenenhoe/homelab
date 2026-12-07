@@ -8,10 +8,10 @@ For any environment, whoever works in it, that has no Docker daemon or reaches G
 | :--- | :--- | :--- |
 | Most pre-commit hooks, unit tests | runs | nothing needed |
 | Molecule scenarios and the [coverage floor](ci/gates.md#molecule-coverage-gate) | need Docker and the test images | CI; say that coverage was not checked |
-| `shell-tests`, `doc-site`, `mermaid-check`, `release-checksums` | run in [a replay](landing-a-series.md#ci-jobs-in-the-replay) when the machine has what each needs, and are reported `not run` when it does not | CI |
+| `shell-tests`, `doc-site`, `mermaid-check`, `release-checksums`, `secret-scan` | run in [a replay](landing-a-series.md#ci-jobs-in-the-replay) when the machine has what each needs, and are reported `not run` when it does not | CI |
 | `deploy-ordering-check` | not run by a replay | CI |
 | The `-docker` hooks | skipped | `uvx` or `npx` forms below |
-| `gitleaks`, `zizmor` (network) | skipped | CI |
+| `gitleaks`, `zizmor` (network) | skipped; a replay then reports `secret-scan` `not run` | CI |
 | `ansible-lint` | needs collections | clones from GitHub |
 | Mermaid render | needs Docker; a replay reports it `not run` | `mmdc` on a local Chromium |
 | A pinned image | cannot be pulled | [build it from its release](#docker-without-registries) |

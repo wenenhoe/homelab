@@ -61,7 +61,7 @@ The replay applies the series on a scratch worktree of `origin/main` (fetched fi
 
 ### CI jobs in the replay
 
-After the unit tests, the same once-per-pull-request step runs four CI jobs whose failures were found only by CI, each when its `.github/detect-changes-filters.yml` filter is true for the pull request, which [`ci.scope.filter_scope`](../../../tools/ci/scope/filter_scope.py) decides as it does for the unit tests: `shell-tests` (`shell_tests`), `doc-site` (`doc_site`), `mermaid-check` (`mermaid_check`) and `release-checksums` (`release_checksums`). `deploy-ordering-check` is left to CI: it runs the real playbooks under `sudo` against a CI host, which a workstation cannot stand in for. [`land_series.jobs`](../../../tools/land_series/jobs.py) holds their commands, the same as the workflow's.
+After the unit tests, the same once-per-pull-request step runs five CI jobs whose failures were found only by CI. Four run when their `.github/detect-changes-filters.yml` filter is true for the pull request, which [`ci.scope.filter_scope`](../../../tools/ci/scope/filter_scope.py) decides as it does for the unit tests: `shell-tests` (`shell_tests`), `doc-site` (`doc_site`), `mermaid-check` (`mermaid_check`) and `release-checksums` (`release_checksums`). The fifth, `secret-scan`, has no filter, since CI runs it on every pull request: gitleaks over every commit from the pull request's base to its last commit, as [`pre-commit-checks`](../security/policy/security-scanning.md#secret-scanning-on-pull-requests) does. The `gitleaks` pre-commit hook scans only what is staged, which a replay never has, so this is the replay's only secret scan. `deploy-ordering-check` is left to CI: it runs the real playbooks under `sudo` against a CI host, which a workstation cannot stand in for. [`land_series.jobs`](../../../tools/land_series/jobs.py) holds their commands, the same as the workflow's.
 
 A job needs things a machine may lack, so each one checks for them first. One that finds a need missing prints `unavailable: <what>` and exits 75; the replay then says `not run: <job>: <what>` in its progress lines and goes on, and does not count the job as passed. A failure of the job itself stops the replay at the pull request's last commit, as a failed unit test does.
 
@@ -71,6 +71,7 @@ A job needs things a machine may lack, so each one checks for them first. One th
 | `doc-site` | Google Chrome, which the layout check starts | none is installed |
 | `mermaid-check` | Docker, which runs the pinned mermaid-cli image over every Mermaid block | Docker is not installed or cannot run the image |
 | `release-checksums` | the maintainer's GitHub login, for `gh attestation verify` | in a hosted session, or with neither `GH_TOKEN` nor `gh auth token` |
+| `secret-scan` | the gitleaks build the `gitleaks` hook's environment compiled, found in pre-commit's cache | the hook environments are not installed, as when a delivery skipped `gitleaks` for want of a Go download |
 
 The token is handed to the checks through their environment and never their arguments.
 

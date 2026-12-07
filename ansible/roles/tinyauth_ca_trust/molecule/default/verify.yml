@@ -182,3 +182,56 @@
     - name: Confirm that run restarted nothing
       ansible.builtin.assert:
         that: tinyauth_ca_trust_idle.container.State.StartedAt == tinyauth_ca_trust_finished.container.State.StartedAt
+
+    # --- A read that fails -----------------------------------------------------------------
+    # A bundle or root certificate that cannot be read stops the run at the read, and does
+    # not seed a bundle without it or restart tinyauth.
+    - name: "Run tinyauth_ca_trust [block / rescue] (the host's system bundle is missing, failure is deliberate and expected)"
+      block:
+        - name: Run the role with a system bundle path that holds no file
+          ansible.builtin.include_role:
+            name: tinyauth_ca_trust
+          vars:
+            tinyauth_ca_trust_system_bundle_path: /tmp/no-such-system-bundle.pem
+        - name: Fail, since the role went on without a system bundle
+          ansible.builtin.fail:
+            msg: "ACCEPTED: tinyauth_ca_trust ran without a system CA bundle"
+      rescue:
+        - name: Note where the run stopped
+          ansible.builtin.set_fact:
+            tinyauth_ca_trust_bundle_stopped_at: "{{ ansible_failed_task.name }}"
+            tinyauth_ca_trust_bundle_stopped_msg: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: "Run tinyauth_ca_trust [block / rescue] (step-ca's root certificate is missing, failure is deliberate and expected)"
+      block:
+        - name: Run the role with a root certificate path that holds no file
+          ansible.builtin.include_role:
+            name: tinyauth_ca_trust
+          vars:
+            step_ca_client_root_cert_path: /tmp/no-such-root-cert.crt  # noqa: var-naming[no-role-prefix]
+            tinyauth_ca_trust_system_bundle_path: /tmp/alt-ca-bundle.pem
+        - name: Fail, since the role went on without a root certificate
+          ansible.builtin.fail:
+            msg: "ACCEPTED: tinyauth_ca_trust ran without step-ca's root certificate"
+      rescue:
+        - name: Note where the run stopped
+          ansible.builtin.set_fact:
+            tinyauth_ca_trust_root_stopped_at: "{{ ansible_failed_task.name }}"
+            tinyauth_ca_trust_root_stopped_msg: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: Read tinyauth after the two refused runs
+      community.docker.docker_container_info:
+        name: tinyauth
+      register: tinyauth_ca_trust_refused
+
+    - name: Confirm each run stopped at its read, and tinyauth was not restarted
+      ansible.builtin.assert:
+        that:
+          - tinyauth_ca_trust_bundle_stopped_at == "Read the host's system CA bundle"
+          - tinyauth_ca_trust_bundle_stopped_msg is search('/tmp/no-such-system-bundle.pem')
+          - tinyauth_ca_trust_root_stopped_at == "Read step-ca's cached root cert"
+          - tinyauth_ca_trust_root_stopped_msg is search('/tmp/no-such-root-cert.crt')
+          - tinyauth_ca_trust_refused.container.State.StartedAt == tinyauth_ca_trust_idle.container.State.StartedAt
+        fail_msg: >-
+          System bundle read: '{{ tinyauth_ca_trust_bundle_stopped_at }}': {{ tinyauth_ca_trust_bundle_stopped_msg }};
+          root certificate read: '{{ tinyauth_ca_trust_root_stopped_at }}': {{ tinyauth_ca_trust_root_stopped_msg }}

@@ -60,7 +60,7 @@ Update at the start and end of each PR that works a stage.
 | 2 | Caddyfile | Done | The Caddy role writes the file under the stack directory and Caddy mounts it read-only; the `caddyfile` volume and its `subpath` mount are gone from the catalog and the compose file; the Caddy scenario reads the file on disk and a changed file restarts Caddy |
 | 3 | `step-ca`, OpenBao and Minecraft files | Done | Each file is mounted read-only from the stack directory and the `scripts`, `config` and `extras` volumes are gone; each service starts healthy on a fresh deploy and reads a changed file after the restart |
 | 4 | SeaweedFS identity file | Done | The file is mounted read-only at mode `0600` with `no_log`, owned by the uid of the image's `seaweed` user, and the process reads it after dropping privileges; the identity-scoping scenario passes |
-| 5 | Superseded volumes on running hosts | Not started | Each volume the earlier stages made unnecessary is removed from every host through the cleanup playbook, and no catalog entry, compose file or doc names it |
+| 5 | Superseded volumes on running hosts | Done | Each volume the earlier stages made unnecessary is removed from every host through the cleanup playbook, and no catalog entry, compose file or doc names it |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 

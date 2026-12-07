@@ -60,3 +60,26 @@
               on alpha-host and beta-host; got task
               "{{ ansible_failed_task.name | default('unknown') }}" with
               message: {{ ansible_failed_result.msg | default('(no msg)') }}
+
+    # The same two hosts with the app opted out: the exclusion comes before the collision
+    # check, so the role goes past it and stops where nothing is left to discover.
+    - name: "Run restore_discovery [block / rescue] (shared_app excluded, failure is deliberate and expected)"
+      block:
+        - name: Run restore_discovery with shared_app excluded on two managed hosts
+          ansible.builtin.include_role:
+            name: restore_discovery
+          vars:
+            restore_discovery_excluded_apps: [shared_app]
+        - name: Fail, since the role accepted an empty discovery
+          ansible.builtin.fail:
+            msg: "ACCEPTED: restore_discovery ran with nothing left to discover"
+      rescue:
+        - name: Confirm an excluded app on two hosts is not a collision, and the run stopped for want of apps
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name is search('Fail loudly if nothing was discovered')
+              - "'No app on any managed host has backup volumes' in ansible_failed_result.msg"
+            fail_msg: >-
+              With shared_app excluded the role should stop because nothing was discovered, not on the
+              collision guard; got task "{{ ansible_failed_task.name | default('unknown') }}" with
+              message: {{ ansible_failed_result.msg | default('(no msg)') }}

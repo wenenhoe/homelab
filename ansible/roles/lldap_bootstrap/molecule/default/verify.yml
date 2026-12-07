@@ -5,15 +5,10 @@
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/curl.yml"
   tasks:
-    # The role's own internal check (tasks/main.yaml) already proves the
-    # observer account binds with the right password — asserting that
-    # again here would just re-run the same check. This instead confirms
-    # the other real side effect bootstrap.sh's JSON config declares:
-    # group membership. Queried as admin (a GraphQL user lookup), not
-    # observer — Permission::Regular (what observer would have without
-    # the group) can only read its own record via the REST login, not a
-    # real GraphQL query, so this genuinely exercises a path the role's
-    # own check doesn't.
+    # The role's own final assertion already proves the observer account binds
+    # and is in its group, through its own probe. This reads the group again
+    # on its own path, as admin (a GraphQL user lookup), so a probe or an
+    # assertion in the role that stopped looking cannot hide a missing group.
     - name: Query the observer account's groups as admin
       community.docker.docker_container:
         cap_drop:

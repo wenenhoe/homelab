@@ -1,6 +1,7 @@
 ---
-# Deletes the observer account from lldap behind the role's back, then runs
-# the role again: the probe must see the account is gone and bootstrap it
+# Deletes the observer account from lldap behind the role's back, shows the
+# role refusing a password lldap rejects and cleaning up after itself, then
+# runs the role again: the probe must see the account is gone and bootstrap it
 # back. verify.yml, which runs next, then reads its groups, so it only passes
 # if the repair happened.
 - name: Side effect
@@ -45,6 +46,70 @@
       failed_when: >-
         lldap_bootstrap_delete_observer is failed
         or '"ok":true' not in (lldap_bootstrap_delete_observer.container.Output | default(''))
+
+    # lldap refuses a password under eight characters, so bootstrap.sh exits
+    # nonzero when it sets one on the deleted account. That stops the play at
+    # the bootstrap task, and the role's cleanup has to have run all the same.
+    - name: "Run lldap_bootstrap [block / rescue] (a password lldap refuses, failure is deliberate and expected)"
+      block:
+        - name: Run the role with a too-short observer password
+          # noqa: var-naming[no-role-prefix] - the fixed global name the role
+          # reads, overridden for this one inclusion.
+          ansible.builtin.include_role:
+            name: lldap_bootstrap
+          vars:
+            lldap_bootstrap_container_name: lldap-test
+            lldap_bootstrap_network_name: caddy-proxy
+            tinyauth_ldap_observer_password: "1234567"
+        - name: Fail, since the role accepted a password lldap refuses
+          ansible.builtin.fail:
+            msg: "ACCEPTED: lldap_bootstrap converged with a too-short password"
+      rescue:
+        # A bare rescue would also accept a Docker error; the task and
+        # lldap's own message say it was the password it refused.
+        - name: Confirm bootstrap.sh stopped the play on lldap's password rule
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task.name == "Run lldap's own bootstrap.sh against the observer config"
+              - "'expected at least 8 characters' in ansible_failed_result.msg"
+            fail_msg: >-
+              lldap_bootstrap failed, but not at the bootstrap task on the password rule. Got task
+              "{{ ansible_failed_task.name | default('unknown') }}" with message:
+              {{ ansible_failed_result.msg | default('(no msg)') }}
+
+    # The same lookups find lldap-test and the /tmp directory, so the absences
+    # below are real answers.
+    - name: Look for the containers and the config file the role cleans up
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      loop:
+        - lldap-test
+        - lldap-bootstrap-observer
+        - lldap-bootstrap-verify-bind
+        - lldap-bootstrap-verify-group
+      register: lldap_bootstrap_cleanup_containers
+
+    - name: Look for the rendered observer config
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /tmp
+        - /tmp/lldap-bootstrap-observer.json
+      register: lldap_bootstrap_cleanup_files
+
+    - name: Confirm the failed run left no helper container and no rendered config
+      ansible.builtin.assert:
+        that:
+          - lldap_bootstrap_cleanup_containers.results[0].exists
+          - not lldap_bootstrap_cleanup_containers.results[1].exists
+          - not lldap_bootstrap_cleanup_containers.results[2].exists
+          - not lldap_bootstrap_cleanup_containers.results[3].exists
+          - lldap_bootstrap_cleanup_files.results[0].stat.isdir
+          - not lldap_bootstrap_cleanup_files.results[1].stat.exists
+        fail_msg: >-
+          The role's cleanup left something behind after the failed run:
+          {{ lldap_bootstrap_cleanup_containers.results | map(attribute='exists') | list }}
+          {{ lldap_bootstrap_cleanup_files.results | map(attribute='stat') | map(attribute='exists') | list }}
 
     - name: Run the role again
       ansible.builtin.include_role:

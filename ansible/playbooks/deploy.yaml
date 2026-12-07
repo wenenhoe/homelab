@@ -93,7 +93,7 @@
 # step_ca_client needs a running step-ca to read its root cert from;
 # step_ca_cert's two instances each need their own app already running
 # to issue into, plus step_ca_client's cached root; tinyauth_ca_trust
-# needs a running tinyauth to seed into and the same cached root. No
+# needs a running tinyauth to recreate and the same cached root. No
 # ordering constraint between those three — sequenced arbitrarily, all
 # after the shared prerequisite. See docs/topics/services/step-ca.md for why lldap and
 # openbao differ on cert dir, renew action, and chown. openbao_cli runs

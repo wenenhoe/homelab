@@ -4,7 +4,7 @@ The forward-auth gate in front of every Caddy route that does not set `auth: fal
 
 ## Dependencies
 
-- Needs `lldap` for logins (LDAPS, bound as the read-only `observer` account), `step-ca`'s root in its trust file (`tinyauth_ca_trust` writes `ca-bundle.pem` into its volume), and the `caddy-proxy` network.
+- Needs `lldap` for logins (LDAPS, bound as the read-only `observer` account), `step-ca`'s root in its trust file (`tinyauth_ca_trust` writes `ca-bundle.pem` into the `ca` directory of its stack, which it mounts read-only), and the `caddy-proxy` network.
 - Its rendered `config.yaml` holds the observer password, which comes from OpenBao.
 - Needed by Caddy: every route without `auth: false` calls it before proxying ([`caddy.md`](../services/caddy.md)). If it is down, those apps answer with the auth failure.
 

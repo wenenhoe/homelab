@@ -43,7 +43,7 @@ Update at the start and end of each PR that works a stage.
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
 | 1 | Config file | Done | `config.yaml` is mounted read-only from the stack directory at mode `0600` with `no_log`, `TINYAUTH_CONFIGFILE` points at it, and the `data` volume no longer receives it; a changed file recreates `tinyauth` in the same deploy run and logins still work |
-| 2 | CA bundle | Not started | `tinyauth_ca_trust` writes `ca-bundle.pem` to the stack directory before `tinyauth` first starts, `tinyauth` mounts it read-only and `SSL_CERT_FILE` points at it; LDAPS verification against step-ca-issued certificates still passes and a changed bundle recreates `tinyauth` |
+| 2 | CA bundle | Done | `tinyauth_ca_trust` writes `ca-bundle.pem` to the `ca` directory of the stack, which exists before `tinyauth` first starts, `tinyauth` mounts that directory read-only and `SSL_CERT_FILE` points into it; LDAPS verification against step-ca-issued certificates still passes and a changed bundle recreates `tinyauth` |
 | 3 | Files left in the volume on the running host | Not started | `config.yaml` and `ca-bundle.pem` are removed from `tinyauth_data`, with `_staging/data` and the seed record, on `security`, and no doc names them there |
 
 Stage status is `Not started`, `In progress`, or `Done`.
@@ -64,7 +64,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Risks
 
-- `ca-bundle.pem` is written once `tinyauth` is running, and the role fails if it is not. A mounted file has to exist before its container first starts, or Docker creates a directory at that path, so stage 2 changes the order. The bundle needs step-ca's root, which exists only after step-ca is up.
+- `ca-bundle.pem` is written once `tinyauth` is running, and the role fails if it is not. A mounted file has to exist before its container first starts, or Docker creates a directory at that path, and the bundle needs step-ca's root, which exists only after step-ca is up. `tinyauth` therefore mounts the `ca` directory, which the catalog creates, and not the file.
 - The `homelab.mounted-files-sha256` label is readable by anything with Docker API access. `config.yaml` holds the LDAP observer password, which is a generated random value (`source: hex`), so a checksum gives nothing away; a value a person chose would stop the work.
 - `tinyauth` runs as root with `DAC_OVERRIDE`, so the owner of a mounted `0600` file does not decide whether it can read it.
 

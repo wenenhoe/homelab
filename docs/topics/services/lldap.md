@@ -101,8 +101,9 @@ root. tinyauth's schema has no
 unrelated `authCert`/`authKey` mTLS pair), so `tinyauth_ca_trust`
 (`ansible/roles/tinyauth_ca_trust/`, same Play 6) takes a different
 route: it concatenates the host's system CA bundle with step-ca's root
-(from `step_ca_client`) and mounts the result into tinyauth's container
-at `/data/ca-bundle.pem`, with `SSL_CERT_FILE` pointed at it
+(from `step_ca_client`) and writes the result to `ca/ca-bundle.pem` in tinyauth's
+stack directory, which tinyauth mounts read-only at `/etc/tinyauth/ca`, with
+`SSL_CERT_FILE` pointed at it
 (`docker/tinyauth/compose.yaml`). Go's `crypto/x509.SystemCertPool()` on
 non-macOS Unix honors that env var, extending the default trust store
 rather than replacing it with something narrower.
@@ -119,11 +120,10 @@ cert fails in production, check for a tinyauth change that pins its own
 On a first-ever deploy, `SSL_CERT_FILE` points at a file that doesn't
 exist until `tinyauth_ca_trust` runs (Play 6, after tinyauth's Play 4
 deploy). tinyauth's LDAP bind runs at startup and exits on failure, so
-it crash-loops briefly until Play 6 seeds the bundle and restarts it.
+it crash-loops briefly until Play 6 writes the bundle and recreates it.
 `restart: unless-stopped` absorbs this, as it does the observer-account
 bootstrap race below. The scenario reproduces it and asserts on it
-(`docker logs` shows at least two process starts; `RestartCount` is the
-wrong signal, since a manual restart resets it).
+(the container's `RestartCount` is at least one before the role runs).
 
 ## Bootstrapping the observer account
 

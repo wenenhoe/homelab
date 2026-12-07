@@ -14,7 +14,7 @@
 # Expects step_ca_client to have already run in this play (root cert
 # cached at step_ca_client_root_cert_path).
 
-- name: Confirm tinyauth is actually running before touching its volume
+- name: Confirm tinyauth is actually running before writing its bundle
   community.docker.docker_container_info:
     name: "{{ tinyauth_ca_trust_container_name }}"
   register: tinyauth_ca_trust_container_info
@@ -37,26 +37,20 @@
     src: "{{ step_ca_client_root_cert_path }}"
   register: tinyauth_ca_trust_root_cert
 
-# Staged into tinyauth's _staging/data/ dir. Nothing else stages into the data
-# volume, so compose's init does not create the directory and this role does,
-# owned as compose owns the staging trees it makes.
-- name: Ensure the staging directory for the data volume exists
-  ansible.builtin.file:
-    path: "{{ compose_deploy_dir }}/tinyauth/_staging/data"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-
 - name: Work out the CA bundle's expected content
   ansible.builtin.set_fact:
     tinyauth_ca_trust_combined_bundle: |
       {{ tinyauth_ca_trust_system_bundle.content | b64decode }}
       {{ tinyauth_ca_trust_root_cert.content | b64decode }}
 
-- name: Stage the combined CA bundle
+# The bundle lives in the stack's ca/ directory, which tinyauth mounts read-only
+# (catalog create_dirs makes it before tinyauth first starts, so Docker never
+# creates it). The directory and not the file is what is mounted: the bundle
+# needs step-ca's root, which exists only after tinyauth's first deploy, and a
+# file mounted before it exists becomes a directory.
+- name: Write the combined CA bundle
   ansible.builtin.copy:
-    dest: "{{ compose_deploy_dir }}/tinyauth/_staging/data/ca-bundle.pem"
+    dest: "{{ compose_deploy_dir }}/tinyauth/ca/ca-bundle.pem"
     # A literal block with a real newline in the source between the two
     # placeholders, not `~ "\n" ~` — that rendered as the literal two
     # characters "\n", not an actual newline byte (confirmed live), so
@@ -66,35 +60,19 @@
     # decoder splits blocks on real newlines, so it silently never found
     # the second (step-ca's) certificate at all.
     content: "{{ tinyauth_ca_trust_combined_bundle }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
     mode: "0644"
 
-# Seeded when the data volume is not what was staged, whether or not the bundle
-# changed in this run, and the restart that makes tinyauth read it stays pending
-# until it has succeeded (compose's seed_pending.yaml and restart_pending.yaml).
-# A previously failed seed, a volume created again since the last seed and a seed
-# that was followed by a failed restart are all finished by the next run, with
-# nothing to compare inside the container.
-#
-# Mirrors caddy/bind9's self-managed pattern for content that needs
-# to land in an already-declared volume outside the generic per-config
-# staging classification (see docs/topics/deploy/volumes.md's "Self-managed apps"
-# section) - this bundle is built from live host/container data, not a
-# static Jinja template, so it can't go through app_catalog's normal
-# configs: list.
-- name: Seed the bundle into tinyauth's data volume, if it is not there
+# Recreates tinyauth when the bundle differs from the one its running container
+# was labelled with, whether or not this run changed it: a run that stopped
+# between writing the bundle and here is finished by the next one. This is the
+# same deploy the app's own play ran, so a run with nothing changed recreates
+# nothing.
+- name: Recreate tinyauth if the bundle changed
   ansible.builtin.include_role:
     name: compose
-    tasks_from: seed_pending
-  vars:
-    compose_app_item:
-      name: tinyauth
-    compose_volume_item:
-      name: data
-
-- name: Restart tinyauth so it picks up the new bundle
-  ansible.builtin.include_role:
-    name: compose
-    tasks_from: restart_pending
+    tasks_from: deploy
   vars:
     compose_app_item:
       name: tinyauth

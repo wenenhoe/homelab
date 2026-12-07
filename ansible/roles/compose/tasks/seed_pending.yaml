@@ -1,8 +1,7 @@
 ---
 # Seeds one volume when what was last seeded into it is not its staged content,
 # and does nothing otherwise. Included once per volume by init.yaml, and by the
-# roles that stage a volume themselves (caddy, bind9, tinyauth_ca_trust) after
-# their own checks.
+# roles that stage a volume themselves (caddy, bind9) after their own checks.
 #
 # Expects compose_app_item and compose_volume_item.
 #

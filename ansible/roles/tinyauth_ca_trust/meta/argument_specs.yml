@@ -1,12 +1,13 @@
 ---
 argument_specs:
   main:
-    short_description: Give tinyauth a CA bundle that trusts step-ca, and restart it when that changed
+    short_description: Give tinyauth a CA bundle that trusts step-ca, and recreate it when that changed
     description:
       - >-
-        Stops unless tinyauth is running. Stages the host's system bundle with step-ca's root
-        certificate appended, seeds it into tinyauth's data volume and restarts tinyauth when the
-        volume changed. Run after `step_ca_client`.
+        Stops unless tinyauth is running. Writes the host's system bundle with step-ca's root
+        certificate appended to `ca/ca-bundle.pem` in tinyauth's stack directory, which tinyauth
+        mounts read-only, and deploys tinyauth, which recreates it when the bundle changed. Run
+        after `step_ca_client`.
     options:
       tinyauth_ca_trust_container_name:
         type: str
@@ -25,4 +26,4 @@ argument_specs:
       ansible_user:
         type: str
         required: true
-        description: The account that owns the staged files, as for every other staging tree `compose` makes.
+        description: The account that owns the bundle, as for every other file `compose` writes to a stack directory.

@@ -56,7 +56,7 @@ The two dashed edges are ordering, not dependencies: Play 9 reads each backup ho
 | :--- | :--- |
 | `step_ca_client` | Caches step-ca's root certificate on the host |
 | `step_ca_cert` (lldap) | Issues lldap's LDAPS certificate and installs its renewal timer |
-| `tinyauth_ca_trust` | Seeds the CA bundle tinyauth needs |
+| `tinyauth_ca_trust` | Writes the CA bundle tinyauth needs to its stack directory and recreates tinyauth when it changed |
 | `step_ca_cert` (OpenBao) | Issues OpenBao's listener certificate ([`deployment.md`](../security/openbao/deployment.md)) |
 
 `step` runs from the `smallstep/step-cli` image ([`lldap.md`](../services/lldap.md)).

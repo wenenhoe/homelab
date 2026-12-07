@@ -1,7 +1,6 @@
 ---
 # Restarts an app's stack when a seed left a restart pending, and clears the
-# marks once the restart has succeeded. Included by deploy.yaml, and by roles that
-# seed after the app is up (tinyauth_ca_trust).
+# marks once the restart has succeeded. Included by deploy.yaml.
 #
 # Expects compose_app_item.
 #

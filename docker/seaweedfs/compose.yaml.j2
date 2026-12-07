@@ -6,11 +6,7 @@ services:
     container_name: seaweedfs
     volumes:
       - data:/data
-      - type: volume
-        source: data
-        target: /etc/seaweedfs/s3-identity.json
-        volume:
-          subpath: s3-identity.json
+      - ./s3-identity.json:/etc/seaweedfs/s3-identity.json:ro
     environment:
       TZ: "{{ server_timezone }}"
     networks:

@@ -66,6 +66,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `volumes` | Named-volume creation, config seeding with owner and mode kept, teardown. |
 | | `scripts` | Both script deployment paths: direct copy and volume-seeded. |
 | | `mounted_files` | A changed read-only mounted config and script recreate the service that mounts them and no other, also on the run after one that failed before deploying; a second run changes nothing; an app with no such mount has no override file. |
+| | `real_seaweedfs` | The real SeaweedFS stack: the identity file is mounted read-only from the stack directory at mode `0600` and owned by the image's `seaweed` user and group, only that user reads it, and the server, running as that user, enforces the identities in it, also after a restart. |
 | | `seed_recovery` | A seed that fails after staging and a seed with no restart after it are each finished by the next run, which seeds and restarts what is owed and leaves what the app wrote; a run with nothing to do seeds and restarts nothing. |
 | | `seed_records` | A volume with no record is taken as it is when it matches the staged content and seeded when it does not; a volume created again, also at once after the old one, is seeded. |
 | | `seed_reset_tags` | `reset_volume.yaml` leaves nothing owed; `--tags images` leaves a pending restart and `--tags infra` carries it out. |

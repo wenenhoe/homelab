@@ -130,9 +130,8 @@ volumes:
 ```
 
 `minecraft`'s `bluemap` service mounts just the `world` subdirectory out of the
-shared `data` volume it otherwise doesn't own, and `seaweedfs` mounts its
-rendered `s3-identity.json` the same way, out of its own `data` volume. Needs
-Docker Engine 25+/Compose CLI v2.22+ for subpath support.
+shared `data` volume it otherwise doesn't own. Needs Docker Engine
+25+/Compose CLI v2.22+ for subpath support.
 
 ## Files mounted read-only from the stack directory
 
@@ -145,6 +144,8 @@ A running container keeps the old content of a file that Ansible replaced, becau
 - A changed label recreates that service in the same run and no other. The label is derived from the files and not from a task's `changed` result, so the run after one that failed between writing a file and deploying recreates it too.
 - An app with no such mount gets no override file, and one left from before is removed.
 - The label is readable by anything with access to the Docker API, so a file that holds a secret is mounted this way only when every secret in it is a generated random value.
+
+A mounted secret is owned by the user its container's process reads it as, which the catalog entry names with `owner` and `group`, since nothing in the container chowns a file mounted from the stack directory. `seaweedfs` mounts `s3-identity.json` at mode `0600`, `no_log`, owned by uid and gid 1000, the image's `seaweed` user: the container starts as root without `DAC_OVERRIDE` and drops to that user before it reads the file, so a file owned by anyone else is unreadable there.
 
 A mounted file must exist before its container first starts, or Docker creates a directory at that path: the file is written by `init.yaml`, before the stack comes up. Files seeded into a volume keep the [pending restart](#the-seed-record), and a directory where the app writes beside a file Ansible placed stays a volume.
 

@@ -1,0 +1,37 @@
+---
+# Deploys the real SeaweedFS stack from the production compose file, identity template and catalog entry (ADR 0087):
+# the identity file is mounted read-only from the stack directory at mode 0600, owned by the uid of the image's
+# `seaweed` user, and the process reads it after it drops privileges, so the identities it holds are enforced.
+driver:
+  name: docker
+platforms:
+  - name: compose-real-seaweedfs-instance
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /tmp
+    command: /lib/systemd/systemd
+    pre_build_image: true
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

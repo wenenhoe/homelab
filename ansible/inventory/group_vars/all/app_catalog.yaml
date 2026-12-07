@@ -141,8 +141,14 @@ app_catalog:
     volumes:
       - name: data
     configs:
+      # Owned by the image's `seaweed` user (uid and gid 1000): the container
+      # starts as root without DAC_OVERRIDE and drops to that user before it
+      # reads the file, and its entrypoint's chown of /data never reaches a
+      # file mounted from the stack directory.
       - src: s3-identity.json.j2
-        dest: "data/s3-identity.json"
+        dest: s3-identity.json
+        owner: "1000"
+        group: "1000"
         mode: "0600"
         no_log: true
     routes:

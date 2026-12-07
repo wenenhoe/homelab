@@ -11,7 +11,7 @@ bind9:
 compose:
   - [seed_recovery, restart_after, scripts]
   - [seed_records, reset, volumes, build]
-  - [seed_reset_tags, mounted_files, cleanup, default]
+  - [seed_reset_tags, mounted_files, cleanup, default, real_seaweedfs]
 backup_agent:
   - [default]
   - [no_stop_apps, varying_cron, docker_api_rules]

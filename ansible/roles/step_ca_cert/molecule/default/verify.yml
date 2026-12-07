@@ -118,8 +118,19 @@
         name: lldap
       register: step_ca_cert_verify_restart_before
 
-    - name: Run the exact restart command the second ExecStartPost= line would run for RENEW_ACTION=restart
-      ansible.builtin.command: docker compose -f /opt/stacks/lldap/compose.yaml restart lldap
+    # Read out of the rendered unit like the lines above, so a change to its
+    # restart command is what this scenario runs.
+    - name: Run the unit's own RENEW_ACTION= ExecStartPost= line for lldap
+      ansible.builtin.shell: |
+        set -o pipefail
+        set -a
+        . /etc/cert-renewer/lldap.env
+        set +a
+        line=$(systemctl cat cert-renewer@lldap.service | sed -n 's/^ExecStartPost=//p' | grep -F 'RENEW_ACTION' | sed 's/%i/lldap/g')
+        [ -n "$line" ] || exit 99
+        bash -c "$line"
+      args:
+        executable: /bin/bash
       changed_when: true
 
     # StartedAt, not RestartCount: RestartCount only tracks restarts the

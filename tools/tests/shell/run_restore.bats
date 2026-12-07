@@ -43,10 +43,10 @@ phases() {
   assert_equal "$(phases)" "preflight stop wipe restore verify up"
 }
 
-@test "the stack is brought up with the live compose file" {
+@test "the stack is brought up with no -f, so Compose reads compose.override.yaml" {
   run bash "$SCRIPT" -y
   assert_success
-  assert_equal "$(calls_to docker | tail -1)" "docker compose -f compose.yaml up -d"
+  assert_equal "$(calls_to docker | tail -1)" "docker compose up -d"
 }
 
 @test "both prompts answered restore the world" {

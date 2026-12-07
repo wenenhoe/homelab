@@ -40,54 +40,25 @@ ansible_lint:
 # own config doesn't change what Trivy would find.
 trivy_ansible:
   - 'ansible/**'
-# ansible/tests/ and tools/tests/ have no molecule/ scenario
-# of their own (see docs/topics/engineering/ci/change-scoping.md#change-scoped-not-a-full-sweep)
-# — these are plain controller-side Python, covered by
-# ansible/tests/ and tools/tests/ instead.
+# The Python unit tests (ansible/tests/ and tools/tests/) read the repository, not only the code they import: the Molecule
+# scenarios and role files, the compose files and Dockerfiles, the docs, the OpenTofu files, the workflows and the lint
+# config. A change under any of those trees can turn a test red with no Python edited, so each tree is one glob and the
+# job runs whenever a file in it changes for real (ci.scope.effective_changes). tools/tests/ci/test_layout.py reads the
+# tree listing below and fails when a file a test opens is outside every glob; a tree the tests start reading is added here.
 python_unit_tests:
-  # restore_all.py is the only script left here, now at
-  # ansible/scripts/ - its test (test_restore_all.py)
-  # lives in ansible/tests/, already its own trigger path
-  # below; this one catches changes to the script itself.
-  - 'ansible/scripts/*.py'
-  # Everything under tools/ is plain controller-side Python with tests in tools/tests/, so one glob covers it:
-  # a new package needs no entry here (tools/tests/ci/test_layout.py fails if a directory under tools/ is not matched).
+  - 'ansible/**'
+  - 'docker/**'
+  - 'docs/**'
+  - 'tofu/**'
   - 'tools/**'
+  - '.github/**'
+  - '.config/**'
   # The committed Claude Code settings tools/tests/cloud_session/ reads.
   - '.claude/**'
-  # The specs tools/tests/scratch_run/ loads against the flow list.
-  - 'tofu/scratch/opnsense/runs/*.yaml'
-  # The OPNsense module's seed builder and first-boot driver; their tests are under tools/tests/opnsense_seed/.
-  - 'tofu/modules/proxmox_opnsense_vm/seed/*.py'
-  - 'tofu/modules/proxmox_opnsense_vm/first_boot/*.py'
-  # The module's Tofu files, which tools/tests/scratch_run/ reads to keep the QEMU layout of a scratch gateway equal to the VM's.
-  - 'tofu/modules/proxmox_opnsense_vm/*.tf'
-  - 'tofu/scratch/opnsense/update_gateway.sh'
-  # The image a QEMU run boots; tools/scratch_run/ loads it and refuses a malformed pin.
-  - 'tofu/scratch/opnsense/image-pin.yaml'
-  # The workflows tools/tests/ci/ reads (job timeouts, triggers, who may publish an image), so an edit to one is tested here.
-  - '.github/workflows/**'
-  # The table test_molecule_shards.py checks against the scenarios on disk.
-  - '.github/molecule-shards.yml'
-  # The shards of the unit tests themselves, and the repository-root conftest.py that applies them.
-  - '.github/python-test-shards.yml'
+  # The repository-root conftest.py that applies the shards, and the ignore list and hook config the layout tests read.
   - 'conftest.py'
-  - 'ansible/molecule-coverage/molecule_cov/**'
-  # Sibling of molecule_cov/ above - test_callback_plugin.py
-  # imports it directly via sys.path, same pattern.
-  - 'ansible/molecule-coverage/callback_plugins/**'
-  # The filters ansible/ansible.cfg loads for every play; their tests are
-  # in ansible/tests/, already a trigger below.
-  - 'ansible/filter_plugins/**'
-  # Shared module code and the modules in a role's library/; their tests are
-  # in ansible/tests/, which pyproject.toml's pythonpath lets import them.
-  - 'ansible/module_utils/**'
-  - 'ansible/roles/*/library/**'
-  - 'ansible/tests/**'
-  # Not under ansible/ — imported via sys.path in
-  # ansible/tests/test_rotation_read_watcher.py (see that file's
-  # own docstring for why).
-  - 'docker/openbao/watcher/rotation_read_watcher.py'
+  - '.gitignore'
+  - '.pre-commit-config.yaml'
   - 'pyproject.toml'
   - 'uv.lock'
 # Gates release-checksums: the registry, the verifier and the committed keys,

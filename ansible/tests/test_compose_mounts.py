@@ -45,7 +45,7 @@ MOUNT_CASES = {
     "long writable": (compose({"type": "bind", "source": "./a.sh", "target": "/a.sh"}), {}),
     "long read_only false": (compose({"type": "bind", "source": "./a.sh", "target": "/a.sh", "read_only": False}), {}),
     "long volume with subpath": (
-        compose({"type": "volume", "source": "caddyfile", "target": "/c", "read_only": True, "volume": {"subpath": "Caddyfile"}}),
+        compose({"type": "volume", "source": "data", "target": "/c", "read_only": True, "volume": {"subpath": "Caddyfile"}}),
         {},
     ),
     "named volume": (compose("data:/data:ro"), {}),

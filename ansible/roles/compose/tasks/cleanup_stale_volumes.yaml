@@ -48,6 +48,20 @@
     - not (compose_cleanup_dry_run | bool)
     - (compose_cleanup_stale_volume_remove | bool)
 
+# The host keeps what it seeded into a volume (<app>/_seed/<volume>) and the tree it staged for it
+# (<app>/_staging/<volume>) outside the volume, so removing the volume leaves both. A staged tree can hold
+# a rendered secret.
+- name: "Remove the seed records and staged files of the removed volumes ({{ compose_stale_volume_app.name }})"
+  ansible.builtin.file:
+    path: "{{ compose_deploy_dir }}/{{ compose_stale_volume_app.name }}/{{ item.0 }}/{{ item.1[(compose_stale_volume_app.name | length + 1):] }}"
+    state: absent
+  loop: "{{ ['_seed', '_staging'] | product(compose_stale_volume_orphaned) | list }}"
+  loop_control:
+    label: "{{ item.0 }}/{{ item.1 }}"
+  when:
+    - not (compose_cleanup_dry_run | bool)
+    - (compose_cleanup_stale_volume_remove | bool)
+
 - name: "Stale volumes preserved ({{ compose_stale_volume_app.name }})"
   ansible.builtin.debug:
     msg: "Stale volumes for '{{ compose_stale_volume_app.name }}' preserved: {{ compose_stale_volume_orphaned }}"

@@ -251,6 +251,26 @@
           homelab.app: cleanup_app_a
           homelab.volume: stale
 
+    # What the host keeps outside a volume it seeded: the seed record and the staged tree. The declared volume's are
+    # the control that a removal takes only the stale volume's.
+    - name: Make the directories of those records
+      ansible.builtin.file:
+        path: "{{ compose_deploy_dir }}/cleanup_app_a/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [_seed/stale, _staging/stale, _seed/data, _staging/data]
+
+    - name: Give the stale volume and the declared one a seed record and a staged file each
+      ansible.builtin.copy:
+        content: "x\n"
+        dest: "{{ compose_deploy_dir }}/cleanup_app_a/{{ item }}"
+        mode: "0600"
+      loop:
+        - _seed/stale/seeded
+        - _staging/stale/secret.txt
+        - _seed/data/seeded
+        - _staging/data/file.txt
+
     - name: "Stale volumes: dry run must change nothing"
       ansible.builtin.include_role:
         name: compose
@@ -265,6 +285,20 @@
         name: cleanup_app_a_stale
       register: compose_stale_volume_after_dry_run
       failed_when: not compose_stale_volume_after_dry_run.exists
+
+    - name: Look for the host's records of the stale volume and of the declared one after dry run
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: compose_stale_records_after_dry_run
+      loop:
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_seed/stale/seeded"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_staging/stale/secret.txt"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_seed/data/seeded"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_staging/data/file.txt"
+
+    - name: Confirm the dry run left every record and staged file
+      ansible.builtin.assert:
+        that: compose_stale_records_after_dry_run.results | map(attribute='stat.exists') | list == [true, true, true, true]
 
     - name: "Stale volumes: remove flag off (default) must preserve it"
       ansible.builtin.include_role:
@@ -281,6 +315,20 @@
       register: compose_stale_volume_after_keep
       failed_when: not compose_stale_volume_after_keep.exists
 
+    - name: Look for the host's records of the stale volume and of the declared one after keep
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: compose_stale_records_after_keep
+      loop:
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_seed/stale/seeded"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_staging/stale/secret.txt"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_seed/data/seeded"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_staging/data/file.txt"
+
+    - name: Confirm keeping the volume kept every record and staged file
+      ansible.builtin.assert:
+        that: compose_stale_records_after_keep.results | map(attribute='stat.exists') | list == [true, true, true, true]
+
     - name: "Stale volumes: remove flag on must delete only the stale one"
       ansible.builtin.include_role:
         name: compose
@@ -295,6 +343,20 @@
         name: cleanup_app_a_stale
       register: compose_stale_volume_after_remove
       failed_when: compose_stale_volume_after_remove.exists
+
+    - name: Look for the host's records of the stale volume and of the declared one after remove
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: compose_stale_records_after_remove
+      loop:
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_seed/stale/seeded"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_staging/stale/secret.txt"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_seed/data/seeded"
+        - "{{ compose_deploy_dir }}/cleanup_app_a/_staging/data/file.txt"
+
+    - name: Confirm the removal took the stale volume's record and staged file and left the declared volume's
+      ansible.builtin.assert:
+        that: compose_stale_records_after_remove.results | map(attribute='stat.exists') | list == [false, false, true, true]
 
     - name: Confirm the still-declared 'data' volume was never touched
       community.docker.docker_volume_info:

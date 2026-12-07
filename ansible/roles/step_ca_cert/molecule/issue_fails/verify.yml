@@ -1,0 +1,46 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Confirm the issuance failure was actually caught as expected
+      ansible.builtin.stat:
+        path: /tmp/step_ca_cert_issue_fails_halt_marker
+      register: step_ca_cert_issue_fails_marker
+      failed_when: not step_ca_cert_issue_fails_marker.stat.exists
+
+    # The role renders the provisioner password here before it asks the CA for
+    # a cert, and removes it in an `always` block, so a failed issuance must
+    # leave nothing behind.
+    - name: Look for the scratch provisioner password file
+      ansible.builtin.stat:
+        path: /tmp/widget-cert-provisioner-password
+      register: step_ca_cert_issue_fails_password
+
+    - name: Confirm the failed issuance left no scratch password file
+      ansible.builtin.assert:
+        that:
+          - not step_ca_cert_issue_fails_password.stat.exists
+        fail_msg: /tmp/widget-cert-provisioner-password was left behind by the failed issuance.
+
+    # The same stat, on the same path, finds a file that is there.
+    - name: Put a file at the scratch password path
+      ansible.builtin.copy:
+        dest: /tmp/widget-cert-provisioner-password
+        content: control
+        mode: "0600"
+
+    - name: Look for the control file
+      ansible.builtin.stat:
+        path: /tmp/widget-cert-provisioner-password
+      register: step_ca_cert_issue_fails_control
+
+    - name: Confirm the stat finds a file at that path
+      ansible.builtin.assert:
+        that:
+          - step_ca_cert_issue_fails_control.stat.exists
+
+    - name: Remove the control file
+      ansible.builtin.file:
+        path: /tmp/widget-cert-provisioner-password
+        state: absent

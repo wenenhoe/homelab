@@ -1,0 +1,24 @@
+---
+# Must live here, not in converge.yml's play `vars:`, as in default's host_vars.
+caddy_domain: home.example  # noqa: var-naming[no-role-prefix]
+step_ca_provisioner_name: admin  # noqa: var-naming[no-role-prefix]
+step_ca_provisioner_password: unused  # noqa: var-naming[no-role-prefix]
+telegram_token: molecule-dummy-telegram-token  # noqa: var-naming[no-role-prefix]
+telegram_chat_id: molecule-dummy-chat-id  # noqa: var-naming[no-role-prefix]
+telegram_topic_id_certs: ""  # noqa: var-naming[no-role-prefix]
+
+# Two apps that are in no production catalog: the stand-ins the renewal unit
+# restarts after the renewed app's own restart.
+app_catalog:  # noqa: var-naming[no-role-prefix]
+  sidecar: {}
+  relay: {}
+compose_apps:  # noqa: var-naming[no-role-prefix]
+  - name: sidecar
+  - name: relay
+
+# gatus_push's install.yaml (included from step_ca_cert's own tasks/main.yaml)
+# asserts the job is in both maps.
+heartbeat_push_urls:  # noqa: var-naming[no-role-prefix]
+  cert-renewer-widget: https://gatus-test.invalid/api/v1/endpoints/certs_cert-renewer-widget/external?success=true
+heartbeat_job_tokens:  # noqa: var-naming[no-role-prefix]
+  cert-renewer-widget: molecule-dummy-gatus-token

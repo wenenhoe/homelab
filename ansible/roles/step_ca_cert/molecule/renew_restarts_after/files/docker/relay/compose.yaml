@@ -1,0 +1,15 @@
+# A stand-in for an app that holds a connection to the renewed one. The
+# service is named after the app, as the renewal unit's restart command
+# expects (`compose restart <app>` of <app>'s own compose.yaml).
+name: relay
+services:
+  relay:
+    image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    command:
+      - sh
+      - -c
+      - sleep infinity
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

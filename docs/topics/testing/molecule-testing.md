@@ -115,6 +115,8 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `not_running` | No target container: fails before anything touches step-ca. |
 | | `san_drift` | A certificate for other names fails with the reissue command and is left unchanged. |
 | | `probe_fails` | A probe that cannot run stops the role instead of issuing over a certificate. |
+| | `renew_restarts_after` | The renewal unit's own line restarts each app listed in `step_ca_cert_renew_restarts_after`, each its own compose project, and leaves the renewed app alone. |
+| | `issue_fails` | An unreachable CA fails the issuance, naming the lookup that failed, and the scratch provisioner password file is removed. |
 | `lldap_bootstrap` | `default` | Creates the observer account in `lldap_strict_readonly`, repairs a deleted one, and stops at a refused password, at the final assertion when `bootstrap.sh` exits 0 on an account that does not bind or is not in the group, and at the bootstrap task on a network lldap is not on or an admin password it refuses. |
 | | `not_running` | No lldap: the guard fails before anything else. |
 | `openbao` | `data_chown` | The data volume chown reaches the whole subtree with modes kept, and is skipped when the top directory already matches. |
@@ -172,7 +174,7 @@ These scenarios have no `idempotence` step:
 
 | Why | Scenarios |
 | :--- | :--- |
-| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}`, `seaweedfs_bucket/server_error` |
+| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `step_ca_cert/issue_fails`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}`, `seaweedfs_bucket/server_error` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |

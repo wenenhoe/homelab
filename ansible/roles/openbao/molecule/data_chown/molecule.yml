@@ -3,7 +3,7 @@ driver:
   name: docker
 platforms:
   - name: openbao-data-chown-instance
-    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:93204042047b61f96e93d9487d6dc716153c62f357cd0fe5c63d13d558eda4f8
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:8d5ea87bcc258b02cff28ff24b2b425e2a3bb0597303bf108917c5ca9b0fffa0
     privileged: true
     cgroupns_mode: host
     volumes:

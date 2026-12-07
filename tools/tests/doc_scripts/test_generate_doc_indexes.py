@@ -616,6 +616,30 @@ class TestLineagesIndex:
         assert "Related: [0014](decisions/0014-r2/revision-000.md)" in rows["0016"]
         assert "Related: [0016](decisions/0016-oci/revision-000.md)" in rows["0014"]
 
+    def test_a_lineage_shows_what_it_cites_and_what_cites_it(self, root):
+        revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[b](../0002-b/revision-000.md) and [c](../0003-c/revision-000.md)\n")
+        revision(root, "0002-b", 0, status="accepted", title="B", body="# B\n\n[c](../0003-c/revision-000.md)\n")
+        revision(root, "0003-c", 0, status="accepted", title="C")
+        out = gen.render_lineages_index(root)
+        rows = {line.split("|")[1].strip()[1:5]: line for line in out.splitlines() if line.startswith("| [")}
+        b, c = "[0002](decisions/0002-b/revision-000.md)", "[0003](decisions/0003-c/revision-000.md)"
+        assert f"Cites: {b}, {c}" in rows["0001"]
+        assert "Cited by" not in rows["0001"]
+        assert f"Cites: {c}; Cited by: [0001](decisions/0001-a/revision-000.md)" in rows["0002"]
+        assert "Cites" not in rows["0003"]
+        assert f"Cited by: [0001](decisions/0001-a/revision-000.md), {b}" in rows["0003"]
+
+    def test_a_lineage_that_cites_and_is_cited_by_nothing_has_no_citation_note(self, root):
+        revision(root, "0001-a", 0, status="accepted", title="A")
+        assert "Cite" not in gen.render_lineages_index(root)
+
+    def test_a_link_to_a_superseded_revision_cites_the_lineage_in_the_index(self, root):
+        revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[old](../0002-b/revision-000.md)\n")
+        revision(root, "0002-b", 0, status="superseded", superseded_by=1, title="B")
+        revision(root, "0002-b", 1, status="accepted", supersedes=0, title="B")
+        out = gen.render_lineages_index(root)
+        assert "Cites: [0002](decisions/0002-b/revision-001.md)" in out
+
     def test_a_declared_reliance_is_noted_with_the_targets_state(self, root):
         revision(root, "0001-a", 0, status="approved", title="A", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="working", title="B")

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from doc_scripts.doc_citations import PLAIN_MD_LINK_RE, resolve_link
 from doc_scripts.doc_explorations import exploration_errors
 from doc_scripts.doc_fetch_hosts import fetch_host_errors, fetch_host_warnings
 from doc_scripts.doc_frontmatter import GENERATED_VIEWS, doc_kind, is_template, load_lineages, read_frontmatter
@@ -47,7 +48,6 @@ ANCHOR_SCAN_EXCLUDE_PREFIXES = ("tools/tests/doc_scripts/", "tools/tests/doc_sit
 
 CROSS_FILE_ANCHOR_RE = re.compile(r"([\w./-]+\.md)#([\w-]+)")
 SAME_FILE_ANCHOR_RE = re.compile(r"\]\(#([\w-]+)\)")
-PLAIN_MD_LINK_RE = re.compile(r"\]\(([\w./-]+\.md)\)")
 # (directory under docs/, whether its README.md also indexes docs in nested
 # folders). A recursive directory is matched by path relative to that
 # README, so two folders can each hold a doc of the same name.
@@ -326,16 +326,8 @@ def _heading_slugs(path: Path) -> set[str]:
 
 
 def _resolve_anchor_target(referencing: Path, rel: str) -> Path | None:
-    """A markdown file references another relative to itself (a bare
-    filename within a folder, `../group/doc.md` across folders); anything
-    else references docs by their docs/-prefixed path (relative to repo
-    root). Try both.
-    """
-    for base in (referencing.parent, ROOT):
-        candidate = (base / rel).resolve()
-        if candidate.is_file():
-            return candidate
-    return None
+    """The file a markdown link names, as `doc_citations.resolve_link` reads it."""
+    return resolve_link(referencing, rel, ROOT)
 
 
 def check_no_stale_anchors() -> None:

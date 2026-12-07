@@ -28,6 +28,7 @@ import re
 import sys
 from pathlib import Path
 
+from doc_scripts.doc_citations import lineage_citations
 from doc_scripts.doc_coverage import COVERAGE_RELATIVE, coverage_block
 from doc_scripts.doc_explorations import load_explorations
 from doc_scripts.doc_frontmatter import DECISION_INDEX, PLANNING_VIEW, ROOT, TOPICS, Lineage, docs_in, lineages_loaded_once, load_lineages, read_frontmatter
@@ -442,6 +443,7 @@ def lineages_index_block(root: Path = ROOT, prefix: str = "decisions/") -> Block
             for other in rev.fm.get("related", []):
                 related.setdefault(lineage.id, set()).add(other)
                 related.setdefault(other, set()).add(lineage.id)
+    cites, cited_by = lineage_citations(lineages, root)
 
     sections = []
     for topic, topic_title in TOPICS.items():
@@ -457,6 +459,9 @@ def lineages_index_block(root: Path = ROOT, prefix: str = "decisions/") -> Block
             notes.extend(_relies_note(lineage, by_id, prefix))
             if lineage.id in related:
                 notes.append("Related: " + ", ".join(_lineage_link(by_id[i], prefix) for i in sorted(related[lineage.id])))
+            for label, ids in (("Cites", cites[lineage.id]), ("Cited by", cited_by[lineage.id])):
+                if ids:
+                    notes.append(f"{label}: " + ", ".join(_lineage_link(by_id[i], prefix) for i in ids))
             notes.extend(_former_note(lineage))
             problem = f"**{_cell(current.fm['title'])}** — {_cell(current.fm['summary'])}"
             rows.append((adr_cell, _cell(current.fm["short"]), problem, _cell(solution), status, _cell("; ".join(notes)) or "—"))

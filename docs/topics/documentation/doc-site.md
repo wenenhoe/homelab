@@ -125,7 +125,7 @@ A document page is a repository file shown as it reads on GitHub. `doc_site/docu
 | :--- | :--- |
 | First top-level heading | the title |
 | Project front matter | status pill, blocked flag, parent project, decision, the projects it waits on, summary as lede |
-| Decision header | lineage and revision, state, `light` weight, what it supersedes and is superseded by, narrowed, relied-on and related lineages, and the projects naming it. A removed lineage is named, not linked |
+| Decision header | lineage and revision, state, `light` weight, what it supersedes and is superseded by, narrowed, relied-on and related lineages, the lineages it cites and the ones that cite it, and the projects naming it. A removed lineage is named, not linked |
 | Superseded revision | a notice naming the successor |
 | A lineage with several revisions | all of them listed with state; the current and the one being read marked |
 | End of a decision page | links to the decisions before and after by number |

@@ -1,115 +1,99 @@
 ---
-# Deletes the observer account from lldap behind the role's back, shows the
-# role refusing a password lldap rejects and cleaning up after itself, then
-# runs the role again: the probe must see the account is gone and bootstrap it
-# back. verify.yml, which runs next, then reads its groups, so it only passes
-# if the repair happened.
+# Changes lldap behind the role's back and shows what the role does about it:
+# it repairs an account that was deleted, stops at a password lldap refuses,
+# and fails its final assertion for the two ways bootstrap.sh exits 0 and
+# leaves the account unusable (a password it silently changes, a group that
+# is gone). Each failed run must also leave no helper container or rendered
+# config behind (refused_case.yml checks it). The role then runs again, so verify.yml reads the groups of
+# an account that was repaired, and a last run with a network lldap is not on
+# shows the role stopping rather than treating a failed probe as an answer.
 - name: Side effect
   hosts: all
   become: true
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/curl.yml"
   tasks:
-    - name: Delete the observer account directly in lldap
-      community.docker.docker_container:
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        name: lldap-bootstrap-delete-observer
-        image: "{{ molecule_helpers_curl_image }}"
-        entrypoint:
-          - /bin/sh
-          - -c
-        command:
-          - >-
-            set -e;
-            TOKEN=$(curl -sf --request POST
-            --url http://lldap-test:17170/auth/simple/login
-            --header 'Content-Type: application/json'
-            --data "{\"username\":\"admin\",\"password\":\"$ADMIN_PW\"}"
-            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p');
-            curl -sf --request POST
-            --url http://lldap-test:17170/api/graphql
-            --header "Authorization: Bearer $TOKEN"
-            --header 'Content-Type: application/json'
-            --data '{"query":"mutation{deleteUser(userId:\"observer\"){ok}}"}'
-        env:
-          ADMIN_PW: "{{ lldap_ldap_user_pass }}"
-        networks:
-          - name: caddy-proxy
-        detach: false
-        cleanup: true
-      register: lldap_bootstrap_delete_observer
+    - name: Remember the observer password the scenario's host vars set
+      ansible.builtin.set_fact:
+        lldap_bootstrap_scenario_observer_password: "{{ tinyauth_ldap_observer_password }}"
       no_log: true
-      changed_when: false
-      failed_when: >-
-        lldap_bootstrap_delete_observer is failed
-        or '"ok":true' not in (lldap_bootstrap_delete_observer.container.Output | default(''))
+
+    - name: Delete the observer account directly in lldap
+      ansible.builtin.include_tasks: tasks/admin_graphql.yml
+      vars:
+        lldap_bootstrap_graphql_name: lldap-bootstrap-delete-observer
+        lldap_bootstrap_graphql_query: 'mutation{deleteUser(userId:"observer"){ok}}'
+        lldap_bootstrap_graphql_expect: '"ok":true'
 
     # lldap refuses a password under eight characters, so bootstrap.sh exits
     # nonzero when it sets one on the deleted account. That stops the play at
     # the bootstrap task, and the role's cleanup has to have run all the same.
-    - name: "Run lldap_bootstrap [block / rescue] (a password lldap refuses, failure is deliberate and expected)"
-      block:
-        - name: Run the role with a too-short observer password
-          # noqa: var-naming[no-role-prefix] - the fixed global name the role
-          # reads, overridden for this one inclusion.
-          ansible.builtin.include_role:
-            name: lldap_bootstrap
-          vars:
-            lldap_bootstrap_container_name: lldap-test
-            lldap_bootstrap_network_name: caddy-proxy
-            tinyauth_ldap_observer_password: "1234567"
-        - name: Fail, since the role accepted a password lldap refuses
-          ansible.builtin.fail:
-            msg: "ACCEPTED: lldap_bootstrap converged with a too-short password"
-      rescue:
-        # A bare rescue would also accept a Docker error; the task and
-        # lldap's own message say it was the password it refused.
-        - name: Confirm bootstrap.sh stopped the play on lldap's password rule
-          ansible.builtin.assert:
-            that:
-              - ansible_failed_task.name == "Run lldap's own bootstrap.sh against the observer config"
-              - "'expected at least 8 characters' in ansible_failed_result.msg"
-            fail_msg: >-
-              lldap_bootstrap failed, but not at the bootstrap task on the password rule. Got task
-              "{{ ansible_failed_task.name | default('unknown') }}" with message:
-              {{ ansible_failed_result.msg | default('(no msg)') }}
+    - name: Run the role with a too-short observer password
+      ansible.builtin.include_tasks: tasks/refused_case.yml
+      vars:
+        lldap_bootstrap_case:
+          name: a password lldap refuses (failure is deliberate and expected)
+          password: "1234567"
+          task: Run lldap's own bootstrap.sh against the observer config
+          expect:
+            - expected at least 8 characters
 
-    # The same lookups find lldap-test and the /tmp directory, so the absences
-    # below are real answers.
-    - name: Look for the containers and the config file the role cleans up
-      community.docker.docker_container_info:
-        name: "{{ item }}"
-      loop:
-        - lldap-test
-        - lldap-bootstrap-observer
-        - lldap-bootstrap-verify-bind
-        - lldap-bootstrap-verify-group
-      register: lldap_bootstrap_cleanup_containers
+    # bootstrap.sh reads the password back with `$(...)`, which drops a trailing
+    # newline (a secret read from a file has one), so it sets a password the
+    # role's own bind, which sends the newline, is refused with. bootstrap.sh
+    # exits 0 all the same, so only the role's final assertion can stop it.
+    - name: Run the role with a password lldap stores without its trailing newline
+      ansible.builtin.include_tasks: tasks/refused_case.yml
+      vars:
+        lldap_bootstrap_case:
+          name: a password that ends in a newline (failure is deliberate and expected)
+          password: "Qn7-vZp3!rT9xk\n"
+          task: Assert the observer account binds and is in its group
+          expect:
+            - does NOT bind
+            - is in lldap_strict_readonly
 
-    - name: Look for the rendered observer config
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      loop:
-        - /tmp
-        - /tmp/lldap-bootstrap-observer.json
-      register: lldap_bootstrap_cleanup_files
+    - name: Look up the id of lldap_strict_readonly
+      ansible.builtin.include_tasks: tasks/admin_graphql.yml
+      vars:
+        lldap_bootstrap_graphql_name: lldap-bootstrap-list-groups
+        lldap_bootstrap_graphql_query: "query{groups{id displayName}}"
+        lldap_bootstrap_graphql_expect: lldap_strict_readonly
 
-    - name: Confirm the failed run left no helper container and no rendered config
-      ansible.builtin.assert:
-        that:
-          - lldap_bootstrap_cleanup_containers.results[0].exists
-          - not lldap_bootstrap_cleanup_containers.results[1].exists
-          - not lldap_bootstrap_cleanup_containers.results[2].exists
-          - not lldap_bootstrap_cleanup_containers.results[3].exists
-          - lldap_bootstrap_cleanup_files.results[0].stat.isdir
-          - not lldap_bootstrap_cleanup_files.results[1].stat.exists
-        fail_msg: >-
-          The role's cleanup left something behind after the failed run:
-          {{ lldap_bootstrap_cleanup_containers.results | map(attribute='exists') | list }}
-          {{ lldap_bootstrap_cleanup_files.results | map(attribute='stat') | map(attribute='exists') | list }}
+    - name: Remember the id of lldap_strict_readonly
+      ansible.builtin.set_fact:
+        lldap_bootstrap_group_id: >-
+          {{ (lldap_bootstrap_graphql_result.container.Output | from_json).data.groups
+             | selectattr('displayName', 'eq', 'lldap_strict_readonly')
+             | map(attribute='id') | first }}
+      no_log: true
+
+    - name: Delete the lldap_strict_readonly group directly in lldap
+      ansible.builtin.include_tasks: tasks/admin_graphql.yml
+      vars:
+        lldap_bootstrap_graphql_name: lldap-bootstrap-delete-group
+        lldap_bootstrap_graphql_query: "mutation{deleteGroup(groupId:{{ lldap_bootstrap_group_id }}){ok}}"
+        lldap_bootstrap_graphql_expect: '"ok":true'
+
+    # With the group gone bootstrap.sh prints a warning for the membership it
+    # cannot add and exits 0. The password it sets is the right one, so the
+    # account binds and the assertion has to name the group alone.
+    - name: Run the role with the group it adds the account to gone
+      ansible.builtin.include_tasks: tasks/refused_case.yml
+      vars:
+        lldap_bootstrap_case:
+          name: no lldap_strict_readonly group (failure is deliberate and expected)
+          task: Assert the observer account binds and is in its group
+          expect:
+            - binds with the expected
+            - is NOT in lldap_strict_readonly
+
+    - name: Create the lldap_strict_readonly group again
+      ansible.builtin.include_tasks: tasks/admin_graphql.yml
+      vars:
+        lldap_bootstrap_graphql_name: lldap-bootstrap-create-group
+        lldap_bootstrap_graphql_query: 'mutation{createGroup(name:"lldap_strict_readonly"){id displayName}}'
+        lldap_bootstrap_graphql_expect: '"displayName":"lldap_strict_readonly"'
 
     - name: Run the role again
       ansible.builtin.include_role:
@@ -117,3 +101,17 @@
       vars:
         lldap_bootstrap_container_name: lldap-test
         lldap_bootstrap_network_name: caddy-proxy
+
+    # Every probe and the bootstrap run fail to start on a network lldap is not
+    # on, and a probe that fails reads as "not converged". The account is
+    # converged here, so the run has to stop at the bootstrap task it then
+    # tries, naming the network, and verify.yml finds the account untouched.
+    - name: Run the role on a network that does not exist
+      ansible.builtin.include_tasks: tasks/refused_case.yml
+      vars:
+        lldap_bootstrap_case:
+          name: a network that does not exist (failure is deliberate and expected)
+          network: lldap-bootstrap-no-such-network
+          task: Run lldap's own bootstrap.sh against the observer config
+          expect:
+            - lldap-bootstrap-no-such-network

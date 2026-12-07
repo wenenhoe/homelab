@@ -116,3 +116,51 @@
           - caddy_now.id == caddy_settled.id
           - caddy_now.started == caddy_settled.started
           - caddy_now.served == caddy_settled.served
+
+    # --- A compose file that names no image ---------------------------------------------
+    # The role reads the image to validate with from the compose file it deploys. A file with
+    # no image fails that read for a reason other than a rejected Caddyfile, and the Caddyfile
+    # served and the Caddy running are left as they were. The init step copies the source's
+    # compose file over the host's on every run, so the file read is the one this source holds.
+    - name: Keep the compose source that holds the production compose file
+      ansible.builtin.set_fact:
+        caddy_source_dir: "{{ compose_source_dir }}"
+
+    - name: Take the compose file from a source whose service has no image
+      ansible.builtin.set_fact:
+        compose_source_dir: "{{ playbook_dir }}/files/docker_no_image"  # noqa: var-naming[no-role-prefix]
+
+    - name: Run the role with the compose file that names no image
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+
+    - name: Read Caddy after the read of the image failed
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the run stopped reading the image and left what was served and running alone
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at is search('Validate the staged Caddyfile')
+          - caddy_stopped_msg is search("object of type 'dict' has no attribute 'image'")
+          - caddy_stopped_msg is not search('matcher is defined more than once')
+          - caddy_now.served == caddy_settled.served
+          - caddy_now.staged == caddy_settled.staged
+          - caddy_now.id == caddy_settled.id
+          - caddy_now.started == caddy_settled.started
+        fail_msg: "stopped at '{{ caddy_stopped_at }}' with: {{ caddy_stopped_msg }}"
+
+    - name: Take the compose file from the production source again
+      ansible.builtin.set_fact:
+        compose_source_dir: "{{ caddy_source_dir }}"  # noqa: var-naming[no-role-prefix]
+
+    - name: Run the role with the compose file that names an image
+      ansible.builtin.include_tasks: tasks/run_caddy.yml
+
+    - name: Read Caddy after the compose file was restored
+      ansible.builtin.include_tasks: tasks/observe.yml
+
+    - name: Confirm the run succeeded and recreated nothing
+      ansible.builtin.assert:
+        that:
+          - caddy_stopped_at == ''
+          - caddy_now.id == caddy_settled.id
+          - caddy_now.started == caddy_settled.started

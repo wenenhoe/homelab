@@ -1,0 +1,7 @@
+name: caddy
+
+# The production compose file with no image on the service, so the role finds
+# no image to validate the Caddyfile with.
+services:
+  caddy:
+    container_name: caddy

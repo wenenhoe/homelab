@@ -1,7 +1,7 @@
 ---
 # caddy pulls its custom image from GHCR and deploys via compose, needing
 # the same Docker-in-Docker setup as the compose scenarios, plus
-# python3-requests (its 3 volumes go through ensure_volume.yaml). Needs
+# python3-requests (its 2 volumes go through ensure_volume.yaml). Needs
 # real internet access to reach ghcr.io.
 driver:
   name: docker

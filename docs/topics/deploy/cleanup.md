@@ -64,6 +64,8 @@ compose_cleanup_stale_volume_remove: false   # default: report, don't delete
 
 `compose_cleanup_dry_run` gates both plays the same way.
 
+Removing a stale volume also removes what the host keeps for it outside the volume: its seed record, `<app>/_seed/<volume>/`, and the tree staged for it, `<app>/_staging/<volume>/` ([`volumes.md`](volumes.md#the-seed-record)). Both go with the volume and only when it is removed, so a dry run and a keep leave them, and the records of a volume the app still declares are never touched. A volume the app still declares that no longer receives staged files keeps its old record and tree, which `volume-file-rm.yaml` does not reach either.
+
 ## Why "keep" is the default
 
 Most apps' real data lives in named volumes (see

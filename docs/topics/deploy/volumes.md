@@ -90,6 +90,8 @@ What was seeded and what is owed to the running app are kept on the host, in `<a
 - **A volume with no record.** One seeded before records existed, or one whose seed failed, has no `seeded` file. Every staged file that is in the volume with the same content is taken as it is: the record is written and nothing is seeded or restarted, which matters for an app a restart would seal (`openbao`). Anything else is seeded. Owner and mode are not compared there, so a volume that differs only in those is taken as it is, and a staged change seeds it. A file the app edited is a difference, so a volume with no record is seeded over it once.
 - **Cost.** A run reads the volume's creation time, finds the staged tree with its checksums and reads two small files per seeded volume. No container runs unless a volume is seeded or has no record, and the app's container is not entered.
 
+A stale volume's record and staged tree are removed with it by [`cleanup.yaml`](cleanup.md#pruning-stale-volumes-on-stacks-that-are-still-deployed).
+
 `reset_volume.yaml` seeds with `seed_volume.yaml`, so it writes the same record, and it removes `restart-pending` after it has recreated the app from the reset volume.
 
 ## Self-managed apps (`bind9`, `caddy`)

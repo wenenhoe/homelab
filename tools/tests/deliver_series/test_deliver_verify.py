@@ -69,7 +69,7 @@ def test_a_series_is_replayed_and_handed_over(workspace: Workspace, plan_file: P
     made = pre_commit_calls(calls)
     assert made[0].startswith("pre-commit install |")
     assert f"pre-commit run --hook-stage pre-push --from-ref {base} --to-ref HEAD | SKIP= BASE={base} AT=docs(gateway): describe it" in made
-    assert sum("--all-files" in line for line in made) == 2
+    assert (sum("--from-ref HEAD^ --to-ref HEAD" in line for line in made), sum("--all-files" in line for line in made)) == (2, 1)
 
 
 def test_each_pull_request_runs_its_push_stage_from_the_commit_before_it(workspace: Workspace, plan_file: Path, calls: Path) -> None:

@@ -23,15 +23,15 @@ The private certificate authority for internal TLS, on `security`. Its initialis
 
 ## Threat model
 
-- Whoever holds the CA key or the provisioner password can mint a certificate any internal service would trust. Both passwords are generated and held in OpenBao, and the CA is reachable only from containers on `caddy-proxy`. On `security` those are Caddy, `tinyauth`, `lldap`, `openbao`, `beszel-hub` and `gatus`, besides the consumers' step-cli containers, so each of them can reach port 9000. Issuance then rests on the provisioner password, and renewal on holding a current certificate.
+- Whoever holds the CA key or the provisioner password can mint a certificate any internal service would trust. Both passwords are generated and held in OpenBao, and the CA is reachable only from containers on `caddy-proxy`.
 - A leaked leaf certificate lets its holder impersonate that one service until it expires; certificates last 240 hours ([ADR 0008](../../decisions/0008-internal-certificate-lifetime/revision-001.md)).
-- Any container added to `caddy-proxy` on `security` can reach the CA the same way, so the provisioner password's strength and where it is stored carry the threat model.
+- Unknown: whether a host that joins `caddy-proxy` could reach port 9000 beyond the intended consumers. Check the network membership of every container on `security`.
 
 ## Observability
 
 - The image's health check runs `step ca health` from inside the container, and Beszel reports the container's state ([`beszel.md`](../monitoring/beszel.md)).
-- A CA that is up but not renewing shows as a missed `cert-renewer-*` heartbeat in Gatus ([`gatus.md`](../monitoring/gatus.md)). The `cert-expiry-*` heartbeats are Caddy's check of the certificate it serves, not of this CA ([`caddy.md`](../services/caddy.md#cert-expiry-alerting)).
-- Nothing watches the expiry of the CA's own root and intermediate certificates. When the intermediate lapses, every renewal fails at once and the first sign is a missed `cert-renewer-*` heartbeat. Read their dates with `step certificate inspect` on the files under `certs/` in the `data` volume. Unknown: how the root and intermediate are replaced, which also means distributing a new root to every host through `step_ca_client` and `tinyauth_ca_trust`.
+- A CA that is up but not renewing shows as a missed `cert-renewer-*` or `cert-expiry-*` heartbeat in Gatus ([`gatus.md`](../monitoring/gatus.md)); Caddy's expiry alerting is in [`caddy.md`](../services/caddy.md#cert-expiry-alerting).
+- Unknown: whether anything watches the expiry of the CA's own root and intermediate certificates, and how they are replaced. Check the jobs in `group_vars/all/main.yaml` and read the certificates' dates with `step certificate inspect` on the files under `certs/` in the `data` volume.
 
 ## Disaster recovery
 

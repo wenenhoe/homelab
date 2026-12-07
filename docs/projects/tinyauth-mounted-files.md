@@ -2,10 +2,18 @@
 id: PROJ-tinyauth-mounted-files
 title: "Tinyauth Mounted Files"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Mount tinyauth's config file and CA bundle read-only from the stack directory, so neither is seeded into the volume that holds its database."
 decision: ADR-0087/0
+allowed_paths:
+  - docker/tinyauth/**
+  - ansible/roles/tinyauth/**
+  - ansible/roles/tinyauth_ca_trust/**
+  - ansible/inventory/group_vars/all/app_catalog.yaml
+  - docs/topics/records/tinyauth.md
+  - docs/topics/deploy/volumes.md
+  - docs/topics/services/lldap.md
 super_project: compose-stack-files
 ---
 
@@ -27,7 +35,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Config file | Not started | `config.yaml` is mounted read-only from the stack directory at mode `0600` with `no_log`, `TINYAUTH_CONFIGFILE` points at it, and the `data` volume no longer receives it; a changed file recreates `tinyauth` in the same deploy run and logins still work |
+| 1 | Config file | Done | `config.yaml` is mounted read-only from the stack directory at mode `0600` with `no_log`, `TINYAUTH_CONFIGFILE` points at it, and the `data` volume no longer receives it; a changed file recreates `tinyauth` in the same deploy run and logins still work |
 | 2 | CA bundle | Not started | `tinyauth_ca_trust` writes `ca-bundle.pem` to the stack directory before `tinyauth` first starts, `tinyauth` mounts it read-only and `SSL_CERT_FILE` points at it; LDAPS verification against step-ca-issued certificates still passes and a changed bundle recreates `tinyauth` |
 | 3 | Files left in the volume on the running host | Not started | `config.yaml` and `ca-bundle.pem` are removed from `tinyauth_data`, with `_staging/data` and the seed record, on `security`, and no doc names them there |
 

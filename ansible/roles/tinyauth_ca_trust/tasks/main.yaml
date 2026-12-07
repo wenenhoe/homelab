@@ -37,10 +37,17 @@
     src: "{{ step_ca_client_root_cert_path }}"
   register: tinyauth_ca_trust_root_cert
 
-# Staged into tinyauth's own _staging/data/ dir, the same path
-# docker/tinyauth/configs/config.yaml.j2 already stages into as part of
-# its normal Play 4 init (see docs/topics/deploy/volumes.md) - so this reuses an
-# already-existing directory rather than needing its own file: task.
+# Staged into tinyauth's _staging/data/ dir. Nothing else stages into the data
+# volume, so compose's init does not create the directory and this role does,
+# owned as compose owns the staging trees it makes.
+- name: Ensure the staging directory for the data volume exists
+  ansible.builtin.file:
+    path: "{{ compose_deploy_dir }}/tinyauth/_staging/data"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
 - name: Work out the CA bundle's expected content
   ansible.builtin.set_fact:
     tinyauth_ca_trust_combined_bundle: |

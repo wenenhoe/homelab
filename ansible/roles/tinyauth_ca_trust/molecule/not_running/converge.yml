@@ -6,7 +6,8 @@
   check_mode: true
   vars:
     # The role's argument spec requires these before any task runs; the guard
-    # this scenario tests stops the role before either is used.
+    # this scenario tests stops the role before any is used.
+    ansible_user: root
     compose_deploy_dir: /opt/stacks
     step_ca_client_root_cert_path: /etc/step-ca/root_ca.crt
   tasks:

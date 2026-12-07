@@ -5,17 +5,19 @@
 # leaves the account unusable (a password it silently changes, a group that
 # is gone). Each failed run must also leave no helper container or rendered
 # config behind (refused_case.yml checks it). The role then runs again, so verify.yml reads the groups of
-# an account that was repaired, and a last run with a network lldap is not on
-# shows the role stopping rather than treating a failed probe as an answer.
+# an account that was repaired, and last runs with a network lldap is not on and
+# with an admin password it refuses show the role stopping rather than treating
+# a failed probe as an answer.
 - name: Side effect
   hosts: all
   become: true
   vars_files:
     - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/curl.yml"
   tasks:
-    - name: Remember the observer password the scenario's host vars set
+    - name: Remember the passwords the scenario's host vars set
       ansible.builtin.set_fact:
         lldap_bootstrap_scenario_observer_password: "{{ tinyauth_ldap_observer_password }}"
+        lldap_bootstrap_scenario_admin_password: "{{ lldap_ldap_user_pass }}"
       no_log: true
 
     - name: Delete the observer account directly in lldap
@@ -115,3 +117,17 @@
           task: Run lldap's own bootstrap.sh against the observer config
           expect:
             - lldap-bootstrap-no-such-network
+
+    # The observer still binds, so only the group probe, which reads as admin,
+    # fails, and a probe that fails reads as "not converged". bootstrap.sh then
+    # cannot log in as admin and stops nonzero, which has to stop the play at
+    # that task and leave the account as it was.
+    - name: Run the role with an admin password lldap refuses
+      ansible.builtin.include_tasks: tasks/refused_case.yml
+      vars:
+        lldap_bootstrap_case:
+          name: an admin password lldap refuses (failure is deliberate and expected)
+          admin_password: "Zk4-notit-Jv8!"
+          task: Run lldap's own bootstrap.sh against the observer config
+          expect:
+            - "jq: parse error"

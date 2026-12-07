@@ -211,7 +211,6 @@ app_catalog:
     recovery_tier: 1
     volumes:
       - name: data
-      - name: scripts
     scripts:
       - entrypoint.sh
     configs:
@@ -252,19 +251,18 @@ app_catalog:
       - name: bluemap_config
       - name: bluemap_web
       - name: bluemap_data
-      - name: extras
     scripts:
       - run_upgrade.sh
       - run_restore.sh
     configs:
       - src: modrinth-mods.txt
-        dest: extras/modrinth-mods.txt
+        dest: modrinth-mods.txt
       - src: bluemap-core.conf
         dest: bluemap_config/core.conf
     backup:
       # Only `backups` — already RCON-quiesced by the backups service above.
-      # Never `data` (risks a mid-write world file) or bluemap_*/extras
-      # (regenerable render cache / Ansible-managed — see docs/topics/deploy/volumes.md).
+      # Never `data` (risks a mid-write world file) or bluemap_*
+      # (regenerable render cache — see docs/topics/deploy/volumes.md).
       volumes: [backups]
       # itzg/mc-backup already gzips this volume's contents itself, so a
       # second gzip pass here would just be compressing a .tar.gz again

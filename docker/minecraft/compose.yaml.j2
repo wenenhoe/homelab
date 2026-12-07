@@ -79,7 +79,7 @@ services:
     container_name: minecraft-mc
     volumes:
       - data:/data
-      - extras:/extras:ro
+      - ./modrinth-mods.txt:/extras/modrinth-mods.txt:ro
     environment:
       TZ: "{{ server_timezone }}"
       EULA: "TRUE"
@@ -129,6 +129,3 @@ volumes:
   bluemap_data:
     external: true
     name: minecraft_bluemap_data
-  extras:
-    external: true
-    name: minecraft_extras

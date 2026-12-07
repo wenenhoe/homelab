@@ -5,7 +5,7 @@ The secrets store: a single-node OpenBao with integrated raft storage on `securi
 ## Dependencies
 
 - Needs `step-ca` for its listener certificate. The container crash-loops until `step_ca_cert` issues it, so a fresh `security` brings up `step-ca` first ([`deployment.md`](../security/openbao/deployment.md#first-bring-up-order)).
-- Needs the `caddy-proxy` Docker network and the `data`, `config` and `certs` volumes.
+- Needs the `caddy-proxy` Docker network and the `data` and `certs` volumes.
 - Needs an operator to unseal it after every restart ([`deployment.md`](../security/openbao/deployment.md#init-and-unseal--manual-via-initpy-and-unsealpy)).
 - Needed by the `secrets` role and every playbook that reads a secret, the CD agent's AppRoles, and the Gatus tokens ([`secrets.md`](../security/secrets.md), [`openbao-cd-agent-approles.md`](../security/openbao/openbao-cd-agent-approles.md)). Restores need it too, for their S3 keys.
 - Needed by the `rotation-read-watcher` on the same host, which logs in once at start and restarts until the store is unsealed. The watcher is installed by hand, not by Ansible ([`rotation-read-watcher.md`](../security/openbao/rotation-read-watcher.md#installing)).

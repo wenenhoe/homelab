@@ -206,11 +206,3 @@ def test_every_catalog_app_classifies_and_drops_nothing(name):
     result = app_deploy_plan(app)
     assert sum(len(bucket) for bucket in result["configs"].values()) == len(app.get("configs") or [])
     assert sum(len(bucket) for bucket in result["scripts"].values()) == len(app.get("scripts") or [])
-
-
-def test_the_catalog_apps_with_scripts_split_the_way_their_volumes_say():
-    catalog = _catalog()
-    step_ca = app_deploy_plan({"name": "step-ca", **catalog["step-ca"]})
-    minecraft = app_deploy_plan({"name": "minecraft", **catalog["minecraft"]})
-    assert step_ca["scripts"]["seeded"] and not step_ca["scripts"]["direct"]
-    assert minecraft["scripts"]["direct"] and not minecraft["scripts"]["seeded"]

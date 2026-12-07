@@ -4,7 +4,7 @@ A Fabric game server with a map viewer and an in-stack backup container, on `pla
 
 ## Dependencies
 
-- Needs the `caddy-proxy` network for the map route, six volumes (the world in `data`, the backup tars in `backups`, and the map's config, web and data volumes and `extras`), the upgrade and restore scripts, and mod lists that are downloaded from Modrinth at start.
+- Needs the `caddy-proxy` network for the map route, five volumes (the world in `data`, the backup tars in `backups`, and the map's config, web and data volumes), the upgrade and restore scripts, and mod lists that are downloaded from Modrinth at start.
 - Needed by nothing else. The `mc-backup` container quiesces the server over RCON, so it needs the server up.
 
 ## Data

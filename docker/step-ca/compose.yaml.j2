@@ -6,7 +6,7 @@ services:
     container_name: step-ca
     volumes:
       - data:/home/step
-      - scripts:/scripts
+      - ./scripts/entrypoint.sh:/scripts/entrypoint.sh:ro
     environment:
       TZ: "{{ server_timezone }}"
       STEPPATH: /home/step
@@ -40,6 +40,3 @@ volumes:
   data:
     external: true
     name: step-ca_data
-  scripts:
-    external: true
-    name: step-ca_scripts

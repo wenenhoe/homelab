@@ -1,0 +1,52 @@
+---
+# converge.yml deployed the real step-ca stack. What only the real image shows: it starts healthy with the repository's
+# entrypoint mounted read-only from the stack directory, and a restart of the hardened service counts no restart and
+# starts it again. That a changed mounted file recreates the service is `mounted_files`'.
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Wait for step-ca to report healthy
+      community.docker.docker_container_info:
+        name: step-ca
+      register: compose_step_ca_container
+      until: (compose_step_ca_container.container.State.Health.Status | default('')) == 'healthy'
+      retries: 30
+      delay: 5
+
+    - name: Read the entrypoint as the container sees it
+      community.docker.docker_container_exec:
+        container: step-ca
+        command: cat /scripts/entrypoint.sh
+      register: compose_step_ca_entrypoint
+      changed_when: false
+
+    - name: Confirm the entrypoint is mounted from the stack directory, read-only, and is the repository's
+      vars:
+        compose_step_ca_mount: >-
+          {{ compose_step_ca_container.container.Mounts
+             | selectattr('Destination', 'equalto', '/scripts/entrypoint.sh') | list }}
+      ansible.builtin.assert:
+        that:
+          - compose_step_ca_mount | length == 1
+          - compose_step_ca_mount[0].Type == 'bind'
+          - compose_step_ca_mount[0].Source == compose_deploy_dir ~ '/step-ca/scripts/entrypoint.sh'
+          - not compose_step_ca_mount[0].RW
+          - compose_step_ca_entrypoint.stdout | trim == (lookup('file', playbook_dir ~ '/files/docker/step-ca/scripts/entrypoint.sh') | trim)
+
+    # The hardened service is restarted once and must start again from the mounted entrypoint.
+    - name: Restart step-ca
+      ansible.builtin.command: docker restart step-ca  # noqa: command-instead-of-module
+      changed_when: true
+
+    - name: Wait for step-ca to report healthy again
+      community.docker.docker_container_info:
+        name: step-ca
+      register: compose_step_ca_restarted
+      until: (compose_step_ca_restarted.container.State.Health.Status | default('')) == 'healthy'
+      retries: 30
+      delay: 5
+
+    - name: Confirm the restart counted nothing
+      ansible.builtin.assert:
+        that: compose_step_ca_restarted.container.RestartCount == 0

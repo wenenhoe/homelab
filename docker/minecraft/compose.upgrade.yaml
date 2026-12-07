@@ -4,7 +4,7 @@ services:
   test-upgrade:
     image: ghcr.io/itzg/minecraft-server:java25@sha256:d924139adbd5c112308600274584465e6f5f82e33c0f7029523047bb4ac7e0f4
     volumes:
-      - extras:/extras:ro
+      - ./modrinth-mods.txt:/extras/modrinth-mods.txt:ro
     environment:
       EULA: "TRUE"
       SETUP_ONLY: true
@@ -22,7 +22,3 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-volumes:
-  extras:
-    external: true
-    name: minecraft_extras

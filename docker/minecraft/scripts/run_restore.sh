@@ -95,7 +95,9 @@ restart_stack() {
     return
   fi
   echo "Bringing the minecraft stack back up..."
-  docker compose -f compose.yaml up -d
+  # No -f: Compose then reads compose.override.yaml, which carries the label that
+  # recreates a service when a file it mounts changes. -f compose.yaml would drop it.
+  docker compose up -d
 }
 trap restart_stack EXIT
 

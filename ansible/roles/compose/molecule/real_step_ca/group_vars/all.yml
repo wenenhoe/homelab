@@ -1,0 +1,20 @@
+---
+ansible_user: root
+compose_deploy_dir: /opt/stacks
+compose_source_dir: "{{ playbook_dir }}/files/docker"
+project_root: "{{ playbook_dir }}"  # noqa: var-naming[no-role-prefix]
+# The real catalog entry, extracted rather than copied (docs/topics/testing/molecule-fixtures.md).
+app_catalog: >-  # noqa: var-naming[no-role-prefix]
+  {{
+    (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+     | from_yaml).app_catalog
+  }}
+compose_apps:
+  - name: step-ca
+# What compose.yaml.j2 and env.j2 read. Throwaway values: the secrets role makes the real ones.
+server_timezone: Asia/Singapore  # noqa: var-naming[no-role-prefix]
+step_ca_provisioner_name: internal-services  # noqa: var-naming[no-role-prefix]
+step_ca_password: molecule-test-step-ca-password  # noqa: var-naming[no-role-prefix]
+step_ca_provisioner_password: molecule-test-provisioner-password  # noqa: var-naming[no-role-prefix]
+lan_domain: lan.molecule.test  # noqa: var-naming[no-role-prefix]
+caddy_domain: sec.lan.molecule.test  # noqa: var-naming[no-role-prefix]

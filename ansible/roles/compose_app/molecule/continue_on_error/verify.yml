@@ -34,6 +34,19 @@
       failed_when: compose_app_fail_containers.containers | length > 0
 
     # --- bind9/caddy were never touched at all -------------------------------
+    # Control for the absence check below: it also passes when the stacks
+    # directory itself is missing, so show that it exists and that the apps
+    # that did deploy have their own directory in it.
+    - name: Confirm the stacks directory exists and holds the deployed apps
+      ansible.builtin.stat:
+        path: "{{ compose_deploy_dir }}/{{ item }}"
+      register: compose_app_stack_dirs
+      failed_when: not (compose_app_stack_dirs.stat.exists and compose_app_stack_dirs.stat.isdir)
+      loop:
+        - ""
+        - app_ok_1
+        - app_ok_2
+
     - name: Confirm self-managed apps were never processed by compose_app
       ansible.builtin.stat:
         path: "{{ compose_deploy_dir }}/{{ item }}"

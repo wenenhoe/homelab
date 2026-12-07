@@ -70,6 +70,13 @@ dialog.drawer::backdrop{background:rgb(0 0 0/.45)}
 :is(section,.doc) tbody tr:hover{background:var(--accent-bg)}
 td.title{font-weight:600}
 
+/* column headings stay under the top bar. The table clips its rounded corners with `clip`: `hidden` makes it a scroll box, which holds a sticky cell still */
+@media (min-width:62rem){
+ :is(section,.doc) table{overflow:clip}
+ :is(section,.doc) thead th{position:sticky;top:calc(3.5rem + 1px)}
+}
+@media (min-width:62rem) and (max-height:30rem){:is(section,.doc) thead th{top:0}}
+
 /* a list folded away on a phone */
 details.fold{margin:.75rem 0;padding:0;border:0;background:none}
 details.fold>summary{cursor:pointer;min-height:44px;margin:0 0 .5rem;padding:0;border:0;background:none;display:flex;align-items:center;font-weight:600;color:var(--accent)}

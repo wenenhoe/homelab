@@ -79,3 +79,14 @@ def test_a_code_span_of_a_space_alone_stays_within_its_paragraph(tree, tmp_path)
 def test_a_folded_list_is_closed_on_a_phone_only(tree, tmp_path, width, open_):
     with opened(site.build(tree, draw=drawn), tmp_path, "projects/", width) as page:
         assert page.evaluate("document.querySelector('details.fold').open") is open_
+
+
+@pytest.mark.parametrize(("height", "bar"), [pytest.param(800, True, id="tall"), pytest.param(400, False, id="short")])
+def test_the_column_headings_of_a_long_table_stay_on_screen(tree, tmp_path, height, bar):
+    rows = "".join(f"| row {n} | text |\n" for n in range(80))
+    (tree / "docs/topics/infra/network.md").write_text(f"# Rows\n\n| Name | Covers |\n| :--- | :--- |\n{rows}", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280, height) as page:
+        page.evaluate("document.querySelectorAll('article.doc tbody tr')[60].scrollIntoView({block: 'center', behavior: 'instant'})")
+        top = page.evaluate("document.querySelector('article.doc thead th').getBoundingClientRect().top")
+        below = page.evaluate("document.querySelector('header.bar').getBoundingClientRect().bottom") if bar else 0
+    assert top == pytest.approx(below, abs=1)

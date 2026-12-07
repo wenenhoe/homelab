@@ -277,7 +277,7 @@ class TestTheRealConfig:
         assert len(hook_pins.check(re.sub(r"(entry: ghcr\.io/hadolint/hadolint:v[0-9.]+)@sha256:[0-9a-f]{64}", r"\1", config_text, count=1))) == 1
 
     def test_an_unpinned_dependency_fails(self, config_text):
-        assert len(hook_pins.check(config_text.replace("ansible==15.0.0", "ansible", 1))) == 1
+        assert len(hook_pins.check(re.sub(r"ansible==[0-9.]+", "ansible", config_text, count=1))) == 1
 
     def test_main_exits_one_on_a_failure_and_zero_on_a_pass(self, tmp_path, capsys):
         bad = tmp_path / "bad.yaml"

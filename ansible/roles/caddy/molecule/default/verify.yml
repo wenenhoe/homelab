@@ -65,6 +65,12 @@
       retries: 15
       delay: 10
 
+    # The control for `unregistered`'s absence check, which runs this same
+    # query: it finds a caddy container when one is deployed.
+    - name: Confirm the query for a container named caddy finds the deployed one
+      ansible.builtin.assert:
+        that: caddy_container_info.exists
+
     # --- The container is given the file on the host, read-only -----------------
     - name: Read the Caddyfile as the container sees it
       ansible.builtin.command: docker exec caddy cat /etc/caddy/Caddyfile  # noqa: command-instead-of-module

@@ -1,0 +1,82 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Read back the rendered env file
+      ansible.builtin.slurp:
+        path: /etc/cert-renewer/widget.env
+      register: step_ca_cert_renew_restarts_after_env
+
+    - name: Confirm the env file lists both apps
+      ansible.builtin.assert:
+        that:
+          - "(step_ca_cert_renew_restarts_after_env.content | b64decode) is search('^RENEW_RESTARTS_AFTER=sidecar relay$', multiline=True)"
+        fail_msg: "Rendered env: {{ step_ca_cert_renew_restarts_after_env.content | b64decode }}"
+
+    # The containers the unit's restart has to reach, found by the names
+    # Compose gives them, with their start times before the line runs. The
+    # renewed app's own stand-in is read too: the line restarts the apps
+    # listed after it, not the app itself.
+    - name: Record the start times before the unit's line runs
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      loop:
+        - sidecar-sidecar-1
+        - relay-relay-1
+        - widget-test
+      register: step_ca_cert_renew_restarts_after_before
+      failed_when: not step_ca_cert_renew_restarts_after_before.exists
+
+    # The unit's own ExecStartPost= line for RENEW_RESTARTS_AFTER, read out of
+    # the rendered unit and run with the instance's real env file, so a change
+    # to the loop or the compose command is what this scenario runs. %i is the
+    # instance name and $$ is systemd's escape for a literal $. The file is
+    # read as systemd reads it, each line's value whole up to the line's end:
+    # sourcing it as shell would run `relay` as a command and leave the variable
+    # holding `sidecar` alone.
+    - name: Run the unit's own RENEW_RESTARTS_AFTER= ExecStartPost= line
+      ansible.builtin.shell: |
+        set -o pipefail
+        while IFS= read -r entry; do
+          [ -n "$entry" ] || continue
+          export "${entry%%=*}=${entry#*=}"
+        done < /etc/cert-renewer/widget.env
+        line=$(systemctl cat cert-renewer@widget.service | sed -n 's/^ExecStartPost=//p' | grep -F 'RENEW_RESTARTS_AFTER' | sed 's/%i/widget/g; s/\$\$/$/g')
+        [ -n "$line" ] || exit 99
+        bash -c "$line"
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Read the start times after
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      loop:
+        - sidecar-sidecar-1
+        - relay-relay-1
+        - widget-test
+      register: step_ca_cert_renew_restarts_after_after
+
+    # StartedAt changes on every restart, which RestartCount does not for a
+    # manual one. The stand-in of the renewed app is the control: it is read by
+    # the same module and must keep its start time.
+    - name: Confirm each listed app restarted, running, and the renewed app did not
+      ansible.builtin.assert:
+        that:
+          - step_ca_cert_renew_restarts_after_after.results[0].container.State.StartedAt
+            != step_ca_cert_renew_restarts_after_before.results[0].container.State.StartedAt
+          - step_ca_cert_renew_restarts_after_after.results[1].container.State.StartedAt
+            != step_ca_cert_renew_restarts_after_before.results[1].container.State.StartedAt
+          - step_ca_cert_renew_restarts_after_after.results[2].container.State.StartedAt
+            == step_ca_cert_renew_restarts_after_before.results[2].container.State.StartedAt
+          - step_ca_cert_renew_restarts_after_after.results[0].container.State.Status == 'running'
+          - step_ca_cert_renew_restarts_after_after.results[1].container.State.Status == 'running'
+        fail_msg: >-
+          The line did not restart exactly the listed apps. Start times,
+          sidecar {{ step_ca_cert_renew_restarts_after_before.results[0].container.State.StartedAt }} ->
+          {{ step_ca_cert_renew_restarts_after_after.results[0].container.State.StartedAt }},
+          relay {{ step_ca_cert_renew_restarts_after_before.results[1].container.State.StartedAt }} ->
+          {{ step_ca_cert_renew_restarts_after_after.results[1].container.State.StartedAt }},
+          widget-test {{ step_ca_cert_renew_restarts_after_before.results[2].container.State.StartedAt }} ->
+          {{ step_ca_cert_renew_restarts_after_after.results[2].container.State.StartedAt }}.

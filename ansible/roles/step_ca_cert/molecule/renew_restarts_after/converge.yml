@@ -1,0 +1,102 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    compose_deploy_dir: /opt/stacks
+    compose_source_dir: "{{ playbook_dir }}/files/docker"
+    project_root: "{{ playbook_dir }}"
+    # Only read into the renewal unit's env file: no step-ca is started, since
+    # the cert below is already in the volume and nothing is issued.
+    step_ca_client_root_cert_path: /etc/step-ca/root_ca.crt
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/step_cli.yml"
+  tasks:
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    # Each is its own compose project under /opt/stacks, which is what the
+    # renewal unit's restart command addresses.
+    - name: Init and deploy each app the renewal unit restarts
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: main
+      loop: "{{ resolved_apps }}"
+      loop_control:
+        loop_var: compose_app_item
+        label: "{{ compose_app_item.name }}"
+
+    - name: Create the certs volume the renewed app mounts
+      community.docker.docker_volume:
+        name: widget_certs
+
+    - name: Start a stand-in for the renewed app
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: widget-test
+        image: "{{ molecule_helpers_alpine_image }}"
+        command: [sleep, infinity]
+        volumes:
+          - widget_certs:/data/certs
+        state: started
+
+    - name: Check whether the cert is already seeded
+      community.docker.docker_container_exec:
+        container: widget-test
+        command: "test -f /data/certs/fullchain.pem"
+      register: step_ca_cert_renew_restarts_after_seeded
+      changed_when: false
+      failed_when: false
+
+    # Names the role requests ("widget" and "widget.<caddy_domain>"), so it
+    # finds a cert it has no reason to replace and issues nothing.
+    - name: Seed a cert for the names the role requests
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: widget-cert-seed
+        image: "{{ molecule_helpers_step_cli_image }}"
+        user: root
+        volumes:
+          - widget_certs:/certs
+        command:
+          - step
+          - certificate
+          - create
+          - widget
+          - /certs/fullchain.pem
+          - /certs/privkey.pem
+          - --profile
+          - self-signed
+          - --subtle
+          - --san
+          - widget
+          - --san
+          - "widget.{{ caddy_domain }}"
+          - --no-password
+          - --insecure
+          - --force
+        detach: false
+        cleanup: true
+        log_driver: json-file
+      when: step_ca_cert_renew_restarts_after_seeded.rc != 0
+
+    - name: Run the role under test, restarting two other apps after the renewal
+      ansible.builtin.include_role:
+        name: step_ca_cert
+      vars:
+        step_ca_cert_app_name: widget
+        step_ca_cert_common_name: widget
+        step_ca_cert_container_name: widget-test
+        step_ca_cert_renew_restarts_after:
+          - sidecar
+          - relay

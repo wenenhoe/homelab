@@ -7,7 +7,7 @@ short: Reliance on working decisions
 solution: A revision is approved or accepted only when every lineage it relies on has an accepted revision, a reliance added on any other target fails the check, and the reliances that already stand stay warnings until they settle
 summary: How an approved decision's dependence on another decision is recorded, and why a decision may not be approved on a boundary that is not yet built.
 topic: documentation-process
-status: working
+status: approved
 supersedes: 0
 related: [ADR-0037, ADR-0058]
 ---
@@ -31,7 +31,7 @@ Everything in revision 0 stands except where this revision says otherwise.
 
 **A revision rests only on accepted decisions.** An `approved` or `accepted` revision with a `relies_on:` entry needs every target lineage to have an `accepted` revision. This replaces revision 0's rule that an `approved` revision needs a target that is `approved` or `accepted`. A `working` revision may declare any reliance and is not checked, as before, but it cannot become `approved` until every target has an `accepted` revision.
 
-**A reliance added on any other target fails.** The drift check compares with the base branch. An entry is new unless the same entry was already in a revision that was `approved` or `accepted` on the base. A new entry whose target has no `accepted` revision fails the change, naming the reliant revision, the target, the target's state and the reason. A revision that becomes `approved` in a change has its entries judged as new.
+**A reliance added on any other target fails.** The drift check compares with the base branch. An entry is identified by its revision and its target lineage, and its reason is not part of that, so correcting a reason does not make it new. An entry is new unless the same entry was already in a revision that was `approved` or `accepted` on the base. A new entry whose target has no `accepted` revision fails the change, naming the reliant revision, the target, the target's state and the reason. A revision that becomes `approved` in a change has its entries judged as new.
 
 **The reliances that already stand stay warnings.** Those that were in an `approved` or `accepted` revision on the base are printed as warnings, as revision 0 prints them, until their targets have an `accepted` revision. The change that clears the last of them switches CI to `--strict`, which applies the rule above to every entry and ends the exemption.
 
@@ -71,7 +71,7 @@ The "rests on" label in the planning view and the "Relies on" note in the decisi
 
 ## Validation
 
-- Unit tests over fixture lineages: a new entry on a target that is `working`, `approved` and `accepted`; an entry unchanged in a revision that was `approved` on the base, which stays a warning; a `working` revision with an entry on a non-accepted target that becomes `approved` in the change, which fails; an `accepted` revision on an `approved` target; a loop.
+- Unit tests over fixture lineages: a new entry on a target that is `working`, `approved` and `accepted`; an entry unchanged in a revision that was `approved` on the base, and one whose reason alone was edited, which stay warnings; a `working` revision with an entry on a non-accepted target that becomes `approved` in the change, which fails; an `accepted` revision on an `approved` target; a loop.
 - A test that the warning does not change the exit status, and that `--strict` fails every entry on a target that is not accepted.
 - The docs check run on the repository, whose ten warnings do not change.
 

@@ -174,8 +174,11 @@ app_catalog:
     volumes:
       - name: data
     configs:
+      # Mounted read-only from the stack directory. The process runs as root
+      # with DAC_OVERRIDE, so the owner of this 0600 file does not decide
+      # whether it can read it.
       - src: config.yaml.j2
-        dest: "data/config.yaml"
+        dest: config.yaml
         mode: "0600"
         no_log: true
     backup:

@@ -31,9 +31,9 @@
           the observer account likely didn't exist in time for its
           first boot attempt.
 
-    # The compose file drops every capability but DAC_OVERRIDE, and the volume
-    # seed leaves /data owned by ansible_user, so a root process can write
-    # there only through DAC_OVERRIDE.
+    # The compose file drops every capability but DAC_OVERRIDE. Nothing is seeded
+    # into the volume here, so /data keeps the owner the image gives it, which is
+    # not root: a root process writes there only through DAC_OVERRIDE.
     - name: Read the data volume
       community.docker.docker_volume_info:
         name: tinyauth_data
@@ -49,22 +49,50 @@
         path: "{{ tinyauth_verify_volume.volume.Mountpoint }}/tinyauth.db"
       register: tinyauth_verify_db
 
-    - name: Assert /data keeps the seeding account's owner and mode, and the database exists
+    - name: Assert /data is not owned by root, and the database exists
       ansible.builtin.assert:
         that:
-          - tinyauth_verify_data_dir.stat.pw_name == ansible_user
-          - tinyauth_verify_data_dir.stat.uid == tinyauth_fixture_owner_id
-          - tinyauth_verify_data_dir.stat.gr_name == ansible_user
-          - tinyauth_verify_data_dir.stat.gid == tinyauth_fixture_owner_id
+          - tinyauth_verify_data_dir.stat.uid != 0
           - tinyauth_verify_data_dir.stat.mode == '0755'
           - tinyauth_verify_db.stat.exists
           - tinyauth_verify_db.stat.size > 0
         fail_msg: >-
-          /data is {{ tinyauth_verify_data_dir.stat.pw_name }}:{{
-          tinyauth_verify_data_dir.stat.gr_name }} mode {{
-          tinyauth_verify_data_dir.stat.mode }}, tinyauth.db exists:
-          {{ tinyauth_verify_db.stat.exists }}; expected {{ ansible_user }}:{{
-          ansible_user }} mode 0755 and a database.
+          /data is owned by uid {{ tinyauth_verify_data_dir.stat.uid }} with
+          mode {{ tinyauth_verify_data_dir.stat.mode }}, tinyauth.db exists:
+          {{ tinyauth_verify_db.stat.exists }}; expected an owner other than
+          root, mode 0755 and a database.
+
+    # The config is rendered into the stack directory and mounted read-only,
+    # so the data volume holds only what tinyauth writes.
+    - name: Stat the rendered config in the stack directory
+      ansible.builtin.stat:
+        path: /opt/stacks/tinyauth/config.yaml
+      register: tinyauth_verify_config
+
+    - name: Stat the config's old place in the volume
+      ansible.builtin.stat:
+        path: "{{ tinyauth_verify_volume.volume.Mountpoint }}/config.yaml"
+      register: tinyauth_verify_config_in_volume
+
+    - name: Assert the config is mounted read-only from the stack directory and not in the volume
+      vars:
+        tinyauth_verify_config_mount: >-
+          {{ tinyauth_verify_info.container.Mounts
+             | selectattr('Destination', 'equalto', '/etc/tinyauth/config.yaml') | list }}
+      ansible.builtin.assert:
+        that:
+          - tinyauth_verify_config.stat.exists
+          - tinyauth_verify_config.stat.mode == '0600'
+          - not tinyauth_verify_config_in_volume.stat.exists
+          - tinyauth_verify_config_mount | length == 1
+          - tinyauth_verify_config_mount[0].Source == '/opt/stacks/tinyauth/config.yaml'
+          - not tinyauth_verify_config_mount[0].RW
+        fail_msg: >-
+          Expected /opt/stacks/tinyauth/config.yaml at mode 0600, mounted
+          read-only at /etc/tinyauth/config.yaml, and no config.yaml in the
+          data volume; found mode {{ tinyauth_verify_config.stat.mode | default('missing') }},
+          mounts {{ tinyauth_verify_config_mount }}, in the volume:
+          {{ tinyauth_verify_config_in_volume.stat.exists }}.
 
     # A hardened service is restarted once, to show it comes back under its
     # own capability set and not only from the first boot.

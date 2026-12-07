@@ -11,7 +11,7 @@ The forward-auth gate in front of every Caddy route that does not set `auth: fal
 ## Data
 
 - A SQLite database in the `data` volume: sessions and login state. Account data is not here; it stays in lldap.
-- `config.yaml` is mode `0600` and holds the observer bind password, a secret.
+- `config.yaml` is rendered into the stack directory at mode `0600` and mounted read-only at `/etc/tinyauth/config.yaml`, outside the volume ([`volumes.md`](../deploy/volumes.md#files-mounted-read-only-from-the-stack-directory)). It holds the observer bind password, a secret that is a generated random value, so the mount's checksum label gives nothing away. A changed file recreates the container.
 
 ## Exposure
 

@@ -6,8 +6,12 @@ services:
     container_name: tinyauth
     volumes:
       - data:/data
+      # Outside the data volume: the file is rendered by Ansible and only read
+      # here, and a file mounted inside the volume would leave an empty
+      # placeholder in its backup. A changed file recreates this service.
+      - ./config.yaml:/etc/tinyauth/config.yaml:ro
     environment:
-      - TINYAUTH_CONFIGFILE=/data/config.yaml
+      - TINYAUTH_CONFIGFILE=/etc/tinyauth/config.yaml
       # Go's crypto/x509.SystemCertPool() (non-macOS Unix) honors this,
       # extending the default trust store with step-ca's root - see
       # docs/topics/services/lldap.md for why this file, not tinyauth's own config, is

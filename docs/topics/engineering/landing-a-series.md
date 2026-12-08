@@ -188,6 +188,8 @@ Each detached run replays on its own scratch worktree of the base, so series tha
 - A run says which slugs it holds when it starts, and a run started while another that is going holds one of them stops before anything runs, naming the slug and the run.
 - A kept branch's record carries the series that left it. A replay of another series that would replace it stops, naming the slug and the series that holds it, until that series has landed or its branch is deleted with `git branch -D`. A series redelivered with the same first slug replaces its own branches, whatever its files are called.
 
+Landing is one at a time per base. A `--land` takes a lock on the base (`land-series/locks/` beside the records) before it fetches or pushes anything, and a run that finds it held says `another run is landing on <base>; waiting for it to finish`, waits, and lands on what the other left; a base that moved meanwhile is [rebuilt](#when-the-base-moves) as usual. The lock belongs to the process, so a run that died releases it, and a replay without `--land` takes none.
+
 A layer number such as `0001` belongs to its series file alone: it orders the commits within the file and groups them into one pull request, and a second series may use it again.
 
 ## What a failed check shows
@@ -208,6 +210,7 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | The replay lists commits on the stop list | Type `v` to read the diff, then `yes`; without a terminal it stops ([the stop list](#the-stop-list)) |
 | `--land`: the base moved and the change conflicts with it, or `--no-rebuild`, or it moved again after two rebuilds | Run the replay again, resolving the conflict in the patches first |
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
+| `--land` says another run is landing on the base | Nothing: it waits for that run to finish and goes on; `--status` shows both |
 | A branch is held by another series or run | Give the pull request a slug of its own, or land that series first, or delete its kept branch |
 | A detached run is `waiting` or `died` | `--attach` answers a question it waits on; for `died`, read the `child.log` it names, then run again |
 | A required check failed, or 90 minutes passed | Read what the run printed under each failed check, or the pull request's checks; `--land` again continues |

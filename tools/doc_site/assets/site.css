@@ -1,5 +1,5 @@
 :root{--radius:.75rem;--ok:#1a7f37;--info:#0b5cad;--warn:#9a6700;--mute:#59636e;--bad:#b3261e;--shadow:0 1px 2px rgb(0 0 0/.08),0 1px 8px rgb(0 0 0/.04)}
-@media (prefers-color-scheme:dark){:root{--ok:#4ac26b;--info:#6cb0ff;--warn:#e3b341;--mute:#9aa4af;--bad:#ff8a80;--shadow:0 1px 2px rgb(0 0 0/.5)}}
+@media (prefers-color-scheme:dark){:root{--accent:#6cb0ff;--accent-hover:#a8d0ff;--ok:#4ac26b;--info:#6cb0ff;--warn:#e3b341;--mute:#9aa4af;--bad:#ff8a80;--shadow:0 1px 2px rgb(0 0 0/.5)}}
 html{scroll-padding-top:4.5rem}
 body{display:block;grid-template-columns:none;margin:0;font-size:1rem}
 body>*{grid-column:auto}
@@ -15,7 +15,7 @@ main h4{margin:1.25rem 0 .5rem;font-size:1rem}
 details.legend{margin:0 0 1rem}
 details.legend summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--accent)}
 details.legend p{color:var(--text-light);margin:.5rem 0}
-code{font-size:1em;overflow-wrap:anywhere;color:var(--text);background:var(--accent-bg);padding:.1em .2em;border-radius:.3em}
+code{font-size:max(.9em,12px);overflow-wrap:anywhere;color:var(--text);background:var(--accent-bg);padding:.1em .15em;border-radius:.3em}
 /* otherwise a span of a space alone hangs past the end of its line, and its padding makes the paragraph wider than the page */
 .doc code{white-space:break-spaces}
 a code,.eyebrow code{color:inherit;background:none;padding:0}
@@ -69,6 +69,13 @@ dialog.drawer::backdrop{background:rgb(0 0 0/.45)}
 :is(section,.doc) tbody tr:nth-child(even){background:transparent}
 :is(section,.doc) tbody tr:hover{background:var(--accent-bg)}
 td.title{font-weight:600}
+
+/* column headings stay under the top bar. The table clips its rounded corners with `clip`: `hidden` makes it a scroll box, which holds a sticky cell still */
+@media (min-width:62rem){
+ :is(section,.doc) table{overflow:clip}
+ :is(section,.doc) thead th{position:sticky;top:calc(3.5rem + 1px)}
+}
+@media (min-width:62rem) and (max-height:30rem){:is(section,.doc) thead th{top:0}}
 
 /* a list folded away on a phone */
 details.fold{margin:.75rem 0;padding:0;border:0;background:none}
@@ -174,6 +181,7 @@ details.fold>summary{cursor:pointer;min-height:44px;margin:0 0 .5rem;padding:0;b
 .facts .rely{display:block}.facts .why{display:block;font-size:.85rem;color:var(--text-light)}
 .notice{margin:1rem 0;padding:.6rem 1rem;border-left:4px solid var(--mute);background:color-mix(in srgb,var(--mute) 12%,transparent);border-radius:0 .4rem .4rem 0}
 .doc{border:0;margin:0;padding:0;max-width:none}
+main h1+.doc,main h1+.with-toc{margin-top:.75rem}
 /* prose of a document keeps one reading measure; tables, code and figures use the width */
 main:has(.doc) .lede,main:has(.doc) .notice,.doc>:is(p,ul,ol,blockquote,dl,h1,h2,h3,h4,h5,h6){max-width:72ch}
 .doc>:first-child{margin-top:0}

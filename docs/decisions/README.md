@@ -13,6 +13,7 @@ Write one when a decision:
   available on a given platform)
 - would be expensive to reverse, or someone new would otherwise have to
   reconstruct it from old commits
+
 Skip it for a trivial or cheaply reversible choice, an implementation
 detail inside an established pattern, or a temporary experiment. A
 question with no chosen solution yet is an

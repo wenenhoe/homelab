@@ -79,3 +79,44 @@ def test_a_code_span_of_a_space_alone_stays_within_its_paragraph(tree, tmp_path)
 def test_a_folded_list_is_closed_on_a_phone_only(tree, tmp_path, width, open_):
     with opened(site.build(tree, draw=drawn), tmp_path, "projects/", width) as page:
         assert page.evaluate("document.querySelector('details.fold').open") is open_
+
+
+@pytest.mark.parametrize(("height", "bar"), [pytest.param(800, True, id="tall"), pytest.param(400, False, id="short")])
+def test_the_column_headings_of_a_long_table_stay_on_screen(tree, tmp_path, height, bar):
+    rows = "".join(f"| row {n} | text |\n" for n in range(80))
+    (tree / "docs/topics/infra/network.md").write_text(f"# Rows\n\n| Name | Covers |\n| :--- | :--- |\n{rows}", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280, height) as page:
+        page.evaluate("document.querySelectorAll('article.doc tbody tr')[60].scrollIntoView({block: 'center', behavior: 'instant'})")
+        top = page.evaluate("document.querySelector('article.doc thead th').getBoundingClientRect().top")
+        below = page.evaluate("document.querySelector('header.bar').getBoundingClientRect().bottom") if bar else 0
+    assert top == pytest.approx(below, abs=1)
+
+
+def test_inline_code_is_set_smaller_than_the_prose_around_it(tree, tmp_path):
+    # A monospace face looks larger than the prose at the same size.
+    (tree / "docs/topics/infra/network.md").write_text("# Code\n\nThe `controller`'s role.\n", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
+        sizes = page.evaluate("['article.doc p', 'article.doc p code'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize))")
+    assert sizes[1] < sizes[0]
+
+
+def test_code_in_a_column_heading_is_no_smaller_than_the_least_size(tree, tmp_path):
+    (tree / "docs/topics/infra/network.md").write_text("# Code\n\n| `name` | Covers |\n| :--- | :--- |\n| a | b |\n", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
+        size = page.evaluate("parseFloat(getComputedStyle(document.querySelector('article.doc th code')).fontSize)")
+    assert size >= layout.MIN_FONT_PX
+
+
+def test_the_first_paragraph_of_a_document_stands_clear_of_its_title(tree, tmp_path):
+    (tree / "docs/topics/infra/network.md").write_text("# Title\n\nThe first paragraph.\n", encoding="utf-8")
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/infra/network/", 1280) as page:
+        title, text = (page.locator(selector).first.bounding_box() for selector in ("main h1", "article.doc p"))
+        gap = text["y"] - (title["y"] + title["height"])
+    assert gap >= 12
+
+
+@pytest.mark.parametrize(("scheme", "colour"), [("light", "rgb(13, 71, 161)"), ("dark", "rgb(108, 176, 255)")])
+def test_a_link_is_blue_in_both_colour_schemes(tree, tmp_path, scheme, colour):
+    with opened(site.build(tree, draw=drawn), tmp_path, "topics/", 1280) as page:
+        page.emulate_media(color_scheme=scheme)
+        assert page.evaluate("getComputedStyle(document.querySelector('article.doc a')).color") == colour

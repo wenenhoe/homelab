@@ -73,6 +73,31 @@ def test_a_series_that_follows_a_branch_nobody_kept_stops_and_says_what_to_do(
     assert git(repo.path, "branch", "--list", "series/*") == ""
 
 
+def test_a_series_whose_files_are_given_together_is_already_after_the_pull_request_it_names(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = write(tmp_path, "first.series", [], [("0001a write-one", author.patch("docs: write one", {"a.txt": "one\n"}))])
+    second = write(tmp_path, "later.series", ["# after: write-one"], [("0002a write-two", author.patch("docs: write two", {"b.txt": "two\n"}))])
+
+    assert cli.main([str(first), str(second), "--repo", str(repo.path), "--check", f"{sys.executable} -c pass"]) == 0
+
+    assert git(repo.path, "branch", "--list", "series/*").split() == ["series/write-one", "series/write-two"]
+    assert git(repo.path, "rev-parse", "series/write-two^") == git(repo.path, "rev-parse", "series/write-one")
+    assert "waiting" not in capsys.readouterr().err
+    assert json.loads((common_dir(repo) / "land-series" / "write-two.json").read_text())["after"] == ""
+
+
+def test_a_file_cannot_follow_a_pull_request_that_comes_after_its_own(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = write(tmp_path, "first.series", ["# after: write-two"], [("0001a write-one", author.patch("docs: write one", {"a.txt": "one\n"}))])
+    second = write(tmp_path, "later.series", [], [("0002a write-two", author.patch("docs: write two", {"b.txt": "two\n"}))])
+
+    assert cli.main([str(first), str(second), "--repo", str(repo.path), "--check", f"{sys.executable} -c pass"]) == 1
+
+    assert "names a pull request that does not come before the file's own" in capsys.readouterr().err
+
+
 def test_a_series_cannot_follow_one_of_its_own_pull_requests(
     github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -80,7 +105,7 @@ def test_a_series_cannot_follow_one_of_its_own_pull_requests(
 
     assert run(files.second, repo) == 1
 
-    assert "cannot follow itself" in capsys.readouterr().err
+    assert "does not come before the file's own" in capsys.readouterr().err
 
 
 def test_two_files_that_follow_different_pull_requests_are_refused(

@@ -163,13 +163,13 @@ A replay and a landing can run for as long as CI takes, and a terminal that clos
 uv run python -m land_series --land --detach
 ```
 
-The run writes what it shows as events to `runs/<id>/events.jsonl` under the clone's git directory (`land-series/`, beside the kept branches' records), with the process that runs it in `meta.json` and anything it printed outside the tool in `child.log`. The directory is the user's own (mode `0700`), and one run goes at a time in a clone.
+The run writes what it shows as events to `runs/<id>/events.jsonl` under the clone's git directory (`land-series/`, beside the kept branches' records), with the process that runs it in `meta.json` and anything it printed outside the tool in `child.log`. The directory is the user's own (mode `0700`). Runs go side by side: [the next section](#several-series-at-once) says what keeps them apart.
 
 | Command | What it does |
 | :--- | :--- |
-| `--attach [RUN]` | Draws the run from its start as it looked live, each check with the time it took then, follows it to its end and exits with its status. The newest run when `RUN` is not given, and a run's id may be cut short. Ctrl-C leaves the run going. A run that ended with status 0 is deleted once it has been drawn to its end, unless `--keep` is given |
-| `--status [RUN]` | One line a run, newest first: `running`, `waiting` (on a question), `finished`, `aborted` or `died`, with the step the newest is at |
-| `--abort [RUN]` | Sends the run's session `SIGTERM`, as Ctrl-C would stop the same command, and says so in the log. A pull request it left open stays open, and `--land` continues from it |
+| `--attach [RUN]` | Draws the run from its start as it looked live, each check with the time it took then, follows it to its end and exits with its status. The run that is going when `RUN` is not given (the newest when none is, and a choice to make when several are), and a run's id may be cut short. Ctrl-C leaves the run going. A run that ended with status 0 is deleted once it has been drawn to its end, unless `--keep` is given |
+| `--status [RUN]` | One line a run, newest first, with its series: `running`, `waiting` (on a question), `finished`, `aborted` or `died`, and the step each run that is going, and the newest, is at |
+| `--abort [RUN]` | Names the run when several are going. Sends the run's session `SIGTERM`, as Ctrl-C would stop the same command, and says so in the log. A pull request it left open stays open, and `--land` continues from it |
 
 A run that failed, died or was aborted is kept, with its log and `child.log`, so it can be read; a new run prunes the finished ones beyond the newest ten. A run nobody attached to stays until then. An attach whose run another terminal has just drawn to a clean end and deleted says so and ends with status 0.
 
@@ -180,6 +180,15 @@ The stop list and each merge are questions. A detached run has no terminal to as
 A reply is a file in the run's directory, so whoever can write it as this user can answer. That is what the same user can already do with `gh` and the clone. A web console that lands a series for a person who is not at the clone ([ADR 0114](../../decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md)) needs the approval bound to the series and its trees instead, and is not this.
 
 `--abort` and `--status` find the run's process by its command line, which names the run's directory, so a process that reused the id is not taken for it. A run whose process is gone without an end in its log is `died`, and its `child.log` holds what it printed on the way down.
+
+## Several series at once
+
+Each detached run replays on its own scratch worktree of the base, so series that do not depend on each other can be started one after another and replayed at the same time. A series is named by the slug of its first pull request, and a pull request's branch is its slug, so two series cannot hold one:
+
+- A run says which slugs it holds when it starts, and a run started while another that is going holds one of them stops before anything runs, naming the slug and the run.
+- A kept branch's record carries the series that left it. A replay of another series that would replace it stops, naming the slug and the series that holds it, until that series has landed or its branch is deleted with `git branch -D`. A series redelivered with the same first slug replaces its own branches, whatever its files are called.
+
+A layer number such as `0001` belongs to its series file alone: it orders the commits within the file and groups them into one pull request, and a second series may use it again.
 
 ## What a failed check shows
 
@@ -199,6 +208,7 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | The replay lists commits on the stop list | Type `v` to read the diff, then `yes`; without a terminal it stops ([the stop list](#the-stop-list)) |
 | `--land`: the base moved and the change conflicts with it, or `--no-rebuild`, or it moved again after two rebuilds | Run the replay again, resolving the conflict in the patches first |
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
+| A branch is held by another series or run | Give the pull request a slug of its own, or land that series first, or delete its kept branch |
 | A detached run is `waiting` or `died` | `--attach` answers a question it waits on; for `died`, read the `child.log` it names, then run again |
 | A required check failed, or 90 minutes passed | Read what the run printed under each failed check, or the pull request's checks; `--land` again continues |
 | GitHub refuses the merge | Act on its reason; the pull request stays open and `--land` continues |

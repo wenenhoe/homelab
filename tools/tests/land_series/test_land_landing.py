@@ -16,7 +16,7 @@ from _series_github import FakeGitHub
 from _series_repo import Author, Repo, git, series_file
 from land_series import __main__ as cli
 from land_series import land as land_module
-from land_series.kept import KeptError, keep, leftovers
+from land_series.kept import KeptError, keep, kept_tip, leftovers, rebase
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_series
 from land_series.replay import PULL_BASE, Check, ReplayError, replay
@@ -963,6 +963,49 @@ def test_the_branch_of_a_layer_already_landed_is_reported(repo: Repo, author: Au
     keep_series(repo, tmp_path, [("0001a", "write-one", first), ("0002a", "write-two", second)], "both.txt")
 
     assert "Left from an earlier run, not in this series: series/write-one" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("github")
+def test_a_series_cannot_take_the_branch_another_series_kept(repo: Repo, author: Author, tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    first = author.patch("docs: write one", {"a.txt": "one\n"})
+    keep_series(repo, tmp_path, [("0001a", "write-one", first)], "first.txt")
+    tip = git(repo.path, "rev-parse", "series/write-one")
+    other = Author(repo, author.path.parent / "other")
+    clash = other.patch("docs: write other", {"b.txt": "other\n"})
+    capsys.readouterr()
+    series = tmp_path / "second.txt"
+    series.write_bytes(series_file([("0001a write-other", clash), ("0002a write-one", other.patch("docs: write more", {"c.txt": "more\n"}))]))
+
+    assert run(series, repo) == 1
+
+    assert "series/write-one (series write-one) belongs to another series than write-other" in capsys.readouterr().err
+    assert git(repo.path, "rev-parse", "series/write-one") == tip
+    assert git(repo.path, "branch", "--list", "series/write-other") == ""
+
+
+@pytest.mark.usefixtures("github")
+def test_a_series_redelivered_under_its_first_slug_replaces_its_own_branches(repo: Repo, author: Author, tmp_path) -> None:
+    first = author.patch("docs: write one", {"a.txt": "one\n"})
+    keep_series(repo, tmp_path, [("0001a", "write-one", first)], "first.txt")
+    second = author.patch("docs: write two", {"b.txt": "two\n"})
+
+    keep_series(repo, tmp_path, [("0001a", "write-one", first), ("0002a", "write-two", second)], "renamed.txt")
+
+    assert git(repo.path, "branch", "--list", "series/*").split() == ["series/write-one", "series/write-two"]
+
+
+@pytest.mark.usefixtures("github")
+def test_a_branch_moved_onto_the_base_keeps_its_series(repo: Repo, author: Author, tmp_path) -> None:
+    patch = author.patch("docs: write one", {"a.txt": "one\n"})
+    layers = keep_series(repo, tmp_path, [("0001a", "write-one", patch)], "first.txt")
+    pull = Pull("0001", "write-one", tuple(layers))
+    first, tip = kept_tip(repo.path, pull)
+    move_base(repo)
+
+    rebase(repo.path, pull, first, tip, "origin/main")
+
+    record = Path(git(repo.path, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "land-series" / "write-one.json"
+    assert json.loads(record.read_text())["series"] == "write-one"
 
 
 @pytest.mark.usefixtures("github")

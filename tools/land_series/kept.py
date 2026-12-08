@@ -25,6 +25,14 @@ class KeptError(Exception):
     """A kept branch is missing, was not left by this tool, or has changed since."""
 
 
+def taken_message(taken: Sequence[tuple[str, str]], series: str) -> str:
+    named = ", ".join(f"{BRANCH_PREFIX}{slug} (series {owner})" for slug, owner in taken)
+    return (
+        f"{named} belongs to another series than {series or 'this one'}: a branch slug is one pull request, so give the pull request a slug of its own, "
+        "or land the other series, or delete its branch with `git branch -D` once you no longer need it"
+    )
+
+
 def branch_of(pull: Pull | Layer) -> str:
     return f"{BRANCH_PREFIX}{pull.slug}"
 
@@ -43,8 +51,7 @@ def _record_path(repo: Path, pull: Pull | Layer) -> Path:
 
 
 def _recorded(repo: Path, pull: Pull | Layer) -> dict[str, str] | None:
-    path = _record_path(repo, pull)
-    return json.loads(path.read_text()) if path.exists() else None
+    return _read_record(_record_path(repo, pull))
 
 
 def _branch_tip(repo: Path, branch: str) -> str | None:
@@ -76,12 +83,33 @@ def _built(results: Sequence[LayerResult]) -> list[tuple[Pull, str, str]]:
     return built
 
 
-def keep(repo: Path, results: Sequence[LayerResult]) -> list[str]:
+def foreign(repo: Path, slugs: Sequence[str], series: str) -> list[tuple[str, str]]:
+    """The slugs among `slugs` whose kept branch belongs to another series, each with that series' name.
+
+    A pull request's branch is its slug, so two series cannot share one: the second replay would replace the first's branch. A record from before
+    a series was named belongs to whoever runs next.
+    """
+    found = []
+    for slug in dict.fromkeys(slugs):
+        owner = (_read_record(_records_dir(repo) / f"{slug}.json") or {}).get("series", "")
+        if owner and owner != series:
+            found.append((slug, owner))
+    return found
+
+
+def _read_record(path: Path) -> dict[str, str] | None:
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def keep(repo: Path, results: Sequence[LayerResult], series: str = "") -> list[str]:
     """Leave a branch for each pull request the replay applied, replacing one this tool left earlier; return the branch names.
 
-    Refuses, before changing anything, a branch that exists but is not one this tool left unchanged, and one that is checked out.
+    Refuses, before changing anything, a branch that exists but is not one this tool left unchanged, one that is checked out, and one that
+    another series left (`series` names this one; the branch's record holds the one that left it).
     """
     built = _built(results)
+    if taken := foreign(repo, [pull.slug for pull, _, _ in built], series):
+        raise KeptError(taken_message(taken, series))
     for pull, _, _ in built:
         tip, record = _tip(repo, pull), _recorded(repo, pull)
         if tip is not None and (record is None or record["tip"] != tip):
@@ -97,7 +125,7 @@ def keep(repo: Path, results: Sequence[LayerResult]) -> list[str]:
             raise KeptError(f"cannot update {branch_of(pull)}: {git_text(created)}")
         path = _record_path(repo, pull)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"first": first, "tip": last, "patch": _patch_hash(pull)}))
+        path.write_text(json.dumps({"first": first, "tip": last, "patch": _patch_hash(pull), "series": series}))
         names.append(branch_of(pull))
     return names
 
@@ -150,7 +178,8 @@ def rebase(repo: Path, pull: Pull, first: str, tip: str, base: str) -> tuple[str
     moved = git_run(repo, "update-ref", f"refs/heads/{branch_of(pull)}", parent, tip)
     if moved.returncode != 0:
         raise KeptError(f"cannot move {branch_of(pull)} onto {base}: {git_text(moved)}")
-    _record_path(repo, pull).write_text(json.dumps({"first": new_first, "tip": parent, "patch": _patch_hash(pull)}))
+    record = _recorded(repo, pull) or {}
+    _record_path(repo, pull).write_text(json.dumps({**record, "first": new_first, "tip": parent, "patch": _patch_hash(pull)}))
     return new_first, parent
 
 

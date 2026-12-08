@@ -8,7 +8,8 @@ blocked: false              # true only for an impediment that isn't another pro
 # blocked_reason: "<the current impediment>"
 summary: "<one line; feeds the generated index>"
 # decision: ADR-NNNN/N      # the one revision this implements (its generation number: 0, 1, ...); omit if no ADR is needed
-# super_project: <slug>     # optional grouping of projects into an initiative
+# super_project: <slug>     # the initiative this project belongs to (listed in README.md#initiatives); declare this or standalone, never both
+# standalone: "<reason>"    # one line: why it belongs to no initiative; not allowed beside a depends_on link or a shared decision lineage
 # allowed_paths:          # set before status: building; the globs this work may change (see README.md#choosing-the-scope)
 #   - path/to/thing/**
 # sweep_terms: []         # names the work removes or renames; the start gate checks every file mentioning one is in scope or under "Not in"

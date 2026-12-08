@@ -432,6 +432,8 @@ def _project_facts(document: Document, documents: list[Document], resolve) -> li
         facts.append({"label": "Blocked", "html": "yes"})
     if front.get("super_project"):
         facts.append({"label": "Part of", "html": f"<code>{html.escape(front['super_project'])}</code>"})
+    if front.get("standalone"):
+        facts.append({"label": "Standalone", "html": html.escape(front["standalone"].strip(), quote=False)})
     if front.get("decision"):
         facts.append({"label": "Decision", "html": f"<code>{html.escape(front['decision'])}</code>"})
     if waits:
@@ -511,7 +513,7 @@ def _project_list(documents: list[Document]) -> Table:
         (
             f"[`{Path(d.source).stem}`]({Path(d.source).name})",
             PROJECT_STATUS[d.front["status"]],
-            d.front.get("super_project", "(no initiative)"),
+            d.front.get("super_project", "(standalone)" if d.front.get("standalone") else "(no initiative)"),
             _cell(d.front.get("summary", "")),
         )
         for d in projects

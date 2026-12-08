@@ -198,14 +198,20 @@ def standalone_projects_block(root: Path = ROOT) -> Block:
         decision_prefix="decisions/",
         rests_on=rests_on,
     )
-    rows = tuple(
-        (f"[`{path.stem}`](projects/{path.name})", _unblocks_cell(unblocks[pid]), *cells(fm), _cell(fm["summary"]))
-        for pid, (path, fm) in _by_status(projects)
-        if "super_project" not in fm
-    )
-    if not rows:
+    unplaced = [(pid, path, fm) for pid, (path, fm) in _by_status(projects) if "super_project" not in fm]
+    if not unplaced:
         return Note("Every project belongs to a super-project.")
-    return Table(("Project", "Unblocks", "Status", "Blocker", "Covers"), (":---", "---:", ":---", ":---", ":---"), rows)
+
+    def row(pid: str, path: Path, fm: dict) -> tuple[str, ...]:
+        return (f"[`{path.stem}`](projects/{path.name})", _unblocks_cell(unblocks[pid]), *cells(fm), _cell(fm["summary"]))
+
+    alone = [entry for entry in unplaced if "standalone" in entry[2]]
+    if not alone:
+        return Table(("Project", "Unblocks", "Status", "Blocker", "Covers"), (":---", "---:", ":---", ":---", ":---"), tuple(row(*entry) for entry in unplaced))
+    # The projects that say why they stand alone follow the ones that never said, each with its reason.
+    ordered = [entry for entry in unplaced if "standalone" not in entry[2]] + alone
+    rows = tuple((*row(*entry), _cell(entry[2]["standalone"].strip()) if "standalone" in entry[2] else "—") for entry in ordered)
+    return Table(("Project", "Unblocks", "Status", "Blocker", "Covers", "Standalone"), (":---", "---:", ":---", ":---", ":---", ":---"), rows)
 
 
 def _dependency_depths(projects: dict[str, tuple[Path, dict]]) -> dict[str, int]:
@@ -286,10 +292,12 @@ def initiative_list_errors(order: list[str], used: set[str]) -> list[str]:
 
 ROADMAP_COLUMNS = ("In progress", "Startable", "Waiting")
 NO_INITIATIVE = "(no initiative)"
+STANDALONE = "(standalone)"
 
 
 def _roadmap(root: Path) -> list[tuple[str | None, list[tuple[str, str, Path, dict]]]]:
-    """The live projects of each initiative in the kept order, then those of none (`None`), each as (column, id, path, front matter),
+    """The live projects of each initiative in the kept order, then the `standalone:` ones when there are any (`STANDALONE`), then those of
+    none (`None`), each as (column, id, path, front matter),
     ordered by column, then dependency depth, then file name. A `done` project is not shown.
     Fails, naming each, when the initiative list and the projects' `super_project` values disagree."""
     projects = _load_projects(root)
@@ -311,14 +319,15 @@ def _roadmap(root: Path) -> list[tuple[str | None, list[tuple[str, str, Path, di
         )
         started = fm["status"] in ("building", "de-risking")
         column = "In progress" if started else ("Startable" if blocker == "—" else "Waiting")
-        members.setdefault(fm.get("super_project"), []).append((column, pid, path, fm))
+        members.setdefault(fm.get("super_project") or (STANDALONE if "standalone" in fm else None), []).append((column, pid, path, fm))
     for entries in members.values():
         entries.sort(key=lambda e: (ROADMAP_COLUMNS.index(e[0]), depths[e[1]], e[2].name))
-    return [(name, members.get(name, [])) for name in (*order, None)]
+    alone = [STANDALONE] if STANDALONE in members else []
+    return [(name, members.get(name, [])) for name in (*order, *alone, None)]
 
 
 def roadmap_block(root: Path = ROOT) -> Block:
-    """One row per initiative in the kept order, then a row for projects with no `super_project`.
+    """One row per initiative in the kept order, then a row for the `standalone:` projects when there are any and a row for projects with no `super_project`.
     A project's column comes from its status and Blocker cell."""
     unblocks = _unblocks(_load_projects(root))
 
@@ -330,7 +339,10 @@ def roadmap_block(root: Path = ROOT) -> Block:
         ]
         return ", ".join(links) or "—"
 
-    rows = tuple((NO_INITIATIVE if name is None else f"`{name}`", *(cell(entries, column) for column in ROADMAP_COLUMNS)) for name, entries in _roadmap(root))
+    def label(name: str | None) -> str:
+        return NO_INITIATIVE if name is None else name if name == STANDALONE else f"`{name}`"
+
+    rows = tuple((label(name), *(cell(entries, column) for column in ROADMAP_COLUMNS)) for name, entries in _roadmap(root))
     return Table(("Initiative", *ROADMAP_COLUMNS), (":---",) * 4, rows)
 
 

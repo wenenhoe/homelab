@@ -28,6 +28,13 @@ def test_the_header_is_the_front_matter(tree):
     assert '<p class="lede">one summary</p>' in out
 
 
+def test_a_standalone_project_shows_its_reason_and_the_list_says_so(tree):
+    project(tree, "three", standalone="Nothing builds on it.")
+    assert "<dt>Standalone</dt><dd>Nothing builds on it.</dd>" in page(tree, "three")
+    assert "<dt>Part of</dt>" not in page(tree, "three")
+    assert "(standalone)" in site.build(tree)["projects/index.html"].decode()
+
+
 def test_a_project_that_waits_on_another_links_to_its_page(tree):
     project(tree, "three", depends_on=[{"project": "PROJ-one", "reason": "needs its output"}])
     assert '<dt>Waits on</dt><dd><a href="../../projects/one/">one</a></dd>' in page(tree, "three")

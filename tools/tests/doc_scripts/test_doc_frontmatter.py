@@ -347,6 +347,12 @@ class TestProjectValidation:
         with pytest.raises(SystemExit):
             fm_mod.read_frontmatter(project(root, "b", depends_on=value))
 
+    def test_standalone_is_a_one_line_reason(self, root):
+        assert fm_mod.read_frontmatter(project(root, "ok", standalone="Nothing builds on it."))["standalone"] == "Nothing builds on it."
+        for bad in ("  ", "two\nlines", ["a"]):
+            with pytest.raises(SystemExit, match="'standalone' must be a one-line reason"):
+                fm_mod.read_frontmatter(project(root, "bad", standalone=bad))
+
     def test_super_project_must_be_a_slug(self, root):
         assert fm_mod.read_frontmatter(project(root, "ok", super_project="cd"))["super_project"] == "cd"
         with pytest.raises(SystemExit, match="super_project"):

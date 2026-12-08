@@ -177,6 +177,8 @@ def _validate_project(path: Path, data: dict) -> None:
         _fail(path, f"'plan' must be one of {sorted(PLANS)}, not {data['plan']!r}")
     if "super_project" in data and not (isinstance(data["super_project"], str) and SLUG_RE.match(data["super_project"])):
         _fail(path, "'super_project' must be a lowercase-hyphen slug")
+    if "standalone" in data and not (isinstance(data["standalone"], str) and data["standalone"].strip() and "\n" not in data["standalone"].strip()):
+        _fail(path, "'standalone' must be a one-line reason the project belongs to no initiative")
     for removed in ("track", "phase"):
         if removed in data:
             _fail(path, f"'{removed}' is no longer a field: an order between projects is a depends_on, or it is not recorded")

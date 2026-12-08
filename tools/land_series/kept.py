@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from land_series.replay import LayerResult, git_run, git_text
 
 BRANCH_PREFIX = "series/"
 RECORDS_DIR = "land-series"
+LANDED_DIR = "landed"
+LANDED_KEEP_SECONDS = 90 * 24 * 3600
 
 
 class KeptError(Exception):
@@ -215,8 +218,26 @@ def rebase(repo: Path, pull: Pull, first: str, tip: str, base: str) -> tuple[str
     return new_first, parent
 
 
+def mark_landed(repo: Path, pull: Pull) -> None:
+    """Remember that the pull request merged from this clone, so a series that follows it knows there is no branch to wait for; marks older than 90 days go."""
+    directory = _records_dir(repo) / LANDED_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{pull.slug}.json").write_text(json.dumps({"landed": time.time()}))
+    for old in directory.glob("*.json"):
+        if time.time() - old.stat().st_mtime > LANDED_KEEP_SECONDS:
+            old.unlink(missing_ok=True)
+
+
+def has_landed(repo: Path, slug: str) -> bool:
+    return (_records_dir(repo) / LANDED_DIR / f"{slug}.json").exists()
+
+
 def forget(repo: Path, pull: Pull) -> bool:
-    """Delete a merged pull request's branch and record. The record goes either way; a branch that is checked out stays, and False says so."""
+    """Delete a merged pull request's branch and record, and note that it landed.
+
+    The record goes either way; a branch that is checked out stays, and False says so.
+    """
+    mark_landed(repo, pull)
     deleted = git_run(repo, "branch", "--delete", "--force", branch_of(pull)).returncode == 0
     _record_path(repo, pull).unlink(missing_ok=True)
     return deleted or _branch_tip(repo, branch_of(pull)) is None

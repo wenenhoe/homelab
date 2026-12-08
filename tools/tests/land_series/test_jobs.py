@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 from land_series import jobs
-from land_series.__main__ import JOB_FILTERS, default_tip_checks
+from land_series.__main__ import JOB_FILTERS, UNGATED_JOBS, default_tip_checks
 from land_series.jobs import Context, Unavailable
 from land_series.replay import PULL_BASE, UNAVAILABLE
 
@@ -222,12 +223,63 @@ def test_an_unknown_job_is_refused(root: Path) -> None:
 def test_every_job_is_gated_by_a_filter_the_workflow_has() -> None:
     filters = yaml.safe_load((jobs.REPO_ROOT / ".github/detect-changes-filters.yml").read_text())
 
-    assert (sorted(JOB_FILTERS), sorted(set(JOB_FILTERS.values()) - set(filters))) == (sorted(jobs.JOBS), [])
+    assert (sorted([*JOB_FILTERS, *UNGATED_JOBS]), sorted(set(JOB_FILTERS.values()) - set(filters))) == (sorted(jobs.JOBS), [])
 
 
 def test_the_replay_runs_the_unit_tests_first_and_then_each_job_behind_its_own_gate() -> None:
     checks = default_tip_checks()
 
-    assert [check.name for check in checks] == ["python-unit-tests", *JOB_FILTERS]
-    assert [check.gate.argv[-1] for check in checks[1:]] == list(JOB_FILTERS.values())
+    assert [check.name for check in checks] == ["python-unit-tests", *JOB_FILTERS, *UNGATED_JOBS]
+    assert [check.gate.argv[-1] for check in checks[1 : 1 + len(JOB_FILTERS)] if check.gate] == list(JOB_FILTERS.values())
     assert checks[1].run.argv[-4:] == ("land_series.jobs", "shell-tests", "--base", PULL_BASE)
+
+
+PIN = "https://github.com/gitleaks/gitleaks"
+
+
+def pre_commit_cache(root: Path, *, installed: bool) -> Path:
+    """A checkout pinning gitleaks `v1`, and the pre-commit cache beside it, which holds that build only when `installed`."""
+    (root / ".config").mkdir()
+    (root / ".config/.pre-commit-config.yaml").write_text(f"repos:\n  - repo: {PIN}\n    rev: v1\n")
+    cache = root / "cache"
+    cache.mkdir()
+    if installed:
+        build = root / "build"
+        (build / "golangenv-system/bin").mkdir(parents=True)
+        (build / "golangenv-system/bin/gitleaks").write_text("")
+        with sqlite3.connect(cache / "db.db") as conn:
+            conn.execute("CREATE TABLE repos (repo TEXT NOT NULL, ref TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (repo, ref))")
+            conn.execute("INSERT INTO repos VALUES (?, 'v1', ?)", (PIN, str(build)))
+    return cache
+
+
+def test_the_secret_scan_reads_every_commit_from_the_base_to_head_in_the_tools_directory(root: Path) -> None:
+    machine = Machine()
+    cache = pre_commit_cache(root, installed=True)
+
+    code = jobs.secret_scan(context(root, machine, env={"PRE_COMMIT_HOME": str(cache)}))
+
+    assert (code, [(argv[-3:], cwd) for argv, cwd, _ in machine.started]) == (0, [(["ci.scan.gitleaks_range", "base-sha", "HEAD"], root / "tools")])
+
+
+def test_the_secret_scan_fails_with_what_gitleaks_returned(root: Path) -> None:
+    cache = pre_commit_cache(root, installed=True)
+
+    assert jobs.secret_scan(context(root, Machine({"gitleaks_range": 1}), env={"PRE_COMMIT_HOME": str(cache)})) == 1
+
+
+def test_the_secret_scan_is_not_run_when_the_hook_environment_was_never_installed(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    machine = Machine()
+    cache = pre_commit_cache(root, installed=False)
+
+    code = jobs.main(["secret-scan"], context(root, machine, env={"PRE_COMMIT_HOME": str(cache)}))
+
+    assert (code, machine.started) == (UNAVAILABLE, [])
+    assert capsys.readouterr().out.startswith("unavailable: the pinned gitleaks is not installed: no pre-commit cache at ")
+
+
+def test_the_secret_scan_runs_on_every_pull_request_with_no_gate() -> None:
+    (scan,) = [check for check in default_tip_checks() if check.name == "secret-scan"]
+
+    assert scan.gate is None
+    assert scan.run.argv[-4:] == ("land_series.jobs", "secret-scan", "--base", PULL_BASE)

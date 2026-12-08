@@ -1,10 +1,10 @@
-"""The commands of four CI jobs, run on a checkout, or a line saying what this machine lacks to run them.
+"""The commands of five CI jobs, run on a checkout, or a line saying what this machine lacks to run them.
 
 The replay runs these once at a pull request's last commit, when CI would start the job (`TipCheck`), so a failure CI would find shows
 before a push. A job that needs what the machine does not have (a browser, a credential, the network) prints `unavailable: <what>` and
 exits with `UNAVAILABLE`, which the replay reports as not run and the delivery's handover lists; it never counts as a pass.
 
-Usage (from tools/): python -m land_series.jobs {shell-tests,doc-site,mermaid-check,release-checksums} [--base REV]
+Usage (from tools/): python -m land_series.jobs {shell-tests,doc-site,mermaid-check,release-checksums,secret-scan} [--base REV]
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from ci.scan import gitleaks_range
 
 from land_series.replay import UNAVAILABLE
 
@@ -127,11 +129,25 @@ def release_checksums(ctx: Context) -> int:
     return first_failure(ctx.run(ctx.module("ci.checksums.verify"), ctx.tools, env), ctx.run(ctx.module("ci.checksums.aptkeys"), ctx.tools, env))
 
 
+def secret_scan(ctx: Context) -> int:
+    """gitleaks over every commit from the base to HEAD, as `pre-commit-checks` does: the pre-commit hook scans only what is staged, which a replay never has.
+
+    The binary is the one the hook's environment compiled, so it is there only once `pre-commit` has installed that environment.
+    """
+    config = ctx.root / gitleaks_range.CONFIG
+    try:
+        gitleaks_range.binary(gitleaks_range.cache_dir(dict(ctx.env)), gitleaks_range.pinned_rev(config.read_text()))
+    except (gitleaks_range.GitleaksUnavailableError, OSError) as error:
+        raise Unavailable(f"the pinned gitleaks is not installed: {error}") from error
+    return ctx.run(ctx.module("ci.scan.gitleaks_range", ctx.base, "HEAD"), ctx.tools, None)
+
+
 JOBS: dict[str, Callable[[Context], int]] = {
     "shell-tests": shell_tests,
     "doc-site": doc_site,
     "mermaid-check": mermaid_check,
     "release-checksums": release_checksums,
+    "secret-scan": secret_scan,
 }
 
 

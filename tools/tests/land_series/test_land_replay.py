@@ -500,6 +500,19 @@ def test_a_tip_check_runs_once_per_pull_request_on_its_last_commit(repo: Repo, a
     assert log.read_text().splitlines() == ["two", "three"]
 
 
+def test_a_tip_check_with_no_gate_runs_on_the_last_commit_of_every_pull_request(repo: Repo, author: Author, log: Path) -> None:
+    layers = layers_of(
+        ("0001a", author.patch("docs: write a", {"a.txt": "one\n", "gate.txt": "false\n"})),
+        ("0001b", author.patch("docs: write b", {"a.txt": "two\n"})),
+        ("0002a", author.patch("docs: write c", {"a.txt": "three\n"})),
+    )
+    ungated = TipCheck(None, Check((sys.executable, "-c", RUN)), "secret-scan")
+
+    replay(repo.path, layers, [], Confirmations(False), base="main", tip_checks=[ungated])
+
+    assert log.read_text().splitlines() == ["two", "three"]
+
+
 def test_a_tip_check_whose_gate_is_false_is_skipped_and_says_so(repo: Repo, author: Author, log: Path) -> None:
     layers = layers_of(("0001a", author.patch("docs: write a", {"a.txt": "one\n", "gate.txt": "false\n"})))
     said: list[str] = []

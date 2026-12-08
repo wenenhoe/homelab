@@ -56,6 +56,8 @@ def default_push_checks() -> list[Check]:
 
 
 # The CI jobs `land_series.jobs` runs, each with the filter of `.github/detect-changes-filters.yml` that starts it.
+# A job CI runs on every pull request has no filter and no gate: `secret_scan`, the job of `pre-commit-checks` that reads the pull request's commits.
+UNGATED_JOBS = ("secret-scan",)
 JOB_FILTERS = {
     "shell-tests": "shell_tests",
     "doc-site": "doc_site",
@@ -78,7 +80,8 @@ def default_tip_checks() -> list[TipCheck]:
         "python-unit-tests",
     )
     jobs = [tip_check(job, ("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), name) for job, name in JOB_FILTERS.items()]
-    return [unit_tests, *jobs]
+    ungated = [TipCheck(None, Check(("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), cwd="tools"), job) for job in UNGATED_JOBS]
+    return [unit_tests, *jobs, *ungated]
 
 
 def remote_branch(name: str) -> str:

@@ -66,6 +66,9 @@ app_catalog:
         dest: .env
         mode: "0600"
         no_log: true
+      - src: docker-api-rules.cfg
+        dest: docker-api-rules.cfg
+        mode: "0644"
 
   bind9:
     doc: docs/topics/records/bind9.md

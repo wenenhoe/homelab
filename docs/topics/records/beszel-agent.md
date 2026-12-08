@@ -5,7 +5,7 @@ The per-host agent that reports host and container metrics to the hub; it runs o
 ## Dependencies
 
 - Needs the Beszel hub's URL, and the `KEY` and `TOKEN` in its `.env`, which come from OpenBao ([`beszel.md`](../monitoring/beszel.md#bootstrapping-the-key-and-token)).
-- Needs a `docker-socket-proxy` sidecar with the Docker socket mounted read-only for container statistics, and the host network for interface statistics.
+- Needs a `docker-socket-proxy` sidecar with the Docker socket mounted read-only and its [rules file](../monitoring/beszel.md#docker-api-rules) for container statistics, and the host network for interface statistics.
 - Needed by nothing else; the hub depends on it for data.
 
 ## Data
@@ -22,7 +22,7 @@ The per-host agent that reports host and container metrics to the hub; it runs o
 ## Threat model
 
 - A compromised agent can send false metrics for its own system only; it holds a token, not the hub's keys.
-- The proxy allows `CONTAINERS=1`, which admits more than metadata: reading a container's inspect data, logs and archive, which reveal its environment, output and files ([ADR 0004](../../decisions/0004-container-access-to-the-docker-api/revision-001.md)). The socket is mounted read-only, which does not narrow those reads ([`beszel.md`](../monitoring/beszel.md#runtime-config)). A rules file naming only the calls the agent makes is planned ([`beszel-agent-docker-api-rules.md`](../../projects/beszel-agent-docker-api-rules.md)).
+- The proxy admits only the `GET` calls the agent makes, from a rules file ([`beszel.md`](../monitoring/beszel.md#docker-api-rules)): the container list, a container's stats, inspect data and logs, and the version. Inspect data and logs reveal a container's environment and output to anything on the host that can reach the port, so a compromised agent or local process can read them; every other path, archive and write is refused ([ADR 0004](../../decisions/0004-container-access-to-the-docker-api/revision-001.md)).
 - The port is bound to the loopback address, so another host reaches it only through something running on the host itself.
 
 ## Observability

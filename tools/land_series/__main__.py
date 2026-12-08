@@ -1,5 +1,6 @@
-"""python3 -m land_series [FILE...] [--dir DIR] [--repo DIR] [--base REF] [--no-fetch] [--check COMMAND]...
-[--dry-run [--accept-stops] | --land [--yes] [--keep]]
+"""python3 -m land_series [FILE...] [--dir DIR] [--repo DIR] [--base REF] [--no-fetch] [--check COMMAND]... [--fresh]
+[--dry-run [--accept-stops] | --land [--yes] [--keep]] [--detach]
+python3 -m land_series --attach [RUN] | --status [RUN] | --abort [RUN]
 
 Replay the series in FILE... (several files make one series) on a scratch worktree of the base branch and run the
 checks after every commit, then keep a local branch per pull request for review (`--dry-run` keeps none). With no FILE the
@@ -10,6 +11,9 @@ kept branches, opens a pull request for each, waits for its checks and merges it
 confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), each
 merged commit is listed with its full SHA, and the local branch of the base is fast-forwarded to it when that loses nothing
 (`git config --local land-series.fast-forward false` turns that off).
+`--detach` runs the same command in the background, in a session of its own: `--attach` draws it from its start as it would have looked
+live, follows it, and answers the stop list and each merge on that terminal; `--status` says where it is and `--abort` stops it. Ctrl-C on
+an attach leaves the run going. A run that finished cleanly is deleted once an attach has drawn it (`--keep` keeps it). One run goes at a time in a clone.
 A check of the default set that already passed on the same state (the same commits' trees and messages, on this machine, within a week) is
 remembered and not run again; `--fresh` runs everything. A `--check` replaces the default set and remembers nothing.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
@@ -24,21 +28,24 @@ from __future__ import annotations
 import argparse
 import shlex
 import sys
-from collections.abc import Sequence
+import traceback
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from land_series.advice import kept_advice, replay_advice
 from land_series.console import Console
 from land_series.follow import fast_forward
-from land_series.kept import KeptError, branch_of, keep, leftovers
+from land_series.kept import KeptError, branch_of, common_dir, keep, leftovers
 from land_series.land import Landed, LandError, fetch, land
-from land_series.live import LiveBlock
+from land_series.live import Display, LiveBlock
 from land_series.manifest import Pull, SeriesError, order_layers, parse_base, parse_series
 from land_series.passed import Passed
 from land_series.pick import choose
-from land_series.replay import PULL_BASE, Check, ReplayError, TipCheck, replay
+from land_series.replay import PULL_BASE, Check, Confirm, ReplayError, TipCheck, replay
 from land_series.review import accept, ask
 from land_series.run import CommandError
+from land_series.runs import Recorder, RunError, abort, attach, describe, find, list_runs, start
 from land_series.settings import repo_root
 
 DEFAULT_BASE = "origin/main"
@@ -124,21 +131,48 @@ def ask_merge(pull: Pull, url: str, advice: Sequence[str] = ()) -> bool:
     return input("Review it, then type 'yes' to merge: ").strip() == "yes"
 
 
-def delete_landed(files: Sequence[tuple[Path, bytes]]) -> None:
+def delete_landed(files: Sequence[tuple[Path, bytes]], out: Callable[[str], None] = print) -> None:
     """Delete each series file that still holds what this run read, so one written again under the same name while CI ran survives."""
     for path, data in files:
         try:
             if path.read_bytes() != data:
-                print(f"{path} changed during the run, so it was kept")
+                out(f"{path} changed during the run, so it was kept")
                 continue
             path.unlink()
         except OSError as error:
-            print(f"{path} could not be deleted: {error}")
+            out(f"{path} could not be deleted: {error}")
         else:
-            print(f"deleted {path}")
+            out(f"deleted {path}")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+@dataclass(frozen=True)
+class Surface:
+    """Where a run shows what it does and asks what it needs: the terminal it was started from, or the log a detached run keeps."""
+
+    console: Console | Recorder
+    display: Display
+    out: Callable[[str], None]
+    err: Callable[[str], None]
+    ask_stops: Confirm
+    ask_merge: Callable[[Pull, str, Sequence[str]], bool]
+
+
+def terminal() -> Surface:
+    return Surface(
+        Console(sys.stderr),
+        LiveBlock(sys.stderr).show,
+        print,
+        lambda text: print(text, file=sys.stderr),
+        ask,
+        lambda pull, url, advice: ask_merge(pull, url, advice),
+    )
+
+
+def recorded(recorder: Recorder) -> Surface:
+    return Surface(recorder, recorder.display, recorder.out, recorder.err, recorder.ask_stops, recorder.ask_merge)
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="land_series", description=__doc__)
     parser.add_argument("files", nargs="*", type=Path)
     parser.add_argument("--dir", type=Path, help="where the series files are when none is named; the clone's `land-series.dir` setting otherwise")
@@ -156,11 +190,60 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--land", action="store_true", help="push the kept branches, open, wait for and merge a pull request per number")
     parser.add_argument("--yes", action="store_true", help="with --land, merge without asking after each pull request's checks pass")
-    parser.add_argument("--keep", action="store_true", help="with --land, keep the series files instead of deleting them once everything has landed")
-    args = parser.parse_args(argv)
-    console = Console(sys.stderr)
-    say = console.say
-    display = LiveBlock(sys.stderr).show
+    parser.add_argument(
+        "--keep",
+        action="store_true",
+        help="with --land, keep the series files instead of deleting them once everything has landed; with --attach, keep the run's log after a clean finish",
+    )
+    parser.add_argument(
+        "--detach", action="store_true", help="run in the background, in a session of its own; `--attach` follows it, `--status` and `--abort` manage it"
+    )
+    parser.add_argument(
+        "--attach",
+        nargs="?",
+        const="",
+        metavar="RUN",
+        help="draw a detached run from its start, follow it, and answer what it asks (the newest when RUN is not given)",
+    )
+    parser.add_argument("--status", nargs="?", const="", metavar="RUN", help="say where the runs of this clone are")
+    parser.add_argument("--abort", nargs="?", const="", metavar="RUN", help="stop a detached run (the newest when RUN is not given)")
+    parser.add_argument("--run-dir", type=Path, help=argparse.SUPPRESS)
+    return parser
+
+
+def manage(args: argparse.Namespace) -> int:
+    """`--attach`, `--status` and `--abort`: they act on a run of this clone and replay nothing."""
+    common = common_dir(args.repo)
+    try:
+        if args.status is not None:
+            runs = list_runs(common)
+            print("\n".join(describe(runs)) if runs else "this clone has no detached run")
+            return 0
+        if args.abort is not None:
+            print(abort(find(common, args.abort or None)))
+            return 0
+        info = find(common, args.attach or None)
+    except RunError as error:
+        print(f"land_series: {error}", file=sys.stderr)
+        return 1
+    return attach(info.directory, sys.stderr, sys.stdout, answer=input if sys.stdin.isatty() else None, remove=not args.keep)
+
+
+def detach(args: argparse.Namespace, argv: Sequence[str]) -> int:
+    command = [word for word in argv if word != "--detach"]
+    try:
+        run_id = start(common_dir(args.repo), command, Path.cwd())
+    except RunError as error:
+        print(f"land_series: {error}", file=sys.stderr)
+        return 1
+    print(f"started run {run_id}; `land_series --attach` follows it, `--status` says where it is, `--abort` stops it")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    words = list(sys.argv[1:] if argv is None else argv)
+    parser = build_parser()
+    args = parser.parse_args(words)
     if args.land and args.dry_run:
         parser.error("--land lands the branches a replay kept, so it cannot be combined with --dry-run")
     if args.accept_stops and not args.dry_run:
@@ -171,6 +254,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.repo = repo_root()
         if args.repo is None:
             parser.error("not in a git checkout; run from inside one or name it with --repo")
+    if any(value is not None for value in (args.attach, args.status, args.abort)):
+        return manage(args)
+    if args.detach:
+        return detach(args, words)
+    if args.run_dir is None:
+        return execute(args, terminal())
+    recorder = Recorder(args.run_dir)
+    try:
+        status = execute(args, recorded(recorder))
+    except BaseException:
+        recorder.err(traceback.format_exc())
+        recorder.fail()
+        recorder.end(1)
+        raise
+    recorder.end(status)
+    return status
+
+
+def execute(args: argparse.Namespace, surface: Surface) -> int:
+    console, say, out = surface.console, surface.console.say, surface.out
     try:
         paths = [path.expanduser() for path in args.files] or choose(args.repo, args.dir)
         files = [(path, path.read_bytes()) for path in paths]
@@ -182,33 +285,41 @@ def main(argv: Sequence[str] | None = None) -> int:
             landed = land(
                 args.repo,
                 layers,
-                lambda pull, url: args.yes or ask_merge(pull, url, kept_advice(args.repo, pull, branch_of(pull))),
+                lambda pull, url: args.yes or surface.ask_merge(pull, url, kept_advice(args.repo, pull, branch_of(pull))),
                 base=args.base,
                 progress=say,
-                display=display,
+                display=surface.display,
                 push_checks=default_push_checks(),
             )
-            status = report(landed)
+            status = report(landed, surface)
             if status == 0 and not args.keep:
-                delete_landed(files)
+                delete_landed(files, out)
             if status == 0 and any(item.merged for item in landed) and (moved := fast_forward(args.repo, args.base)):
-                print(moved)
+                out(moved)
             return status
         checks = [Check(tuple(shlex.split(command))) for command in args.check] or default_checks()
         tip_checks = [] if args.check else default_tip_checks()
         passed = None if args.check else Passed(reuse=not args.fresh)
         results = replay(
-            args.repo, layers, checks, accept if args.accept_stops else ask, base=args.base, progress=say, display=display, tip_checks=tip_checks, passed=passed
+            args.repo,
+            layers,
+            checks,
+            accept if args.accept_stops else surface.ask_stops,
+            base=args.base,
+            progress=say,
+            display=surface.display,
+            tip_checks=tip_checks,
+            passed=passed,
         )
         kept = [] if args.dry_run else keep(args.repo, results)
     except LandError as error:
         console.fail()
-        report(error.landed)
-        print(f"land_series: {error}", file=sys.stderr)
+        report(error.landed, surface)
+        surface.err(f"land_series: {error}")
         return 1
     except (SeriesError, ReplayError, KeptError, CommandError, OSError) as error:
         console.fail()
-        print(f"land_series: {error}", file=sys.stderr)
+        surface.err(f"land_series: {error}")
         return 1
     console.say_done(f"checked {len(results)} commits in {console.elapsed()}")
     rows = [
@@ -220,26 +331,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         for result in results
     ]
     for line in console.table(rows):
-        print(line)
+        out(line)
     for line in replay_advice(args.repo, results):
-        print(line)
+        out(line)
     if kept:
-        print("Review the branches, then run again with --land to push them.")
+        out("Review the branches, then run again with --land to push them.")
         stale = leftovers(args.repo, [result.layer for result in results if result.applied])
         if stale:
-            print(f"Left from an earlier run, not in this series: {', '.join(stale)}\nDelete each with `git branch -D <branch>` once you no longer need it.")
+            out(f"Left from an earlier run, not in this series: {', '.join(stale)}\nDelete each with `git branch -D <branch>` once you no longer need it.")
     return 0
 
 
-def report(landed: Sequence[Landed]) -> int:
+def report(landed: Sequence[Landed], surface: Surface | None = None) -> int:
+    surface = surface or terminal()
     for item in landed:
-        print(f"{item.pull.number}  {'merged' if item.merged else 'left open'}  {item.url}")
+        surface.out(f"{item.pull.number}  {'merged' if item.merged else 'left open'}  {item.url}")
         for sha, subject in item.commits if item.merged else ():
-            print(f"  {sha}  {subject}")
+            surface.out(f"  {sha}  {subject}")
         if item.kept_branch:
-            print(f"  {item.kept_branch} is checked out here, so it was kept; switch to another branch, then `git branch -D {item.kept_branch}`")
+            surface.out(f"  {item.kept_branch} is checked out here, so it was kept; switch to another branch, then `git branch -D {item.kept_branch}`")
     if landed and not landed[-1].merged:
-        print(f"land_series: stopped before merging pull request {landed[-1].pull.number}; run it again to continue from there", file=sys.stderr)
+        surface.err(f"land_series: stopped before merging pull request {landed[-1].pull.number}; run it again to continue from there")
         return 1
     return 0
 

@@ -151,6 +151,32 @@ Every `git` and `gh` call goes through one runner (`tools/land_series/run.py`) t
 
 Progress goes to stderr, grouped under the commit or pull request it concerns: each check is one line with a ✓ or ✗ and its time, a commit shown in a command is cut to ten characters, a check CI would not run is marked `-` with the reason, and a job that could not run is marked `!` and not counted as passed. The pull request's address is shown once it exists, and a replay ends with the time it took. Colour is used only on a terminal with `NO_COLOR` unset. On a terminal, a live block under it shows the last lines the running check printed (the replay) or the required checks that have not passed yet (the wait for CI), and is erased when that step ends, so each leaves one line behind. A failed check prints its output in full as before. Nothing is drawn when stderr is not a terminal or `TERM` is `dumb`; a pipe or a log file gets the progress lines alone. The run ends with one line per pull request, `<number>  merged|left open  <url>`, and under a merged one each of its commits, `<full SHA>  <subject>`, which is what a later record of the change cites. A kept branch that is checked out cannot be deleted; the tool says so, and you switch away and run `git branch -D` yourself.
 
+## Running in the background
+
+A replay and a landing can run for as long as CI takes, and a terminal that closes ends them. `--detach` starts the same command in the background, in a session of its own, and returns at once:
+
+```bash
+uv run python -m land_series --land --detach
+```
+
+The run writes what it shows as events to `runs/<id>/events.jsonl` under the clone's git directory (`land-series/`, beside the kept branches' records), with the process that runs it in `meta.json` and anything it printed outside the tool in `child.log`. The directory is the user's own (mode `0700`), and one run goes at a time in a clone.
+
+| Command | What it does |
+| :--- | :--- |
+| `--attach [RUN]` | Draws the run from its start as it looked live, each check with the time it took then, follows it to its end and exits with its status. The newest run when `RUN` is not given, and a run's id may be cut short. Ctrl-C leaves the run going. A run that ended with status 0 is deleted once it has been drawn to its end, unless `--keep` is given |
+| `--status [RUN]` | One line a run, newest first: `running`, `waiting` (on a question), `finished`, `aborted` or `died`, with the step the newest is at |
+| `--abort [RUN]` | Sends the run's session `SIGTERM`, as Ctrl-C would stop the same command, and says so in the log. A pull request it left open stays open, and `--land` continues from it |
+
+A run that failed, died or was aborted is kept, with its log and `child.log`, so it can be read; a new run prunes the finished ones beyond the newest ten. A run nobody attached to stays until then. An attach whose run another terminal has just drawn to a clean end and deleted says so and ends with status 0.
+
+An attach is a reader, so it can come and go, from another terminal or after the first has closed, and each draws the whole run again. A burst of live-block updates is recorded as its first, so the log stays small, and an attach that catches up draws only the last block.
+
+The stop list and each merge are questions. A detached run has no terminal to ask, so it records the question and waits: the stop list's summary and diff, or the pull request and its review advice. An attach puts it to its terminal with the same prompts as a run in the foreground (`v` pages the diff) and writes the reply where the run reads it, so the run goes on from there. With no keyboard (a pipe) an attach shows the question and leaves it asked. `--yes` still skips the merge question, and `--accept-stops` still answers the stop list.
+
+A reply is a file in the run's directory, so whoever can write it as this user can answer. That is what the same user can already do with `gh` and the clone. A web console that lands a series for a person who is not at the clone ([ADR 0114](../../decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md)) needs the approval bound to the series and its trees instead, and is not this.
+
+`--abort` and `--status` find the run's process by its command line, which names the run's directory, so a process that reused the id is not taken for it. A run whose process is gone without an end in its log is `died`, and its `child.log` holds what it printed on the way down.
+
 ## What a failed check shows
 
 When a required check fails, the run stops with the names of the checks that failed and, under each failed job, the part of its log that says why, so the maintainer need not open the web UI. It reads the log of each failed job of the pull request, not only the required ones: the check `matrix-jobs-gate` only reports that a matrix job failed, so the jobs that failed come first and the gate last. At most three jobs are read and the rest are counted.
@@ -169,6 +195,7 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | The replay lists commits on the stop list | Type `v` to read the diff, then `yes`; without a terminal it stops ([the stop list](#the-stop-list)) |
 | `--land`: the branch is built on another tree than the base's | Run the replay again |
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
+| A detached run is `waiting` or `died` | `--attach` answers a question it waits on; for `died`, read the `child.log` it names, then run again |
 | A required check failed, or 90 minutes passed | Read what the run printed under each failed check, or the pull request's checks; `--land` again continues |
 | GitHub refuses the merge | Act on its reason; the pull request stays open and `--land` continues |
 

@@ -1,6 +1,6 @@
 # The doc site renderer
 
-`tools/doc_site` turns the repository's docs and the three generated views ([`project-planning`](https://wenenhoe.github.io/homelab/project-planning/), [`decision-index`](https://wenenhoe.github.io/homelab/decision-index/) and [`dr-coverage`](https://wenenhoe.github.io/homelab/dr-coverage/)) into a small static site, built from `main` and deployed on every push ([ADR 0117 (Generated doc views)](../../decisions/0117-delivering-the-generated-doc-views-to-readers/revision-000.md), [ADR 0119 (Docs as site pages)](../../decisions/0119-reading-the-documentation-tree-away-from-github/revision-003.md)). The views are not committed: a checkout writes them with the `generate-doc-indexes` hook ([`pre-commit.md`](../engineering/pre-commit.md)).
+`tools/doc_site` turns the repository's docs and the three generated views ([`project-planning`](https://wenenhoe.github.io/homelab/project-planning/), [`decision-index`](https://wenenhoe.github.io/homelab/decision-index/) and [`dr-coverage`](https://wenenhoe.github.io/homelab/dr-coverage/)) into a small static site, built from `main` and deployed on every push ([ADR 0117 (Generated doc views)](../../decisions/0117-delivering-the-generated-doc-views-to-readers/revision-000.md), [ADR 0119 (Docs as site pages)](../../decisions/0119-reading-the-documentation-tree-away-from-github/revision-004.md)). The views are not committed: a checkout writes them with the `generate-doc-indexes` hook ([`pre-commit.md`](../engineering/pre-commit.md)).
 
 ```mermaid
 flowchart LR
@@ -175,8 +175,24 @@ A Mermaid block is drawn to SVG during the build, so a reader needs no script. `
 - A diagram that does not draw stops the build with the file, the fence's line and Mermaid's message.
 - The seed for node outlines is fixed, which keeps builds reproducible.
 - The build and the [layout check](#the-layout-check) start Chrome with its sandbox on (`doc_site/chrome.py`), except as root, where Chrome cannot start with it.
-- The block's source is not shown, and a diagram is scaled to its column. Where that shrinks it, a "Full size" box above it draws it at its own width in a canvas that scrolls; the stylesheet reads the box, so it needs no script.
+- The block's source is not shown. The theme is the site's colours and an Arial-width font (`THEMES` and `FONT` in `diagrams.py`): a label's box is measured on the machine that builds, and a reader's wider face would be cut off in it.
 - `page_anchors`, which the drift check calls, draws nothing.
+
+How a diagram meets its column, with no script:
+
+| Column | Shows |
+| :--- | :--- |
+| At least the drawing's width | the drawing at its own size |
+| Narrower, down to the floor | the drawing scaled to the column, with a "Full size" box that draws it at its own width |
+| Under the floor, for a flowchart written left to right | its top-down form, where that is at least 15% narrower (`NARROWER`), scaled and scrolled by these same rules |
+| Under the floor, otherwise | the drawing at its floor, scrolling in its frame |
+
+The floor is the width at which the drawing's smallest text is 12 pixels (`MIN_DRAWN_TEXT_PX` in `site.py`), and the [layout check](#the-layout-check) fails a diagram drawn smaller.
+
+Write a diagram so it also reads on GitHub, which has none of the above:
+
+- Point one arrow at a subgraph where every node in it would get the same one.
+- An invisible link (`a ~~~ b`) puts `b` a row below `a`, which narrows a row of unrelated nodes.
 
 ## Anchors and links
 
@@ -238,9 +254,9 @@ It serves the site on `localhost` and opens every page in headless Chrome at eac
 
 A page fails when:
 
-- it scrolls sideways, or an element ends past the right edge;
+- it scrolls sideways, or an element ends past the right edge (what is inside a diagram's frame may, and the frame may not);
 - a block, table cell or card cell holds text wider than itself;
-- visible text is under `MIN_FONT_PX` (text hidden for screen readers is not measured);
+- visible text is under `MIN_FONT_PX` (text hidden for screen readers is not measured), a diagram's measured at the size it is drawn;
 - a sticky or fixed bar takes more than `MAX_BAR_SHARE` of the height (the header is not sticky on a short screen);
 - a link to a heading leaves the heading under such a bar (`scroll-padding-top` prevents this);
 - the menu button opens nothing, or the open drawer breaks a rule above.

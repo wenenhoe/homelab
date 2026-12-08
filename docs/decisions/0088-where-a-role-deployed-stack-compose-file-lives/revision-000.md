@@ -7,7 +7,7 @@ short: Role-deployed stack compose
 solution: "The stack's compose file lives under docker/ like every other app's, the host declares the app in compose_apps, and its own role deploys it through the compose role's tasks as a self-managed app"
 summary: "Where the compose file of a stack that its own role deploys lives, how a host declares that it runs the stack, and which mechanisms treat it like any other app."
 topic: deployment-platform
-status: working
+status: approved
 ---
 
 # 0088. Where a role-deployed stack's compose file lives
@@ -64,6 +64,21 @@ and checked like every other.
   Jinja delimiters, and the sidecar's compose label carries its hash.
 - `compose-syntax-check` skips `.j2` compose files, so a templated compose file
   is checked by the Molecule scenarios that deploy it.
+- The `compose` role labels every service that mounts a file read-only from its
+  stack directory with a checksum of what it mounts, and recreates the service
+  when the checksum changes
+  ([`volumes.md`](../../topics/deploy/volumes.md#files-mounted-read-only-from-the-stack-directory)).
+  In this stack that is the proxy (the rules file) and the agent (`conf.d`, the
+  GPG key and the notification template), the same files the compose file's own
+  two checksum labels cover by hand. A deploy through the `compose` role adds
+  the label to both services, so it recreates both once whatever the compose
+  file's bytes are.
+- The rules file passes through the catalog's `template` path byte for byte: it
+  has no Jinja delimiters and `template` keeps its trailing newline, checked by
+  rendering it and comparing.
+- Every catalog entry names a service record in `doc:`, a topic doc with the
+  seven sections [ADR 0100 (Recording a system's integration)](../0100-recording-how-a-system-is-integrated/revision-001.md)
+  sets, and the docs check fails an entry without one.
 
 ## Decision
 
@@ -71,11 +86,16 @@ and checked like every other.
   rules file to `docker/backup-agent/configs/docker-api-rules.cfg`. The sidecar
   keeps mounting the deployed file read-only, as
   [ADR 0087 (Ansible-rendered files in containers)](../0087-delivering-files-ansible-renders-to-a-container/revision-000.md)
-  decides for a file the container only reads. Until the `compose` role restarts
-  a container whose bind-mounted file changed, the sidecar's label keeps hashing
-  that source file; the mount path on the host does not change.
+  decides for a file the container only reads. The compose file's two checksum
+  labels and the role's `backup_agent_files_checksum` are removed: the `compose`
+  role's label on the mounted files replaces them, so a changed rules file,
+  schedule, key or template recreates its service without them. The first deploy
+  through the `compose` role recreates the agent and its proxy once on each
+  host. That is accepted: it is the recreation any edit to those files causes
+  today, and no later deploy repeats it.
 - `app_catalog` gains a `backup-agent` entry with no volumes, routes or backup
-  block, and one `configs` entry for the rules file. The rules file is therefore
+  block, one `configs` entry for the rules file, and a `doc:` naming a new service
+  record, `docs/topics/records/backup-agent.md`. The rules file is therefore
   deployed to every host that runs the agent, whether or not an app on it stops
   during its backup.
 - The host declares the stack: a host lists `backup-agent` in its `compose_apps`
@@ -99,6 +119,9 @@ and checked like every other.
 - **Move the file to `docker/backup-agent/` and keep the role running Compose.**
   CI would count it as an app while nothing else did: still no report, still an
   exclusion in cleanup, and two code paths that bring a stack up.
+- **Keep the two checksum labels beside the `compose` role's.** Each service
+  would carry two hashes of the same files, and the sidecar's would still be
+  read from `files/` outside `docker/`. The first deploy recreates both anyway.
 - **Derive the entry instead of declaring it.** The role, or the resolver, adds
   `backup-agent` to `resolved_apps` whenever `backup_plan` is non-empty.
   `backup_plan` is computed from `resolved_apps`, so the list would depend on a
@@ -111,24 +134,6 @@ and checked like every other.
 - **A `when` key on catalog `configs`.** Changes a schema every app shares, for
   one file whose only cost when unconditional is an unread 0644 file.
 
-## Assumptions
-
-- **Claim:** The compose role renders `docker/backup-agent/compose.yaml.j2` to
-  the same bytes the role renders today for every backup host, so the first
-  deploy after the change recreates no container.
-  **Breaks if wrong:** The cutover restarts the backup agent and its proxy on
-  every host, and the proxy as well when the rules file reaches the host with
-  different bytes than today's, so its label changes.
-  **Checked by:** A spike that renders both for each host's `backup_plan` and
-  compares the output and `docker compose config`.
-- **Claim:** A catalog entry with no `volumes`, `routes` or `backup` passes the
-  catalog validator and every consumer of `resolved_apps`. No existing entry
-  lacks all three.
-  **Breaks if wrong:** The change needs a validator or consumer fix that is not
-  in this decision.
-  **Checked by:** Adding the entry in a spike and running the validators and the
-  unit tests that read the catalog.
-
 ## Consequences
 
 - A host's backup coverage depends on an entry written by hand. A missing entry
@@ -138,6 +143,9 @@ and checked like every other.
   the file.
 - `backup-agent` appears in the end-of-run report, and orphan cleanup removes
   its stack on a host that drops the entry.
+- The first deploy recreates the agent and its proxy on every backup host,
+  once. A recreation during a running backup interrupts it, as an image bump or
+  an edit to a schedule does today.
 - The compose file's syntax is checked only by the role's Molecule scenarios,
   as it is today.
 - The files the role generates stay in the role. Moving the static ones that

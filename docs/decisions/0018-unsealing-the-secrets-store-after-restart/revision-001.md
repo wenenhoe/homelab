@@ -9,7 +9,6 @@ summary: How OpenBao is unsealed after a restart when reboots of its host can ha
 topic: secrets-store
 status: working
 supersedes: 0
-related: [ADR-0111, ADR-0043, ADR-0044, ADR-0107]
 ---
 
 # 0018. Auto-unseal through a cloud KMS key

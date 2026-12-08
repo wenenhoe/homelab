@@ -8,7 +8,6 @@ solution: A small set of exercise kinds on a cadence set by a recovery tier, wit
 summary: Which disaster-recovery exercises the repository runs, how often, and how the cadence follows from what a system's loss would cost, so the restore paths are exercised before they are needed.
 topic: backup-recovery
 status: accepted
-related: [ADR-0012, ADR-0111, ADR-0099, ADR-0100]
 ---
 
 # 0101. Exercising disaster recovery often enough that it works when it is needed

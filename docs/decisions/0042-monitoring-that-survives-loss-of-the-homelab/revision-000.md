@@ -8,7 +8,6 @@ solution: Bring the Tailscale subnet router under management, then run monitorin
 summary: Beszel and Gatus keep running, and alerting, when the host they run on fails.
 topic: monitoring-alerting
 status: approved
-related: [ADR-0010, ADR-0049]
 ---
 
 # 0042. Monitoring that survives loss of the monitoring host

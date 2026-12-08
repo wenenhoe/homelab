@@ -8,7 +8,6 @@ solution: Relocate monitoring to a GCP e2-micro, reached by extending VM 202's T
 summary: Something outside the site notices when the whole homelab or its connectivity goes down.
 topic: monitoring-alerting
 status: working
-related: [ADR-0010, ADR-0042, ADR-0047, ADR-0073]
 ---
 
 # 0049. Monitoring that survives loss of the site

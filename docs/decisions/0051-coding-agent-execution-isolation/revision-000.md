@@ -8,7 +8,6 @@ solution: A dedicated Proxmox VM without nested virtualization, running the agen
 summary: What isolates an autonomous coding agent's execution from the rest of the lab, given one Proxmox node shared by every VM.
 topic: security-hardening
 status: working
-related: [ADR-0035, ADR-0043]
 ---
 
 # 0051. Coding-agent execution isolation

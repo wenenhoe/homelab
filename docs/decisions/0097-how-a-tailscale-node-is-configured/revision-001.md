@@ -9,7 +9,6 @@ summary: How a host's Tailscale client is installed, joined to the tailnet and k
 topic: deployment-platform
 status: accepted
 supersedes: 0
-related: [ADR-0109, ADR-0040, ADR-0043, ADR-0049, ADR-0053, ADR-0058, ADR-0059, ADR-0089]
 ---
 
 # 0097. A repo-owned role joins and converges a Tailscale node

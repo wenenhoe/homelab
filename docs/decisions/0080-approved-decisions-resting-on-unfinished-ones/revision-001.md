@@ -9,7 +9,6 @@ summary: How an approved decision's dependence on another decision is recorded, 
 topic: documentation-process
 status: accepted
 supersedes: 0
-related: [ADR-0037, ADR-0058]
 ---
 
 # Relying only on accepted decisions

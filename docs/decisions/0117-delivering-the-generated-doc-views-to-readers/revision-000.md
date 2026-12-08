@@ -8,7 +8,6 @@ solution: Publish the three views as a site on GitHub Pages from every push to m
 summary: How the decision index, the planning view and the disaster-recovery coverage table reach the people who read them on GitHub, on a phone and in a checkout, without every change having to commit them.
 topic: documentation-process
 status: accepted
-related: [ADR-0037, ADR-0095, ADR-0112]
 ---
 
 # 0117. Delivering the generated documentation views to readers

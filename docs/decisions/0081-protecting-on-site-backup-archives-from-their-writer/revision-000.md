@@ -8,7 +8,6 @@ solution: Object Lock in compliance mode on the backup bucket, with lifecycle ru
 summary: How an archive on `storage` survives a delete requested by the host that wrote it, and how the bucket still shrinks back to its retention window afterwards.
 topic: backup-recovery
 status: working
-related: [ADR-0006, ADR-0010, ADR-0068, ADR-0079]
 ---
 
 # 0081. Protecting on-site backup archives from the host that wrote them

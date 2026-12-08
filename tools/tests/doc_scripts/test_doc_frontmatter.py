@@ -161,8 +161,6 @@ class TestRevisionValidation:
             pytest.param({"status": "accepted", "superseded_by": 1}, id="superseded_by on a non-superseded revision"),
             pytest.param({"supersedes": 0}, id="supersedes itself"),
             pytest.param({"supersedes": True}, id="supersedes is a bool"),
-            pytest.param({"narrows": ["ADR-0015"]}, id="narrows is a list"),
-            pytest.param({"related": ["0014"]}, id="related isn't ADR ids"),
             pytest.param({"former_ids": "ADR-0027"}, id="former_ids isn't a list"),
             pytest.param({"weight": "heavy"}, id="unknown weight"),
             pytest.param({"relies_on": "ADR-0014"}, id="relies_on isn't a list"),
@@ -245,6 +243,11 @@ class TestRevisionValidation:
     def test_ref_label(self, value, expected):
         assert fm_mod.ref_label(value) == expected
 
+    @pytest.mark.parametrize(("field", "value"), [("narrows", "ADR-0015"), ("related", ["ADR-0014"])], ids=["narrows", "related"])
+    def test_narrows_and_related_are_no_longer_fields(self, root, field, value):
+        with pytest.raises(SystemExit, match=f"'{field}' is no longer a field"):
+            fm_mod.read_frontmatter(revision(root, "0013-secret-storage", 0, **{field: value}))
+
     def test_a_candidate_field_is_refused(self, root):
         with pytest.raises(SystemExit, match="no longer a field"):
             fm_mod.read_frontmatter(revision(root, "0046-x", 0, candidate="a"))
@@ -276,8 +279,8 @@ class TestRevisionValidation:
         assert fm_mod.read_frontmatter(path)["relies_on"][0]["adr"] == "ADR-0014"
 
     def test_relations_accepted(self, root):
-        path = revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0, narrows="ADR-0015", related=["ADR-0014"], former_ids=["ADR-0027"])
-        assert fm_mod.read_frontmatter(path)["narrows"] == "ADR-0015"
+        path = revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0, former_ids=["ADR-0027"])
+        assert fm_mod.read_frontmatter(path)["former_ids"] == ["ADR-0027"]
 
 
 class TestProjectValidation:

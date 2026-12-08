@@ -10,7 +10,6 @@ topic: repository-tooling
 status: accepted
 weight: light
 supersedes: 0
-related: [ADR-0037, ADR-0112, ADR-0122]
 ---
 
 # Preparing a series, and asking for it when a session ends without one

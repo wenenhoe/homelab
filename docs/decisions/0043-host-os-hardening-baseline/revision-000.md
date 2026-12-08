@@ -8,7 +8,6 @@ solution: Include the konstruktoid.hardening collection's roles one area at a ti
 summary: A deliberate host-level hardening pass (SSH, sysctl, auditd, mandatory access control), not only per-component least privilege.
 topic: security-hardening
 status: approved
-related: [ADR-0004, ADR-0020, ADR-0026, ADR-0047, ADR-0049, ADR-0054, ADR-0058]
 ---
 
 # 0043. Host OS hardening baseline

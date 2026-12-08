@@ -10,7 +10,6 @@ topic: security-hardening
 status: superseded
 superseded_by: 2
 supersedes: 0
-related: [ADR-0050, ADR-0051, ADR-0055, ADR-0096, ADR-0112]
 ---
 
 # Read-only subagents in a cloud session

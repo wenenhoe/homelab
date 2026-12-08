@@ -8,7 +8,6 @@ solution: Each job that reaches hosts holds an ed25519 key generated on the CD a
 summary: How a CD agent job that connects to managed hosts gets an SSH key of its own instead of the shared infrastructure key.
 topic: deployment-platform
 status: working
-related: [ADR-0020, ADR-0044, ADR-0054, ADR-0074]
 ---
 
 # 0075. Giving an automation job its own SSH identity

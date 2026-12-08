@@ -9,7 +9,6 @@ summary: "Where the logic that generates, reads and CAS-writes a Vault-backed se
 topic: secrets-store
 status: accepted
 supersedes: 0
-related: [ADR-0021, ADR-0104, ADR-0105, ADR-0066]
 ---
 
 # A custom Ansible module returns the value and leaves hiding it to the calling task

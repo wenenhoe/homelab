@@ -10,7 +10,6 @@ summary: How a hash or digest pinned for a downloaded release binary or a contai
 topic: security-hardening
 status: accepted
 supersedes: 0
-related: [ADR-0044, ADR-0063, ADR-0064, ADR-0071, ADR-0108]
 former_ids: [ADR-0077, ADR-0084]
 ---
 

@@ -8,7 +8,6 @@ solution: "A pure resolver filter computes resolved_apps from compose_apps and a
 summary: "Which layer merges an app's host-independent definition with its host's intent, and what every other role and tool reads."
 topic: deployment-platform
 status: accepted
-related: [ADR-0002, ADR-0064]
 ---
 
 # 0065. Where app defaults and host intent are merged

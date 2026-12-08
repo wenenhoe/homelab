@@ -9,7 +9,6 @@ summary: "Where a coding agent can run a change before delivering it, without be
 topic: security-hardening
 status: accepted
 supersedes: 1
-related: [ADR-0050, ADR-0051, ADR-0055, ADR-0096, ADR-0107, ADR-0108, ADR-0112]
 ---
 
 # A page-reading subagent in a cloud session

@@ -8,7 +8,6 @@ solution: Repoint the existing scripts at OpenBao KV v2; no native plugin
 summary: How the existing per-provider credential logic persists its output in OpenBao without being rebuilt.
 topic: cloud-credentials
 status: accepted
-related: [ADR-0109, ADR-0110]
 ---
 
 # 0023. Reusing cloud-credential logic with the secrets store

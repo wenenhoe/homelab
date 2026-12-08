@@ -8,7 +8,6 @@ solution: The workstation, the maintainer's laptop, holds the push credential, t
 summary: Which credentials the maintainer workstation holds, so a compromised routine session finds no infrastructure credential to read.
 topic: security-hardening
 status: approved
-related: [ADR-0013, ADR-0020, ADR-0044, ADR-0047, ADR-0048, ADR-0050, ADR-0055, ADR-0058]
 relies_on:
   - adr: ADR-0058
     reason: "It assumes the controller moves off VM 401 to the operator host, which is the move ADR 0058 decides."

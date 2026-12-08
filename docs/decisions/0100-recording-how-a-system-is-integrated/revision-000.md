@@ -9,7 +9,6 @@ summary: How the repository makes a new app, service or dependency state its dep
 topic: documentation-process
 status: superseded
 superseded_by: 1
-related: [ADR-0028, ADR-0037]
 ---
 
 # 0100. Recording how a new system is integrated, so its gaps surface when it is added

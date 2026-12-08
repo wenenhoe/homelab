@@ -134,10 +134,10 @@ yet built.
 A revision whose reasoning holds only while another lineage's boundary does
 says so with `relies_on:`, a list of entries each naming the lineage (`adr`)
 and the boundary or invariant presupposed (`reason`), in the shape of a
-project's `depends_on:`. It is not `related:`, which connects without
+project's `depends_on:`. It is not a link in the text, which connects without
 depending, and a lineage never relies on itself. Adding it to an `accepted`
 revision is a metadata change. The docs check reads declared reliance only,
-never `related:` or links in prose, and warns about one whose target is not
+never links in prose, and warns about one whose target is not
 settled yet; see
 [`doc-checks.md`](../topics/documentation/doc-checks.md#docs-drift-check).
 
@@ -187,8 +187,8 @@ maintainer's reading of the series.
   which is what was true when it was written, and the note adds where
   the file went. A table row pairing the old name with the new one needs
   none.
-- **Metadata** (`status`, `supersedes`, `superseded_by`, `narrows`,
-  `related`, `former_ids`, `relies_on`) — any state; it records lifecycle, not
+- **Metadata** (`status`, `supersedes`, `superseded_by`,
+  `former_ids`, `relies_on`) — any state; it records lifecycle, not
   reasoning.
 - **Material** (the solution, its rationale, its validity conditions) —
   in place while `working` or `approved`; a new revision once `accepted`.
@@ -244,6 +244,11 @@ number still passes: the name is for the reader. Adding or correcting the
 name in a link's text is editorial, so an agent may do it in an `approved`
 or `accepted` revision.
 
+The link is also the connection: the decision index and each decision page
+show the lineages a lineage's current revision links and the lineages whose
+current revision links it, and no field records a connection that no text
+states.
+
 ## Superseded revisions
 
 What is current in a lineage is in its `accepted` revision, so a `superseded`
@@ -286,14 +291,6 @@ nothing, and with `--report` also says where the approved revisions no project n
 Nothing is renumbered: a number identifies a problem for good, and an
 accepted record stays in the tree. A record that is merely an implementation
 detail is not a decision: [Weights](#weights) says where such a choice goes.
-
-## Partial supersession
-
-When a later solution replaces only part of an earlier revision's scope,
-don't edit the old record. The new lineage covers just that slice and
-declares `narrows: ADR-NNNN`; the [decision index](https://wenenhoe.github.io/homelab/decision-index/#by-topic) shows "Narrowed by" on the old
-one. The sizing check above is what prevents this — it only happens when
-an earlier record bundled two problems.
 
 ## Projects
 

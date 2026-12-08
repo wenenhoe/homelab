@@ -70,13 +70,6 @@ def test_a_revision_that_relies_on_another_links_to_the_current_revision_of_that
     assert f'<dt>Relies on</dt><dd><span class="rely">{link}<span class="why">the proxy stays</span></span></dd>' in out
 
 
-def test_related_and_narrowed_lineages_are_links(tree):
-    revision(tree, "0003-c", 0, related=["ADR-0002"], narrows="ADR-0001")
-    out = page(tree, "0003-c/revision-000")
-    assert '<dt>Related</dt><dd><a href="../../../decisions/0002-b/revision-000/">ADR 0002 (0002-b)</a></dd>' in out
-    assert '<dt>Narrows</dt><dd><a href="../../../decisions/0001-a/revision-000/">ADR 0001 (0001-a)</a></dd>' in out
-
-
 def test_a_lineage_page_shows_what_it_cites_and_what_cites_it(tree):
     revision(tree, "0001-a", 0, status="approved", short="First", body="# First\n\nSee [the second](../0002-b/revision-000.md).\n")
     revision(tree, "0002-b", 0, status="approved", short="Second")

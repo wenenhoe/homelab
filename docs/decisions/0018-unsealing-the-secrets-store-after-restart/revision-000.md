@@ -8,7 +8,6 @@ solution: Manual Shamir key shares
 summary: How OpenBao is unsealed after a restart without adding a second offline recovery credential.
 topic: secrets-store
 status: accepted
-related: [ADR-0111]
 ---
 
 # 0018. Unsealing the secrets store after restart

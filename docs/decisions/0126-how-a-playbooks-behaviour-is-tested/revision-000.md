@@ -9,7 +9,6 @@ summary: "Which layer tests a playbook's own tasks, and how a playbook with none
 topic: repository-tooling
 status: accepted
 weight: light
-related: [ADR-0125]
 ---
 
 # 0126. How the behaviour of a playbook's tasks is tested

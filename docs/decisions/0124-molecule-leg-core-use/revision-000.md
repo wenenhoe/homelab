@@ -9,7 +9,6 @@ summary: Whether the Molecule legs of a pull request run scenarios side by side 
 topic: repository-tooling
 status: accepted
 weight: light
-related: [ADR-0115]
 ---
 
 # 0124. How many of a runner's cores a Molecule leg in CI uses

@@ -9,7 +9,6 @@ summary: "Where the logic that generates, reads and CAS-writes a Vault-backed se
 topic: secrets-store
 status: superseded
 superseded_by: 1
-related: [ADR-0021, ADR-0104, ADR-0105, ADR-0066]
 ---
 
 # 0067. Where the code that generates and stores a Vault-backed secret lives

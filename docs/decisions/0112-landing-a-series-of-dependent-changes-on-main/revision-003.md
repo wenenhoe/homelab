@@ -10,7 +10,6 @@ topic: repository-tooling
 status: superseded
 superseded_by: 4
 supersedes: 2
-related: [ADR-0076]
 ---
 
 # 0112. Landing a series, asking once about the code the replay runs

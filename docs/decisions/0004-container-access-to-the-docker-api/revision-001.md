@@ -9,7 +9,6 @@ summary: Containers that need the Docker API get only the calls they make, so a 
 topic: deployment-platform
 status: accepted
 supersedes: 0
-related: [ADR-0009, ADR-0043, ADR-0108]
 ---
 
 # 0004. Docker API access by the calls a consumer makes

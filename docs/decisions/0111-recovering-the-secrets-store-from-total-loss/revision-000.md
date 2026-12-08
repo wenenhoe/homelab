@@ -8,7 +8,6 @@ solution: Keep only the Shamir shares and a scoped read-only snapshot credential
 summary: OpenBao can be rebuilt from nothing, so nothing needed to fetch its own backup lives only inside it, and the snapshot reaches the offsite copy without the app-backup pipeline.
 topic: secrets-store
 status: accepted
-related: [ADR-0006, ADR-0010, ADR-0013, ADR-0018]
 former_ids: [ADR-0017, ADR-0019]
 ---
 

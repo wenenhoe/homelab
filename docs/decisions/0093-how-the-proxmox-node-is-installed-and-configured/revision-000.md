@@ -8,7 +8,6 @@ solution: Install the node from an ISO with the answer file embedded and prepare
 summary: How the Proxmox node is reinstalled and brought to the state OpenTofu needs, given that the gateway, DNS, secrets store and controller all run on it.
 topic: deployment-platform
 status: working
-related: [ADR-0043, ADR-0048, ADR-0092]
 ---
 
 # 0093. How the Proxmox node is installed and configured

@@ -8,7 +8,6 @@ solution: Every image reference carries its digest, Renovate moves the digest in
 summary: How a deploy is made to run exactly the container images its commit names, so an image changes only in a pull request that says so, and how the registry an image is pulled from is chosen.
 topic: deployment-platform
 status: accepted
-related: [ADR-0004, ADR-0071, ADR-0076, ADR-0107]
 former_ids: [ADR-0083, ADR-0085]
 ---
 

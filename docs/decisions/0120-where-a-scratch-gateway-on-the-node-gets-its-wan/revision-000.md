@@ -8,7 +8,6 @@ solution: A zone of its own on VLAN 10 that leases the scratch gateway a route o
 summary: Where the WAN of a scratch gateway on the node backend comes from now that the production gateway serves no untagged network, what the zone that serves it may reach, and how the scratch seed keeps it out of its own interfaces.
 topic: deployment-platform
 status: accepted
-related: [ADR-0089, ADR-0094, ADR-0116]
 relies_on:
   - adr: ADR-0089
     reason: "The zone's interface comes from the seed and its rules, scope and aliases from the play."

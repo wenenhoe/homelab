@@ -9,7 +9,6 @@ summary: How the controller verifies OpenBao's TLS certificate without skip-veri
 topic: secrets-store
 status: approved
 supersedes: 0
-related: [ADR-0020, ADR-0044, ADR-0047]
 ---
 
 # 0022. Controller trusts OpenBao's TLS cert via the step-ca root: fetched fresh where possible, delivered where not

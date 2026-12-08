@@ -9,7 +9,6 @@ summary: "How why, what-remains, and what-is-true-now are kept apart, and how an
 topic: documentation-process
 status: superseded
 superseded_by: 1
-narrows: ADR-0028
 ---
 
 # 0037. Recording decisions, tracking execution, and keeping docs true

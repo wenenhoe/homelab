@@ -8,7 +8,6 @@ solution: "pytest-native tests, with fixtures for setup and parametrize for vari
 summary: "How Python unit tests are written and run so the suite has one style for setup, cases and assertions, and a failing case names its input."
 topic: repository-tooling
 status: accepted
-related: [ADR-0064]
 ---
 
 # 0069. How the repo's Python unit tests are written and run

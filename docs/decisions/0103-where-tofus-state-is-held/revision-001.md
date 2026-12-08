@@ -9,7 +9,6 @@ summary: Where OpenTofu's state lives so that the record of what Tofu built depe
 topic: deployment-platform
 status: accepted
 supersedes: 0
-related: [ADR-0111, ADR-0048, ADR-0058, ADR-0102]
 ---
 
 # 0103. Tofu's state in an encrypted R2 bucket, with a GPG copy on B2

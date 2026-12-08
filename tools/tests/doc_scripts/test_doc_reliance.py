@@ -57,8 +57,8 @@ class TestWhatIsUnmet:
         reliant(root, "approved")
         assert reliance.unmet_reliances(root) == []
 
-    def test_related_is_never_read_as_reliance(self, root):
-        revision(root, "0001-reliant", 0, status="accepted", related=["ADR-0002"])
+    def test_a_link_is_never_read_as_reliance(self, root):
+        revision(root, "0001-reliant", 0, status="accepted", body="# Reliant\n\n[the other](../0002-target/revision-000.md)\n")
         target(root, "working")
         assert reliance.unmet_reliances(root) == []
 

@@ -8,7 +8,6 @@ solution: "The repo's Ansible declarations are the inventory: hosts in inventory
 summary: "Where the list of the hosts and apps that make up the lab is kept, what it records about each, and what keeps it complete."
 topic: deployment-platform
 status: accepted
-related: [ADR-0001, ADR-0065, ADR-0088, ADR-0100]
 ---
 
 # 0121. Knowing what components the lab is made of

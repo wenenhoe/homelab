@@ -8,7 +8,6 @@ solution: "Use the real object with its I/O methods replaced by autospec'd stand
 summary: "What a replaced collaborator in a unit test is bound to, so a test fails when the real interface and the code's use of it disagree."
 topic: repository-tooling
 status: accepted
-related: [ADR-0041, ADR-0064, ADR-0069]
 ---
 
 # 0070. What a unit test's doubles are bound to

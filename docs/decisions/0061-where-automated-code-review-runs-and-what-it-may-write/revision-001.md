@@ -9,7 +9,6 @@ summary: "How this repo gets automated code review without any of it becoming vi
 topic: security-hardening
 status: accepted
 supersedes: 0
-related: [ADR-0020, ADR-0044, ADR-0050, ADR-0051, ADR-0060, ADR-0062, ADR-0063, ADR-0113]
 ---
 
 # 0061. A per-pull-request review joins the audit in the private CI, requested by hand

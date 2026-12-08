@@ -8,7 +8,6 @@ solution: Its own VLAN, default-deny both ways at OPNsense, egress through the u
 summary: What the coding-agent host can reach and be reached from, enforced at the firewall rather than on the host.
 topic: security-hardening
 status: approved
-related: [ADR-0020, ADR-0040, ADR-0058, ADR-0089, ADR-0116]
 relies_on:
   - adr: ADR-0116
     reason: "Its outbound path and its resolver's host are the untrusted-tier proxy and VM that ADR 0116 sets, in a zone that record defines."

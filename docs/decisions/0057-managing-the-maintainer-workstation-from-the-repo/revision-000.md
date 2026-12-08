@@ -8,7 +8,6 @@ solution: Ansible configures it after a manual OS install, applied from the oper
 summary: How the maintainer workstation's configuration becomes reproducible from the repo though it is a desktop a person uses interactively.
 topic: deployment-platform
 status: abandoned
-related: [ADR-0001, ADR-0054, ADR-0055, ADR-0056, ADR-0058]
 ---
 
 # 0057. Managing the maintainer workstation from the repo

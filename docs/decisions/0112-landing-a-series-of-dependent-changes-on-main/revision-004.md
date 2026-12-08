@@ -9,7 +9,6 @@ summary: How a series of patches reaches main as pull requests when main refuses
 topic: repository-tooling
 status: accepted
 supersedes: 3
-related: [ADR-0076]
 ---
 
 # 0112. Landing a series, asking once about code that can run in the clone

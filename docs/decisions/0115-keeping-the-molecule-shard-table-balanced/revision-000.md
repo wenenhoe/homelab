@@ -9,7 +9,6 @@ summary: How the shard table in .github/molecule-shards.yml learns when scenario
 topic: repository-tooling
 status: accepted
 weight: light
-related: [ADR-0064]
 ---
 
 # 0115. Keeping the Molecule shard table balanced as scenarios change

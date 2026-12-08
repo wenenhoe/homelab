@@ -8,9 +8,10 @@ solution: A native bao binary on security and controller, with the interactive s
 summary: How operators reach the bao CLI, replacing four overlapping docker-exec and alias patterns, and where the interactive session runs.
 topic: repository-tooling
 status: accepted
-narrows: ADR-0111
-related: [ADR-0020, ADR-0022, ADR-0104, ADR-0105]
 former_ids: [ADR-0033, ADR-0034]
+relies_on:
+  - adr: ADR-0111
+    reason: "It moves where the snapshot push runs and presupposes the snapshot push, its leaf and its destinations that ADR 0111 decides."
 ---
 
 # 0106. Operator access to the OpenBao CLI

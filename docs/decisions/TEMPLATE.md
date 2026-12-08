@@ -10,8 +10,6 @@ topic: secrets-store         # one of TOPICS in tools/doc_scripts/doc_frontmatte
 status: working              # working | approved | accepted | superseded | abandoned | retired
 # supersedes: 0              # a later generation: the revision it replaces (a generation number: 0, 1, ...)
 # superseded_by: 1           # required once status: superseded
-# narrows: ADR-NNNN          # this lineage replaced part of another lineage's scope
-# related: [ADR-NNNN]
 # relies_on:                 # this revision's reasoning holds only while that lineage's boundary does; each entry needs a reason
 #   - adr: ADR-NNNN
 #     reason: "The boundary or invariant presupposed"

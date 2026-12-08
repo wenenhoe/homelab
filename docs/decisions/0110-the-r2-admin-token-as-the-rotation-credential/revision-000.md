@@ -8,7 +8,6 @@ solution: Cache the human-made R2 admin token as the rotation credential, accept
 summary: Cloudflare cannot mint a narrower delegate for R2's rotation credential, so its blast radius is accepted, where it lives is fixed, and every read of it is alerted.
 topic: cloud-credentials
 status: accepted
-related: [ADR-0010, ADR-0020, ADR-0023, ADR-0026, ADR-0109]
 former_ids: [ADR-0014, ADR-0024]
 ---
 

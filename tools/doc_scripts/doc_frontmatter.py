@@ -155,9 +155,9 @@ def _validate_revision(path: Path, data: dict) -> None:
         _fail(path, "status: superseded needs a 'superseded_by' revision")
     if "superseded_by" in data and data["status"] != "superseded":
         _fail(path, "'superseded_by' is only valid with status: superseded")
-    if "narrows" in data and not (isinstance(data["narrows"], str) and ADR_ID_RE.match(data["narrows"])):
-        _fail(path, "'narrows' must be a single ADR id: ADR- and four digits")
-    _id_list(path, data, "related")
+    for removed in ("narrows", "related"):
+        if removed in data:
+            _fail(path, f"'{removed}' is no longer a field: a connection between lineages is a link in the text, and a dependence is 'relies_on'")
     _id_list(path, data, "former_ids")
     _relies_on(path, data)
     if "weight" in data and data["weight"] not in WEIGHTS:

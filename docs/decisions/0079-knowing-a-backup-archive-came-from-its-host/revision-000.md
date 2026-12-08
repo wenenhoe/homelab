@@ -8,7 +8,6 @@ solution: A detached signature per archive from a per-host key, checked at resto
 summary: How a restore shows that the archive it is about to apply was written by the host it claims to be from, whoever else can write to the places archives are kept.
 topic: backup-recovery
 status: working
-related: [ADR-0006, ADR-0010, ADR-0012, ADR-0081]
 ---
 
 # 0079. Knowing a backup archive came from its host

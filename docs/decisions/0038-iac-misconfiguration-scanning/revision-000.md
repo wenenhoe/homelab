@@ -8,7 +8,6 @@ solution: Trivy for Ansible; no scanner for OpenTofu, which `tofu validate` and 
 summary: Which scanner checks Ansible and OpenTofu for misconfiguration, and whether Checkov replaces Trivy.
 topic: security-hardening
 status: accepted
-related: [ADR-0048]
 ---
 
 # 0038. IaC misconfiguration scanning

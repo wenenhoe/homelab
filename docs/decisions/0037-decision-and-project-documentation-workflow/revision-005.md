@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 6
 supersedes: 4
-related: [ADR-0061, ADR-0080, ADR-0082]
 ---
 
 # Starting a project, fixing its scope, sizing it, and cutting superseded records

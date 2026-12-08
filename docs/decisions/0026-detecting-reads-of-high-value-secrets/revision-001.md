@@ -9,7 +9,6 @@ summary: Every read of a rotation credential that can mint or revoke other crede
 topic: secrets-store
 status: accepted
 supersedes: 0
-related: [ADR-0110, ADR-0020]
 ---
 
 # 0026. Request-line matching, and watching all three rotation credentials

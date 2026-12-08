@@ -8,7 +8,6 @@ solution: Docker Compose with Ansible; no Kubernetes for now
 summary: Whether a single-host homelab runs an orchestrator, given the resource cost on 6 cores and 32 GB.
 topic: deployment-platform
 status: accepted
-related: [ADR-0005]
 ---
 
 # 0035. Container orchestration platform

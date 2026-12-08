@@ -72,7 +72,7 @@ A job needs things a machine may lack, so each one checks for them first. One th
 
 | Job | What it needs | Unavailable when |
 | :--- | :--- | :--- |
-| `shell-tests` | git and GitHub, for the pinned Bats clones, kept in `~/.cache/homelab/bats` | the clones cannot be fetched |
+| `shell-tests` | git and GitHub, for the pinned Bats clones, kept in `~/.cache/homelab/bats`; GNU `parallel` is not needed, but with it the files run one per core, as in CI (about 35 s against 2 minutes on 4 cores) | the clones cannot be fetched |
 | `doc-site` | Google Chrome, which the layout check starts | none is installed |
 | `mermaid-check` | Docker, which runs the pinned mermaid-cli image over every Mermaid block | Docker is not installed or cannot run the image |
 | `release-checksums` | the maintainer's GitHub login, for `gh attestation verify` | in a hosted session, or with neither `GH_TOKEN` nor `gh auth token` |

@@ -55,7 +55,9 @@ def test_a_directory_with_no_bats_file_has_no_suite_to_run(tmp_path: Path) -> No
     assert (jobs.shell_tests(context(tmp_path, machine)), machine.started) == (0, [])
 
 
-def test_the_shell_tests_fetch_the_pinned_clones_into_the_cache_and_run_bats_over_the_suite(root: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+def test_the_shell_tests_fetch_the_pinned_clones_into_the_cache_and_run_bats_over_the_suite_in_order_without_gnu_parallel(
+    root: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     cache = tmp_path_factory.mktemp("cache")
     machine = Machine()
 
@@ -67,6 +69,19 @@ def test_the_shell_tests_fetch_the_pinned_clones_into_the_cache_and_run_bats_ove
         [f"{sys.executable} -m ci.shell_tests.fetch {bats}", f"env BATS_LIB_PATH={bats} {bats}/bats-core/bin/bats --print-output-on-failure tools/tests/shell"],
     )
     assert [cwd for _, cwd, _ in machine.started] == [root / "tools", root]
+
+
+def test_the_shell_tests_run_a_file_a_core_where_gnu_parallel_is_installed(root: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    cache = tmp_path_factory.mktemp("cache")
+    machine = Machine()
+
+    code = jobs.shell_tests(context(root, machine, env={"XDG_CACHE_HOME": str(cache)}, which=lambda name: "/usr/bin/parallel", cpus=6))
+
+    bats = cache / "homelab/bats"
+    assert code == 0
+    assert machine.words()[1] == (
+        f"env BATS_LIB_PATH={bats} {bats}/bats-core/bin/bats --jobs 6 --no-parallelize-within-files --print-output-on-failure tools/tests/shell"
+    )
 
 
 def test_the_shell_tests_are_unavailable_when_the_clones_cannot_be_fetched(root: Path) -> None:

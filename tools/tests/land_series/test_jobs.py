@@ -226,12 +226,13 @@ def test_every_job_is_gated_by_a_filter_the_workflow_has() -> None:
     assert (sorted([*JOB_FILTERS, *UNGATED_JOBS]), sorted(set(JOB_FILTERS.values()) - set(filters))) == (sorted(jobs.JOBS), [])
 
 
-def test_the_replay_runs_the_unit_tests_first_and_then_each_job_behind_its_own_gate() -> None:
+def test_the_replay_runs_the_cheapest_checks_first_and_the_unit_tests_last_each_job_behind_its_own_gate() -> None:
     checks = default_tip_checks()
+    jobs_between = checks[2:-1]
 
-    assert [check.name for check in checks] == ["pre-commit-hooks", "python-unit-tests", *JOB_FILTERS, *UNGATED_JOBS]
-    assert [check.gate.argv[-1] for check in checks[2 : 2 + len(JOB_FILTERS)] if check.gate] == list(JOB_FILTERS.values())
-    assert checks[2].run.argv[-4:] == ("land_series.jobs", "shell-tests", "--base", PULL_BASE)
+    assert [check.name for check in checks] == [*UNGATED_JOBS, "pre-commit-hooks", *JOB_FILTERS, "python-unit-tests"]
+    assert [check.gate.argv[-1] for check in jobs_between if check.gate] == list(JOB_FILTERS.values())
+    assert jobs_between[0].run.argv[-4:] == ("land_series.jobs", "shell-tests", "--base", PULL_BASE)
 
 
 PIN = "https://github.com/gitleaks/gitleaks"

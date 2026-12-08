@@ -95,9 +95,10 @@ def tip_check(job: str, command: Sequence[str], filter_name: str) -> TipCheck:
 
 
 def default_tip_checks() -> list[TipCheck]:
-    """What CI runs once per pull request: every pre-commit hook over every file, as `pre-commit-checks` does, which catches a hook whose `files`
-    filter was too narrow for the commit alone; then, only when its filter is true, the Python unit tests, whole where CI runs them as shards;
-    then the jobs of `land_series.jobs`, each reporting itself not run when this machine lacks what it needs."""
+    """What CI runs once per pull request, the cheapest first so a failure shows soonest: the secret scan; every pre-commit hook over every file,
+    as `pre-commit-checks` does, which catches a hook whose `files` filter was too narrow for the commit alone; the jobs of `land_series.jobs`,
+    each reporting itself not run when this machine lacks what it needs; and last the Python unit tests, whole where CI runs them as shards.
+    Each but the first two runs only when its filter says CI would."""
     hooks = TipCheck(None, Check(("pre-commit", "run", "--all-files")), "pre-commit-hooks")
     unit_tests = TipCheck(
         Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, "python_unit_tests"), cwd="tools"),
@@ -106,7 +107,7 @@ def default_tip_checks() -> list[TipCheck]:
     )
     jobs = [tip_check(job, ("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), name) for job, name in JOB_FILTERS.items()]
     ungated = [TipCheck(None, Check(("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), cwd="tools"), job) for job in UNGATED_JOBS]
-    return [hooks, unit_tests, *jobs, *ungated]
+    return [*ungated, hooks, *jobs, unit_tests]
 
 
 def remote_branch(name: str) -> str:

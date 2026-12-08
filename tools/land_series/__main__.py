@@ -10,10 +10,10 @@ kept branches, opens a pull request for each, waits for its checks and merges it
 confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), and each
 merged commit is listed with its full SHA.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
-(the base for the first), and `pre-commit run --all-files`, which is what committing runs; at each pull request's last commit the Python
-unit tests run as well, when CI's `python_unit_tests` filter is true for the pull request. `--land` runs the pre-push hooks on each commit
-it is about to push, which is what pushing runs, and then pushes with every hook off. Hooks to skip are named in SKIP in the environment, which
-`pre-commit` reads.
+(the base for the first), and the pre-commit hooks over the files the commit changes, which is what committing runs; at each pull request's
+last commit the hooks run over every file as well, then the Python unit tests when CI's `python_unit_tests` filter is true for the
+pull request. `--land` runs the pre-push hooks on each commit it is about to push, which is what pushing runs, and then pushes with
+every hook off. Hooks to skip are named in SKIP in the environment, which `pre-commit` reads.
 """
 
 from __future__ import annotations
@@ -41,9 +41,14 @@ REMOTE = "origin"
 
 
 def default_checks() -> list[Check]:
+    """What committing each patch runs: the project scope check, and the pre-commit hooks over the files the commit changes.
+
+    A hook with a `files` filter sees only those; one that always runs, such as `check-doc-drift`, still looks at the whole tree. The hooks
+    over every file run once per pull request, in `default_tip_checks`.
+    """
     return [
         Check(("uv", "run", "python", "-m", "doc_scripts.check_project_scope", "--base", PULL_BASE), cwd="tools"),
-        Check(("pre-commit", "run", "--all-files")),
+        Check(("pre-commit", "run", "--from-ref", "HEAD^", "--to-ref", "HEAD")),
     ]
 
 
@@ -72,8 +77,10 @@ def tip_check(job: str, command: Sequence[str], filter_name: str) -> TipCheck:
 
 
 def default_tip_checks() -> list[TipCheck]:
-    """What CI runs once per pull request and only when its filter is true: the Python unit tests, whole where CI runs them as shards,
+    """What CI runs once per pull request: every pre-commit hook over every file, as `pre-commit-checks` does, which catches a hook whose `files`
+    filter was too narrow for the commit alone; then, only when its filter is true, the Python unit tests, whole where CI runs them as shards;
     then the jobs of `land_series.jobs`, each reporting itself not run when this machine lacks what it needs."""
+    hooks = TipCheck(None, Check(("pre-commit", "run", "--all-files")), "pre-commit-hooks")
     unit_tests = TipCheck(
         Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, "python_unit_tests"), cwd="tools"),
         Check(("uv", "run", "pytest", "ansible/tests/", "tools/tests/", "-n", "auto", "--dist", "worksteal")),
@@ -81,7 +88,7 @@ def default_tip_checks() -> list[TipCheck]:
     )
     jobs = [tip_check(job, ("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), name) for job, name in JOB_FILTERS.items()]
     ungated = [TipCheck(None, Check(("uv", "run", "python", "-m", "land_series.jobs", job, "--base", PULL_BASE), cwd="tools"), job) for job in UNGATED_JOBS]
-    return [unit_tests, *jobs, *ungated]
+    return [hooks, unit_tests, *jobs, *ungated]
 
 
 def remote_branch(name: str) -> str:

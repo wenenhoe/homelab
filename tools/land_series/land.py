@@ -74,6 +74,10 @@ class LandError(Exception):
         self.landed = list(landed)
 
 
+class BaseMoved(LandError):
+    """The base holds more than a pull request was built on, and its change still applies to it: the series can be rebuilt on the new base."""
+
+
 FETCH_ATTEMPTS = 3
 FETCH_RETRY_SECONDS = 2.0
 
@@ -312,11 +316,13 @@ def _wait_for_checks(repo: Path, url: str, required: frozenset[str], sleep: Call
     raise LandError(f"the required checks on {url} were not all passing after {minutes} minutes; still waiting for: {', '.join(waiting)}")
 
 
-def _moved(repo: Path, pull: Pull, first: str, tip: str, base: str) -> str:
-    """Why a pull request cannot land as built: `base` holds more than it was built on. Says whether its change would still apply."""
+def _moved(repo: Path, pull: Pull, first: str, tip: str, base: str) -> LandError:
+    """Why a pull request cannot land as built: `base` holds more than it was built on. A change that still applies is a `BaseMoved`."""
     merged = git_run(repo, "merge-tree", "--write-tree", f"--merge-base={first}^1", base, tip)
-    verdict = "its change now conflicts with it" if merged.returncode == 1 else "its change still applies, but no check has run on the result"
-    return f"{base} has changed since pull request {pull.number} was built, and {verdict}; run without --land to rebuild the series, review it, then land it"
+    conflicts = merged.returncode == 1
+    verdict = "its change now conflicts with it" if conflicts else "its change still applies, but no check has run on the result"
+    message = f"{base} has changed since pull request {pull.number} was built, and {verdict}; run without --land to rebuild the series, review it, then land it"
+    return LandError(message) if conflicts else BaseMoved(message)
 
 
 def land(
@@ -385,7 +391,7 @@ def _land_each(
         except KeptError as error:
             raise LandError(str(error)) from error
         if not is_ready(repo, first, base):
-            raise LandError(_moved(repo, pull, first, tip, base))
+            raise _moved(repo, pull, first, tip, base)
         try:
             first, tip = rebase(repo, pull, first, tip, base)
         except KeptError as error:

@@ -17,7 +17,7 @@ from _series_repo import Author, Repo, git, series_file
 from land_series import __main__ as cli
 from land_series import land as land_module
 from land_series.kept import KeptError, keep, leftovers
-from land_series.land import LandError, fetch, land
+from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_series
 from land_series.replay import PULL_BASE, Check, ReplayError, replay
 
@@ -1206,3 +1206,83 @@ def test_a_merge_github_refuses_is_reported_with_its_reason_and_the_pull_request
 
     assert [(item.url, item.merged) for item in raised.value.landed] == [("https://example.test/pull/1", False)]
     assert github.merges_on_main() == []
+
+
+def move_base(repo: Repo, name: str = "elsewhere.txt", text: str = "someone else's change\n") -> None:
+    """Merge a change of someone else's into `origin/main`, as one landing from another clone does."""
+    (repo.path / name).write_text(text)
+    git(repo.path, "add", "-A")
+    git(repo.path, "commit", "-q", "-m", "docs: elsewhere")
+    git(repo.path, "push", "-q", "origin", "main")
+
+
+def test_a_base_that_moved_under_the_series_is_rebuilt_and_checked_again_and_the_series_lands(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    series = one_kept_series(repo, author, tmp_path)
+    move_base(repo)
+    capsys.readouterr()
+
+    assert run(series, repo, "--land", "--yes") == 0
+
+    captured = capsys.readouterr()
+    assert "origin/main moved while the series was landing; rebuilding what is left on it and checking it again (1 of 2)" in captured.err
+    assert "0001  merged  https://example.test/pull/1" in captured.out
+    assert (github.file_on_main("a.txt"), github.file_on_main("elsewhere.txt")) == ("one", "someone else's change")
+    assert not series.exists()
+
+
+def test_no_rebuild_stops_at_a_moved_base_as_it_always_did(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    series = one_kept_series(repo, author, tmp_path)
+    move_base(repo)
+    capsys.readouterr()
+
+    assert run(series, repo, "--land", "--yes", "--no-rebuild") == 1
+
+    assert "origin/main has changed since pull request 0001 was built, and its change still applies" in capsys.readouterr().err
+    assert github.merges_on_main() == []
+    assert series.exists()
+
+
+def test_a_base_the_series_conflicts_with_is_not_rebuilt(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    series = one_kept_series(repo, author, tmp_path)
+    move_base(repo, "a.txt", "someone else's a\n")
+    capsys.readouterr()
+
+    assert run(series, repo, "--land", "--yes") == 1
+
+    err = capsys.readouterr().err
+    assert "its change now conflicts with it" in err
+    assert "rebuilding" not in err
+    assert github.merges_on_main() == []
+
+
+def test_the_rebuilds_are_limited_and_what_merged_before_each_is_still_reported(repo: Repo, author: Author, monkeypatch: pytest.MonkeyPatch) -> None:
+    layers = layers_of(("0001a", "write-one", author.patch("docs: write one", {"a.txt": "one\n"})))
+    merged = [
+        Landed(Pull("0001", "write-one", tuple(layers)), "https://example.test/pull/1", merged=True),
+        Landed(Pull("0002", "write-two", tuple(layers)), "https://example.test/pull/2", merged=True),
+    ]
+    attempts = iter([[merged[0]], [merged[1]], []])
+    replays: list[int] = []
+
+    def moved(*_: object, **__: object) -> list[Landed]:
+        error = BaseMoved("origin/main has changed")
+        error.landed = next(attempts)
+        raise error
+
+    monkeypatch.setattr(cli, "land", moved)
+    monkeypatch.setattr(cli, "replay", lambda *args, **kwargs: replays.append(1) or [])
+    monkeypatch.setattr(cli, "keep", lambda *args: [])
+    args = cli.build_parser().parse_args(["--repo", str(repo.path), "--check", f"{sys.executable} -c pass"])
+    args.base = "origin/main"
+
+    with pytest.raises(BaseMoved) as stopped:
+        cli.land_rebuilding(args, layers, cli.terminal())
+
+    assert len(replays) == cli.MAX_REBUILDS
+    assert stopped.value.landed == merged[:2]

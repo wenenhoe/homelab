@@ -12,6 +12,10 @@ allowed_paths:
   - docs/topics/monitoring/beszel.md
   - docs/topics/deploy/adding-an-app.md
   - docs/topics/testing/molecule-testing.md
+  - docs/topics/records/beszel-agent.md
+  - ansible/roles/compose/molecule/beszel_agent_rules/**
+  - .github/molecule-shards.yml
+  - docs/projects/README.md
 ---
 
 # Beszel Agent Docker API Rules

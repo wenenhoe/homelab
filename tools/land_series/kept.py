@@ -29,8 +29,13 @@ def branch_of(pull: Pull | Layer) -> str:
     return f"{BRANCH_PREFIX}{pull.slug}"
 
 
+def common_dir(repo: Path) -> Path:
+    """The git directory the clone's worktrees share, where the tool keeps what outlives a run."""
+    return Path(git_text(git_run(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")))
+
+
 def _records_dir(repo: Path) -> Path:
-    return Path(git_text(git_run(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))) / RECORDS_DIR
+    return common_dir(repo) / RECORDS_DIR
 
 
 def _record_path(repo: Path, pull: Pull | Layer) -> Path:

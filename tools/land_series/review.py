@@ -92,8 +92,11 @@ def _painted(diff: str) -> str:
 
 def page(stops: Sequence[Stop]) -> None:
     """Show the flagged files' diffs in `less`, which gives the terminal back as it was when it quits; print them when there is no pager."""
-    text = "\n".join(f"commit {stop.layer.id}: {stop.layer.subject.replace(chr(10), ' ')}\n{stop.diff}" for stop in stops)
-    text = visible(text)
+    page_text(visible("\n".join(f"commit {stop.layer.id}: {stop.layer.subject.replace(chr(10), ' ')}\n{stop.diff}" for stop in stops)))
+
+
+def page_text(text: str) -> None:
+    """Show diff text already made visible in `less`, or print it when there is no pager."""
     if os.environ.get("TERM") != "dumb":
         # `LESS` replaces the reader's own options, which may keep the pager's screen (`-X`) or quit on a short diff (`-F`).
         try:

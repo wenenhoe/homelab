@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import ExitStack
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -16,8 +17,10 @@ from _series_github import FakeGitHub
 from _series_repo import Author, Repo, git, series_file
 from land_series import __main__ as cli
 from land_series import land as land_module
+from land_series import lock as lock_module
 from land_series.kept import KeptError, keep, kept_tip, leftovers, rebase
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
+from land_series.lock import landing_lock
 from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_series
 from land_series.replay import PULL_BASE, Check, ReplayError, replay
 
@@ -1006,6 +1009,35 @@ def test_a_branch_moved_onto_the_base_keeps_its_series(repo: Repo, author: Autho
 
     record = Path(git(repo.path, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "land-series" / "write-one.json"
     assert json.loads(record.read_text())["series"] == "write-one"
+
+
+def test_landing_waits_for_another_run_landing_on_the_same_base(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    series = one_kept_series(repo, author, tmp_path)
+    common = Path(git(repo.path, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    holder = ExitStack()
+    holder.enter_context(landing_lock(common, "origin/main", print))
+    naps: list[float] = []
+    real = lock_module.landing_lock
+
+    def released_on_the_first_nap(*args, **kwargs):
+        def nap(seconds: float) -> None:
+            naps.append(seconds)
+            holder.close()
+
+        return real(*args[:3], sleep=nap)
+
+    monkeypatch.setattr(cli, "landing_lock", released_on_the_first_nap)
+    capsys.readouterr()
+
+    assert run(series, repo, "--land", "--yes") == 0
+
+    captured = capsys.readouterr()
+    assert naps
+    assert "another run is landing on origin/main; waiting for it to finish" in captured.err
+    assert "0001  merged" in captured.out
+    assert github.merges_on_main() == ["Merge pull request #1"]
 
 
 @pytest.mark.usefixtures("github")

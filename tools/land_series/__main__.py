@@ -42,6 +42,7 @@ from land_series.follow import fast_forward
 from land_series.kept import BRANCH_PREFIX, KeptError, branch_of, common_dir, foreign, keep, leftovers, taken_message
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.live import Display, LiveBlock
+from land_series.lock import landing_lock
 from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_base, parse_series
 from land_series.passed import Passed
 from land_series.pick import choose
@@ -362,7 +363,8 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
         if not args.no_fetch:
             fetch(args.repo, args.base)
         if args.land:
-            landed = land_rebuilding(args, layers, surface, series)
+            with landing_lock(common_dir(args.repo), args.base, say):
+                landed = land_rebuilding(args, layers, surface, series)
             status = report(landed, surface)
             if status == 0 and not args.keep:
                 delete_landed(files, out)

@@ -443,6 +443,603 @@
      "closed"
     ]
    ]
+  },
+  {
+   "cat": "planned",
+   "sha": "a885fdfb77fc70b6e924c647ba5f9f2a1845478c",
+   "date": "2026-12-07T06:53:57+08:00",
+   "kind": "pr",
+   "pr": 1412,
+   "title": "split reviewer findings and narrow taste",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7b3c5255da8f41b92c6635965c3835af2dc1426f",
+   "date": "2026-12-07T13:40:48+08:00",
+   "kind": "pr",
+   "pr": 1424,
+   "title": "mount the Caddyfile read-only from the stack directory",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a0ba3e33cb137d73dcc11b5a6af85ec4813386cd",
+   "date": "2026-12-07T13:48:09+08:00",
+   "kind": "pr",
+   "pr": 1425,
+   "title": "mount openbao.hcl read-only from the stack directory",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "9c4a6f529571312ebffc47912915ca39efb86c5a",
+   "date": "2026-12-07T13:56:36+08:00",
+   "kind": "pr",
+   "pr": 1426,
+   "title": "mount the identity file read-only for the seaweed user",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d376b065ce3697418d110fcef2e1f0f036c4b03a",
+   "date": "2026-12-07T14:21:15+08:00",
+   "kind": "pr",
+   "pr": 1427,
+   "title": "share the removal of directories under /tmp",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "167a657f34ff3bea174d4458b5cb74439f8b4170",
+   "date": "2026-12-07T14:26:50+08:00",
+   "kind": "pr",
+   "pr": 1428,
+   "title": "fold the trial's findings into the review page",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "55050b3d10f70ed6014a2eb830a6a7d373662bbd",
+   "date": "2026-12-07T15:18:06+08:00",
+   "kind": "pr",
+   "pr": 1429,
+   "title": "add the argument spec of force_remove_tmp_dirs",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "4b013f1aeeefa018f0eb9fa1810f8201572ef847",
+   "date": "2026-12-07T15:26:09+08:00",
+   "kind": "pr",
+   "pr": 1430,
+   "title": "hold the app_catalog from the real catalog rule",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "59a657ad1810afcf684c36916a2df555fd9d0584",
+   "date": "2026-12-07T15:46:48+08:00",
+   "kind": "pr",
+   "pr": 1431,
+   "title": "correct two scenario comments",
+   "type": "docs",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "a14da154a52cbf57e99fa598f593619a92cc13e2",
+   "date": "2026-12-07T16:08:45+08:00",
+   "kind": "pr",
+   "pr": 1432,
+   "title": "widen the scope of bind-mounted-config-files",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "0dd61faf856cfed21d0059eab9a00a03ba32f0a7",
+   "date": "2026-12-07T16:18:37+08:00",
+   "kind": "pr",
+   "pr": 1433,
+   "title": "mount the step-ca and Minecraft files read-only",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "d62faa64170cd0304fd80eec8feb1db3d00e9a7d",
+   "date": "2026-12-07T16:26:10+08:00",
+   "kind": "pr",
+   "pr": 1434,
+   "title": "remove the decision records review checklist",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "542af99ce79ce319149d1066875704c523646e5a",
+   "date": "2026-12-07T17:08:00+08:00",
+   "kind": "pr",
+   "pr": 1435,
+   "title": "remove a stale volume's seed record and staged files",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: bind-mounted-config-files",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "282aef7d69781917e490fb7904fb9b9fcb6bb9b0",
+   "date": "2026-12-07T17:52:03+08:00",
+   "kind": "pr",
+   "pr": 1436,
+   "title": "close bind-mounted-config-files",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: tinyauth-mounted-files",
+   "events": [
+    [
+     "project",
+     "bind-mounted-config-files",
+     "closed"
+    ],
+    [
+     "project",
+     "tinyauth-mounted-files",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "2fbbf65211f38795f033f3e368e5f0fe176203ea",
+   "date": "2026-12-07T18:04:15+08:00",
+   "kind": "pr",
+   "pr": 1437,
+   "title": "close gaps in four older scenarios",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "24edccf80ab9accf619b5149519b320c312e7f49",
+   "date": "2026-12-07T18:49:19+08:00",
+   "kind": "pr",
+   "pr": 1438,
+   "title": "close four assertion gaps",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "3fac7f703e097192fcf31d5ebbdce08c5eb50f7a",
+   "date": "2026-12-07T19:10:18+08:00",
+   "kind": "pr",
+   "pr": 1439,
+   "title": "close the remaining gaps in older scenarios",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c88332a6b3b845721ce42dd422af205595a3489e",
+   "date": "2026-12-07T19:31:42+08:00",
+   "kind": "pr",
+   "pr": 1440,
+   "title": "refuse a tinyauth that is stopped",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b6ef3403688a735c4507099ab30b4439015055dc",
+   "date": "2026-12-07T19:42:02+08:00",
+   "kind": "pr",
+   "pr": 1441,
+   "title": "close review gaps in four older scenarios",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2d824a752ab3c5ac202a7864fc28de50e76a8854",
+   "date": "2026-12-07T20:16:12+08:00",
+   "kind": "pr",
+   "pr": 1442,
+   "title": "mount config.yaml read-only from the stack directory",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: tinyauth-mounted-files",
+   "events": [
+    [
+     "project",
+     "tinyauth-mounted-files",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "46ea15caa309731074b1744ae21ee2af987ec401",
+   "date": "2026-12-07T20:19:01+08:00",
+   "kind": "pr",
+   "pr": 1443,
+   "title": "widen the scope of tinyauth-mounted-files",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: tinyauth-mounted-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "e3d046c2c627279e8250263efbe492e0b3ce787c",
+   "date": "2026-12-07T20:28:32+08:00",
+   "kind": "pr",
+   "pr": 1444,
+   "title": "mount the CA bundle read-only from the stack directory",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: tinyauth-mounted-files",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "884f78e8d29984bd3de15c070dc94f78676caa45",
+   "date": "2026-12-07T20:31:00+08:00",
+   "kind": "pr",
+   "pr": 1445,
+   "title": "describe removing tinyauth's files from the volume",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: tinyauth-mounted-files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "73d08e564fdc406f395882efd013133e2fff7154",
+   "date": "2026-12-07T21:09:53+08:00",
+   "kind": "pr",
+   "pr": 1446,
+   "title": "harden the compose fixture that names no image",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "408d7a7ef25ddec92e1fd9dce0b5987d7a7fbace",
+   "date": "2026-12-07T21:19:06+08:00",
+   "kind": "pr",
+   "pr": 1447,
+   "title": "close tinyauth-mounted-files",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: tinyauth-mounted-files",
+   "events": [
+    [
+     "adr",
+     "ADR 0087 r000 \u00b7 delivering files ansible renders to a container",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "tinyauth-mounted-files",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "9beb27f2fc475138da0f7789688acef70530c6da",
+   "date": "2026-12-07T21:28:26+08:00",
+   "kind": "pr",
+   "pr": 1448,
+   "title": "reach the final assertion and a failing probe",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d1612f715a2fe13ef163f61033211fe6626a9fe5",
+   "date": "2026-12-07T21:41:16+08:00",
+   "kind": "pr",
+   "pr": 1449,
+   "title": "start the S3 target in prepare",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2b8b781d61404c73c9b2491ed5011d6f5f186210",
+   "date": "2026-12-07T21:49:03+08:00",
+   "kind": "pr",
+   "pr": 1450,
+   "title": "build the step-ca fixture in prepare",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "bf18c898c12a57bb649761560dd0a3386b0bbf1d",
+   "date": "2026-12-07T21:55:07+08:00",
+   "kind": "pr",
+   "pr": 1451,
+   "title": "start the lldap target in prepare",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7c3ad76ef923326596252e1ff68e6936f97ccea9",
+   "date": "2026-12-07T22:05:16+08:00",
+   "kind": "pr",
+   "pr": 1452,
+   "title": "clear a stale containerd pid before starting dockerd",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "83cbced033ab68fa5b0af24daa5008268775a53a",
+   "date": "2026-12-07T22:12:06+08:00",
+   "kind": "pr",
+   "pr": 1453,
+   "title": "say playbooks that import the secrets play have no --check",
+   "type": "docs",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7264907486b50d0bb241f6be892894ad225a4448",
+   "date": "2026-12-07T22:20:59+08:00",
+   "kind": "pr",
+   "pr": 1454,
+   "title": "cover a refused admin password",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d1066ca4b8e7c1ee23e0e83a09a8b4b6db66750b",
+   "date": "2026-12-07T22:31:30+08:00",
+   "kind": "pr",
+   "pr": 1455,
+   "title": "queue the unit tests for every tree they read",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "490c01c48d56a5c5689834a212fc5b8c2d366055",
+   "date": "2026-12-07T22:46:07+08:00",
+   "kind": "pr",
+   "pr": 1456,
+   "title": "cover versioning, retries and absence checks",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "51b63a7451504994ec97cf782e85aae1b4106ed8",
+   "date": "2026-12-07T23:05:32+08:00",
+   "kind": "pr",
+   "pr": 1457,
+   "title": "cover renew restarts and a failed issuance",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "8c3fb35cde72bff191a3498f0381bd8da751c570",
+   "date": "2026-12-07T23:12:41+08:00",
+   "kind": "pr",
+   "pr": 1458,
+   "title": "correct comments on docker_container exits",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "638c9408fd2f77a67c50547f233fd4424cca5d1e",
+   "date": "2026-12-08T00:00:16+08:00",
+   "kind": "pr",
+   "pr": 1459,
+   "title": "strip the ansible pin whatever its version",
+   "type": "test",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "92166d91e1922a10e33e1ccf94f63304b14aecf9",
+   "date": "2026-12-08T00:18:30+08:00",
+   "kind": "pr",
+   "pr": 1461,
+   "title": "state step-ca and beszel-hub gaps",
+   "type": "docs",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "1f4e87db1f7bc226978b0569679d65c8fbe86ed1",
+   "date": "2026-12-08T00:46:08+08:00",
+   "kind": "pr",
+   "pr": 1460,
+   "title": "promote 11 updates from maintenance",
+   "type": "chore",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "ef5b965cac876f9e607a7347087649014cc2259e",
+   "date": "2026-12-08T01:01:27+08:00",
+   "kind": "pr",
+   "pr": 1462,
+   "title": "state recovery targets and keep exposure open",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a827d2c9da74dccfc82499982f31989228923e27",
+   "date": "2026-12-08T01:10:22+08:00",
+   "kind": "pr",
+   "pr": 1463,
+   "title": "stop the container while its data is archived",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "19c90c525eabbe429a065a5f471a0a34ce45532d",
+   "date": "2026-12-08T01:26:56+08:00",
+   "kind": "pr",
+   "pr": 1464,
+   "title": "derive decision links, group projects, drop narrows",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r008 \u00b7 decision and project documentation workflow",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "2f72e3bd42ae20d81ca8bef15761bec8dbc0253e",
+   "date": "2026-12-08T01:30:27+08:00",
+   "kind": "pr",
+   "pr": 1465,
+   "title": "rest approved decisions only on accepted ones",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0080 r001 \u00b7 approved decisions resting on unfinished ones",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "83f1dae575eceaf39cde65a1c1ced906fb2703c5",
+   "date": "2026-12-08T02:02:05+08:00",
+   "kind": "pr",
+   "pr": 1466,
+   "title": "approve the accepted-only reliance rule",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0080 r001 \u00b7 approved decisions resting on unfinished ones",
+     "working \u2192 approved"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "c8f57dab3afe164534026d359d96350ea18fed89",
+   "date": "2026-12-08T02:04:54+08:00",
+   "kind": "pr",
+   "pr": 1467,
+   "title": "approve the derived links and open its project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r008 \u00b7 decision and project documentation workflow",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "decision-workflow-tooling",
+     "opened (not-started)"
+    ]
+   ]
   }
  ]
 }

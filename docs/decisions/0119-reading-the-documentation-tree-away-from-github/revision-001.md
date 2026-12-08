@@ -7,9 +7,8 @@ short: "Docs as site pages"
 solution: "Render the documentation tree as pages of the doc site with its own renderer extended by a CommonMark library, under a home page filled from parts of the root README"
 summary: "Where a reader of a topic doc, a project or a decision, on a phone or following a row of a generated view, reads it, and how those pages are made without a second build system or a script the reader must run."
 topic: documentation-process
-status: superseded
+status: accepted
 supersedes: 0
-superseded_by: 2
 related: [ADR-0117]
 relies_on:
   - adr: ADR-0117
@@ -21,6 +20,18 @@ relies_on:
 ## Problem
 
 A reader who follows a row of a generated view, or reads on a phone, has to leave the doc site for the markdown file on GitHub, where the page knows nothing of the document's front matter (a decision's state, what supersedes it, which project implements it) and has none of the site's navigation or phone layout. The documents have to be readable where the views are, without a second system to keep and without anything that changes what a document says.
+
+## Context
+
+- [ADR 0117 (Generated doc views)](../0117-delivering-the-generated-doc-views-to-readers/revision-000.md) publishes the three generated views. A row of one links to a document, which has to be readable on the site, on a phone as much as on a desktop.
+- **Who arrives.** The home page is where a visitor to the repository lands. `docs/README.md` tells a contributor where a doc goes and says nothing of what the repository is; the root `README.md` does.
+- **One home for a fact.** A second copy of the README's text would drift from it without a check noticing ([`docs/README.md`](../../README.md)).
+- **What there is to render.** The markdown under `docs/` and the root `README.md`: paragraphs, lists with task-list items, tables, fenced blocks and Mermaid diagrams. The root README also has badges, which are images.
+- **The renderer reads them.** markdown-it-py parses CommonMark with tables. The doc site's own renderer for the views handles a link, a code span and bold text and refuses anything else, which is what keeps a view from showing markup wrongly.
+- **The diagrams render at build time** in headless Chrome from one pinned Mermaid bundle. A diagram's colours are fixed in its SVG, so a dark page needs a second rendering.
+- **Anchors.** Docs and the drift check use the anchor GitHub gives a heading ([`doc-site.md`](../../topics/documentation/doc-site.md#anchors-and-links)).
+- **Limits.** A Pages site is limited to 1 GB and a deployment times out after 10 minutes. The layout check opens every page at several sizes, so its time grows with the page count.
+- **Explorations.** Nothing durable may point at an exploration, because it is deleted when it ends.
 
 ## Decision
 
@@ -52,6 +63,25 @@ flowchart LR
 
 The diagram shows the design as this revision decided it, not what runs now.
 
+## Alternatives considered
+
+- **Keep `docs/README.md` as the home page.** Nothing to build, and a visitor lands on contributor rules.
+- **Render the whole root `README.md` as the home page.** One source with no template, but its badges are images, and its setup commands, tree layout and link table repeat what the site's navigation does.
+- **A home page with its own text in `docs/`.** The simplest page to write, and a second copy of the README's facts, or a README emptied of them for GitHub's readers. It would also be one more document to index.
+- **A documentation generator** for the prose docs. It adds search and navigation, and costs a second build, a second theme and a dependency; it cannot make the views, so both builds would stay.
+- **Pages from front matter only**, with the body left on GitHub. A page would be a stub that sends the reader away, and the body is the part they came for.
+- **Mermaid drawn in the page** by a script. It ships a large bundle to every reader and puts code in the page that the build does not control.
+- **Mermaid from an npm package at build time.** It brings a Node toolchain into the build for one bundle, where the committed and hashed bundle has nothing to fetch.
+
+## Consequences
+
+- Renaming a README section the template names stops the build until the template follows.
+- A change to the root `README.md` runs the doc-site build on its pull request.
+- A document that uses markup the renderer lacks fails the build, which an author meets before merge.
+- A pinned Mermaid bundle is committed, and an update adds that much again to history.
+- A page can differ from GitHub's in small ways, so each page links to its source.
+- [`doc-site.md`](../../topics/documentation/doc-site.md) describes the behaviour.
+
 ## Invariants
 
 - A page is a function of the tree and the commit it is built from: it reads no history and no clock, and two builds of one commit are the same bytes.
@@ -70,6 +100,10 @@ The diagram shows the design as this revision decided it, not what runs now.
 - A view of an older commit or of a pull request.
 - Documents outside `docs/` as pages of their own. The home page shows parts of the root `README.md`; the rest of it, and every other file outside `docs/`, stays on GitHub.
 
+## Validation
+
+A test builds every page twice from a fixture tree and fails when the bytes differ. Tests fill the home page from a fixture README and fail a slot that names no section. A test parses every document in the tree and fails when a block has no rule. The layout check runs at phone and wide sizes on the views and a sample of document pages for each kind, and the workflow tests keep the deploy job's permissions.
+
 ## Reconsideration triggers
 
 - The renderer refuses documents often enough that authors write around it.
@@ -77,3 +111,7 @@ The diagram shows the design as this revision decided it, not what runs now.
 - The site approaches its size limit, or the build approaches the deployment timeout.
 - A documentation generator that checks links and anchors strictly, builds the same bytes twice and takes the generated views in, so that a second build costs less than keeping this renderer.
 - A reader asks for search that the site cannot give.
+
+## Revision notes
+
+The home page was `docs/README.md`, and the root READMEs were a non-goal. It now introduces the repository from parts of the root README, and `docs/README.md` is the guide page. The reading aids gain a full-size diagram and a folded list.

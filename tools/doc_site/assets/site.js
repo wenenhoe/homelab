@@ -13,6 +13,24 @@
     folds.forEach(function (f) { f.open = roomy.matches; });
     reveal();
   };
+  // Rows that close to their telling columns on a narrow screen, which the stylesheet does only for a table marked here, so
+  // without this script every card is whole. A row opens by its button or a tap outside its links.
+  document.querySelectorAll('table.closes').forEach(function (table) {
+    table.classList.add('on');
+    table.querySelectorAll('tbody tr').forEach(function (row) {
+      var cell = row.insertCell();
+      cell.className = 'more';
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-label', 'Details');
+      cell.appendChild(button);
+      row.addEventListener('click', function (e) {
+        if (e.target.closest('a') || String(window.getSelection())) { return; }
+        button.setAttribute('aria-expanded', row.classList.toggle('open'));
+      });
+    });
+  });
   var q = document.getElementById('q');
   if (q) {
     q.addEventListener('input', function (e) {

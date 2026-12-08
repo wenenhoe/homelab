@@ -1,12 +1,12 @@
 # Project and Record Checks
 
-The hooks and jobs that keep project and decision records consistent: the project scope, close and start checks, the accepted-records check, the one command that runs them, the merge preparation that renumbers a patch series' lineages, and the helpers that suggest a project's scope and decision consolidations. The doc index, the drift check and the Mermaid render check are in [Doc Checks](doc-checks.md). How these sit in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md).
+The hooks and jobs that keep project and decision records consistent: the project scope, close and start checks, the accepted-records check, the new-reliance check, the one command that runs them, the merge preparation that renumbers a patch series' lineages, and the helpers that suggest a project's scope and decision consolidations. The doc index, the drift check and the Mermaid render check are in [Doc Checks](doc-checks.md). How these sit in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md).
 
-## The four project and record checks as one command
+## The five project and record checks as one command
 
 [`tools/doc_scripts/check_doc_change.py`](../../../tools/doc_scripts/check_doc_change.py) runs the
 [scope](#project-scope-check), [close](#project-close-check), [start](#project-start-check) and
-[accepted records](#accepted-records-check) checks, in that order and all of them even if one fails.
+[accepted records](#accepted-records-check) and [new reliance](#new-reliance-check) checks, in that order and all of them even if one fails.
 Each is its own module with its own tests; this is the one entry point, so a rule added to the list
 runs everywhere. Failed check names follow each check's own output.
 
@@ -175,6 +175,26 @@ It enforces two rules:
 
 It reads the docs as they stand after the change for the removal rule, and a doc that does not parse
 fails the check.
+
+## New reliance check
+
+[`tools/doc_scripts/check_new_reliance.py`](../../../tools/doc_scripts/check_new_reliance.py) holds the
+rule of [ADR 0080 revision 1 (Reliance on working decisions)](../../decisions/0080-approved-decisions-resting-on-unfinished-ones/revision-001.md)
+that a decision rests only on accepted ones: a change may not add a `relies_on:` entry to an `approved` or
+`accepted` revision when the target lineage has no `accepted` revision. The reliance itself is described in
+[Doc Checks](doc-checks.md#reliance-warnings-and-fixing).
+
+- **An entry is its revision and its target lineage.** Its `reason` is not part of it, so correcting a
+  reason does not make the entry new.
+- **New unless it already stood.** An entry is new unless the same entry was in a revision that was `approved` or
+  `accepted` on the base. A revision that becomes `approved` in the change has all its entries judged as new, and a
+  `working` revision is never judged, since it claims nothing yet.
+- **The target is read as the change leaves it**, so a target accepted in the same change meets the rule.
+- **The failure** names the reliant revision and its state, the target and its state, and the reason.
+
+It reads the docs as they stand after the change, and a doc that does not parse fails the check. A change
+that adds or changes no decision revision has nothing to judge. The entries that already stand are not
+judged here; [`check_doc_drift.py`](doc-checks.md#reliance-warnings-and-fixing) prints them.
 
 ## Consolidation suggestions
 

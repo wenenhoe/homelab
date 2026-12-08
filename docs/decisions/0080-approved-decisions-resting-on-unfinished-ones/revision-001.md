@@ -7,7 +7,7 @@ short: Reliance on working decisions
 solution: A revision is approved or accepted only when every lineage it relies on has an accepted revision, a reliance added on any other target fails the check, and the reliances that already stand stay warnings until they settle
 summary: How an approved decision's dependence on another decision is recorded, and why a decision may not be approved on a boundary that is not yet built.
 topic: documentation-process
-status: approved
+status: accepted
 supersedes: 0
 related: [ADR-0037, ADR-0058]
 ---
@@ -18,16 +18,14 @@ related: [ADR-0037, ADR-0058]
 
 Revision 0 recorded a reliance as `relies_on:` and warned when the target was not settled enough. It let an `approved` revision rest on a target that was `approved` as well, and it left every new reliance a warning until the backlog cleared. Two things followed.
 
-- **New reliances went on joining the backlog.** Nothing stopped a revision being approved on a `working` lineage, so the list of warnings was a list to settle that could also grow.
-- **Approved on approved formed loops.** [ADR 0053 (Coding-agent network reach)](../0053-network-reach-of-the-coding-agent-host/revision-000.md) relies on [ADR 0116 (Egress for default-deny zones)](../0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), which relies on [ADR 0089 (OPNsense configuration)](../0089-how-the-opnsense-gateway-is-configured/revision-000.md), which relies on ADR 0053. Each is `approved`, so each is met under revision 0, and none of the four lineages of that family has an `accepted` revision. [ADR 0058 (Operator work host)](../0058-where-operator-work-runs/revision-000.md) is `working` and has three `approved` revisions resting on it.
-
-Ten reliances stand today on a target with no `accepted` revision: eight of them on `approved` or `working` targets from `approved` revisions, and two from `accepted` revisions on an `approved` target, which revision 0 already counted as unmet. Two `working` revisions declare reliance on ADR 0116, which is not accepted either.
+- **New reliances went on joining the backlog.** Nothing stopped a revision being approved on a `working` lineage, so the list of warnings could also grow.
+- **Approved on approved formed loops.** [ADR 0053 (Coding-agent network reach)](../0053-network-reach-of-the-coding-agent-host/revision-000.md) relies on [ADR 0116 (Egress for default-deny zones)](../0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), which relies on [ADR 0089 (OPNsense configuration)](../0089-how-the-opnsense-gateway-is-configured/revision-000.md), which relies on ADR 0053. Each is `approved`, so each is met under revision 0, and none of the lineages in that family has an `accepted` revision.
 
 An `approved` revision authorizes a project to build. Authorizing it on a boundary that another decision may still change is what the reliance was declared to expose, and a check that only warns lets it be done again.
 
 ## Decision
 
-Everything in revision 0 stands except where this revision says otherwise.
+Everything in revision 0 stands except where this revision says otherwise. Revision 0's sentences that contrast `relies_on:` with `related:` no longer apply, since [ADR 0037 revision 8](../0037-decision-and-project-documentation-workflow/revision-008.md) removes `related:`.
 
 **A revision rests only on accepted decisions.** An `approved` or `accepted` revision with a `relies_on:` entry needs every target lineage to have an `accepted` revision. This replaces revision 0's rule that an `approved` revision needs a target that is `approved` or `accepted`. A `working` revision may declare any reliance and is not checked, as before, but it cannot become `approved` until every target has an `accepted` revision.
 
@@ -42,9 +40,9 @@ The "rests on" label in the planning view and the "Relies on" note in the decisi
 ## Alternatives considered
 
 - **Make revision 0's rule fail from now on.** It would let a revision be `approved` on an `approved` target, which is how the loop in the network family formed. Rejected.
-- **Fail every entry at once.** Revision 0 rejected this for the same reason: it stops the work of everyone resting on the ten entries until each target is accepted, and the fix would be demotions made to satisfy the tool. Rejected.
+- **Fail every entry at once.** Revision 0 rejected this for the same reason: it stops the work of everyone resting on the entries that stand until each target is accepted, and the fix would be demotions made to satisfy the tool. Rejected.
 - **Leave the warnings and ask for care.** The list grew while it was only a warning. Rejected.
-- **Remove `relies_on:` now.** Declared reliance is the only thing that finds the ten that stand, and the planning view reads it. With every target accepted the field can no longer fire, and it can go then; see the triggers. Rejected for now.
+- **Remove `relies_on:` now.** Declared reliance is the only thing that finds the ones that stand, and the planning view reads it. With every target accepted the field can no longer fire, and it can go then; see the triggers. Rejected for now.
 - **Keep it in prose.** Revision 0 rejected this: a reader finds it only by reading the record, and nothing is raised when the target changes.
 
 ## Consequences
@@ -52,7 +50,7 @@ The "rests on" label in the planning view and the "Relies on" note in the decisi
 - A decision cannot be approved while it presupposes a sibling that is not built. The author waits, or makes the case a revision of the sibling's lineage.
 - The network family of ADR 0053, 0058, 0089 and 0116 has to settle before its reliances clear, as one set of builds or as fewer lineages.
 - A reliance that exists only on paper is removed instead of kept, since a new one cannot be added on an unsettled target.
-- Entries on the base are not re-judged by this revision, so the ten warnings do not change until their targets settle.
+- Entries on the base are not re-judged by this revision, so they stay warnings until their targets settle.
 
 ## Invariants
 
@@ -73,7 +71,7 @@ The "rests on" label in the planning view and the "Relies on" note in the decisi
 
 - Unit tests over fixture lineages: a new entry on a target that is `working`, `approved` and `accepted`; an entry unchanged in a revision that was `approved` on the base, and one whose reason alone was edited, which stay warnings; a `working` revision with an entry on a non-accepted target that becomes `approved` in the change, which fails; an `accepted` revision on an `approved` target; a loop.
 - A test that the warning does not change the exit status, and that `--strict` fails every entry on a target that is not accepted.
-- The docs check run on the repository, whose ten warnings do not change.
+- The docs check run on the repository, whose standing entries are warnings and not failures.
 
 ## Reconsideration triggers
 
@@ -82,7 +80,3 @@ The "rests on" label in the planning view and the "Relies on" note in the decisi
 - The warnings are being ignored or are mostly noise: change what counts as reliance before making them fail.
 - Authors fold a case into a sibling's lineage only to get past this rule, which makes the lineage worse: allow `approved` on `approved` for one family.
 - A project gate is wanted on reliance: extend the lifecycle table, in a revision.
-
-## Revision notes
-
-Revision 1 makes `accepted` the only state a target may be in for an `approved` or `accepted` revision, fails a reliance added on any other target, and leaves the ten that stand as warnings. Revision 0 stands for the rest: the declared form, the visible notes and the warning until CI is strict. Revision 0's sentences that contrast `relies_on:` with `related:` no longer apply, since [ADR 0037 revision 8](../0037-decision-and-project-documentation-workflow/revision-008.md) removes `related:`.

@@ -40,9 +40,15 @@ class TestProjectsTable:
         project(root, "a", status="building", decision="ADR-0001/0")
         assert rows() == ["| [`a`](projects/a.md) | — | Building | rests on ADR-0002 (working) | a summary |"]
 
-    def test_the_label_goes_once_the_target_is_settled(self, root, rows):
+    def test_an_approved_target_is_not_yet_settled(self, root, rows):
         revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="approved")
+        project(root, "a", status="building", decision="ADR-0001/0")
+        assert rows() == ["| [`a`](projects/a.md) | — | Building | rests on ADR-0002 (approved) | a summary |"]
+
+    def test_the_label_goes_once_the_target_is_accepted(self, root, rows):
+        revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
+        revision(root, "0002-b", 0, status="accepted")
         project(root, "a", status="building", decision="ADR-0001/0")
         assert rows() == ["| [`a`](projects/a.md) | — | Building | — | a summary |"]
 

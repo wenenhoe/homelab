@@ -314,8 +314,8 @@ repos:
       - id: check-doc-change
         name: check-doc-change
         description: >-
-          The project scope, close and start checks and the accepted-records
-          check on what is staged - see tools/doc_scripts/check_doc_change.py.
+          The project scope, close and start checks, the accepted-records
+          check and the new-reliance check on what is staged - see tools/doc_scripts/check_doc_change.py.
           Looks only at what is staged, so it passes trivially under
           `--all-files` in CI, where the project-checks job checks the whole PR
           instead. A changed frozen section is a warning here, since the
@@ -329,7 +329,7 @@ repos:
         name: check-doc-change-push
         stages: [pre-push]
         description: >-
-          The same four checks over the commits the push adds against the
+          The same five checks over the commits the push adds against the
           default branch - see tools/doc_scripts/check_doc_change.py. The
           commit-time form sees one commit, so this is where a stray file or a
           missing Editorial-Fix trailer shows before CI. Skips, saying so, when

@@ -1,5 +1,5 @@
 """Tests for check_doc_change.py against real temporary git repositories: the one
-entry point of the four checks, in its staged, base and push forms. Run via `uv run pytest tests/ -v`.
+entry point of the five checks, in its staged, base and push forms. Run via `uv run pytest tests/ -v`.
 """
 
 from __future__ import annotations

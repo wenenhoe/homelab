@@ -50,7 +50,7 @@ Some jobs run modules on the runner's own `python3` and install nothing. Those m
 | `warm-galaxy-cache` | always | Populates the Ansible Galaxy collections cache. | via gate |
 | `warm-pre-commit-cache` | always | Populates the pre-commit hook-environment cache. | yes |
 | `pre-commit-checks` | always | Every commit-stage hook on every file, then gitleaks over the pull request's commits. | yes |
-| `project-checks` | always | `check_doc_change` over the merge-base diff: the [project and record checks](../../documentation/project-checks.md#the-four-project-and-record-checks-as-one-command). | yes |
+| `project-checks` | always | `check_doc_change` over the merge-base diff: the [project and record checks](../../documentation/project-checks.md#the-five-project-and-record-checks-as-one-command). | yes |
 | `ansible-lint` | `ansible/**` or the lint config changed | The push-stage hook, over the whole `ansible/` tree, with the collections restored from the Galaxy cache. | yes |
 | `uv-lock` | `pyproject.toml` or `uv.lock` changed | `uv sync --locked`: an unregenerated or broken lockfile fails. | yes |
 | `python-unit-test-shards` | `python_unit_tests` | One leg per [shard](#sharded-unit-tests): `pytest ansible/tests/ tools/tests/ --shard N` over all cores, with provider calls and `rclone` mocked. | via gate |

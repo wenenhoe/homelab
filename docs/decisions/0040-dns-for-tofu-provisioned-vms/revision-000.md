@@ -8,7 +8,6 @@ solution: BIND9 on services serves the host records beside the service zones, wi
 summary: How Tofu-provisioned VMs get internal A records when their IPs are fixed at provision time.
 topic: deployment-platform
 status: accepted
-related: [ADR-0089]
 ---
 
 # 0040. DNS for Tofu-provisioned VMs

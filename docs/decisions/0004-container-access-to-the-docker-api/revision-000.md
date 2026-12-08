@@ -9,7 +9,6 @@ summary: Containers that need the Docker API get only the capabilities they use,
 topic: deployment-platform
 status: superseded
 superseded_by: 1
-related: [ADR-0009]
 ---
 
 # 0004. Container access to the Docker API

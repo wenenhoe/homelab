@@ -9,7 +9,6 @@ summary: How the repo shows which project or decision to take up next across ini
 topic: documentation-process
 status: superseded
 superseded_by: 1
-related: [ADR-0028, ADR-0037]
 ---
 
 # 0082. Choosing which project to take up next

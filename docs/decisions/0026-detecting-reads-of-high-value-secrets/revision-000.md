@@ -9,7 +9,6 @@ summary: Every read of the R2 admin token's path is visible and raises an alert.
 topic: secrets-store
 status: superseded
 superseded_by: 1
-related: [ADR-0020, ADR-0110]
 ---
 
 # 0026. Detecting reads of high-value secrets

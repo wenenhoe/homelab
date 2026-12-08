@@ -9,7 +9,9 @@ summary: What a layer's pull request is called when its commits have to be writt
 topic: repository-tooling
 status: accepted
 weight: light
-narrows: ADR-0112
+relies_on:
+  - adr: ADR-0112
+    reason: "Its title line exists because the series file and the landing flow of ADR 0112 take a layer's title from its first commit."
 ---
 
 # 0118. The title of a layer's pull request

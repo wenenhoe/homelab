@@ -10,7 +10,6 @@ topic: repository-tooling
 status: superseded
 superseded_by: 2
 supersedes: 0
-related: [ADR-0076]
 ---
 
 # 0112. Landing a series, judging each pull request's scope against the one before it

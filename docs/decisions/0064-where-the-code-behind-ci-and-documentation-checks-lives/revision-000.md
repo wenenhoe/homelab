@@ -8,7 +8,6 @@ solution: "Code that decides a check's outcome is unit-tested Python under tools
 summary: "Where the logic that decides what CI runs, whether a gate passes, and whether the docs are consistent lives, so it can be tested and isn't copied between workflows."
 topic: repository-tooling
 status: accepted
-related: [ADR-0105, ADR-0037]
 ---
 
 # 0064. Where the code behind CI and documentation checks lives

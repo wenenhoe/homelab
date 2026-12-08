@@ -8,7 +8,6 @@ solution: Install each Windows machine from the install media with an unattended
 summary: How the Windows desktops, and any Windows lab machine later, are created on the Proxmox node, and which tools and credentials that may use.
 topic: deployment-platform
 status: working
-related: [ADR-0048, ADR-0090, ADR-0091]
 ---
 
 # 0092. How Windows virtual machines are built

@@ -8,7 +8,6 @@ solution: "Render every Mermaid block with the pinned mermaid-cli container imag
 summary: How a Mermaid diagram that does not render is stopped before it merges, given that the docs checks read markdown as text and nothing in CI renders a diagram.
 topic: documentation-process
 status: accepted
-related: [ADR-0028, ADR-0064]
 ---
 
 # 0078. Checking that diagrams in docs render

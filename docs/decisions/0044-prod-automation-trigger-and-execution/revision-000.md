@@ -8,7 +8,6 @@ solution: A pull-based CD agent that runs the repo's own playbooks and tools dir
 summary: How deploys and rotations that touch prod are triggered and run, without GitHub dispatching a job to a prod-reaching host.
 topic: deployment-platform
 status: approved
-related: [ADR-0020, ADR-0023, ADR-0043, ADR-0047, ADR-0050, ADR-0054, ADR-0058, ADR-0072]
 relies_on:
   - adr: ADR-0058
     reason: "It sets the CD agent apart from the operator host, so it presupposes which machine the operator host is and what it does."

@@ -605,17 +605,6 @@ class TestLineagesIndex:
         assert "Undecided" not in out
         assert "| B | Working (revision 1) |" in out
 
-    def test_narrowed_by_and_related_back_pointers(self, root):
-        revision(root, "0015-expiry", 0, status="accepted", topic="cloud-credentials", title="Credential expiry")
-        revision(root, "0016-oci", 0, status="accepted", topic="cloud-credentials", title="OCI credentials", narrows="ADR-0015", related=["ADR-0014"])
-        revision(root, "0014-r2", 0, status="accepted", topic="cloud-credentials", title="R2 rotation credential")
-        out = gen.render_lineages_index(root)
-        rows = {line.split("|")[1].strip()[1:5]: line for line in out.splitlines() if line.startswith("| [")}
-        assert "Narrowed by [0016](decisions/0016-oci/revision-000.md)" in rows["0015"]
-        assert "Narrowed by" not in rows["0016"]
-        assert "Related: [0014](decisions/0014-r2/revision-000.md)" in rows["0016"]
-        assert "Related: [0016](decisions/0016-oci/revision-000.md)" in rows["0014"]
-
     def test_a_lineage_shows_what_it_cites_and_what_cites_it(self, root):
         revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[b](../0002-b/revision-000.md) and [c](../0003-c/revision-000.md)\n")
         revision(root, "0002-b", 0, status="accepted", title="B", body="# B\n\n[c](../0003-c/revision-000.md)\n")
@@ -823,7 +812,7 @@ class TestLineagesLoadedOnce:
     def tree(self, root):
         revision(root, "0001-a", 0, status="accepted", short="first")
         revision(root, "0001-a", 1, status="working", short="first", supersedes=0)
-        revision(root, "0002-b", 0, status="approved", relies_on=[{"adr": "ADR-0003", "reason": "Presupposes its boundary."}], related=["ADR-0001"])
+        revision(root, "0002-b", 0, status="approved", relies_on=[{"adr": "ADR-0003", "reason": "Presupposes its boundary."}])
         revision(root, "0003-c", 0, status="working", topic="deployment-platform")
         revision(root, "0003-c", 1, status="working", supersedes=0, topic="deployment-platform")
         revision(root, "0004-d", 0, status="superseded", superseded_by=1)

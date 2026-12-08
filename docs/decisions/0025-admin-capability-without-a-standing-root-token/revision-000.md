@@ -8,7 +8,6 @@ solution: Re-init with a standing narrow vault-bootstrap AppRole
 summary: New Vault policies and AppRoles can be created without keeping a permanent root token.
 topic: secrets-store
 status: accepted
-related: [ADR-0026]
 ---
 
 # 0025. Admin capability without a standing root token

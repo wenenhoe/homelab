@@ -60,8 +60,8 @@ def test_a_link_in_the_current_revision_replaces_those_of_the_one_it_supersedes(
     assert citations(root)[0]["ADR-0003"] == ["ADR-0002"]
 
 
-def test_frontmatter_names_are_not_citations(root):
-    revision(root, "0001-a", 0, status="accepted", related=["ADR-0002"], narrows="ADR-0002", relies_on=[{"adr": "ADR-0002", "reason": "its boundary"}])
+def test_a_reliance_in_frontmatter_is_not_a_citation(root):
+    revision(root, "0001-a", 0, status="accepted", relies_on=[{"adr": "ADR-0002", "reason": "its boundary"}])
     revision(root, "0002-b", 0, status="accepted")
     assert citations(root)[0]["ADR-0001"] == []
 

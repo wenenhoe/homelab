@@ -8,7 +8,6 @@ solution: Cloud credentials only on storage; per-host, prefix-scoped SeaweedFS i
 summary: A compromised app host must never reach a cloud credential or another host's backup archives.
 topic: backup-recovery
 status: accepted
-related: [ADR-0010]
 ---
 
 # 0006. Offsite backup credential blast radius

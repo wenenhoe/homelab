@@ -10,7 +10,6 @@ topic: repository-tooling    # one of TOPICS in tools/doc_scripts/doc_frontmatte
 status: working              # working | approved | accepted | superseded | abandoned | retired
 weight: light                # a light record: no Invariants, Non-goals or Validation, and a short body
 # supersedes: 0
-# related: [ADR-NNNN]
 # relies_on:                 # this revision's reasoning holds only while that lineage's boundary does; each entry needs a reason
 #   - adr: ADR-NNNN
 #     reason: "The boundary or invariant presupposed"

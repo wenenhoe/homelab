@@ -9,7 +9,6 @@ summary: Whether the repository keeps the tooling for a per-pull-request reviewe
 topic: repository-tooling
 status: accepted
 weight: light
-related: [ADR-0061, ADR-0063, ADR-0090]
 relies_on:
   - adr: ADR-0061
     reason: "It retires the local run only because the review the maintainer requests from the private checkout takes its place; without that review this record has no reason to stand."

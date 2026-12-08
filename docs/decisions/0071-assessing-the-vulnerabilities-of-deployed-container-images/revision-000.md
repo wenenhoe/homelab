@@ -8,7 +8,6 @@ solution: "A scheduled scan run from homelab-security's own CI over the images t
 summary: "How known vulnerabilities in deployed images are found, ranked and tracked without publishing them, given most are upstream's to fix."
 topic: security-hardening
 status: accepted
-related: [ADR-0038, ADR-0045, ADR-0049, ADR-0060, ADR-0061]
 ---
 
 # 0071. Assessing the vulnerabilities of deployed container images

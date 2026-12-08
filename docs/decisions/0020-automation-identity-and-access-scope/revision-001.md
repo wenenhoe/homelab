@@ -9,7 +9,6 @@ summary: Which identities may read and write which secret paths, once unattended
 topic: secrets-store
 status: approved
 supersedes: 0
-related: [ADR-0111, ADR-0023, ADR-0025, ADR-0044, ADR-0047]
 ---
 
 # Four CIDR-bound AppRoles for the CD agent, replacing controller's broad grant

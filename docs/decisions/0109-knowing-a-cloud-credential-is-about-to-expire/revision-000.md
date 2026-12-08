@@ -8,7 +8,6 @@ solution: Native expiry set at creation where a provider has one, a self-tracked
 summary: Every cloud leaf credential and rotation key expires, something notices before it does, and OCI keys are minted and dated through the Identity Domains API because the classic API has no expiry field.
 topic: cloud-credentials
 status: accepted
-related: [ADR-0023, ADR-0110]
 former_ids: [ADR-0015, ADR-0016]
 ---
 

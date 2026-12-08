@@ -4,8 +4,8 @@
 A decision lineage that is merged into another keeps its number only in the
 new lineage's `former_ids`. That does not redirect a reader, so a reference to the old number
 (`ADR NNNN` in prose or a comment, `[NNNN](...)` over a link to the record it
-became) names nothing. The drift check validates link targets and `related:`
-entries; this reads the text — see doc_retired.py for what counts and what does
+became) names nothing. The drift check validates link targets;
+this reads the text — see doc_retired.py for what counts and what does
 not.
 
 A reference inside a frozen section of an `accepted` or `superseded` revision

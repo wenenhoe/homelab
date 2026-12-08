@@ -8,7 +8,6 @@ solution: "A scheduled job generates markdown from main's first-parent history a
 summary: "Where the weekly and monthly record of work comes from, where it is stored, and how it is kept current without adding to main's history."
 topic: repository-tooling
 status: accepted
-related: [ADR-0105, ADR-0064, ADR-0076]
 ---
 
 # 0095. Recording what was worked on each week and month

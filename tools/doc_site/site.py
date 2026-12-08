@@ -475,15 +475,11 @@ def _decision_facts(
             facts.append({"label": name, "html": revision_link(target)})
             if field == "superseded_by":
                 notice = f"This revision is superseded by {revision_link(target)}. It is kept as the record of what was decided then."
-    if front.get("narrows"):
-        facts.append({"label": "Narrows", "html": lineage_link(front["narrows"])})
     if front.get("relies_on"):
         items = "".join(
             f'<span class="rely">{lineage_link(r["adr"])}<span class="why">{html.escape(r["reason"], quote=False)}</span></span>' for r in front["relies_on"]
         )
         facts.append({"label": "Relies on", "html": items})
-    if front.get("related"):
-        facts.append({"label": "Related", "html": ", ".join(lineage_link(adr) for adr in front["related"])})
     cites, cited_by = citations
     for name, ids in (("Cites", cites[front["id"]]), ("Cited by", cited_by[front["id"]])):
         if ids:

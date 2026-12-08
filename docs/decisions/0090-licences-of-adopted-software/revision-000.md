@@ -8,7 +8,6 @@ solution: The repository adopts software only under an OSI-approved licence, cop
 summary: Which licences the images, binaries, libraries, collections, hooks and actions the repository deploys or runs may carry, and how a change of licence is caught before it is adopted.
 topic: repository-tooling
 status: accepted
-related: [ADR-0107]
 ---
 
 # 0090. Licences of the software the repository adopts

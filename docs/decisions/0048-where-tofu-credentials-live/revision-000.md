@@ -8,7 +8,6 @@ solution: 'A file on the host that runs Tofu, outside the repo and outside OpenB
 summary: Where the Proxmox and OPNsense API credentials and Tofu's state-backend credential live, given the store may be what is being provisioned.
 topic: secrets-store
 status: accepted
-related: [ADR-0013, ADR-0018, ADR-0020, ADR-0026]
 ---
 
 # 0048. Where Tofu's own credentials live

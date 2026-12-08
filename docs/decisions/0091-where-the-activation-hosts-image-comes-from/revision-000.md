@@ -8,7 +8,6 @@ solution: Build a server-only image from the upstream organisation's py-kms at a
 summary: Whose code and whose build the Windows activation host runs, and what state and surface it carries.
 topic: deployment-platform
 status: working
-related: [ADR-0063, ADR-0108, ADR-0107, ADR-0090]
 ---
 
 # 0091. Where the Windows activation host's code and image come from

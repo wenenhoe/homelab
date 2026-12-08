@@ -8,7 +8,6 @@ solution: A web console on its own VM behind a DMZ interface, reached over the t
 summary: Where a series is reviewed and landed when the laptop is out of reach, and how the host that does it holds no standing power over main.
 topic: repository-tooling
 status: working
-related: [ADR-0112, ADR-0044, ADR-0056, ADR-0058, ADR-0053, ADR-0059, ADR-0116]
 relies_on:
   - adr: ADR-0116
     reason: "Its outbound path is the untrusted-tier proxy that ADR 0116 sets, since the interface denies every private range and a proxy in the DMZ or an internal zone would break that rule."

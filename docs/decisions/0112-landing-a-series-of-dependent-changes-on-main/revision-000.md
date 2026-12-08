@@ -9,7 +9,6 @@ summary: How a series of patches reaches main as pull requests when main refuses
 topic: repository-tooling
 status: superseded
 superseded_by: 1
-related: [ADR-0076]
 ---
 
 # 0112. Landing a series of dependent changes on main

@@ -8,8 +8,6 @@ solution: Two filtering forward proxies of one role, one for the management zone
 summary: How a host whose zone denies direct Internet access reaches the destinations it needs, where the forward proxies sit, who each serves, how an allowlist is keyed, and what happens when one is down.
 topic: security-hardening
 status: approved
-narrows: ADR-0053
-related: [ADR-0053, ADR-0058, ADR-0094, ADR-0100, ADR-0101, ADR-0103, ADR-0114]
 relies_on:
   - adr: ADR-0089
     reason: "The new zone's interface and rules, and the temporary rule of the failure policy, are written by the gateway's seed and play."

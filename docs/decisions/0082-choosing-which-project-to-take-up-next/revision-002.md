@@ -9,7 +9,6 @@ summary: How the repo shows which project or decision to take up next across ini
 topic: documentation-process
 status: accepted
 supersedes: 1
-related: [ADR-0028, ADR-0037]
 ---
 
 # An initiative roadmap in a kept order, with no rank on a project

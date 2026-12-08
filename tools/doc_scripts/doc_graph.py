@@ -130,14 +130,6 @@ def lineage_errors(root: Path = ROOT) -> list[str]:
         for rev in lineage.revisions:
             errors.extend(_supersession_errors(lineage, rev, root))
             rev_rel = rev.path.relative_to(root)
-            narrows = rev.fm.get("narrows")
-            if narrows == lineage.id:
-                errors.append(f"{rev_rel}: narrows its own lineage")
-            elif narrows is not None and narrows not in by_id:
-                errors.append(f"{rev_rel}: narrows {narrows}, which isn't a lineage")
-            for related in rev.fm.get("related", []):
-                if related not in by_id:
-                    errors.append(f"{rev_rel}: related {related}, which isn't a lineage")
             for reliance in rev.fm.get("relies_on", []):
                 if reliance["adr"] not in by_id:
                     errors.append(f"{rev_rel}: relies_on {reliance['adr']}, which isn't a lineage")

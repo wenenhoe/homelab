@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 2
 supersedes: 0
-related: [ADR-0028, ADR-0037]
 ---
 
 # Unblocks and approved-first, with no ranked view of startable projects

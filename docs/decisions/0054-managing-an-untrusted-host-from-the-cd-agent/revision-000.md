@@ -8,7 +8,6 @@ solution: Rebuild from the Tofu definition at each start, a dedicated key and in
 summary: How a host that runs untrusted code is built and kept patched by a controller holding production credentials, without either side inheriting the other's authority.
 topic: security-hardening
 status: approved
-related: [ADR-0020, ADR-0043, ADR-0044, ADR-0048, ADR-0058]
 ---
 
 # 0054. Managing an untrusted host from the CD agent

@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 5
 supersedes: 3
-related: [ADR-0061, ADR-0080, ADR-0082]
 ---
 
 # Explorations before decisions, two weights of decision, and compaction

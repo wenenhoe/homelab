@@ -9,7 +9,6 @@ summary: "How a project is sized and how much work is open at once, once the war
 topic: documentation-process
 status: accepted
 supersedes: 6
-related: [ADR-0061, ADR-0080, ADR-0082]
 ---
 
 # Judging a project's size and the open work in review, not in a warning

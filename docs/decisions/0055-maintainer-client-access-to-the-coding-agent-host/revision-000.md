@@ -8,7 +8,6 @@ solution: One workstation identity, terminal-only SSH to the host on a dedicated
 summary: How the maintainer drives the agent and reviews its work without the host gaining a path to the workstation's push credential.
 topic: security-hardening
 status: approved
-related: [ADR-0050, ADR-0053, ADR-0056, ADR-0057]
 relies_on:
   - adr: ADR-0053
     reason: "Its reasoning about the connection the workstation opens presupposes the firewall rule that the coding-agent host may not initiate to the workstation."

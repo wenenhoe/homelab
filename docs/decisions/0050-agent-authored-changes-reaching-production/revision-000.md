@@ -8,7 +8,6 @@ solution: The coding-agent host holds no push credential; the maintainer fetches
 summary: How changes written by an untrusted coding agent reach main without any credential in the agent's environment being able to alter what the CD agent deploys.
 topic: deployment-platform
 status: approved
-related: [ADR-0044, ADR-0020]
 ---
 
 # 0050. Agent-authored changes reaching production

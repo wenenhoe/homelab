@@ -8,7 +8,6 @@ solution: A minimal seed configuration for what the API cannot set, then an Ansi
 summary: What defines the OPNsense gateway's configuration after first boot, which services it runs, and how a release change is made safe.
 topic: deployment-platform
 status: approved
-related: [ADR-0040, ADR-0048, ADR-0053, ADR-0058]
 relies_on:
   - adr: ADR-0058
     reason: "Its management rule admits the GUI, API and SSH only from the operator host, so it presupposes which machine the operator host is."

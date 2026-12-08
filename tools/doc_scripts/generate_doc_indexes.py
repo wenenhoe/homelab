@@ -523,15 +523,6 @@ def lineages_index_block(root: Path = ROOT, prefix: str = "decisions/") -> Block
     if not lineages:
         return Note("No decision lineages yet.")
     by_id = {lineage.id: lineage for lineage in lineages}
-    narrowed_by: dict[str, set[str]] = {}
-    related: dict[str, set[str]] = {}
-    for lineage in lineages:
-        for rev in lineage.revisions:
-            if "narrows" in rev.fm:
-                narrowed_by.setdefault(rev.fm["narrows"], set()).add(lineage.id)
-            for other in rev.fm.get("related", []):
-                related.setdefault(lineage.id, set()).add(other)
-                related.setdefault(other, set()).add(lineage.id)
     cites, cited_by = lineage_citations(lineages, root)
 
     sections = []
@@ -543,11 +534,7 @@ def lineages_index_block(root: Path = ROOT, prefix: str = "decisions/") -> Block
                 continue
             adr_cell, solution, status = _adr_solution_cells(lineage, prefix)
             notes = _pending_notes(lineage)
-            if lineage.id in narrowed_by:
-                notes.append("Narrowed by " + ", ".join(_lineage_link(by_id[i], prefix) for i in sorted(narrowed_by[lineage.id])))
             notes.extend(_relies_note(lineage, by_id, prefix))
-            if lineage.id in related:
-                notes.append("Related: " + ", ".join(_lineage_link(by_id[i], prefix) for i in sorted(related[lineage.id])))
             for label, ids in (("Cites", cites[lineage.id]), ("Cited by", cited_by[lineage.id])):
                 if ids:
                     notes.append(f"{label}: " + ", ".join(_lineage_link(by_id[i], prefix) for i in ids))

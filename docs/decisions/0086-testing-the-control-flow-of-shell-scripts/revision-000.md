@@ -8,7 +8,6 @@ solution: "Bats tests under tools/tests/shell, run by a CI job on bats-core, bat
 summary: How the branching and failure handling of the repo's shell scripts is unit-tested, given that only a linter reads them today and Molecule exercises only some of them against real services.
 topic: repository-tooling
 status: accepted
-related: [ADR-0064, ADR-0069, ADR-0070, ADR-0107, ADR-0108]
 ---
 
 # 0086. Testing the control flow of shell scripts

@@ -9,7 +9,6 @@ summary: How long certificates from the internal CA live, given the renewal auto
 topic: ingress-tls-pki
 status: superseded
 superseded_by: 1
-related: [ADR-0007]
 ---
 
 # 0008. Internal certificate lifetime

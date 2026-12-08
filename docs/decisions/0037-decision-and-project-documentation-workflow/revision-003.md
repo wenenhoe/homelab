@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 4
 supersedes: 2
-related: [ADR-0061]
 ---
 
 # Letting a project carry a second decision to its close

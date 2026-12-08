@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 2
 supersedes: 0
-related: [ADR-0050, ADR-0055]
 ---
 
 # Formalizing which ADRs a project covers, and surfacing the ones none does

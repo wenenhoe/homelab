@@ -8,7 +8,6 @@ solution: Caddy, configured by a checked-in Caddyfile
 summary: Proxy routes, TLS, and access rules live in a checked-in file, not a UI-backed database, so a rebuilt proxy needs no manual setup.
 topic: ingress-tls-pki
 status: accepted
-related: [ADR-0001]
 ---
 
 # 0002. Reverse-proxy configuration reproducible from the repo

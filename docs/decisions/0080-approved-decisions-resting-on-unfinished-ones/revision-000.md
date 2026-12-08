@@ -9,7 +9,6 @@ summary: How an approved decision's dependence on a decision that is still being
 topic: documentation-process
 status: superseded
 superseded_by: 1
-related: [ADR-0037, ADR-0044, ADR-0053, ADR-0058]
 ---
 
 # 0080. Approved decisions that rest on unfinished ones

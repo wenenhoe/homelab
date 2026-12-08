@@ -8,8 +8,6 @@ solution: A job may name successor jobs that systemd starts when it ends, each i
 summary: How the end of one CD agent job starts a second job that needs credentials the first must not hold.
 topic: deployment-platform
 status: approved
-narrows: ADR-0044
-related: [ADR-0020, ADR-0023, ADR-0072]
 ---
 
 # 0074. Following one automation job with another under a different identity

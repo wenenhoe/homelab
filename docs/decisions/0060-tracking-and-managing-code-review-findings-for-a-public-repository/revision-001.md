@@ -9,7 +9,6 @@ summary: "Where automated code-review findings live, given the repo they describ
 topic: security-hardening
 status: accepted
 supersedes: 0
-related: [ADR-0061]
 ---
 
 # A private tracker of finding files, filed by a pull request the maintainer reviews

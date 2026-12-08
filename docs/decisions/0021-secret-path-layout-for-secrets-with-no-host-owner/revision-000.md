@@ -8,7 +8,6 @@ solution: '`hosts/all/<concern>/*` under the existing `hosts/` prefix'
 summary: Where secrets that no single host owns are stored, inside the existing access grant.
 topic: secrets-store
 status: accepted
-related: [ADR-0020]
 ---
 
 # 0021. Secret path layout for secrets with no host owner

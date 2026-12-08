@@ -8,7 +8,6 @@ solution: "The stack's compose file lives under docker/ like every other app's, 
 summary: "Where the compose file of a stack that its own role deploys lives, how a host declares that it runs the stack, and which mechanisms treat it like any other app."
 topic: deployment-platform
 status: working
-related: [ADR-0004, ADR-0065, ADR-0068, ADR-0087]
 ---
 
 # 0088. Where a role-deployed stack's compose file lives

@@ -9,7 +9,6 @@ summary: "Where automated code-review findings live, given the repo they describ
 topic: security-hardening
 status: superseded
 superseded_by: 1
-related: [ADR-0061]
 ---
 
 # 0060. Tracking and managing code-review findings for a public repository

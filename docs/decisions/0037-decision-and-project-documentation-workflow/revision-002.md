@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 3
 supersedes: 1
-related: [ADR-0061]
 ---
 
 # Letting several projects implement one decision

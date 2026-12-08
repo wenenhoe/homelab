@@ -8,7 +8,6 @@ solution: 'Leaning: Wazuh on a dedicated OCI Ampere instance, replacing single-p
 summary: Whether purpose-built alerting scripts give way to a security-event pipeline, and where it runs.
 topic: security-hardening
 status: working
-narrows: ADR-0026
 ---
 
 # 0045. Security event collection and alerting

@@ -9,7 +9,6 @@ summary: "Where a coding agent can run a change before delivering it, without be
 topic: security-hardening
 status: superseded
 superseded_by: 1
-related: [ADR-0050, ADR-0051, ADR-0055, ADR-0096, ADR-0112]
 ---
 
 # 0122. Where coding-agent work is built and tried before delivery

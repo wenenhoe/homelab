@@ -9,7 +9,6 @@ summary: "How a new project is placed in an initiative, how a new lineage finds 
 topic: documentation-process
 status: approved
 supersedes: 7
-related: [ADR-0080, ADR-0082]
 ---
 
 # Deciding a project's initiative when it is added, listing siblings by topic, and deriving the links between decisions

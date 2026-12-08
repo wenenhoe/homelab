@@ -10,7 +10,6 @@ topic: documentation-process
 status: superseded
 superseded_by: 7
 supersedes: 5
-related: [ADR-0061, ADR-0080, ADR-0082]
 ---
 
 # Checking for a sibling before a lineage, and keeping accepted records whole

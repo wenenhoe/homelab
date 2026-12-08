@@ -8,7 +8,6 @@ solution: "Gatus external endpoints in a thin repo-built image: one declarativel
 summary: "How a job that silently stops running is noticed, with per-job heartbeats, per-topic Telegram routing and no hand-created monitor state."
 topic: monitoring-alerting
 status: accepted
-related: [ADR-0011, ADR-0012, ADR-0042, ADR-0049]
 ---
 
 # 0072. Detecting scheduled jobs that stop running

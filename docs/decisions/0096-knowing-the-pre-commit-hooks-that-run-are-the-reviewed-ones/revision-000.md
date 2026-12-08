@@ -8,7 +8,6 @@ solution: Each hook repository is pinned to a full commit SHA with its tag in a 
 summary: How the pre-commit hook code and the images hooks pull are made to be the ones a commit names, so they change only in a pull request that shows the change.
 topic: security-hardening
 status: accepted
-related: [ADR-0064, ADR-0107, ADR-0108]
 ---
 
 # 0096. Knowing the pre-commit hooks that run are the ones that were reviewed

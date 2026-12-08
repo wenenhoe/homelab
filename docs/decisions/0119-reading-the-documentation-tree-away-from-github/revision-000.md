@@ -9,7 +9,6 @@ summary: "Where a reader of a topic doc, a project or a decision, on a phone or 
 topic: documentation-process
 status: superseded
 superseded_by: 1
-related: [ADR-0117]
 relies_on:
   - adr: ADR-0117
     reason: "The deploy job holds no contents write, a page is a function of the tree and the commit it is built from, and the site shows only what the repository holds"

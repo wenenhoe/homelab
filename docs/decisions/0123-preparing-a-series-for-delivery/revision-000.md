@@ -10,7 +10,6 @@ topic: repository-tooling
 status: superseded
 superseded_by: 1
 weight: light
-related: [ADR-0037, ADR-0112, ADR-0122]
 ---
 
 # 0123. Preparing a series so no step of its recipe is carried out by hand

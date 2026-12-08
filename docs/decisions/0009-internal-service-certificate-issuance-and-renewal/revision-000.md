@@ -8,7 +8,6 @@ solution: step-ca client roles with systemd renewal timers
 summary: How a service that terminates its own TLS (lldap's LDAPS, decided here) gets and renews a certificate from the internal CA, without an external ACME provider.
 topic: ingress-tls-pki
 status: accepted
-related: [ADR-0007]
 ---
 
 # 0009. Internal service certificate issuance and renewal

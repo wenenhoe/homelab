@@ -8,7 +8,6 @@ solution: A root tools/ directory split by domain, with OpenBao utilities in too
 summary: Controller-side utilities live where their domain says, not where they happened to be written, and a script that drives playbooks is the only kind that stays under ansible/.
 topic: repository-tooling
 status: accepted
-related: [ADR-0064, ADR-0104]
 former_ids: [ADR-0031, ADR-0032]
 ---
 

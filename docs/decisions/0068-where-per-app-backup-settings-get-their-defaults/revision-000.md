@@ -8,7 +8,6 @@ solution: "A pure backup_plan filter over resolved_apps and one backup_defaults 
 summary: "Where an app's backup settings meet the shared defaults, what decides that an app is backed up, and what those settings and the hosts that run them are called."
 topic: backup-recovery
 status: accepted
-related: [ADR-0006, ADR-0012, ADR-0065]
 ---
 
 # 0068. Where per-app backup settings get their defaults

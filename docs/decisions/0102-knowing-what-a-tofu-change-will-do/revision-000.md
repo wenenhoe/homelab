@@ -8,7 +8,6 @@ solution: A guard that checks a saved plan against a committed allow-list of des
 summary: How a change to the OpenTofu configuration is reviewed as what it will create, replace or destroy and not only as the code that was edited, so a destroy of a resource that matters cannot pass unnoticed.
 topic: deployment-platform
 status: working
-related: [ADR-0044, ADR-0048, ADR-0050, ADR-0058, ADR-0076]
 ---
 
 # 0102. Knowing what a Tofu change will do before it runs

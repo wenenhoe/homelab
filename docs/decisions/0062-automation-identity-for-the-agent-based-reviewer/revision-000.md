@@ -8,7 +8,6 @@ solution: "CLAUDE_CODE_OAUTH_TOKEN from the maintainer's personal Claude Pro/Max
 summary: "Which credential the periodic full-repo audit agent authenticates with, and whose usage it draws from."
 topic: security-hardening
 status: accepted
-related: [ADR-0020, ADR-0061]
 ---
 
 # 0062. Automation identity for the agent-based reviewer

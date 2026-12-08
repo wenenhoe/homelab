@@ -8,7 +8,6 @@ solution: "Pin the CLI's version and the release zip's sha256, verify the zip be
 summary: "How the image that runs the CodeRabbit CLI is versioned, based, and kept up to date when upstream publishes no machine-readable release list."
 topic: repository-tooling
 status: retired
-related: [ADR-0061, ADR-0113]
 ---
 
 # 0063. What the code-review image is built from, and how it stays current

@@ -8,7 +8,9 @@ solution: Read-only bind mounts from the stack directory; volumes only for state
 summary: Where a file Ansible renders for a container lives, so a config file needs no volume of its own.
 topic: deployment-platform
 status: accepted
-narrows: ADR-0005
+relies_on:
+  - adr: ADR-0005
+    reason: "Its exception reaches only files the container reads; state the app writes stays in the named volumes ADR 0005 decided."
 ---
 
 # 0087. Delivering files that Ansible renders to a container

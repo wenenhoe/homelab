@@ -9,7 +9,6 @@ summary: How the repository makes a new app, service or dependency state its dep
 topic: documentation-process
 status: working
 supersedes: 1
-related: [ADR-0028, ADR-0037]
 ---
 
 # A record per system whose Exposure names its zone and flows

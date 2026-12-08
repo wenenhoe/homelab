@@ -80,7 +80,7 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 
 | Check | Fails when |
 | :--- | :--- |
-| Lineages | A lineage breaks [its rules](../../decisions/README.md#lineages-and-revisions) or [states](../../decisions/README.md#revision-states): a missing generation, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a bad `narrows`, `related` or `former_ids`, or a lineage absent from the index |
+| Lineages | A lineage breaks [its rules](../../decisions/README.md#lineages-and-revisions) or [states](../../decisions/README.md#revision-states): a missing generation, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a `narrows` or `related` field, which no longer exists, a bad `former_ids`, or a lineage absent from the index |
 | Headings | Revision 0 does not open `# NNNN. <title>`, or a revision has a `**Status:**` line |
 | Assumptions | An `approved` or `accepted` revision has a bullet under `Assumptions` ([the gate](../../decisions/README.md#assumptions)) |
 | Weight | `weight` is not `full` or `light`, or a `light` revision has a forbidden section or exceeds `LIGHT_MAX_WORDS` ([weights](../../decisions/README.md#weights)) |
@@ -129,7 +129,7 @@ It checks the whole tree against the whole history on every run, so a reference 
 drift check, so CI runs it in `pre-commit-checks`. A decision number is
 retired when its lineage was merged into another (it is that lineage's
 `former_ids`). Nothing redirects it, and the
-drift check reads link targets and `related:` entries, not text, so a stale
+drift check reads link targets, not text, so a stale
 number written as text passed it. This reads every tracked or new text file,
 code, workflows and config included, and fails on:
 

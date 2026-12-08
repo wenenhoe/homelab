@@ -9,7 +9,6 @@ summary: How long certificates from the internal CA live, given the renewal auto
 topic: ingress-tls-pki
 status: accepted
 supersedes: 0
-related: [ADR-0007]
 ---
 
 # Shorten step-ca's default claim duration, within what the heartbeat tolerates

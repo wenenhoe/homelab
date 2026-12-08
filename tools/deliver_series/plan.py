@@ -80,6 +80,20 @@ def numbering_after(files: list[Path]) -> tuple[int, set[str]]:
     return highest + 1, slugs
 
 
+def last_slug(files: list[Path]) -> str | None:
+    """The slug of the highest-numbered layer in the series files that are not merged yet, which a series written on top of them follows."""
+    last: tuple[int, str] | None = None
+    for path in files:
+        try:
+            layers = parse_series(path.read_bytes(), str(path))
+        except (OSError, SeriesError) as error:
+            raise PlanError(f"cannot read the series file {path}: {error}") from error
+        for layer in layers:
+            if last is None or int(layer.number) >= last[0]:
+                last = (int(layer.number), layer.slug)
+    return last[1] if last else None
+
+
 def check_numbers(first: int, layers: list[PlannedLayer], taken: set[str]) -> None:
     if first + len(layers) - 1 > MAX_NUMBER:
         raise PlanError(f"{len(layers)} layers from {first:04d} run past {MAX_NUMBER:04d}")

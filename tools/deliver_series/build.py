@@ -60,9 +60,11 @@ def check_form(layers: Sequence[Layer], maintainer: Identity) -> None:
         raise BuildError("commits without the commit form:\n" + "\n".join(f"- {line}" for line in found))
 
 
-def render(layers: Sequence[Layer], base: str, repo: Path) -> bytes:
-    """The series file: the manifest, a blank line, then every patch."""
+def render(layers: Sequence[Layer], base: str, repo: Path, after: str | None = None) -> bytes:
+    """The series file: the manifest, a blank line, then every patch; `after` names the pull request the series is written on top of."""
     lines = [] if base == HOMELAB.default_base else [f"# base: {base}"]
+    if after:
+        lines.append(f"# after: {after}")
     patches = []
     for layer in layers:
         lines.extend(f"{layer_id} {layer.plan.slug}" for layer_id in layer.ids())
@@ -87,10 +89,10 @@ def series_name(layers: Sequence[Layer]) -> str:
     return f"{span}-{first.plan.slug}.series"
 
 
-def write(layers: Sequence[Layer], base: str, repo: Path, out: Path, suffix: str = "") -> Path:
+def write(layers: Sequence[Layer], base: str, repo: Path, out: Path, suffix: str = "", after: str | None = None) -> Path:
     """Write the series file in `out` after reading it back the way `land_series` does; `suffix` marks a file that has not passed its checks."""
     try:
-        data = render(layers, base, repo)
+        data = render(layers, base, repo, after)
     except RepoError as error:
         raise BuildError(str(error)) from error
     name = series_name(layers)

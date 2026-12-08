@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from _delivery_repo import Workspace, git
-from deliver_series.plan import MAX_COMMITS, MAX_NUMBER, PlanError, PlannedLayer, check_numbers, default_plan, numbering_after, parse_plan
+from deliver_series.plan import MAX_COMMITS, MAX_NUMBER, PlanError, PlannedLayer, check_numbers, default_plan, last_slug, numbering_after, parse_plan
 from land_series.manifest import TITLE_MAX
 
 TITLE = "feat(tofu): declare the production gateway"
@@ -142,3 +142,14 @@ class TestDefaultPlan:
             default_plan(workspace.work, 1, "Bad_Slug", None)
 
         assert "give --title" not in str(raised.value)
+
+
+def test_the_series_to_follow_is_the_last_pull_request_of_the_highest_number(tmp_path: Path) -> None:
+    series = tmp_path / "earlier.series"
+    series.write_bytes(
+        b"0007a first-slug\n0008a second-slug\n\n"
+        b"From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001\nSubject: feat: one\nDate: Sat, 28 Nov 2026 10:00:00 +0800\n\nx\n"
+        b"From 2222222222222222222222222222222222222222 Mon Sep 17 00:00:00 2001\nSubject: feat: two\nDate: Sat, 28 Nov 2026 10:01:00 +0800\n\ny\n"
+    )
+
+    assert (last_slug([series]), last_slug([])) == ("second-slug", None)

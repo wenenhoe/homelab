@@ -10,6 +10,7 @@ A commit on the stop list is replayed only with --patches-read, which says its p
 and named. --build-only stops after the series file is written, with nothing replayed.
 
 Numbering starts at 0001, or after the highest number in the series files named by --after, which are the ones not merged yet.
+With --after the manifest also says `# after:` the slug of their last pull request, and the replay takes those files together with the new one.
 The series file is written in --out, a new directory when not given, and never inside the checkout.
 It is named for its first layer, `0001-gateway-vm.series`, or `0001-0003-gateway-vm.series` for three layers.
 When it ends with the series file replayed, it records the commit it delivered as the ref refs/delivered/series, which the stop hook reads.
@@ -28,7 +29,7 @@ from pathlib import Path
 from deliver_series import handover, marker
 from deliver_series.build import BuildError, assign, check_form, write
 from deliver_series.needs import Probe, skipped
-from deliver_series.plan import PlanError, check_numbers, default_plan, numbering_after, parse_plan
+from deliver_series.plan import PlanError, check_numbers, default_plan, last_slug, numbering_after, parse_plan
 from deliver_series.probes import real
 from deliver_series.repo import RepoError, changed_paths, commits_on_top, fetch_base, maintainer, require_clean, require_on_tip, rev, toplevel
 from deliver_series.repository import HOMELAB
@@ -75,7 +76,13 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
     stops = parser.add_mutually_exclusive_group()
     stops.add_argument("--patches-read", action="store_true", help="the patches of the commits on the stop list were read, so they may be replayed")
     stops.add_argument("--build-only", action="store_true", help="write the series file and stop: nothing is replayed")
-    parser.add_argument("--after", type=Path, action="append", default=[], help="a series file that is not merged yet; numbering follows it")
+    parser.add_argument(
+        "--after",
+        type=Path,
+        action="append",
+        default=[],
+        help="a series file that is not merged yet; numbering, `# after:` and the replay follow it",
+    )
     args = parser.parse_args(argv)
 
     require_remote_session()
@@ -98,10 +105,11 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
         first, taken = numbering_after(args.after)
         check_numbers(first, layers_planned, taken)
     layers = assign(layers_planned, commits, first)
+    following = last_slug(args.after)
     who = maintainer(checkout, ref)
     check_form(layers, who)
     if args.build_only:
-        return str(write(layers, args.base, checkout, out))
+        return str(write(layers, args.base, checkout, out, after=following))
 
     paths = {commit.sha: changed_paths(checkout, commit.sha) for layer in layers for commit in layer.commits}
     if (stops_found := handover.stop_list(layers, paths)) and not args.patches_read:
@@ -110,10 +118,12 @@ def deliver(argv: Sequence[str], probes: Mapping[str, Probe] | None = None) -> s
     skips = skipped(probes or real(checkout / HOMELAB.ansible_dir))
     if skips:
         progress(f"skipping {', '.join(skips)}; the handover says why")
-    unchecked = write(layers, args.base, checkout, out, suffix=".unchecked")
+    unchecked = write(layers, args.base, checkout, out, suffix=".unchecked", after=following)
     with tempfile.TemporaryDirectory(prefix="deliver-series-bin-") as shim_dir:
         machine = Machine(who, skips, make_shim(Path(shim_dir)))
-        not_run = verify(checkout, layers, unchecked, args.base, machine, TOOLS, unchecked.with_suffix("").with_suffix(".log"), progress, rev(checkout, ref))
+        not_run = verify(
+            checkout, layers, unchecked, args.base, machine, TOOLS, unchecked.with_suffix("").with_suffix(".log"), progress, rev(checkout, ref), args.after
+        )
     series = unchecked.rename(unchecked.with_suffix(""))
     try:
         marker.record(checkout, rev(checkout, "HEAD"))

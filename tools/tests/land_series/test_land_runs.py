@@ -24,6 +24,7 @@ from land_series.runs import (
     ABORTED,
     ANSWERS,
     CHILD_LOG,
+    EVENTS,
     KEEP_RUNS,
     META,
     EventLog,
@@ -31,6 +32,7 @@ from land_series.runs import (
     RunError,
     abort,
     attach,
+    claimed_by,
     describe,
     find,
     inspect,
@@ -371,16 +373,86 @@ def test_a_run_that_is_over_cannot_be_aborted(run_dir: Path) -> None:
         abort(inspect(run_dir))
 
 
-def test_a_second_run_is_refused_while_one_is_going(tmp_path: Path) -> None:
-    going = runs_dir(tmp_path) / "20261208-010203-abcd"
-    going.mkdir(parents=True)
-    process = sleeper(going)
+def test_runs_go_side_by_side_and_each_is_listed_with_its_series_and_step(tmp_path: Path) -> None:
+    processes = []
     try:
-        with pytest.raises(RunError, match="run 20261208-010203-abcd is still going"):
-            start(tmp_path, ["a.series"], tmp_path)
+        for name, series, step in (("20261208-010203-abcd", "first-slug", "replaying one"), ("20261208-010204-abcd", "second-slug", "replaying two")):
+            directory = runs_dir(tmp_path) / name
+            directory.mkdir(parents=True)
+            processes.append(sleeper(directory))
+            recorder = Recorder(directory)
+            recorder.claim(series, [series])
+            recorder.say(step)
+        started = start(tmp_path, ["a.series"], tmp_path, spawn=lambda *args, **kwargs: subprocess.Popen([sys.executable, "-c", "pass"]))
+
+        assert started not in {"20261208-010203-abcd", "20261208-010204-abcd"}
+        lines = describe([run for run in list_runs(tmp_path) if run.state == "running"], now=time.time() + 5)
+        assert [line.split("  ")[:2] for line in lines if not line.startswith("  at:")] == [
+            ["20261208-010204-abcd", "second-slug"],
+            ["20261208-010203-abcd", "first-slug"],
+        ]
+        assert [line for line in lines if line.startswith("  at:")] == ["  at: replaying two", "  at: replaying one"]
+    finally:
+        for process in processes:
+            process.kill()
+            process.wait()
+
+
+def test_a_run_names_the_branches_it_holds_and_another_run_sees_them_taken(tmp_path: Path) -> None:
+    mine, theirs = runs_dir(tmp_path) / "20261208-010203-abcd", runs_dir(tmp_path) / "20261208-010204-abcd"
+    for directory in (mine, theirs):
+        directory.mkdir(parents=True)
+    processes = [sleeper(mine), sleeper(theirs)]
+    try:
+        Recorder(mine).claim("first-slug", ["first-slug", "shared"])
+        Recorder(theirs).claim("other-slug", ["other-slug", "shared"])
+
+        held = claimed_by(tmp_path, mine, ["shared", "first-slug", "unrelated"])
+
+        assert [(slug, run.id, run.series) for slug, run in held] == [("shared", "20261208-010204-abcd", "other-slug")]
+        assert claimed_by(tmp_path, None, ["unrelated"]) == []
+    finally:
+        for process in processes:
+            process.kill()
+            process.wait()
+
+
+def test_a_run_that_is_over_holds_no_branch(tmp_path: Path) -> None:
+    directory = runs_dir(tmp_path) / "20261208-010203-abcd"
+    directory.mkdir(parents=True)
+    process = sleeper(directory)
+    try:
+        Recorder(directory).claim("first-slug", ["first-slug"])
+        assert [slug for slug, _ in claimed_by(tmp_path, None, ["first-slug"])] == ["first-slug"]
+
+        Recorder(directory).end(0)
+
+        assert claimed_by(tmp_path, None, ["first-slug"]) == []
     finally:
         process.kill()
         process.wait()
+
+
+def test_with_several_runs_going_one_must_be_named_and_with_one_going_it_is_the_default(tmp_path: Path) -> None:
+    first, second = runs_dir(tmp_path) / "20261208-010203-abcd", runs_dir(tmp_path) / "20261208-010204-abcd"
+    for directory in (first, second):
+        directory.mkdir(parents=True)
+    one = sleeper(first)
+    try:
+        Recorder(second).end(0)
+        assert find(tmp_path, None).id == "20261208-010203-abcd"
+        two = sleeper(second)
+        (second / EVENTS).unlink()
+        try:
+            with pytest.raises(RunError, match="more than one run is going; name one of: 20261208-010204-abcd, 20261208-010203-abcd"):
+                find(tmp_path, None)
+            assert find(tmp_path, "20261208-010203").id == "20261208-010203-abcd"
+        finally:
+            two.kill()
+            two.wait()
+    finally:
+        one.kill()
+        one.wait()
 
 
 def test_a_run_is_started_in_a_session_of_its_own_without_the_detach_flag_and_with_its_directory(tmp_path: Path) -> None:
@@ -439,6 +511,26 @@ def test_a_run_drawn_by_an_attach_reads_as_the_same_run_in_the_foreground(
     assert stdout.getvalue() == live.out
 
 
+def test_a_series_whose_branch_a_run_still_going_holds_is_refused_before_anything_runs(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    series = tmp_path / "one.series"
+    series.write_bytes(series_file([("0001a write-one", author.patch("docs: write one", {"a.txt": "one\n"}))]))
+    common = Path(git(repo.path, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    holder = runs_dir(common) / "20261208-010203-abcd"
+    (holder / ANSWERS).mkdir(parents=True)
+    process = sleeper(holder)
+    Recorder(holder).claim("write-one", ["write-one"])
+    try:
+        assert foreground(series, repo, "--dry-run") == 1
+    finally:
+        process.kill()
+        process.wait()
+
+    assert "series/write-one (run 20261208-010203-abcd, series write-one) is held by a run that is still going" in capsys.readouterr().err
+    assert foreground(series, repo, "--dry-run") == 0
+
+
 def test_an_error_before_the_run_can_say_anything_is_recorded_and_ends_the_run(github: FakeGitHub, repo: Repo, tmp_path: Path) -> None:
     directory = tmp_path / "run"
     (directory / ANSWERS).mkdir(parents=True)
@@ -492,7 +584,7 @@ def test_a_detached_run_replays_the_series_on_its_own_and_an_attach_draws_it(
     (run,) = list_runs(common)
     wait_until(lambda: inspect(run.directory).state == "finished")
     assert cli.main(["--repo", str(repo.path), "--status"]) == 0
-    assert capsys.readouterr().out.splitlines()[0].startswith(f"{run.id}  finished (exit 0)")
+    assert capsys.readouterr().out.splitlines()[0].startswith(f"{run.id}  write-one  finished (exit 0)")
     assert cli.main(["--repo", str(repo.path), "--attach", "--keep"]) == 0
     drawn = capsys.readouterr()
     assert "0001a  replayed  docs: write one" in drawn.out

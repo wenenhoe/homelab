@@ -15,7 +15,8 @@ If the base moves while `--land` runs, in a way the series' changes still apply 
 the checks and the stop list run again) and landing goes on, at most twice; `--no-rebuild` stops instead.
 `--detach` runs the same command in the background, in a session of its own: `--attach` draws it from its start as it would have looked
 live, follows it, and answers the stop list and each merge on that terminal; `--status` says where it is and `--abort` stops it. Ctrl-C on
-an attach leaves the run going. A run that finished cleanly is deleted once an attach has drawn it (`--keep` keeps it). One run goes at a time in a clone.
+an attach leaves the run going. A run that finished cleanly is deleted once an attach has drawn it (`--keep` keeps it).
+Runs go side by side, as long as no two hold the same branch slug.
 A check of the default set that already passed on the same state (the same commits' trees and messages, on this machine, within a week) is
 remembered and not run again; `--fresh` runs everything. A `--check` replaces the default set and remembers nothing.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
@@ -38,7 +39,7 @@ from pathlib import Path
 from land_series.advice import kept_advice, replay_advice
 from land_series.console import Console
 from land_series.follow import fast_forward
-from land_series.kept import KeptError, branch_of, common_dir, keep, leftovers
+from land_series.kept import BRANCH_PREFIX, KeptError, branch_of, common_dir, foreign, keep, leftovers, taken_message
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.live import Display, LiveBlock
 from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_base, parse_series
@@ -47,7 +48,7 @@ from land_series.pick import choose
 from land_series.replay import PULL_BASE, Check, Confirm, ReplayError, TipCheck, replay
 from land_series.review import accept, ask
 from land_series.run import CommandError
-from land_series.runs import Recorder, RunError, abort, attach, describe, find, list_runs, start
+from land_series.runs import Recorder, RunError, abort, attach, claimed_by, describe, find, list_runs, start
 from land_series.settings import repo_root
 
 DEFAULT_BASE = "origin/main"
@@ -143,7 +144,7 @@ def replay_plan(args: argparse.Namespace) -> tuple[list[Check], list[TipCheck], 
     return checks, [] if args.check else default_tip_checks(), None if args.check else Passed(reuse=not args.fresh)
 
 
-def land_rebuilding(args: argparse.Namespace, layers: Sequence[Layer], surface: Surface) -> list[Landed]:
+def land_rebuilding(args: argparse.Namespace, layers: Sequence[Layer], surface: Surface, series: str = "") -> list[Landed]:
     """Land the series; when the base moves under it in a way its changes still apply to, rebuild what is left on the new base and check it again.
 
     Each rebuild is a replay, so the checks run on the state that will merge, and it asks the stop list again as any replay does. After
@@ -181,7 +182,7 @@ def land_rebuilding(args: argparse.Namespace, layers: Sequence[Layer], surface: 
                 tip_checks=tip_checks,
                 passed=passed,
             )
-            keep(args.repo, results)
+            keep(args.repo, results, series)
     raise AssertionError("unreachable: the last attempt returns or raises")
 
 
@@ -209,6 +210,25 @@ class Surface:
     err: Callable[[str], None]
     ask_stops: Confirm
     ask_merge: Callable[[Pull, str, Sequence[str]], bool]
+    claim: Callable[[str, Sequence[str]], None] = lambda series, slugs: None
+
+
+def series_name(layers: Sequence[Layer]) -> str:
+    """What a series is called in records and listings: the slug of its first pull request, which a redelivery that amends or extends it keeps."""
+    return layers[0].slug
+
+
+def refuse_taken(args: argparse.Namespace, series: str, layers: Sequence[Layer]) -> None:
+    """Stop before anything runs when a branch the series would leave is held: by a run still going, or by the kept branch of another series."""
+    slugs = [layer.slug for layer in layers]
+    held = claimed_by(common_dir(args.repo), args.run_dir, slugs)
+    if held:
+        named = ", ".join(f"{BRANCH_PREFIX}{slug} (run {run.id}, series {run.series})" for slug, run in held)
+        raise KeptError(
+            f"{named} is held by a run that is still going: a branch slug is one pull request, so give the pull request a slug of its own, or wait for that run"
+        )
+    if taken := foreign(args.repo, slugs, series):
+        raise KeptError(taken_message(taken, series))
 
 
 def terminal() -> Surface:
@@ -223,7 +243,7 @@ def terminal() -> Surface:
 
 
 def recorded(recorder: Recorder) -> Surface:
-    return Surface(recorder, recorder.display, recorder.out, recorder.err, recorder.ask_stops, recorder.ask_merge)
+    return Surface(recorder, recorder.display, recorder.out, recorder.err, recorder.ask_stops, recorder.ask_merge, recorder.claim)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -336,10 +356,13 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
         files = [(path, path.read_bytes()) for path in paths]
         args.base = remote_branch(args.base or base_of(files) or DEFAULT_BASE)
         layers = order_layers([layer for path, data in files for layer in parse_series(data, path.name)])
+        series = series_name(layers)
+        refuse_taken(args, series, layers)
+        surface.claim(series, [layer.slug for layer in layers])
         if not args.no_fetch:
             fetch(args.repo, args.base)
         if args.land:
-            landed = land_rebuilding(args, layers, surface)
+            landed = land_rebuilding(args, layers, surface, series)
             status = report(landed, surface)
             if status == 0 and not args.keep:
                 delete_landed(files, out)
@@ -358,7 +381,7 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
             tip_checks=tip_checks,
             passed=passed,
         )
-        kept = [] if args.dry_run else keep(args.repo, results)
+        kept = [] if args.dry_run else keep(args.repo, results, series)
     except LandError as error:
         console.fail()
         report(error.landed, surface)

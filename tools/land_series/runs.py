@@ -139,6 +139,10 @@ class Recorder:
     def err(self, text: str) -> None:
         self.log.append("err", m=text)
 
+    def claim(self, series: str, slugs: Sequence[str]) -> None:
+        """Say which series this run works on and which branches it will leave, so a run started beside it can see them taken."""
+        self.log.append("claim", series=series, slugs=list(slugs))
+
     def end(self, status: int) -> None:
         self.log.append("end", status=status)
 
@@ -170,10 +174,10 @@ def start(
     spawn: Callable[..., subprocess.Popen[bytes]] = subprocess.Popen,
     now: Callable[[], datetime] | None = None,
 ) -> str:
-    """Run `argv` (the command line without `--detach`) in a session of its own and return the run's id. One run at a time in a clone."""
-    for existing in list_runs(repo_common):
-        if existing.state in {"running", "waiting"}:
-            raise RunError(f"run {existing.id} is still going in this clone; `--attach` to it, or `--abort` it")
+    """Run `argv` (the command line without `--detach`) in a session of its own and return the run's id.
+
+    Runs go side by side; the run itself refuses a series whose branches another going run holds (`claimed_by`).
+    """
     directory = runs_dir(repo_common) / (new_run_id(now) if now else new_run_id())
     directory.mkdir(parents=True, mode=0o700)
     (directory / ANSWERS).mkdir(mode=0o700)
@@ -194,6 +198,8 @@ class RunInfo:
     step: str
     asking: str
     started: float
+    series: str = ""
+    slugs: tuple[str, ...] = ()
 
 
 def _alive(pid: int, directory: Path) -> bool:
@@ -210,7 +216,7 @@ def _alive(pid: int, directory: Path) -> bool:
 def inspect(directory: Path) -> RunInfo:
     meta = _read_json(directory / META)
     events, _ = EventLog(directory).read()
-    step, asking, end = "", "", None
+    step, asking, end, series, slugs = "", "", None, "", ()
     answered = {event["n"] for event in events if event["t"] == "answer"}
     for event in events:
         if event["t"] == "say":
@@ -219,14 +225,17 @@ def inspect(directory: Path) -> RunInfo:
             asking = {"stops": "the stop list", "merge": "a merge"}.get(event["kind"], event["kind"])
         elif event["t"] == "answer":
             asking = ""
+        elif event["t"] == "claim":
+            series, slugs = event["series"], tuple(event["slugs"])
         elif event["t"] == "end":
             end = event
+    started = meta.get("started", 0.0)
     if end is not None:
         state = "aborted" if end.get("aborted") else "finished"
-        return RunInfo(directory.name, directory, state, end["status"], step, "", meta.get("started", 0.0))
+        return RunInfo(directory.name, directory, state, end["status"], step, "", started, series, slugs)
     if not meta or not _alive(meta["pid"], directory):
-        return RunInfo(directory.name, directory, "died", None, step, "", meta.get("started", 0.0))
-    return RunInfo(directory.name, directory, "waiting" if asking else "running", None, step, asking, meta.get("started", 0.0))
+        return RunInfo(directory.name, directory, "died", None, step, "", started, series, slugs)
+    return RunInfo(directory.name, directory, "waiting" if asking else "running", None, step, asking, started, series, slugs)
 
 
 def list_runs(repo_common: Path) -> list[RunInfo]:
@@ -237,12 +246,25 @@ def list_runs(repo_common: Path) -> list[RunInfo]:
     return [inspect(path) for path in sorted((entry for entry in root.iterdir() if entry.is_dir()), reverse=True)]
 
 
+GOING = frozenset({"running", "waiting"})
+
+
+def claimed_by(repo_common: Path, own: Path | None, slugs: Sequence[str]) -> list[tuple[str, RunInfo]]:
+    """The slugs among `slugs` that another run still going has claimed, each with that run."""
+    wanted = set(slugs)
+    return [(slug, run) for run in list_runs(repo_common) if run.state in GOING and run.directory != own for slug in run.slugs if slug in wanted]
+
+
 def find(repo_common: Path, run_id: str | None) -> RunInfo:
+    """The run named by (the start of) `run_id`; with none named, the one that is going, else the newest. Several going is for the caller to choose between."""
     runs = list_runs(repo_common)
     if not runs:
         raise RunError("this clone has no detached run")
     if run_id is None:
-        return runs[0]
+        going = [run for run in runs if run.state in GOING]
+        if len(going) > 1:
+            raise RunError("more than one run is going; name one of: " + ", ".join(run.id for run in going))
+        return going[0] if going else runs[0]
     matches = [run for run in runs if run.id == run_id or run.id.startswith(run_id)]
     if len(matches) != 1:
         raise RunError(f"{run_id!r} names {'no run' if not matches else 'more than one run'} of this clone")
@@ -252,26 +274,27 @@ def find(repo_common: Path, run_id: str | None) -> RunInfo:
 def prune(repo_common: Path) -> None:
     """Keep the newest runs and every one that is not over."""
     for run in list_runs(repo_common)[KEEP_RUNS:]:
-        if run.state not in {"running", "waiting"}:
+        if run.state not in GOING:
             shutil.rmtree(run.directory, ignore_errors=True)
 
 
 def describe(runs: Sequence[RunInfo], now: float | None = None) -> list[str]:
-    """One line a run, newest first, the first with the step it is at and what it waits for."""
+    """One line a run, newest first, with the step it is at and what it waits for: for the newest, and for each that is going."""
     moment = time.time() if now is None else now
     lines = []
     for position, run in enumerate(runs[:5]):
         status = f" (exit {run.status})" if run.status is not None else ""
         asked = f", waiting for you: {run.asking}" if run.asking else ""
-        lines.append(f"{run.id}  {run.state}{status}{asked}  started {duration(moment - run.started)} ago")
-        if position == 0 and run.step:
+        named = f"  {run.series}" if run.series else ""
+        lines.append(f"{run.id}{named}  {run.state}{status}{asked}  started {duration(moment - run.started)} ago")
+        if (position == 0 or run.state in GOING) and run.step:
             lines.append(f"  at: {run.step}")
     return lines
 
 
 def abort(info: RunInfo) -> str:
     """Stop a run that is going: its whole session gets SIGTERM, as Ctrl-C would stop the same command, and the log says so."""
-    if info.state not in {"running", "waiting"}:
+    if info.state not in GOING:
         raise RunError(f"run {info.id} is not going ({info.state})")
     pid = _read_json(info.directory / META)["pid"]
     try:

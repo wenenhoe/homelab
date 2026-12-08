@@ -1,5 +1,5 @@
-"""Fails a change that starts a project too early — see doc_start.py for the rules
-and ADR 0037 revisions 4 and 5 for why:
+"""Fails a change that starts a project too early or adds one with no place — see doc_start.py
+and doc_grouping.py for the rules and ADR 0037 revisions 4, 5 and 8 for why:
 
   - adds a `not-started` project whose decision revision is not `approved`, unless
     its plan is a draft;
@@ -8,7 +8,10 @@ and ADR 0037 revisions 4 and 5 for why:
     `sweep_terms` term (and is not under "Not in"), or a draft whose stage table was
     not read again (a change to it, or a `Plan-Confirmed: <path>` trailer on a
     commit of the change);
-  - narrows the `allowed_paths` of a project that is building.
+  - narrows the `allowed_paths` of a project that is building;
+  - adds a project doc that declares neither or both of `super_project:` and
+    `standalone:`, or `standalone:` while a `depends_on` link or a shared `decision:` or
+    `also_implements:` lineage ties it to another project (doc_grouping.py).
 
 Two modes, both reading the docs as they stand once the change is applied (a
 pull request's scope is read from a checkout of --head, not from the checkout the
@@ -32,6 +35,7 @@ from pathlib import Path
 from doc_scripts.check_project_close import export_docs
 from doc_scripts.doc_frontmatter import ROOT
 from doc_scripts.doc_git import checkout, file_at, git
+from doc_scripts.doc_grouping import grouping_errors
 from doc_scripts.doc_scope import PROJECT_DOC_RE
 from doc_scripts.doc_start import PLAN_CONFIRMED_RE, building_errors, start_errors, starts_building
 from doc_scripts.suggest_project_scope import completeness_errors
@@ -70,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         export_docs(args.root, result, Path(tmp))
         try:
-            errors = start_errors(added, Path(tmp))
+            errors = [*start_errors(added, Path(tmp)), *grouping_errors(added, Path(tmp))]
             for path in changes:
                 before, after = file_at(args.root, base, path), file_at(args.root, head, path) or ""
                 errors.extend(building_errors(path, before, after, confirmed))
@@ -82,9 +86,12 @@ def main(argv: list[str] | None = None) -> int:
     if errors:
         for e in errors:
             print(f"::error::{e}")
-        print(f"\n{len(errors)} project doc(s) start too early.", file=sys.stderr)
+        print(f"\n{len(errors)} problem(s) with the project docs a change adds or starts.", file=sys.stderr)
         return 1
-    print("Every new project starts on an approved decision or as a draft, and every project that starts building has a confirmed plan and a scope.")
+    print(
+        "Every new project starts on an approved decision or as a draft and says where it belongs, "
+        "and every project that starts building has a confirmed plan and a scope."
+    )
     return 0
 
 

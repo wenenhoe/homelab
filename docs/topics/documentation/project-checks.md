@@ -153,6 +153,18 @@ judges the same files CI does. A project
 already `building` is not re-gated, but its scope can't narrow (it narrows only
 when the project closes).
 
+It also judges where an added project belongs
+([`doc_grouping.py`](../../../tools/doc_scripts/doc_grouping.py),
+[ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-008.md)).
+A project doc declares exactly one of `super_project:` and `standalone:`, and the check fails a doc that
+declares neither or both. It also fails `standalone:` beside a coupling signal: a `depends_on` entry between the
+added project and another, in either direction, or the same `decision:` or `also_implements:` lineage as another
+project, whichever revision of it. A topic in common is not a signal. The failure names the project, the other
+project and the signal, and gives the two ways out: join the initiative of the project it is coupled with, or,
+when that project has none, give both a `super_project:` in the same change and add the initiative to the
+[Initiatives](../../projects/README.md#initiatives) list. Only added docs are judged, so a project already in
+the tree that declares neither is left alone.
+
 It reads the docs as they stand after the change, and a doc that does not parse fails the check.
 
 ## Accepted records check

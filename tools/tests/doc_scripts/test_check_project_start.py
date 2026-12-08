@@ -49,7 +49,7 @@ class TestPullRequestMode:
     )
     def test_the_allowed_starts_pass(self, repo, name, fields):
         repo.branch()
-        project(repo.root, name, **fields)
+        project(repo.root, name, super_project="base", **fields)
         repo.commit("add")
         code, out = repo.pr()
         assert code == 0, out
@@ -73,7 +73,7 @@ class TestPullRequestMode:
         repo.branch()
         path = repo.root / f"docs/decisions/{LINEAGE}/revision-000.md"
         path.write_text(path.read_text(encoding="utf-8").replace("status: working", "status: approved"), encoding="utf-8")
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", super_project="base")
         repo.commit("approve and add")
         code, out = repo.pr()
         assert code == 0, out
@@ -86,6 +86,62 @@ class TestPullRequestMode:
         assert code == 1, out
         assert "missing frontmatter" in out
         assert str(repo.root) not in out
+
+
+class TestGrouping:
+    """A project doc a change adds says where it belongs (ADR 0037 revision 8)."""
+
+    def test_a_new_project_with_neither_declaration_fails(self, repo):
+        repo.branch()
+        project(repo.root, "fresh", status="not-started")
+        repo.commit("add")
+        code, out = repo.pr()
+        assert code == 1, out
+        assert "docs/projects/fresh.md: declares neither `super_project:` nor `standalone:`" in out
+
+    def test_a_new_project_with_both_declarations_fails(self, repo):
+        repo.branch()
+        project(repo.root, "fresh", status="not-started", super_project="base", standalone="alone")
+        repo.commit("add")
+        code, out = repo.pr()
+        assert code == 1, out
+        assert "declares both `super_project:` and `standalone:`" in out
+
+    def test_a_standalone_project_beside_a_project_on_the_same_lineage_fails_with_the_two_ways_out(self, repo):
+        repo.branch()
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", standalone="alone")
+        repo.commit("add")
+        code, out = repo.pr()
+        assert code == 1, out
+        assert "docs/projects/placeholder.md by the decision lineage ADR-0001" in out
+        assert "give both a `super_project:` in this change and add the initiative" in out
+
+    def test_a_standalone_project_coupled_with_one_that_has_an_initiative_is_told_to_join_it(self, repo):
+        repo.branch()
+        path = repo.root / "docs/projects/placeholder.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("status: not-started", "status: not-started\nsuper_project: base"), encoding="utf-8")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", standalone="alone")
+        repo.commit("add")
+        code, out = repo.pr()
+        assert code == 1, out
+        assert "join its initiative with `super_project: base`" in out
+
+    def test_a_project_that_joins_an_initiative_or_forms_one_with_an_unlabelled_project_passes(self, repo):
+        repo.branch()
+        path = repo.root / "docs/projects/placeholder.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("status: not-started", "status: not-started\nsuper_project: base"), encoding="utf-8")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", plan="draft", super_project="base")
+        repo.commit("form an initiative")
+        code, out = repo.pr()
+        assert code == 0, out
+
+    def test_a_project_already_in_the_tree_that_declares_neither_is_not_judged(self, repo):
+        repo.branch()
+        path = repo.root / "docs/projects/placeholder.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\nmore prose\n", encoding="utf-8")
+        repo.commit("edit")
+        code, out = repo.pr()
+        assert code == 0, out
 
 
 class TestStagedMode:
@@ -105,6 +161,7 @@ PLAN = "\n## Execution plan\n\n| # | Stage | Status | Exit condition |\n| :-: | 
 
 def write_plan(repo: GitRepo, name: str, stage: str = "Build it", note: str = "it works", **fields) -> None:
     fields.setdefault("decision", "ADR-0002/0")
+    fields.setdefault("super_project", "base")
     project(repo.root, name, **fields).write_text(
         (repo.root / f"docs/projects/{name}.md").read_text(encoding="utf-8") + PLAN.format(stage=stage, exit=note), encoding="utf-8"
     )

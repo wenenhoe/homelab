@@ -317,6 +317,17 @@ class TestRoadmapTable:
             "| (no initiative) | — | [`loose`](projects/loose.md) | — |",
         ]
 
+    def test_standalone_projects_have_a_row_of_their_own_before_the_ones_with_none(self, root, rows):
+        initiatives(root, "alpha")
+        project(root, "a", super_project="alpha")
+        project(root, "alone", standalone="Nothing builds on it.")
+        project(root, "loose")
+        assert rows() == [
+            "| `alpha` | — | [`a`](projects/a.md) | — |",
+            "| (standalone) | — | [`alone`](projects/alone.md) | — |",
+            "| (no initiative) | — | [`loose`](projects/loose.md) | — |",
+        ]
+
     def test_the_last_row_is_there_when_every_project_has_an_initiative(self, root, rows):
         initiatives(root, "alpha")
         project(root, "a", super_project="alpha")
@@ -437,6 +448,17 @@ class TestStandaloneProjectsTable:
         assert rows() == [
             "| [`base`](projects/base.md) | 1 | Not started | — | base summary |",
             "| [`next`](projects/next.md) | — | Not started | waiting on [`base`](projects/base.md) | next summary |",
+        ]
+
+    def test_a_standalone_project_follows_the_others_with_its_reason(self, root, rows):
+        project(root, "alone", standalone="Nothing builds on it.")
+        project(root, "loose")
+        project(root, "zed", standalone="Its own hardware.", status="building")
+        assert gen.render_standalone_projects_table(root).splitlines()[0] == "| Project | Unblocks | Status | Blocker | Covers | Standalone |"
+        assert rows() == [
+            "| [`loose`](projects/loose.md) | — | Not started | — | loose summary | — |",
+            "| [`zed`](projects/zed.md) | — | Building | — | zed summary | Its own hardware. |",
+            "| [`alone`](projects/alone.md) | — | Not started | — | alone summary | Nothing builds on it. |",
         ]
 
     def test_no_standalone_projects(self, root):

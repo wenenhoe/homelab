@@ -185,7 +185,8 @@ The other checks read a diagram as text. [`check_mermaid.py`](../../../tools/doc
 
 - **Renderer:** the pinned `mermaid-cli` image (`MERMAID_CLI_IMAGE` in the module), the block on stdin, no network, no capabilities. Renovate bumps the tag there, and the [image tag check](../engineering/ci/image-tag-check.md) reads it there.
 - **CI:** the `mermaid-check` job, when a markdown file or the module changed. It checks every block, so an image bump is tried against every diagram. It uses the runner's `python3` and Docker, and is [required directly](../engineering/ci/pipeline.md#requiring-checks-before-merge).
-- **Replay:** `land_series.jobs mermaid-check` runs the same command once per series, when the `mermaid_check` filter is true for it, and is reported not run when Docker is absent or cannot run the image.
+- **Replay:** `land_series.jobs mermaid-check` runs the check with `--base` set to the commit before the pull request, once per pull request, when the `mermaid_check` filter is true for it, and is reported not run when Docker is absent or cannot run the image.
+- **Only changed blocks:** with `--base REV`, a block is rendered only when no tracked `.md` file at `REV` holds a block with the same text. A render depends on nothing but the pinned image and the block's text, and the check passed on `REV` when it landed, so a block `REV` holds renders as it did; a block moved to another file, or in a page whose prose changed, is not rendered again. One that `REV` held only quoted inside a longer fence is not a block there, so it is rendered. Every block is rendered when `REV` is not a commit, or when `check_mermaid.py` differs at `REV`, so an image bump is tried against every diagram, and without `--base`.
 - **No pre-commit hook:** `pre-commit-checks` runs every hook on every file, so one would pull the image and render every diagram on pull requests that touch no docs.
 
 To check before pushing, with Docker available:
@@ -194,8 +195,14 @@ To check before pushing, with Docker available:
 cd tools && python3 -m doc_scripts.check_mermaid
 ```
 
+Or only the blocks a branch adds or changes, against the commit it branched from:
+
+```bash
+cd tools && python3 -m doc_scripts.check_mermaid --base origin/main
+```
+
 | Result | Meaning |
 | :--- | :--- |
-| exit 0 | every block renders; it may still read badly, and GitHub uses its own Mermaid version, so look at a changed diagram rendered |
+| exit 0 | every block checked renders; it may still read badly, and GitHub uses its own Mermaid version, so look at a changed diagram rendered |
 | exit 1 | each failing block is listed with file, line and the renderer's first message |
 | exit 2 | Docker could not run the image, so no block was judged |

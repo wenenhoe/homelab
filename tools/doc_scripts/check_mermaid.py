@@ -8,11 +8,15 @@ and the renderer's first error message. It reads markdown and changes nothing.
 
 Needs Docker and nothing else: the image carries the CLI and its browser.
 
-Usage (from tools/): python -m doc_scripts.check_mermaid [FILE ...]
+Usage (from tools/): python -m doc_scripts.check_mermaid [FILE ...] [--base REV]
 
-Without FILE it checks every tracked .md file. Exit status: 0 when every block
-renders or there are none, 1 when a block does not render, 2 when Docker could
-not run the image, so no verdict was reached.
+Without FILE it checks every tracked .md file. With --base REV only the blocks whose text
+is not already in a tracked .md file at REV are rendered: a render depends on nothing but
+the image and the block's text, and REV is a commit whose own check passed, so a block it
+holds renders as it did. Every block is rendered when REV cannot be read or this module
+differs at REV, since a changed image or setting is tried against every diagram.
+Exit status: 0 when every block renders or there are none, 1 when a block does not
+render, 2 when Docker could not run the image, so no verdict was reached.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# This module's path in the repository, which `--base` compares with the one at the base commit.
+MODULE = "tools/doc_scripts/check_mermaid.py"
 MERMAID_CLI_IMAGE = "ghcr.io/mermaid-js/mermaid-cli/mermaid-cli:12.0.1@sha256:18938e53497376d524e04b1fc0bf7b6d61a491ce9ff7032bb2855d57155acb10"
 # Each container starts a browser, so this bounds memory as well as time.
 WORKERS = 4
@@ -150,10 +156,47 @@ def tracked_markdown(root: Path) -> list[str]:
     return [name for name in listing.split("\0") if name]
 
 
+def _git_bytes(root: Path, *args: str, stdin: bytes | None = None) -> bytes | None:
+    done = subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, check=False)
+    return done.stdout if done.returncode == 0 else None
+
+
+def known_block_texts(root: Path, rev: str) -> set[str] | None:
+    """The text of every Mermaid block in the tracked markdown at `rev`.
+
+    None when no block can be taken as rendered: `rev` is not a commit, or this module differs there.
+    """
+    if _git_bytes(root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}") is None:
+        return None
+    before = _git_bytes(root, "show", f"{rev}:{MODULE}")
+    if before is None or before != Path(__file__).read_bytes():
+        return None
+    tree = _git_bytes(root, "ls-tree", "-r", "-z", rev)
+    if tree is None:
+        return None
+    entries = [entry.partition(b"\t") for entry in tree.split(b"\0") if entry]
+    blobs = [(meta.split()[2], path.decode("utf-8", errors="surrogateescape")) for meta, _, path in entries if path.endswith(b".md")]
+    if not blobs:
+        return set()
+    batch = _git_bytes(root, "cat-file", "--batch", stdin=b"".join(sha + b"\n" for sha, _ in blobs))
+    if batch is None:
+        return None
+    texts: set[str] = set()
+    position = 0
+    for _, name in blobs:
+        header_end = batch.index(b"\n", position)
+        size = int(batch[position:header_end].split()[2])
+        content = batch[header_end + 1 : header_end + 1 + size]
+        position = header_end + 1 + size + 1
+        texts.update(block.text for block in find_blocks(content.decode("utf-8", errors="replace"), name))
+    return texts
+
+
 def main(argv: list[str] | None = None, runner: Runner = subprocess.run) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", metavar="FILE", help="markdown files to check, relative to --root (default: every tracked .md file)")
     ap.add_argument("--root", type=Path, default=ROOT, help="repository root (tests point this at a temp repo)")
+    ap.add_argument("--base", metavar="REV", help="render only the blocks whose text is not in a tracked .md file at this commit")
     args = ap.parse_args(argv)
 
     names = args.files or tracked_markdown(args.root)
@@ -161,6 +204,17 @@ def main(argv: list[str] | None = None, runner: Runner = subprocess.run) -> int:
     if not blocks:
         print("No Mermaid blocks to render.")
         return 0
+    total, unchanged = len(blocks), None
+    if args.base:
+        known = known_block_texts(args.root, args.base)
+        if known is None:
+            print(f"Cannot take the blocks of {args.base} as rendered, so every block is rendered.", file=sys.stderr)
+        else:
+            blocks = [block for block in blocks if block.text not in known]
+            unchanged = total - len(blocks)
+            if not blocks:
+                print(f"No Mermaid block differs from {args.base}; {total} render as they did there.")
+                return 0
 
     try:
         pull(runner)
@@ -179,7 +233,10 @@ def main(argv: list[str] | None = None, runner: Runner = subprocess.run) -> int:
     if failures:
         print(f"\n{len(failures)} of {len(blocks)} Mermaid blocks do not render.", file=sys.stderr)
         return 1
-    print(f"All {len(blocks)} Mermaid blocks render.")
+    if unchanged is None:
+        print(f"All {len(blocks)} Mermaid blocks render.")
+    else:
+        print(f"All {len(blocks)} changed Mermaid blocks render; {unchanged} more are as they were in {args.base}.")
     return 0
 
 

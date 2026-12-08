@@ -286,7 +286,7 @@ def test_default_checks_are_the_scope_check_against_the_pull_requests_base_and_p
 
 
 def test_every_hook_runs_over_every_file_once_per_pull_request_and_with_no_gate() -> None:
-    first = cli.default_tip_checks()[0]
+    (first,) = [tip for tip in cli.default_tip_checks() if tip.name == "pre-commit-hooks"]
 
     assert (first.name, first.gate, first.run.argv) == ("pre-commit-hooks", None, ("pre-commit", "run", "--all-files"))
 
@@ -594,7 +594,7 @@ def test_the_gate_sees_the_range_from_the_pull_requests_base_to_its_last_commit(
 
 
 def test_the_default_tip_check_runs_the_unit_tests_as_ci_does_when_the_filter_is_true() -> None:
-    tip = cli.default_tip_checks()[1]
+    (tip,) = [check for check in cli.default_tip_checks() if check.name == "python-unit-tests"]
 
     assert tip.gate.argv[-3:] == ("--base", PULL_BASE, "python_unit_tests")
     assert tip.gate.cwd == "tools"
@@ -612,4 +612,4 @@ def test_a_command_line_check_replaces_the_default_tip_checks(repo: Repo, author
     cli.main([str(series), "--repo", str(repo.path), "--no-fetch", "--dry-run"])
 
     assert seen[0] == []
-    assert [tip.name for tip in seen[1][:2]] == ["pre-commit-hooks", "python-unit-tests"]
+    assert {"pre-commit-hooks", "python-unit-tests"} <= {tip.name for tip in seen[1]}

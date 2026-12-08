@@ -142,3 +142,44 @@ def test_a_script_in_a_label_is_not_run_or_kept():
 
 def test_the_bundle_that_draws_is_the_one_the_pin_names():
     assert vendor.VENDOR / vendor.read_pin(vendor.MERMAID_PIN).name == diagrams.BUNDLE
+
+
+def topics(tree, readme: str, docs: dict[str, str]) -> dict[str, bytes]:
+    (tree / "docs/topics/README.md").write_text(readme, encoding="utf-8")
+    for path, title in docs.items():
+        (tree / "docs/topics" / path).parent.mkdir(parents=True, exist_ok=True)
+        (tree / "docs/topics" / path).write_text(f"# {title}\n\nText.\n", encoding="utf-8")
+    return build(tree)
+
+
+TABLES = (
+    "# Topics\n\n## infra/\n\n| Doc | Covers |\n| :--- | :--- |\n"
+    "| [`a.md`](infra/a.md) | A. |\n| [`sub/b.md`](infra/sub/b.md) | B. |\n| [`c.md`](infra/c.md) | C. |\n\n"
+    "## deploy/\n\n| Doc | Covers |\n| :--- | :--- |\n| [`d.md`](deploy/d.md) | D. |\n"
+)
+DOCS = {"infra/a.md": "Doc A", "infra/sub/b.md": "Doc B", "infra/c.md": "Doc C", "deploy/d.md": "Doc D"}
+
+
+def test_a_topic_doc_links_its_neighbours_in_the_order_its_group_lists_them(tree):
+    files = topics(tree, TABLES, DOCS)
+    out = files["topics/infra/sub/b/index.html"].decode()
+    assert '<span class="prev"><a href="../../../../topics/infra/a/">← Previous</a><span class="name">Doc A</span></span>' in out
+    assert '<span class="next"><a href="../../../../topics/infra/c/">Next →</a><span class="name">Doc C</span></span>' in out
+
+
+def test_the_first_and_last_doc_of_a_group_have_one_side_only(tree):
+    files = topics(tree, TABLES, DOCS)
+    first, last = files["topics/infra/a/index.html"].decode(), files["topics/infra/c/index.html"].decode()
+    assert 'class="prev"' not in first and 'class="next"' in first
+    assert 'class="next"' not in last and 'class="prev"' in last
+
+
+def test_a_group_of_one_doc_has_no_pager_and_the_groups_do_not_link_each_other(tree):
+    files = topics(tree, TABLES, DOCS)
+    assert 'class="pager"' not in files["topics/deploy/d/index.html"].decode()
+    assert "Doc D" not in files["topics/infra/c/index.html"].decode()
+
+
+def test_a_page_outside_the_topic_tables_has_no_pager(tree):
+    files = topics(tree, TABLES, DOCS)
+    assert 'class="pager"' not in files["topics/index.html"].decode()

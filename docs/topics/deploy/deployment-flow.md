@@ -12,19 +12,20 @@ flowchart TD
     p2["Play 2 — Deploy Caddy<br/>(managed_hosts)"]
     p3["Play 3 — Configure BIND9<br/>(services)"]
     p4["Play 4 — Deploy Compose apps<br/>(managed_hosts)"]
-    p5["Play 5 — Ensure SeaweedFS backup<br/>bucket exists (storage)"]
-    p6["Play 6 — Wire lldap/tinyauth/<br/>openbao into step-ca (security)"]
-    p7["Play 7 — Ensure lldap's<br/>observer account (security)"]
+    p5["Play 5 — Ensure<br/>SeaweedFS backup bucket<br/>exists (storage)"]
+    p6["Play 6 — Wire lldap,<br/>tinyauth, openbao<br/>into step-ca (security)"]
+    p7["Play 7 — Ensure<br/>lldap's observer<br/>account (security)"]
     p8["Play 8 — Deploy backup<br/>agent (managed_hosts)"]
     p9["Play 9 — Deploy cloud sync<br/>(storage)"]
     p10["Play 10 — Report deploy<br/>results (localhost)"]
 
     p0 --> p1 --> p2 --> p3 --> p4
-    p4 -- "SeaweedFS deployed" --> p5
-    p4 -- "lldap/step-ca/tinyauth deployed" --> p6
-    p4 -- "lldap deployed" --> p7
-    p4 -- "each app's volumes created" --> p8
-    p5 -- "bucket must exist first" --> p8
+    p4 -- "SeaweedFS<br/>deployed" --> p5
+    p4 -- "lldap, step-ca,<br/>tinyauth deployed" --> p6
+    p4 -- "lldap<br/>deployed" --> p7
+    p4 -- "volumes<br/>created" --> p8
+    p5 -- "bucket must<br/>exist first" --> p8
+    p6 ~~~ p7
     p8 -.-> p9
     p9 -.-> p10
 

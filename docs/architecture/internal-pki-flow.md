@@ -10,24 +10,25 @@ in how the app picks up a renewed certificate.
 Issuance needs the provisioner password, because there is no certificate yet to authenticate with.
 
 ```mermaid
+%%{init: {"sequence": {"width": 100, "actorMargin": 10, "boxMargin": 6, "noteMargin": 6, "messageMargin": 30, "wrap": true}}}%%
 sequenceDiagram
-    participant Role as step_ca_cert role
-    participant Step as step-cli container
+    participant Role as step_ca_cert<br/>role
+    participant Step as step-cli<br/>container
     participant CA as step-ca
-    participant Vol as app_certs volume
-    participant App as app container
+    participant Vol as app_certs<br/>volume
+    participant App as app<br/>container
 
     Role->>Vol: certificate already there?
-    Note over Role,Vol: if yes, compare its names to the requested ones and stop
-    Role->>Role: write provisioner password to a 0600 scratch file
+    Note over Role,Vol: if yes, compare its names<br/>to the requested ones and stop
+    Role->>Role: write provisioner password<br/>to a 0600 scratch file
     Role->>Step: run step ca certificate (JWK provisioner)
-    Step->>CA: request, authenticated by the password
+    Step->>CA: request, authenticated<br/>by the password
     CA-->>Step: signed certificate
     Step->>Vol: fullchain.pem, privkey.pem
-    Role->>Vol: chown to the app's user, if the image needs it
-    Role->>App: restart so it loads the certificate
-    Role->>Role: delete the scratch password file
-    Role->>Role: install cert-renewer units and enable the timer
+    Role->>Vol: chown to the app's user,<br/>if the image needs it
+    Role->>App: restart so it loads<br/>the certificate
+    Role->>Role: delete the scratch<br/>password file
+    Role->>Role: install cert-renewer units<br/>and enable the timer
 ```
 
 ## Renewal (every timer firing, on the host)
@@ -35,33 +36,32 @@ sequenceDiagram
 Renewal authenticates with the existing certificate over mTLS, so it never touches the provisioner password.
 
 ```mermaid
+%%{init: {"sequence": {"width": 100, "actorMargin": 10, "boxMargin": 6, "noteMargin": 6, "messageMargin": 30, "wrap": true}}}%%
 sequenceDiagram
-    participant Timer as cert-renewer@app.timer
-    participant Svc as cert-renewer@app.service
-    participant Step as step-cli container
+    participant Svc as cert-renewer<br/>@app.service
+    participant Step as step-cli<br/>container
     participant CA as step-ca
-    participant Vol as app_certs volume
-    participant App as app container
-    participant Out as Telegram
+    participant Vol as app_certs<br/>volume
+    participant App as app<br/>container
 
-    Timer->>Svc: start
-    Svc->>Step: ExecCondition: step certificate needs-renewal
+    Note over Svc: started by cert-renewer@app.timer
+    Svc->>Step: ExecCondition:<br/>step certificate needs-renewal
     Step->>Vol: read fullchain.pem
     alt not due
-        Step-->>Svc: exit 1, unit skipped
+        Step-->>Svc: exit 1,<br/>unit skipped
     else due
-        Svc->>Step: ExecStart: step ca renew (mTLS)
-        Step->>CA: renew with the current certificate
+        Svc->>Step: ExecStart:<br/>step ca renew (mTLS)
+        Step->>CA: renew with the<br/>current certificate
         CA-->>Step: renewed certificate
-        Step->>Vol: overwrite fullchain.pem, privkey.pem
-        Svc->>Vol: ExecStartPost: chown, if CHOWN_IMAGE is set
+        Step->>Vol: overwrite fullchain.pem,<br/>privkey.pem
+        Svc->>Vol: ExecStartPost: chown,<br/>if CHOWN_IMAGE is set
         alt RENEW_ACTION=signal
             Svc->>App: docker kill --signal=HUP
         else restart
             Svc->>App: docker compose restart
         end
     end
-    Note over Svc,Out: any failure runs OnFailure: telegram-notify@app
+    Note over Svc,CA: any failure runs<br/>OnFailure: telegram-notify@app
 ```
 
 Which action an app uses is in its own `/etc/cert-renewer/<app>.env`: OpenBao sends `SIGHUP` so a renewal doesn't

@@ -16,17 +16,17 @@ rollback until the new host is confirmed healthy: `retire_vm.sh restore` brings 
 as a stopped VM at a 9XX VMID.
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph prep["Steps 1-5: change nothing"]
-        direction LR
+        direction TB
         P1["Backups current<br/>and on demand"] --> P2["OpenBao snapshot<br/>(security only)"] --> P3["Copy Tofu state"] --> P4["Stage Ubuntu image<br/>if the pin changed"]
     end
     subgraph swap["Steps 6-8: swap the VM"]
-        direction LR
+        direction TB
         S1["Dump stopped VM,<br/>destroy it"] --> S2["Declare VM, apply,<br/>generate inventory"] --> S3["Clear old SSH<br/>host key"]
     end
     subgraph back["Steps 9-13: bring it back"]
-        direction LR
+        direction TB
         B1["Deploy"] --> B2["Restore apps"] --> B3["Beszel<br/>fingerprint"] --> B4["Check host<br/>and DNS"] --> B5["Record the drill,<br/>drop dump"]
     end
     prep --> swap --> back

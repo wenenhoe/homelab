@@ -422,6 +422,36 @@ def _pager(document: Document, lineage_list: list[Lineage], root: Path, resolve)
     return f'<nav class="pager" aria-label="Neighbouring decisions">{"".join(links)}</nav>\n' if links else ""
 
 
+TOPICS_README = "docs/topics/README.md"
+TOPIC_GROUP = re.compile(r"^## (\S+?)/?\s*$")
+TOPIC_ROW = re.compile(r"^\|\s*\[[^\]]*\]\(([^)#\s]+)\)")
+
+
+def topic_order(readme: str) -> list[list[str]]:
+    """The docs of each group of the Topics README, in the order its table lists them, as paths from the repository root."""
+    groups: list[list[str]] = []
+    for line in readme.splitlines():
+        if TOPIC_GROUP.match(line):
+            groups.append([])
+        elif groups and (row := TOPIC_ROW.match(line)):
+            groups[-1].append(posixpath.normpath(posixpath.join("docs/topics", row[1])))
+    return groups
+
+
+def _topic_pager(document: Document, order: list[list[str]], titles: dict[str, str], resolve) -> str:
+    """Links to the docs before and after this one in its group of the Topics README."""
+    group = next((paths for paths in order if document.source in paths), None)
+    if group is None:
+        return ""
+    index = group.index(document.source)
+    links = []
+    for side, other in (("prev", group[index - 1] if index else None), ("next", group[index + 1] if index + 1 < len(group) else None)):
+        if other is not None and other in titles:
+            arrow = "\u2190 Previous" if side == "prev" else "Next \u2192"
+            links.append(f'<span class="{side}">{_link(document, other, arrow, resolve)}<span class="name">{html.escape(titles[other])}</span></span>')
+    return f'<nav class="pager" aria-label="Neighbouring topic docs">{"".join(links)}</nav>\n' if links else ""
+
+
 def _project_facts(document: Document, documents: list[Document], resolve) -> list[dict]:
     """The header of a project page, from its front matter: what a reader looks at before the body."""
     front = document.front
@@ -719,6 +749,9 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
     for document in documents:
         resolve = link_resolver(document.source, _page_addresses(targets, document.depth), lambda path: (root / path).is_dir())
         pages.append((document, render((root / document.source).read_text(encoding="utf-8"), resolve, document.source)))
+    readme = next((root / d.source for d, _ in pages if d.source == TOPICS_README), None)
+    order = topic_order(readme.read_text(encoding="utf-8")) if readme else []
+    titles = {document.source: page.title for document, page in pages}
     topic_groups = {h.id for document, page in pages if document.source == "docs/topics/README.md" for h in page.headings}
     sources = [(document, diagram) for document, page in pages for diagram in page.diagrams]
     try:
@@ -741,6 +774,8 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
         lead, pager, headings = "", "", page.headings
         if revision_page:
             lead, pager = _lineage_strip(document, lineages, root, resolve), _pager(document, lineage_list, root, resolve)
+        elif document.source.startswith("docs/topics/"):
+            pager = _topic_pager(document, order, titles, resolve)
         if document.source == "docs/projects/README.md":
             if {"project-list", "guide"} & {h.id for h in page.headings}:
                 raise ValueError(f"{document.source} has a heading with the anchor of the project list or of the guide")

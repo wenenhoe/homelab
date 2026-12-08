@@ -76,7 +76,7 @@ Tool configs live under `.config/` and each hook is passed its path. `hadolint` 
 | `check-moved-files` | [no file names a renamed or removed file](../documentation/doc-checks.md#moved-file-check); needs a full clone |
 | `check-retired-numbers` | [no file names a retired decision number](../documentation/doc-checks.md#retired-number-check) |
 | `check-command-blocks` | [code fences and shell block rules](../documentation/doc-checks.md#command-block-check) |
-| `check-doc-change`, `check-doc-change-push` (push) | the [project and record checks](../documentation/project-checks.md#the-four-project-and-record-checks-as-one-command) on what is staged, or on the commits pushed. The push form skips, saying so, without a shared default branch |
+| `check-doc-change`, `check-doc-change-push` (push) | the [project and record checks](../documentation/project-checks.md#the-five-project-and-record-checks-as-one-command) on what is staged, or on the commits pushed. The push form skips, saying so, without a shared default branch |
 | `check-secret-catalog`, `check-app-catalog` | the [secret](ci/gates.md#secret-catalog-rules) and [app](ci/gates.md#app-catalog-rules) catalog rules |
 | `check-compose-hardening`, `check-docker-container-hardening` | [compose](ci/gates.md#compose-hardening-rules) and [`docker_container`](ci/gates.md#docker_container-rules) hardening |
 | `check-flow-list` | the [flow list rules](ci/gates.md#flow-list-rules) |

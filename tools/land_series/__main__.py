@@ -6,7 +6,9 @@ Replay the series in FILE... (several files make one series) on a scratch worktr
 checks after every commit, then keep a local branch per pull request for review (`--dry-run` keeps none). With no FILE the
 series are those in `--dir`, or in the directory `git config --local land-series.dir` names; several there are asked about.
 `--repo` is the clone the current directory is in when not given. Commits that change code the replay
-runs are listed together before any check, and asked about once; `--accept-stops` answers for a dry run. `--land` pushes the
+runs are listed together before any check, and asked about once; `--accept-stops` answers for a dry run.
+`--land` first replays the series unless its kept branches are already as built, asks whether to push each pull request
+(`git config --local land-series.review-command lazygit` is what `r` opens; `--yes` asks nothing), then pushes the
 kept branches, opens a pull request for each, waits for its checks and merges it once the maintainer confirms (`--yes`
 confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), each
 merged commit is listed with its full SHA, and the local branch of the base is fast-forwarded to it when that loses nothing
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import shlex
+import subprocess
 import sys
 import traceback
 from collections.abc import Callable, Sequence
@@ -41,18 +44,18 @@ from land_series.advice import kept_advice, replay_advice
 from land_series.after import resolve, wait_landed
 from land_series.console import Console
 from land_series.follow import fast_forward
-from land_series.kept import BRANCH_PREFIX, KeptError, branch_of, common_dir, foreign, keep, leftovers, needs_of, taken_message
+from land_series.kept import BRANCH_PREFIX, KeptError, approve, branch_of, common_dir, foreign, is_approved, keep, kept_tip, leftovers, needs_of, taken_message
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.live import Display, LiveBlock
 from land_series.lock import landing_lock
 from land_series.manifest import Layer, Pull, SeriesError, group_pulls, order_layers, parse_after, parse_base, parse_series
 from land_series.passed import Passed
 from land_series.pick import choose
-from land_series.replay import PULL_BASE, Check, Confirm, ReplayError, TipCheck, replay
+from land_series.replay import PULL_BASE, Check, Confirm, LayerResult, ReplayError, TipCheck, git_run, git_text, landed_in, replay
 from land_series.review import accept, ask
 from land_series.run import CommandError
-from land_series.runs import Recorder, RunError, abort, attach, claimed_by, describe, find, list_runs, start
-from land_series.settings import repo_root
+from land_series.runs import REVIEW_PROMPT, Recorder, RunError, abort, attach, claimed_by, describe, find, list_runs, start
+from land_series.settings import repo_root, review_command
 
 DEFAULT_BASE = "origin/main"
 REMOTE = "origin"
@@ -149,6 +152,16 @@ def ask_merge(pull: Pull, url: str, advice: Sequence[str] = ()) -> bool:
     return input("Review it, then type 'yes' to merge: ").strip() == "yes"
 
 
+def ask_review(pull: Pull, lines: Sequence[str], command: Sequence[str], cwd: Path) -> bool:
+    """Ask on the terminal whether a pull request's kept branch may be pushed; `r` runs the clone's review command. With no terminal to ask on, refuse."""
+    if not sys.stdin.isatty():
+        return False
+    print("\n".join(lines))
+    while (reply := input(REVIEW_PROMPT).strip()) == "r" and command:
+        subprocess.run(command, cwd=cwd, check=False)
+    return reply == "yes"
+
+
 MAX_REBUILDS = 2
 
 
@@ -224,6 +237,7 @@ class Surface:
     err: Callable[[str], None]
     ask_stops: Confirm
     ask_merge: Callable[[Pull, str, Sequence[str]], bool]
+    ask_review: Callable[[Pull, Sequence[str], Sequence[str], Path], bool]
     claim: Callable[[str, Sequence[str]], None] = lambda series, slugs: None
 
 
@@ -253,11 +267,12 @@ def terminal() -> Surface:
         lambda text: print(text, file=sys.stderr),
         ask,
         lambda pull, url, advice: ask_merge(pull, url, advice),
+        lambda pull, lines, command, cwd: ask_review(pull, lines, command, cwd),
     )
 
 
 def recorded(recorder: Recorder) -> Surface:
-    return Surface(recorder, recorder.display, recorder.out, recorder.err, recorder.ask_stops, recorder.ask_merge, recorder.claim)
+    return Surface(recorder, recorder.display, recorder.out, recorder.err, recorder.ask_stops, recorder.ask_merge, recorder.ask_review, recorder.claim)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -363,6 +378,83 @@ def main(argv: Sequence[str] | None = None) -> int:
     return status
 
 
+def build(
+    args: argparse.Namespace, layers: Sequence[Layer], surface: Surface, series: str, after: str | None, confirm: Confirm
+) -> tuple[list[LayerResult], list[str]]:
+    """Replay the series, and leave a kept branch for each pull request unless it is a dry run; the results and the branches."""
+    checks, tip_checks, passed = replay_plan(args)
+    held = lambda: bool(claimed_by(common_dir(args.repo), args.run_dir, [after or ""]))  # noqa: E731
+    dependency = resolve(args.repo, after, args.base, held, surface.console.say) if after else None
+    results = replay(
+        args.repo,
+        layers,
+        checks,
+        confirm,
+        base=dependency.ref if dependency else args.base,
+        progress=surface.console.say,
+        display=surface.display,
+        tip_checks=tip_checks,
+        passed=passed,
+    )
+    kept = [] if args.dry_run else keep(args.repo, results, series, after or "", dependency.needs if dependency else ())
+    return results, kept
+
+
+def needs_replay(repo: Path, layers: Sequence[Layer], base: str) -> bool:
+    """Whether a pull request still to land has no kept branch that is exactly what the tool built from its patches, so `--land` has to replay first."""
+    landed = landed_in(repo, base)
+    for pull in group_pulls(list(layers)):
+        if any((layer.authored, layer.subject) in landed for layer in pull.layers):
+            continue
+        try:
+            kept_tip(repo, pull)
+        except KeptError:
+            return True
+    return False
+
+
+def show_results(args: argparse.Namespace, surface: Surface, results: Sequence[LayerResult], kept: Sequence[str]) -> None:
+    surface.console.say_done(f"checked {len(results)} commits in {surface.console.elapsed()}")
+    rows = [
+        (
+            result.layer.id,
+            "already in " + args.base if not result.applied else "replayed" if args.dry_run else f"kept as {branch_of(result.layer)}",
+            result.layer.subject,
+        )
+        for result in results
+    ]
+    for line in surface.console.table(rows):
+        surface.out(line)
+
+
+def review_pending(args: argparse.Namespace, layers: Sequence[Layer], surface: Surface) -> None:
+    """Ask, before anything is pushed, whether each pull request still to land may be: once per kept branch, whether it was built just now or earlier.
+
+    The answer is recorded against the branch's patches, so a run that stops later (a failed check, a refused merge) does not ask again, and a
+    rebuilt branch is asked about again. `--yes` asks nothing.
+    """
+    if args.yes:
+        return
+    landed = landed_in(args.repo, args.base)
+    template = review_command(args.repo)
+    for pull in group_pulls(list(layers)):
+        if any((layer.authored, layer.subject) in landed for layer in pull.layers) or is_approved(args.repo, pull):
+            continue
+        first, _ = kept_tip(args.repo, pull)
+        base_commit = git_text(git_run(args.repo, "rev-parse", f"{first}^1"))
+        command = [word.replace("{branch}", branch_of(pull)).replace("{base}", base_commit) for word in template]
+        commits = f", {len(pull.layers)} commits" if len(pull.layers) > 1 else ""
+        lines = [
+            f"Pull request {pull.number} ({pull.title}{commits}) is built as {branch_of(pull)}; its local checks passed.",
+            *kept_advice(args.repo, pull, branch_of(pull)),
+        ]
+        if not command:
+            lines.append(f"  Read it with: git log -p {base_commit[:10]}..{branch_of(pull)}   (or set `git config --local land-series.review-command lazygit`)")
+        if not surface.ask_review(pull, lines, command, args.repo):
+            raise LandError(f"pull request {pull.number} was not approved for a push; {branch_of(pull)} stays as built, and `--land` asks again")
+        approve(args.repo, pull)
+
+
 def execute(args: argparse.Namespace, surface: Surface) -> int:
     console, say, out = surface.console, surface.console.say, surface.out
     try:
@@ -377,6 +469,10 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
         if not args.no_fetch:
             fetch(args.repo, args.base)
         if args.land:
+            if needs_replay(args.repo, layers, args.base):
+                results, kept = build(args, layers, surface, series, after, surface.ask_stops)
+                show_results(args, surface, results, kept)
+            review_pending(args, layers, surface)
             followed, needs = needs_of(args.repo, group_pulls(list(layers)))
             wait_landed(args.repo, args.base, followed, needs, say)
             with landing_lock(common_dir(args.repo), args.base, say):
@@ -387,20 +483,7 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
             if status == 0 and any(item.merged for item in landed) and (moved := fast_forward(args.repo, args.base)):
                 out(moved)
             return status
-        checks, tip_checks, passed = replay_plan(args)
-        dependency = resolve(args.repo, after, args.base, lambda: bool(claimed_by(common_dir(args.repo), args.run_dir, [after])), say) if after else None
-        results = replay(
-            args.repo,
-            layers,
-            checks,
-            accept if args.accept_stops else surface.ask_stops,
-            base=dependency.ref if dependency else args.base,
-            progress=say,
-            display=surface.display,
-            tip_checks=tip_checks,
-            passed=passed,
-        )
-        kept = [] if args.dry_run else keep(args.repo, results, series, after or "", dependency.needs if dependency else ())
+        results, kept = build(args, layers, surface, series, after, accept if args.accept_stops else surface.ask_stops)
     except LandError as error:
         console.fail()
         report(error.landed, surface)
@@ -410,17 +493,7 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
         console.fail()
         surface.err(f"land_series: {error}")
         return 1
-    console.say_done(f"checked {len(results)} commits in {console.elapsed()}")
-    rows = [
-        (
-            result.layer.id,
-            "already in " + args.base if not result.applied else "replayed" if args.dry_run else f"kept as {branch_of(result.layer)}",
-            result.layer.subject,
-        )
-        for result in results
-    ]
-    for line in console.table(rows):
-        out(line)
+    show_results(args, surface, results, kept)
     for line in replay_advice(args.repo, results):
         out(line)
     if kept:

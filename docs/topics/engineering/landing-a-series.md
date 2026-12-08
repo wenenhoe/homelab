@@ -10,8 +10,10 @@ uv run python -m land_series          # replay, check, keep branches
 ```
 
 ```bash
-uv run python -m land_series --land   # push, open, wait, confirm, merge, delete the file
+uv run python -m land_series --land   # ask, push, open, wait, confirm, merge, delete the file
 ```
+
+`--land` replays the series first when its branches are not already kept as built, so the first command is only for reading the branches before landing, and `--land` alone does both. [Landing](#landing) says what it asks.
 
 With no file named, the tool takes the series file in the directory the clone is set to download them to ([once per clone](#settings-a-clone-keeps)); with several there, it lists them and asks which to land, by number or `all`. With no `--repo`, it works in the clone the current directory is in.
 
@@ -19,8 +21,8 @@ With no file named, the tool takes the series file in the directory the clone is
 flowchart TD
     file[".series file"] --> replay["replay: apply and check each commit"]
     replay --> branches["local series/slug branches"]
-    branches --> review["you review"]
-    review --> land["--land: push, open, wait for checks"]
+    branches --> review["you review each pull request's branch"]
+    review --> land["push, open, wait for checks"]
     land --> confirm["you confirm"]
     confirm --> merge["merge, then the next pull request"]
 ```
@@ -110,11 +112,21 @@ git config --local land-series.dir ~/Downloads
 git config --local land-series.fast-forward false
 ```
 
+```bash
+git config --local land-series.review-command lazygit
+```
+
+`land-series.review-command` is the command the review question can open on a pull request's branch, with `{branch}` and `{base}` in its words standing for the branch and the commit it was built on (`git log -p {base}..{branch}`, say). It runs in the clone, on your terminal, when you answer `r` to the question; unset, the question prints the `git log -p` command that shows the same.
+
 `land-series.fast-forward` set to `false` stops [the move of the local branch](#after-the-last-merge) after a landing; it is on when unset. There is no flag for it.
 
 ## Landing
 
-`--land` replays nothing. Before it fetches or pushes anything it runs `gh auth status`, so a `gh` that is missing or logged out stops the run with that said, not at the first pull request. For each pull request in turn it:
+`--land` first replays the series when a pull request still to land has no kept branch that is exactly what the tool built from its patches (the [replay](#replay) and its stop list, as without `--land`), and keeps the branches. A series replayed beforehand is not replayed again, nor is one a landing stopped on.
+
+It then asks about each pull request that has not been approved yet, one after another and before anything is pushed or fetched for the landing: the pull request's title, its branch, the [advice](#advice-on-a-review) on it, and `Review it (r opens the review command), then type 'yes' to push`. Anything but `yes` stops the run with nothing pushed, the branches as built, and the question asked again next time. An approval is recorded against the branch's patches, so a run that stops later (a failed check, a refused merge) does not ask again, and a branch rebuilt from other patches is asked about again. A base that moves while landing rebuilds the branches but does not ask again, since the patches are the ones approved. `--yes` asks neither this question nor the merge question, and with no terminal a run that has not been told `--yes` stops here. A series that is waiting on [another](#following-another-series) is asked about first, and then waits.
+
+Before it fetches or pushes anything it runs `gh auth status`, so a `gh` that is missing or logged out stops the run with that said, not at the first pull request. For each pull request in turn it:
 
 1. Refuses a branch whose tip is not the recorded commit, one built from other patches than the file's, or one built on a tree other than the base's now. If the base moved only because the pull request before it just merged, the commits are moved onto its tip with the same trees, authors, dates and messages. Otherwise something else was merged to the base while the series waited. If the change still applies, `--land` [rebuilds](#when-the-base-moves) what is left on the new base and goes on; if it conflicts, or with `--no-rebuild`, it stops, says which, and the replay is run again.
 2. Runs the pre-push hooks, then pushes the branch (the branch name is the slug) and opens the pull request, or reuses one from that branch of this repository that is already at the same commit; a pull request from a fork's branch of the same name is ignored. The title is the one the manifest names, or else the first commit's subject; the body is the commit's body, or a list of the subjects for several. A pull request that is already open and has another title than the file's is given the file's, whether or not its branch changed.
@@ -218,6 +230,7 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | :--- | :--- |
 | A kept branch changed, or is checked out | Switch to another branch and rerun the replay |
 | The replay lists commits on the stop list | Type `v` to read the diff, then `yes`; without a terminal it stops ([the stop list](#the-stop-list)) |
+| The review question refuses (anything but `yes`, or no terminal) | Nothing was pushed; run `--land` again to be asked again |
 | `--land`: the base moved and the change conflicts with it, or `--no-rebuild`, or it moved again after two rebuilds | Run the replay again, resolving the conflict in the patches first |
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
 | `--land` says another run is landing on the base | Nothing: it waits for that run to finish and goes on; `--status` shows both |

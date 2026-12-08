@@ -38,6 +38,7 @@ POLL_SECONDS = 0.5
 DISPLAY_INTERVAL_SECONDS = 0.25
 KEEP_RUNS = 10
 MERGE_PROMPT = "Review it, then type 'yes' to merge: "
+REVIEW_PROMPT = "Review it (r opens the review command), then type 'yes' to push: "
 ABORTED = 143
 DIED = 1
 
@@ -161,6 +162,10 @@ class Recorder:
         text = "\n".join(f"commit {stop.layer.id}: {stop.layer.subject.replace(chr(10), ' ')}\n{stop.diff}" for stop in stops)
         return self._ask(kind="stops", summary=summary(stops), diff=visible(text)) == "yes"
 
+    def ask_review(self, pull: Pull, lines: Sequence[str], command: Sequence[str], cwd: Path) -> bool:
+        """Whether the maintainer approves pushing the pull request's kept branch; an attach may run `command`, the clone's review command, first."""
+        return self._ask(kind="review", text=list(lines), command=list(command), cwd=str(cwd)) == "yes"
+
     def ask_merge(self, pull: Pull, url: str, advice: Sequence[str] = ()) -> bool:
         commits = f", {len(pull.layers)} commits" if len(pull.layers) > 1 else ""
         text = [f"Pull request {pull.number} ({pull.title}{commits}): its checks passed.", f"  {url}", *advice]
@@ -222,7 +227,7 @@ def inspect(directory: Path) -> RunInfo:
         if event["t"] == "say":
             step = event["m"]
         elif event["t"] == "ask" and event["n"] not in answered:
-            asking = {"stops": "the stop list", "merge": "a merge"}.get(event["kind"], event["kind"])
+            asking = {"stops": "the stop list", "merge": "a merge", "review": "a review"}.get(event["kind"], event["kind"])
         elif event["t"] == "answer":
             asking = ""
         elif event["t"] == "claim":
@@ -400,6 +405,11 @@ def _ask(event: Mapping[str, Any], directory: Path, answer: Callable[[str], str]
         print("\n".join(event["summary"]), end="\n\n", file=stdout)
         while (reply := answer(PROMPT).strip()) == "v":
             page(event["diff"])
+        text = "yes" if reply == "yes" else "no"
+    elif event["kind"] == "review":
+        print("\n".join(event["text"]), file=stdout)
+        while (reply := answer(REVIEW_PROMPT).strip()) == "r" and event["command"]:
+            subprocess.run(event["command"], cwd=event["cwd"], check=False)
         text = "yes" if reply == "yes" else "no"
     else:
         print("\n".join(event["text"]), file=stdout)

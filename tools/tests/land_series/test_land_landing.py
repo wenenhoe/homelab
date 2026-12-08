@@ -692,7 +692,7 @@ def test_an_edited_branch_is_neither_replaced_nor_landed(github: FakeGitHub, rep
 def test_landing_without_a_kept_branch_says_to_build_it_first(github: FakeGitHub, repo: Repo, author: Author) -> None:
     layers = layers_of(("0001a", "write-one", author.patch("docs: write one", {"a.txt": "one\n"})))
 
-    with pytest.raises(LandError, match="pull request 0001 has no series/write-one; run without --land first"):
+    with pytest.raises(LandError, match="pull request 0001 has no series/write-one; run again to replay the series"):
         land(repo.path, layers, Reviews(True), sleep=lambda _: None)
 
     assert github.branches() == ["main"]
@@ -792,12 +792,13 @@ def test_the_command_line_keeps_then_lands_a_series_and_prints_each_pull_request
 
 
 def test_with_no_terminal_the_command_line_stops_before_the_merge_and_says_where(
-    github: FakeGitHub, repo: Repo, author: Author, tmp_path, capsys: pytest.CaptureFixture[str]
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     series = tmp_path / "series.txt"
     series.write_bytes(series_file([("0001a write-one", author.patch("docs: write one", {"a.txt": "one\n"}))]))
     run(series, repo)
     capsys.readouterr()
+    monkeypatch.setattr(cli, "ask_review", lambda *args: True)
 
     status = run(series, repo, "--land")
 
@@ -816,13 +817,15 @@ def test_a_series_that_fails_the_replay_leaves_nothing_to_land(
     series = tmp_path / "series.txt"
     series.write_bytes(series_file([("0001a write-one", author.patch("docs: write one", {"a.txt": "one\n"}))]))
 
-    failed = cli.main([str(series), "--repo", str(repo.path), "--check", f"{sys.executable} -c 'raise SystemExit(1)'"])
-    landed = run(series, repo, "--land", "--yes")
+    failing = [str(series), "--repo", str(repo.path), "--check", f"{sys.executable} -c 'raise SystemExit(1)'"]
+
+    failed = cli.main(failing)
+    landed = cli.main([*failing, "--land", "--yes"])
 
     assert (failed, landed) == (1, 1)
-    assert "has no series/write-one" in capsys.readouterr().err
+    assert "commit 0001a fails" in capsys.readouterr().err
     assert github.branches() == ["main"]
-    assert github.calls("pr") == []
+    assert not github.state_file.exists()
 
 
 def one_kept_series(repo: Repo, author: Author, directory: Path) -> Path:

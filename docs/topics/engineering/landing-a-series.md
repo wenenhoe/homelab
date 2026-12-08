@@ -115,7 +115,7 @@ git config --local land-series.fast-forward false
 
 `--land` replays nothing. Before it fetches or pushes anything it runs `gh auth status`, so a `gh` that is missing or logged out stops the run with that said, not at the first pull request. For each pull request in turn it:
 
-1. Refuses a branch whose tip is not the recorded commit, one built from other patches than the file's, or one built on a tree other than the base's now. If the base moved only because the pull request before it just merged, the commits are moved onto its tip with the same trees, authors, dates and messages. Otherwise the message says whether the change still applies; run the replay again.
+1. Refuses a branch whose tip is not the recorded commit, one built from other patches than the file's, or one built on a tree other than the base's now. If the base moved only because the pull request before it just merged, the commits are moved onto its tip with the same trees, authors, dates and messages. Otherwise something else was merged to the base while the series waited. If the change still applies, `--land` [rebuilds](#when-the-base-moves) what is left on the new base and goes on; if it conflicts, or with `--no-rebuild`, it stops, says which, and the replay is run again.
 2. Runs the pre-push hooks, then pushes the branch (the branch name is the slug) and opens the pull request, or reuses one from that branch of this repository that is already at the same commit; a pull request from a fork's branch of the same name is ignored. The title is the one the manifest names, or else the first commit's subject; the body is the commit's body, or a list of the subjects for several. A pull request that is already open and has another title than the file's is given the file's, whether or not its branch changed.
 3. Waits for every check the rulesets require on the base branch, read once with `gh api` before the first push. A required check that is not reported yet, such as `matrix-jobs-gate`, which only starts once the matrix jobs have finished, is waited for rather than counted as passed; a skipped one counts as passed; one that fails stops the run, with [what its job printed](#what-a-failed-check-shows) under the check's name. After about 90 minutes it gives up and names what is still missing. This is CI and can take several minutes.
 4. Prints the pull request's address and asks for confirmation. `--yes` confirms every merge in the run; with no terminal and no `--yes` it stops and leaves the pull request open, and running `--land` again picks up from it.
@@ -126,6 +126,10 @@ The pre-push hooks are what `git push` would run: `pre-commit run --hook-stage p
 Once every pull request has merged, or is already in the base, `--land` deletes the series files; `--keep` leaves them. A run that stops, or leaves a pull request open, keeps them, since running it again reads them. A file whose content changed while the run was waiting is kept too. A file that cannot be deleted is named and does not fail the run. A commit counts as in the base by its author time and subject, not its content, so give an edited commit a new date or subject before landing it again.
 
 Each pull request becomes a merge commit, so one reverts alone. A merge to `main` is a deploy ([`branching.md`](branching.md)).
+
+### When the base moves
+
+Another pull request, a Renovate promote or a landing from another clone can merge while a series waits on CI. The kept branches were checked on the old base, so they cannot be pushed as they are. When the change still applies to the new base, `--land` runs a replay of what is left on it, which keeps new branches and runs every check again, on the state that will merge, then goes on from the pull request it stopped at. The replay asks the stop list again, as any replay does, and a pull request already open from the old branch is updated with the rebuilt one. A pass remembered from the old base does not apply, since the base's tree is part of its key. It rebuilds twice at most in one run, because a base that keeps moving is better looked at, and says `moved while the series was landing` each time. `--no-rebuild` stops at the first, as `--land` did before.
 
 ### After the last merge
 
@@ -193,7 +197,7 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | :--- | :--- |
 | A kept branch changed, or is checked out | Switch to another branch and rerun the replay |
 | The replay lists commits on the stop list | Type `v` to read the diff, then `yes`; without a terminal it stops ([the stop list](#the-stop-list)) |
-| `--land`: the branch is built on another tree than the base's | Run the replay again |
+| `--land`: the base moved and the change conflicts with it, or `--no-rebuild`, or it moved again after two rebuilds | Run the replay again, resolving the conflict in the patches first |
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
 | A detached run is `waiting` or `died` | `--attach` answers a question it waits on; for `died`, read the `child.log` it names, then run again |
 | A required check failed, or 90 minutes passed | Read what the run printed under each failed check, or the pull request's checks; `--land` again continues |

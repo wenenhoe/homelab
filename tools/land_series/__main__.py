@@ -11,6 +11,8 @@ kept branches, opens a pull request for each, waits for its checks and merges it
 confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), each
 merged commit is listed with its full SHA, and the local branch of the base is fast-forwarded to it when that loses nothing
 (`git config --local land-series.fast-forward false` turns that off).
+If the base moves while `--land` runs, in a way the series' changes still apply to, what is left is rebuilt on the new base (a replay, so
+the checks and the stop list run again) and landing goes on, at most twice; `--no-rebuild` stops instead.
 `--detach` runs the same command in the background, in a session of its own: `--attach` draws it from its start as it would have looked
 live, follows it, and answers the stop list and each merge on that terminal; `--status` says where it is and `--abort` stops it. Ctrl-C on
 an attach leaves the run going. A run that finished cleanly is deleted once an attach has drawn it (`--keep` keeps it). One run goes at a time in a clone.
@@ -37,9 +39,9 @@ from land_series.advice import kept_advice, replay_advice
 from land_series.console import Console
 from land_series.follow import fast_forward
 from land_series.kept import KeptError, branch_of, common_dir, keep, leftovers
-from land_series.land import Landed, LandError, fetch, land
+from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.live import Display, LiveBlock
-from land_series.manifest import Pull, SeriesError, order_layers, parse_base, parse_series
+from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_base, parse_series
 from land_series.passed import Passed
 from land_series.pick import choose
 from land_series.replay import PULL_BASE, Check, Confirm, ReplayError, TipCheck, replay
@@ -131,6 +133,57 @@ def ask_merge(pull: Pull, url: str, advice: Sequence[str] = ()) -> bool:
     return input("Review it, then type 'yes' to merge: ").strip() == "yes"
 
 
+MAX_REBUILDS = 2
+
+
+def replay_plan(args: argparse.Namespace) -> tuple[list[Check], list[TipCheck], Passed | None]:
+    """The checks a replay runs, the ones once per pull request, and the memory of passes: `--check` replaces the defaults and remembers nothing."""
+    checks = [Check(tuple(shlex.split(command))) for command in args.check] or default_checks()
+    return checks, [] if args.check else default_tip_checks(), None if args.check else Passed(reuse=not args.fresh)
+
+
+def land_rebuilding(args: argparse.Namespace, layers: Sequence[Layer], surface: Surface) -> list[Landed]:
+    """Land the series; when the base moves under it in a way its changes still apply to, rebuild what is left on the new base and check it again.
+
+    Each rebuild is a replay, so the checks run on the state that will merge, and it asks the stop list again as any replay does. After
+    `MAX_REBUILDS` of them, or with `--no-rebuild`, the run stops as it always did.
+    """
+    landed: list[Landed] = []
+    for attempt in range(MAX_REBUILDS + 1):
+        try:
+            return landed + land(
+                args.repo,
+                layers,
+                lambda pull, url: args.yes or surface.ask_merge(pull, url, kept_advice(args.repo, pull, branch_of(pull))),
+                base=args.base,
+                progress=surface.console.say,
+                display=surface.display,
+                push_checks=default_push_checks(),
+            )
+        except BaseMoved as moved:
+            landed += moved.landed
+            if args.no_rebuild or attempt == MAX_REBUILDS:
+                moved.landed = landed
+                raise
+            surface.console.say(
+                f"{args.base} moved while the series was landing; rebuilding what is left on it and checking it again ({attempt + 1} of {MAX_REBUILDS})"
+            )
+            checks, tip_checks, passed = replay_plan(args)
+            results = replay(
+                args.repo,
+                layers,
+                checks,
+                surface.ask_stops,
+                base=args.base,
+                progress=surface.console.say,
+                display=surface.display,
+                tip_checks=tip_checks,
+                passed=passed,
+            )
+            keep(args.repo, results)
+    raise AssertionError("unreachable: the last attempt returns or raises")
+
+
 def delete_landed(files: Sequence[tuple[Path, bytes]], out: Callable[[str], None] = print) -> None:
     """Delete each series file that still holds what this run read, so one written again under the same name while CI ran survives."""
     for path, data in files:
@@ -190,6 +243,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--land", action="store_true", help="push the kept branches, open, wait for and merge a pull request per number")
     parser.add_argument("--yes", action="store_true", help="with --land, merge without asking after each pull request's checks pass")
+    parser.add_argument(
+        "--no-rebuild", action="store_true", help="with --land, stop when the base moved under the series instead of rebuilding it on the new base"
+    )
     parser.add_argument(
         "--keep",
         action="store_true",
@@ -282,24 +338,14 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
         if not args.no_fetch:
             fetch(args.repo, args.base)
         if args.land:
-            landed = land(
-                args.repo,
-                layers,
-                lambda pull, url: args.yes or surface.ask_merge(pull, url, kept_advice(args.repo, pull, branch_of(pull))),
-                base=args.base,
-                progress=say,
-                display=surface.display,
-                push_checks=default_push_checks(),
-            )
+            landed = land_rebuilding(args, layers, surface)
             status = report(landed, surface)
             if status == 0 and not args.keep:
                 delete_landed(files, out)
             if status == 0 and any(item.merged for item in landed) and (moved := fast_forward(args.repo, args.base)):
                 out(moved)
             return status
-        checks = [Check(tuple(shlex.split(command))) for command in args.check] or default_checks()
-        tip_checks = [] if args.check else default_tip_checks()
-        passed = None if args.check else Passed(reuse=not args.fresh)
+        checks, tip_checks, passed = replay_plan(args)
         results = replay(
             args.repo,
             layers,

@@ -28,22 +28,23 @@ so `storage` stays up, and archive names are never reused, so
 since the first.
 
 ```mermaid
+%%{init: {"sequence": {"width": 100, "actorMargin": 10, "boxMargin": 6, "noteMargin": 6, "messageMargin": 30, "wrap": true}}}%%
 sequenceDiagram
     participant Op as Operator
-    participant Old as storage (VM 206)
-    participant New as storage (VM 207)
-    participant Svc as services (bind9)
-    participant GW as Live gateway
-    Op->>New: apply module, deploy (no bind9 yet)
-    Op->>New: first pass: rclone copy --immutable from VM 206
-    Op->>Svc: deploy --tags infra (flip the A record)
-    Svc-->>New: primary notifies the new secondary
-    Op->>GW: add forward to 192.168.20.7 and its alias/rule entries
+    participant Old as storage<br/>(VM 206)
+    participant New as storage<br/>(VM 207)
+    participant Svc as services<br/>(bind9)
+    participant GW as Live<br/>gateway
+    Op->>New: apply module, deploy<br/>(no bind9 yet)
+    Op->>New: first pass: rclone copy<br/>--immutable from VM 206
+    Op->>Svc: deploy --tags infra<br/>(flip the A record)
+    Svc-->>New: primary notifies<br/>the new secondary
+    Op->>GW: add forward to 192.168.20.7<br/>and its alias/rule entries
     Note over Op,New: wait out the zone TTL (3600 s)
-    Op->>New: second pass, source pinned to the old address
-    Op->>New: deploy, on-demand backups, cloud-sync must exit 0
+    Op->>New: second pass, source pinned<br/>to the old address
+    Op->>New: deploy, on-demand backups,<br/>cloud-sync must exit 0
     Op->>Old: dump and destroy
-    Op->>GW: remove forward and reservation for the old address
+    Op->>GW: remove forward and reservation<br/>for the old address
 ```
 
 ## Procedure

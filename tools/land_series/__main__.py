@@ -23,10 +23,11 @@ A series with `# after: <slug>` in its manifest replays on that pull request's k
 A check of the default set that already passed on the same state (the same commits' trees and messages, on this machine, within a week) is
 remembered and not run again; `--fresh` runs everything. A `--check` replaces the default set and remembers nothing.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
-(the base for the first), and the pre-commit hooks over the files the commit changes, which is what committing runs; at each pull request's
-last commit the hooks run over every file as well, then the Python unit tests when CI's `python_unit_tests` filter is true for the
-pull request. `--land` runs the pre-push hooks on each commit it is about to push, which is what pushing runs, and then pushes with
-every hook off. Hooks to skip are named in SKIP in the environment, which `pre-commit` reads.
+(the base for the first), and the pre-commit hooks over the files the commit changes, which is what committing runs, except for a pull request of a single
+commit; at each pull request's last commit the hooks run over every file as well, then the Python unit tests
+when CI's `python_unit_tests` filter is true for the pull request.
+`--land` runs the pre-push hooks on each commit it is about to push, which is what pushing runs, and then pushes with every hook off.
+Hooks to skip are named in SKIP in the environment, which `pre-commit` reads.
 """
 
 from __future__ import annotations
@@ -61,6 +62,10 @@ DEFAULT_BASE = "origin/main"
 REMOTE = "origin"
 
 
+# The hooks over the files one commit changes; the hooks over every file at a pull request's last commit cover it for a pull request of one commit.
+COMMIT_HOOKS = Check(("pre-commit", "run", "--from-ref", "HEAD^", "--to-ref", "HEAD"))
+
+
 def default_checks() -> list[Check]:
     """What committing each patch runs: the project scope check, and the pre-commit hooks over the files the commit changes.
 
@@ -69,7 +74,7 @@ def default_checks() -> list[Check]:
     """
     return [
         Check(("uv", "run", "python", "-m", "doc_scripts.check_project_scope", "--base", PULL_BASE), cwd="tools"),
-        Check(("pre-commit", "run", "--from-ref", "HEAD^", "--to-ref", "HEAD")),
+        COMMIT_HOOKS,
     ]
 
 
@@ -106,7 +111,7 @@ def default_tip_checks() -> list[TipCheck]:
     as `pre-commit-checks` does, which catches a hook whose `files` filter was too narrow for the commit alone; the jobs of `land_series.jobs`,
     each reporting itself not run when this machine lacks what it needs; and last the Python unit tests, whole where CI runs them as shards.
     Each but the first two runs only when its filter says CI would."""
-    hooks = TipCheck(None, Check(("pre-commit", "run", "--all-files")), "pre-commit-hooks")
+    hooks = TipCheck(None, Check(("pre-commit", "run", "--all-files")), "pre-commit-hooks", covers=COMMIT_HOOKS)
     unit_tests = TipCheck(
         Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, "python_unit_tests"), cwd="tools"),
         Check(("uv", "run", "pytest", "ansible/tests/", "tools/tests/", "-n", "auto", "--dist", "worksteal")),

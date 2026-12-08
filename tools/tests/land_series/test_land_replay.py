@@ -613,3 +613,37 @@ def test_a_command_line_check_replaces_the_default_tip_checks(repo: Repo, author
 
     assert seen[0] == []
     assert {"pre-commit-hooks", "python-unit-tests"} <= {tip.name for tip in seen[1]}
+
+
+def covering(covers: Check | None) -> TipCheck:
+    return TipCheck(None, Check((sys.executable, "-c", "pass")), "hooks", covers=covers)
+
+
+def test_a_per_commit_check_a_tip_check_covers_is_skipped_for_a_pull_request_of_one_commit_only(repo: Repo, author: Author, log: Path) -> None:
+    layers = layers_of(
+        ("0001a", author.patch("docs: write a", {"a.txt": "one\n"})),
+        ("0001b", author.patch("docs: write b", {"a.txt": "two\n"})),
+        ("0002a", author.patch("docs: write c", {"a.txt": "three\n"})),
+    )
+    per_commit = recording_check("a.txt")
+    said: list[str] = []
+
+    replay(repo.path, layers, [per_commit], Confirmations(False), base="main", progress=said.append, tip_checks=[covering(per_commit)])
+
+    assert log.read_text().splitlines() == ["one", "two"]
+    assert any(line.startswith("commit 0002a: `") and "skipped, the pull request's only commit gets the check over every file next" in line for line in said)
+
+
+def test_a_check_no_tip_check_covers_runs_on_a_pull_request_of_one_commit(repo: Repo, author: Author, log: Path) -> None:
+    layers = layers_of(("0001a", author.patch("docs: write a", {"a.txt": "one\n"})))
+
+    replay(repo.path, layers, [recording_check("a.txt")], Confirmations(False), base="main", tip_checks=[covering(None)])
+
+    assert log.read_text().splitlines() == ["one"]
+
+
+def test_the_default_hooks_over_every_file_cover_the_hooks_over_a_commit() -> None:
+    covered = {tip.covers for tip in cli.default_tip_checks() if tip.covers is not None}
+
+    assert covered == {cli.COMMIT_HOOKS}
+    assert cli.COMMIT_HOOKS in cli.default_checks()

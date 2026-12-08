@@ -12,7 +12,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -76,13 +76,15 @@ class TipCheck:
     `gate` prints `<filter>=true|false` as detect-changes does, for the range from `PULL_BASE` to the pull request's last commit;
     `run` is the job's own command and runs only when the gate says true. A job CI runs on every pull request has no gate.
     `name` is the job's name in progress lines. `remember` False runs the job every time, for one whose answer changes with what
-    it asks outside the code, such as a publisher's keys.
+    it asks outside the code, such as a publisher's keys. `covers` is a per-commit check this one makes redundant on a pull request
+    of a single commit, since it looks at everything that check does, on the same commit.
     """
 
     gate: Check | None
     run: Check
     name: str = ""
     remember: bool = True
+    covers: Check | None = None
 
 
 @dataclass(frozen=True)
@@ -338,6 +340,8 @@ def replay(
     results: list[LayerResult] = []
     pull_base, current = "", ""
     tips = {layer.number: layer.id for layer in layers}
+    commits_in = Counter(layer.number for layer in layers)
+    covered = {tip.covers for tip in tip_checks if tip.covers is not None}
     with scratch_worktree(repo, base) as tree:
         start = git_text(git_run(tree, "rev-parse", "HEAD"))
         progress("applying every commit before any check runs")
@@ -359,6 +363,9 @@ def replay(
             apply_layer(tree, layer, onto)
             for original in checks:
                 check = original.at(pull_base)
+                if original in covered and commits_in[layer.number] == 1:
+                    progress(f"commit {layer.id}: `{check}` skipped, the pull request's only commit gets the check over every file next")
+                    continue
                 code, output = _run_remembering(tree, passed, original, check, pull_base, "", layer, progress, display)
                 if code != 0:
                     raise ReplayError(f"commit {layer.id} fails `{check}`:\n{output}")

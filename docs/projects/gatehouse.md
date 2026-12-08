@@ -15,7 +15,7 @@ Builds the console [ADR 0114 (Remote series landing)](../decisions/0114-landing-
 
 ## Scope
 
-- A seam in `tools/land_series`: progress events and confirm callbacks in place of the terminal, and the stop list and checks as configuration of the target repository. The CLI behaves as before.
+- A seam in `tools/land_series`: the stop list and checks as configuration of the target repository. The CLI behaves as before. Its progress events and confirmation questions are already recorded and answered through a run's event log ([`landing-a-series.md`](../topics/engineering/landing-a-series.md#running-in-the-background)), and the console reads and writes that log.
 - The console: a sandboxed replay, a land worker that never runs patch code, a job model that survives a closed tab, Pocket ID sign-in, the GitHub App's device flow, and the pages for review, approval, landing and status. Python 3.14, Starlette with uvicorn, Jinja2, one vendored htmx file pinned by hash, dependencies from `uv.lock` only, no JavaScript build chain.
 - The host: the Tofu VM (VMID 352, in the DMZ block of 350 to 399: VLAN 35, `192.168.35.0/24`, address `192.168.35.2`), the DMZ interface and its rules, the Proxmox node's firewall rules, the `gatehouse` role, the Pocket ID container, and the tailnet tag, grant and tests. The console's hostname, the one the passkeys bind to, is the node's MagicDNS name `gatehouse.<tailnet>.ts.net`; the tailnet's name stays out of this repository.
 - A heartbeat for the deploy job and a read-only grant to Gatus for the status panel.
@@ -33,7 +33,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Console seam in `land_series` | Not started | `land_series` reports progress and asks for confirmation through interfaces the CLI implements, the stop list and checks are read from the target repository's configuration, and the existing tests pass unchanged in behaviour. |
+| 1 | Console seam in `land_series` | Not started | The stop list and checks are read from the target repository's configuration, and the existing tests pass unchanged in behaviour. |
 | 2 | Console core | Not started | A series replays in a transient sandbox with no network and no credentials, a separate worker verifies the output against the series hash and pushes with hooks off, and a job survives the caller disconnecting. Tests cover the approval binding, the pause conditions and token revocation. |
 | 3 | Sign-in and pages | Not started | A series can be uploaded, reviewed, approved and landed in a browser against a scratch repository, after a Pocket ID login and the GitHub device flow, and the token is revoked when the series ends. The pages carry a strict content-security policy and escape all patch and review text. |
 | 4 | Host | Not started | The VM is built by Tofu, whose scheme table lists the DMZ block, and configured by the role. The DMZ rules, the node's firewall rules and the tailnet tag, grant and tests are in place, and a probe from the VM to the Proxmox node's management ports fails. |
@@ -59,7 +59,7 @@ Update at the start and end of each PR that works a stage.
 
 - **Allowed to change:** `allowed_paths` in the frontmatter once it is set.
 - **Must not change:** the replay's semantics for the CLI, the rulesets, who may bypass them, and anything that gives the console host an infrastructure credential.
-- **Relevant files and interfaces:** `tools/land_series/` (its `replay` and `land` already take their confirmation, progress and display as callbacks, so stage 1 is mostly the per-repository stop list and checks), [`landing-a-series.md`](../topics/engineering/landing-a-series.md), [`tailnet-policy.md`](../topics/infra/tailnet-policy.md), [`vm-provisioning.md`](../topics/infra/vm-provisioning.md), [`cd-agent-host.md`](../topics/deploy/cd-agent-host.md).
+- **Relevant files and interfaces:** `tools/land_series/` (its `replay` and `land` take their confirmation, progress and display as callbacks, and `runs.py` records them as events a detached run keeps and an attach draws, so stage 1 is the per-repository stop list and checks, and the console reuses the event log and the answer files), [`landing-a-series.md`](../topics/engineering/landing-a-series.md), [`tailnet-policy.md`](../topics/infra/tailnet-policy.md), [`vm-provisioning.md`](../topics/infra/vm-provisioning.md), [`cd-agent-host.md`](../topics/deploy/cd-agent-host.md).
 - **Required checks:** `pre-commit run --all-files`, the tests under `tools/tests/`, and a replay of a real series, as [`checks-without-docker.md`](../topics/engineering/checks-without-docker.md) describes.
 
 ## Risks

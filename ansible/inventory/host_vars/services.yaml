@@ -28,6 +28,8 @@ shlink_web_domain: "{{ shlink_web_host }}.{{ caddy_domain }}"
 compose_apps:
   - name: caddy
 
+  - name: backup-agent
+
   - name: bind9
 
   - name: beszel-agent

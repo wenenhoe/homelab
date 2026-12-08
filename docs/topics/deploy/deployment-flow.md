@@ -43,13 +43,13 @@ The two dashed edges are ordering, not dependencies: Play 9 reads each backup ho
 | 1 | `managed_hosts` | Installs Docker Engine and the guest agent and creates the stacks directory; no containers start. `compose_apps` is resolved against `app_catalog` where each later play reads `resolved_apps`. | Never `all`: that includes `controller`, which must never get Docker or a container. Lives in `predeploy.yaml`, which `deploy.yaml` imports and which runs on its own ([below](#running-play-1-alone)). |
 | 2 | `managed_hosts` | Renders each host's `Caddyfile`, pulls the custom Caddy image (DigitalOcean DNS plugin, built in CI), starts or restarts it, then installs the certificate-expiry check timer. See [`caddy.md`](../services/caddy.md) and [`telegram-notifications.md`](../monitoring/telegram-notifications.md). | Routing is live before any backend app starts. |
 | 3 | `dns` (`services` only) | Scrapes `dns_zones` from every `app_hosts` member, renders zone files, deploys BIND9 and repoints the host's own resolution at it. See [`bind9.md`](../services/bind9.md). | |
-| 4 | `managed_hosts` | Provisions directories and configs for, and starts, every app except `caddy`/`bind9` (Plays 2–3) and `openbao`, which deploys itself by a task at the start of this play ([`roles/openbao`](../../../ansible/roles/openbao)). | |
+| 4 | `managed_hosts` | Provisions directories and configs for, and starts, every app except `caddy`/`bind9` (Plays 2–3), `backup-agent` (Play 8) and `openbao`, which deploys itself by a task at the start of this play ([`roles/openbao`](../../../ansible/roles/openbao)). | |
 | 5 | `storage` | Creates the `homelab-backups` bucket; SeaweedFS doesn't create one on first `PUT`. See [`backup.md`](../disaster-recovery/backup.md). | After SeaweedFS deploys in Play 4, and before Play 8, or the first upload fails with `NoSuchBucket`. |
 | 6 | `security` | Wires lldap, tinyauth and openbao into step-ca ([below](#play-6-certificates)). | After lldap, step-ca, tinyauth and openbao deploy in Play 4. |
 | 7 | `security` | Ensures lldap's `observer` account exists ([`lldap.md`](../services/lldap.md#bootstrapping-the-observer-account)). | After lldap deploys in Play 4; independent of Play 6, since it needs only lldap's web port. |
-| 8 | `managed_hosts` | Deploys the backup agent; each host's schedules come from its `backup_plan` ([`backup.md`](../disaster-recovery/backup.md)). | Last among `managed_hosts` plays: it mounts other apps' named volumes as `external: true`, which needs Play 4's volumes and Play 5's bucket. |
+| 8 | `managed_hosts` | Deploys the backup agent, the `backup-agent` entry of the host's `compose_apps`, through the `compose` role's `init` and `deploy`; each host's schedules come from its `backup_plan` ([`backup.md`](../disaster-recovery/backup.md)). | Last among `managed_hosts` plays: it mounts other apps' named volumes as `external: true`, which needs Play 4's volumes and Play 5's bucket. |
 | 9 | `storage` | Installs `cloud-sync.timer` and `cloud-sync.service`, which relay SeaweedFS archives to R2/B2/OCI ([`backup.md`](../disaster-recovery/backup.md)). | Not a hard dependency on Play 8: it reads every backup host's `backup_plan` through static `hostvars`. It sits after Play 8 as the next backup stage. |
-| 10 | `localhost` | Prints one report of every host's apps by outcome, `caddy`, `bind9` and `openbao` included; see [The deploy report](#the-deploy-report). | Last, so it reads what every host recorded; `localhost`, so it prints once rather than once per host. |
+| 10 | `localhost` | Prints one report of every host's apps by outcome, `caddy`, `bind9`, `backup-agent` and `openbao` included; see [The deploy report](#the-deploy-report). | Last, so it reads what every host recorded; `localhost`, so it prints once rather than once per host. |
 
 ## Play 6: certificates
 
@@ -102,7 +102,7 @@ on the same command line instead.
 
 Every app's outcome is appended to the host's `compose_app_results` as it
 finishes: `ok` or `changed` by `compose/tasks/deploy.yaml`, which `caddy`,
-`bind9`, `openbao` and the `compose_app` loop all go through, and `failed`
+`bind9`, `backup-agent`, `openbao` and the `compose_app` loop all go through, and `failed`
 by `compose_app` when `compose_app_continue_on_error` lets the batch carry
 on. Play 10 groups them per host with the `deploy_report` filter
 ([`ansible/filter_plugins/deploy_report.py`](../../../ansible/filter_plugins/deploy_report.py))
@@ -156,7 +156,7 @@ app with backup volumes. `backup_hosts` lists the hosts whose plan is
 non-empty; each gets a path-scoped SeaweedFS identity
 (`docker/seaweedfs/configs/s3-identity.json.j2`) and needs its own
 `seaweedfs-s3-*-<host>` secret pair, or the deploy fails on the missing
-variable. `backup_agent` reads its own host's `backup_plan`;
+variable. `backup_agent` reads its own host's `backup_plan`, and a host that has one lists `backup-agent` in its `compose_apps` (a host with none must not; `app_catalog_rules` fails either way);
 `cloud_sync` and `restore_discovery` read every backup host's. See
 [ADR 0068 (Backup defaults)](../../decisions/0068-where-per-app-backup-settings-get-their-defaults/revision-000.md).
 

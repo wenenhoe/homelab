@@ -37,9 +37,13 @@ flowchart LR
   delta sync), so a schedule's cost grows with its own app only. Schedules are
   independent, so there are no retention or cron conflicts to validate.
 - A deploy that changes a schedule file, the public key or the failure template
-  recreates the agent, through a label holding a checksum of those files.
-- `backup_agent`'s `compose.yaml` is the only templated compose file in this
-  repo, since the mounted volumes differ per host.
+  recreates the agent, through the `compose` role's label holding a checksum of
+  the files a service mounts read-only ([`volumes.md`](../deploy/volumes.md#files-mounted-read-only-from-the-stack-directory)).
+- The agent is the `backup-agent` app: its compose file and rules file are under
+  `docker/backup-agent/`, each backup host lists it in `compose_apps`, and the
+  `backup_agent` role deploys it through the `compose` role as a self-managed
+  app, after rendering the files the stack mounts. The compose file is a
+  template, since the mounted volumes differ per host.
 
 ### Stopping an app for a snapshot
 
@@ -59,9 +63,10 @@ never stops app B, although all schedules share one container.
 
 The agent reaches the Docker API through a `docker-socket-proxy` sidecar, added
 only when some app on the host needs stopping. The sidecar runs the stock image
-with no capability flags; the role mounts `docker-api-rules.cfg` read-only over
-the image's `haproxy.cfg.template`. Editing that file recreates the container,
-through a label that carries its hash.
+with no capability flags; the stack mounts `docker-api-rules.cfg` read-only over
+the image's `haproxy.cfg.template`. The file is deployed to every host that runs
+the agent, whether or not the proxy is. Editing it recreates the container,
+through the same label.
 
 | Method | Paths passed, with or without an API version prefix |
 | :--- | :--- |

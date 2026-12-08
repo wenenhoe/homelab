@@ -55,7 +55,7 @@ EDITS: tuple[Edit, ...] = (
     Edit("ansible/roles/molecule_helpers/tasks/start_lldap_test_target.yaml", _HELPER_OLD, _HELPER_NEW, ("lldap_bootstrap", "tinyauth"), LLDAP),
     Edit("ansible/roles/tinyauth_ca_trust/molecule/default/prepare.yml", _PREPARE_OLD, _PREPARE_NEW, ("tinyauth_ca_trust",), LLDAP),
     # Not the proxy's DISABLE_IPV6: the scenario asserts the proxy sets no environment, since the rules file alone configures it.
-    Edit("ansible/roles/backup_agent/files/docker-api-rules.cfg", "    bind ${BIND_CONFIG}\n", "    bind *:2375\n", ("backup_agent",), PROXY),
+    Edit("docker/backup-agent/configs/docker-api-rules.cfg", "    bind ${BIND_CONFIG}\n", "    bind *:2375\n", ("backup_agent",), PROXY),
     Edit(f"{_TAILSCALE}/tasks/forwarding.yaml", f"      {_FORWARDING} = 1\n", "", ("tailscale_node",), SYSCTL),
     Edit(f"{_TAILSCALE}/handlers/main.yaml", f" {_FORWARDING}=0", "", ("tailscale_node",), SYSCTL),
     Edit(f"{_TAILSCALE}/molecule/client_node/prepare.yml", f"          {_FORWARDING} = 1\n", "", ("tailscale_node",), SYSCTL),

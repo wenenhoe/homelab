@@ -9,6 +9,8 @@ seaweedfs_s3_secret_key: "{{ secrets_generated['seaweedfs-s3-secret-key-play'] }
 compose_apps:
   - name: caddy
 
+  - name: backup-agent
+
   - name: beszel-agent
 
   - name: minecraft

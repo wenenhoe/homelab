@@ -25,6 +25,7 @@
     {"host": "bind9.readthedocs.io", "for": "app:bind9"}
   ],
   "acknowledged": [
+    {"app": "backup-agent", "reason": "no fetch host yet: one is named when a task needs its documentation"},
     {"app": "bentopdf", "reason": "no fetch host yet: one is named when a task needs its documentation"},
     {"app": "beszel-agent", "reason": "no fetch host yet: one is named when a task needs its documentation"},
     {"app": "cobalt", "reason": "no fetch host yet: one is named when a task needs its documentation"},

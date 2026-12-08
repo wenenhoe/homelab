@@ -1,3 +1,5 @@
+# Rendered by the compose role from the host's own `backup-agent` entry; roles/backup_agent
+# sets `backup_plan` (resolved per host) and `backup_agent_any_stop_apps` before it runs.
 name: backup-agent
 
 services:
@@ -17,10 +19,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    # Compose recreates a container when its own config changes, not when a
-    # bind-mounted file does, and HAProxy reads the rules only at start.
-    labels:
-      docker-api-rules-sha256: "{{ lookup('ansible.builtin.file', 'docker-api-rules.cfg', rstrip=false) | hash('sha256') }}"
     cap_drop:
       - ALL
     security_opt:
@@ -41,9 +39,6 @@ services:
       - ./notification-failure.template:/etc/dockervolumebackup/notifications.d/01-failure.template:ro
     env_file:
       - .env
-    # Recreates the agent when a mounted file changes; see tasks/main.yaml.
-    labels:
-      backup-agent-files-sha256: "{{ backup_agent_files_checksum }}"
     networks:
       - backup-agent-net
     restart: unless-stopped

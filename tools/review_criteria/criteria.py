@@ -31,6 +31,8 @@ SECRET_ROLES = ("secrets", "openbao", "openbao_cli", "step_ca_cert", "step_ca_cl
 SECRET_COMPOSE = ("openbao", "step-ca", "tinyauth")
 SECRET_FILES = ("ansible/inventory/group_vars/all/secret_catalog.yaml",)
 BACKUP_ROLES = ("backup_agent", "restore", "restore_discovery", "cloud_sync")
+# The backup agent's own stack, which its role deploys through the compose role.
+BACKUP_STACKS = ("backup-agent",)
 APP_CATALOG = "ansible/inventory/group_vars/all/app_catalog.yaml"
 EXPOSURE_GATE = "tools/ci/gates/app_catalog_rules.py"
 HARDENING_GATE = "tools/ci/gates/compose_hardening_rules.py"
@@ -135,7 +137,7 @@ def _hardening(changes: list[Change]) -> list[str]:
 
 
 def _backup(changes: list[Change]) -> list[str]:
-    role_prefixes = tuple(f"ansible/roles/{role}/" for role in BACKUP_ROLES)
+    role_prefixes = (*(f"ansible/roles/{role}/" for role in BACKUP_ROLES), *(f"docker/{name}/" for name in BACKUP_STACKS))
     return sorted({*_paths(changes, lambda p: _under(p, role_prefixes) and "/molecule/" not in p), *_lines(changes, APP_CATALOG, BACKUP_LINE, removed=True)})
 
 

@@ -21,6 +21,7 @@ GOOD = {
         "routes": {"default": {"upstream": "web:8080"}, "admin": {"upstream": "web:9000", "auth": False}},
     },
     "agent": {"volumes": [{"name": "data"}]},
+    "backup-agent": {},
     "bare": {},
 }
 
@@ -29,12 +30,12 @@ DEFAULTS = {"cron": "30 4 * * *", "retention_days": 7, "compression": "gz", "sto
 
 
 def inventory(**changes: object) -> BackupInventory:
-    """An inventory GOOD passes against: alpha runs `web` (backed up) and so has its credentials, beta runs `agent` (not)."""
+    """An inventory GOOD passes against: alpha runs `web` (backed up) and so has its credentials and the backup agent, beta runs `agent` (not)."""
     facts = {
         "defaults": dict(DEFAULTS),
         "cloud_targets": frozenset({"r2", "b2", "oci"}),
         "managed_hosts": ("alpha", "beta"),
-        "compose_apps": {"alpha": [{"name": "web"}], "beta": [{"name": "agent"}]},
+        "compose_apps": {"alpha": [{"name": "web"}, {"name": "backup-agent"}], "beta": [{"name": "agent"}]},
         "host_vars": {
             "alpha": {
                 "seaweedfs_s3_access_key": "{{ secrets_generated['seaweedfs-s3-access-key-alpha'] }}",
@@ -299,7 +300,7 @@ ALPHA_VARS = inventory().host_vars["alpha"]
 
 def override_inventory(override: object) -> BackupInventory:
     """An inventory whose only host, alpha, runs `web` with `override` as that entry's backup block."""
-    return inventory(managed_hosts=("alpha",), compose_apps={"alpha": [{"name": "web", "backup": override}]})
+    return inventory(managed_hosts=("alpha",), compose_apps={"alpha": [{"name": "web", "backup": override}, {"name": "backup-agent"}]})
 
 
 class TestAgainstTheInventory:
@@ -307,13 +308,28 @@ class TestAgainstTheInventory:
         assert broken_against(inventory()) == []
 
     def test_every_listed_app_without_a_catalog_entry_is_reported_against_its_host(self):
-        inv = inventory(compose_apps={"alpha": [{"name": "web"}, {"name": "ghost"}], "beta": [{"name": "stray"}]})
+        inv = inventory(compose_apps={"alpha": [{"name": "web"}, {"name": "backup-agent"}, {"name": "ghost"}], "beta": [{"name": "stray"}]})
         found = rules.validate(GOOD, inv)
         assert [(v.name, v.rule) for v in found] == [("alpha", "unknown-app"), ("beta", "unknown-app")]
         assert ["`ghost`" in found[0].message, "`stray`" in found[1].message] == [True, True]
 
     def test_a_catalog_entry_no_host_lists_is_accepted(self):
-        assert broken_against(inventory(compose_apps={"alpha": [{"name": "web"}], "beta": []})) == []
+        assert broken_against(inventory(compose_apps={"alpha": [{"name": "web"}, {"name": "backup-agent"}], "beta": []})) == []
+
+    def test_a_host_that_backs_up_an_app_must_list_the_backup_agent(self):
+        inv = inventory(compose_apps={"alpha": [{"name": "web"}], "beta": [{"name": "agent"}]})
+        (found,) = rules.validate(GOOD, inv)
+        assert (found.name, found.rule, "`backup-agent`" in found.message) == ("alpha", "backup-agent-missing", True)
+
+    def test_a_host_with_nothing_to_back_up_must_not_list_the_backup_agent(self):
+        inv = inventory(compose_apps={"alpha": [{"name": "web"}, {"name": "backup-agent"}], "beta": [{"name": "agent"}, {"name": "backup-agent"}]})
+        (found,) = rules.validate(GOOD, inv)
+        assert (found.name, found.rule) == ("beta", "backup-agent-unneeded")
+
+    def test_a_host_entry_that_removes_the_only_backup_leaves_the_agent_unneeded(self):
+        entries = [{"name": "web", "backup": {"volumes": []}}, {"name": "backup-agent"}]
+        inv = inventory(managed_hosts=("alpha",), compose_apps={"alpha": entries})
+        assert [(v.name, v.rule) for v in rules.validate(GOOD, inv)] == [("alpha", "backup-agent-unneeded")]
 
     def test_without_an_inventory_only_the_catalog_rules_run(self):
         assert rules.validate(GOOD) == []
@@ -370,7 +386,7 @@ class TestAgainstTheInventory:
     )
     def test_a_host_override_keeps_the_same_keys_and_shapes_under_the_hosts_name(self, override, expected):
         found = broken_against(override_inventory(override))
-        assert [f for f in found if f[0] == "alpha" and f[1] != "backup-host-credentials"] == expected
+        assert [f for f in found if f[0] == "alpha" and f[1] not in {"backup-host-credentials", "backup-agent-unneeded"}] == expected
 
     # A host's `backup:` override is read from its host_vars YAML, where a typo gives a string or a list and an empty key gives None.
     @pytest.mark.parametrize(
@@ -382,7 +398,7 @@ class TestAgainstTheInventory:
         ],
     )
     def test_a_host_override_that_is_not_a_mapping_is_refused_and_a_null_one_is_fine(self, override, expected):
-        assert [f for f in broken_against(override_inventory(override)) if f[1] != "backup-host-credentials"] == expected
+        assert [f for f in broken_against(override_inventory(override)) if f[1] not in {"backup-host-credentials", "backup-agent-unneeded"}] == expected
 
     def test_a_violation_in_an_override_names_the_app_and_the_key(self):
         inv = override_inventory({"retention_day": 3})

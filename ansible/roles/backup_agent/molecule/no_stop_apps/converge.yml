@@ -61,13 +61,23 @@
     # the shape no current real host has (services/security both have
     # at least one stop app), but the remaining untested branch:
     # backup_agent_any_stop_apps ends up false.
-    app_catalog:
+    backup_agent_fixture_apps:
       happy_app_solo_nostop:
         volumes:
           - name: data
         backup:
           volumes: [data]
+    # backup-agent is the real catalog entry, deployed from the real compose file
+    # and rules file by symlink (files/docker/backup-agent/).
+    app_catalog: >-
+      {{
+        (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+         | from_yaml).app_catalog
+        | dict2items | selectattr('key', 'equalto', 'backup-agent') | list | items2dict
+        | combine(backup_agent_fixture_apps)
+      }}
     compose_apps:
+      - name: backup-agent
       - name: happy_app_solo_nostop
   tasks:
     - name: Resolve compose_apps against the app catalog

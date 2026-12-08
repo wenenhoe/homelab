@@ -39,7 +39,7 @@ How the proxy's flags work, from its `haproxy.cfg` at the pinned v0.5.0
 
 `backup_agent` is the one consumer with a write grant
 (`CONTAINERS=1 POST=1 INFO=1`,
-[`compose.yaml.j2`](../../../ansible/roles/backup_agent/templates/compose.yaml.j2)).
+[`compose.yaml.j2`](../../../docker/backup-agent/compose.yaml.j2)).
 Its need is narrow. `docker-volume-backup` v2.49.1 makes these calls
 around a snapshot, read from its source (`stop_restart.go`, `script.go`):
 

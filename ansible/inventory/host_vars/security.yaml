@@ -47,6 +47,8 @@ lldap_host: lldap
 compose_apps:
   - name: caddy
 
+  - name: backup-agent
+
   - name: tinyauth
 
   - name: lldap

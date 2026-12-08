@@ -5,7 +5,7 @@ argument_specs:
     description:
       - >-
         Runs on every managed host and does nothing on one whose `backup_plan` is empty. Renders one
-        schedule for each app in `backup_plan`, deploys the backup agent's stack, and installs the
+        schedule for each app in `backup_plan`, deploys the backup agent's stack through the `compose` role, and installs the
         freshness check with its failure alert and its Gatus heartbeat.
       - >-
         Required only on a host that has a backup plan, and so declared optional here since a spec
@@ -23,14 +23,27 @@ argument_specs:
         type: int
         required: true
         description: The hours added to an app's backup period before its newest archive counts as stale.
+      resolved_apps:
+        type: list
+        elements: dict
+        required: true
+        description: This host's apps. A host with a backup plan must have a `backup-agent` entry here, which the `compose` role deploys.
       compose_deploy_dir:
         type: str
         required: true
         description: The directory the stacks of all apps are deployed under.
+      compose_source_dir:
+        type: str
+        required: true
+        description: >-
+          The controller's directory of the apps' compose files, `docker/` in this repository, where `backup-agent/`
+          holds the compose file and the proxy's rules file.
       project_root:
         type: str
         required: true
-        description: The root of this repository on the controller, where the GPG public key is read from.
+        description: >-
+          The root of this repository on the controller, where the GPG public key is read from, and which the
+          `compose` role strips from the path a task labels a file with.
       server_timezone:
         type: str
         required: true

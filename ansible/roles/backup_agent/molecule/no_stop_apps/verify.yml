@@ -34,7 +34,7 @@
           - "'DOCKER_HOST' not in (backup_agent_env_raw.content | b64decode)"
           - "'NOTIFICATION_URLS=telegram://123456789:molecule-dummy-token@telegram?chats=molecule-dummy-chat-id' in (backup_agent_env_raw.content | b64decode)"
 
-    - name: Confirm the Docker API rules file was not deployed — nothing here needs the proxy
+    - name: Confirm the Docker API rules file is deployed anyway — it is the catalog entry's, whether or not a stop app needs the proxy
       ansible.builtin.stat:
         path: "{{ compose_deploy_dir }}/backup-agent/docker-api-rules.cfg"
       register: backup_agent_no_stop_rules_file
@@ -42,7 +42,7 @@
     - name: Assert on it
       ansible.builtin.assert:
         that:
-          - not backup_agent_no_stop_rules_file.stat.exists
+          - backup_agent_no_stop_rules_file.stat.exists
 
     - name: Confirm the one schedule carries no stop label
       ansible.builtin.slurp:

@@ -1,17 +1,17 @@
 ---
 # The rules file on the real proxy image, in front of a fake socket.
 # The proxy backup-agent uses is in front of the real Docker socket, so the
-# rules are tried on a copy of it started from the same image and the role's
+# rules are tried on a copy of it started from the same image and the stack's
 # rules file, in front of a socket that only records what reaches it. The
 # fake is a plain process on the controller, so no image is built for it.
-# The image and the proxy's capabilities are read from the role's compose template,
+# The image and the proxy's capabilities are read from the stack's compose template,
 # so a change to either is the one this scenario runs against.
 - name: Check the Docker API rules against the proxy image
   hosts: all
   gather_facts: false
   vars:
     backup_agent_api_dir: /tmp/backup-agent-api-rules
-    backup_agent_api_role_dir: "{{ playbook_dir }}/../.."
+    backup_agent_api_stack_dir: "{{ (playbook_dir ~ '/../../../../../docker/backup-agent') | realpath }}"
     backup_agent_api_python: "{{ ansible_playbook_python }}"
     backup_agent_api_proxy_service: >-
       {{ (backup_agent_api_compose.content | b64decode
@@ -129,9 +129,9 @@
         # The proxy is the one service in the template's first conditional block, and
         # that block is plain YAML, so it is read from the template's text instead of
         # being rendered, which would need the whole role's variables.
-        - name: Read the role's compose template
+        - name: Read the stack's compose template
           ansible.builtin.slurp:
-            src: "{{ backup_agent_api_role_dir }}/templates/compose.yaml.j2"
+            src: "{{ backup_agent_api_stack_dir }}/compose.yaml.j2"
           register: backup_agent_api_compose
 
         - name: Write the calls to try
@@ -157,12 +157,12 @@
         # Mounted as the real proxy mounts the real socket: a file, read-only. The
         # environment is left empty and the capabilities are the rendered
         # compose file's, as the real proxy has them.
-        - name: Start the proxy image on the role's rules file, in front of the fake socket
+        - name: Start the proxy image on the stack's rules file, in front of the fake socket
           community.docker.docker_container:
             name: backup-agent-api-rules-check
             image: "{{ backup_agent_api_proxy_image }}"
             volumes:
-              - "{{ backup_agent_api_role_dir }}/files/docker-api-rules.cfg:/usr/local/etc/haproxy/haproxy.cfg.template:ro"
+              - "{{ backup_agent_api_stack_dir }}/configs/docker-api-rules.cfg:/usr/local/etc/haproxy/haproxy.cfg.template:ro"
               - "{{ backup_agent_api_dir }}/docker.sock:/var/run/docker.sock:ro"
             cap_drop: "{{ backup_agent_api_proxy_service.cap_drop }}"
             security_opts: "{{ backup_agent_api_proxy_service.security_opt }}"

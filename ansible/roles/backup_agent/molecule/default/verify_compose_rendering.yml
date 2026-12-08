@@ -22,10 +22,10 @@
     path: "{{ compose_deploy_dir }}/backup-agent/docker-api-rules.cfg"
   register: backup_agent_rules_raw
 
-- name: Confirm the deployed rules file matches the role's own files/docker-api-rules.cfg exactly
+- name: Confirm the deployed rules file matches docker/backup-agent/configs/docker-api-rules.cfg exactly
   vars:
     backup_agent_rules_deployed: "{{ backup_agent_rules_raw.content | b64decode }}"
-    backup_agent_rules_source: "{{ lookup('file', playbook_dir ~ '/../../files/docker-api-rules.cfg') }}"
+    backup_agent_rules_source: "{{ lookup('file', playbook_dir ~ '/../../../../../docker/backup-agent/configs/docker-api-rules.cfg') }}"
   ansible.builtin.assert:
     that:
       - backup_agent_rules_deployed.rstrip() == backup_agent_rules_source.rstrip()
@@ -65,12 +65,23 @@
       - "'no-new-privileges:true' in backup_agent_proxy_service.security_opt"
     fail_msg: "Proxy service rendered as: {{ backup_agent_proxy_service }}"
 
-- name: Confirm the proxy's label tracks the rules file's content, so an edit recreates the container
+# The label is the compose role's (docs/topics/deploy/volumes.md): a checksum of
+# what each service mounts read-only from the stack directory, which
+# verify_backup_behavior.yml and the no_stop_apps scenario show recreates it.
+- name: Read the compose role's label file
+  ansible.builtin.slurp:
+    path: "{{ compose_deploy_dir }}/backup-agent/compose.override.yaml"
+  register: backup_agent_override_raw
+
+- name: Confirm the proxy and the agent each carry the compose role's label, and the compose file carries no checksum label of its own
+  vars:
+    backup_agent_override_parsed: "{{ backup_agent_override_raw.content | b64decode | from_yaml }}"
   ansible.builtin.assert:
     that:
-      - >-
-        backup_agent_compose_parsed.services['backup-dockerproxy'].labels['docker-api-rules-sha256']
-        == (backup_agent_rules_raw.content | b64decode | hash('sha256'))
+      - "'homelab.mounted-files-sha256' in backup_agent_override_parsed.services['backup-dockerproxy'].labels"
+      - "'homelab.mounted-files-sha256' in backup_agent_override_parsed.services['backup-agent'].labels"
+      - "'labels' not in backup_agent_compose_parsed.services['backup-dockerproxy']"
+      - "'labels' not in backup_agent_compose_parsed.services['backup-agent']"
 
 - name: Confirm the one container mounts every backed-up app's volumes under its own per-app dir, not happy_app_no_backup's
   vars:

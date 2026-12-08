@@ -126,10 +126,10 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `missing_app` | A host whose apps do not include `tinyauth`: the role's first guard names the apps it was given. |
 | `tinyauth_ca_trust` | `default` | tinyauth with `tinyauth_ldap_insecure: false` trusts lldap's step-ca certificate ([`lldap.md`](../services/lldap.md)). A bundle written by a run whose deploy failed is deployed by the next run, which recreates tinyauth onto it, and a run after that recreates nothing. A stopped tinyauth, and a system bundle or root certificate that cannot be read, stop the run at the guard or the read. |
 | | `not_running` | No tinyauth: the guard fails before any CA bundle work. |
-| `backup_agent` | `default` | Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, stale-schedule removal and the freshness push. |
-| | `no_stop_apps` | With no app to stop, no Docker API proxy or rules file is rendered; a changed schedule recreates the agent. |
+| `backup_agent` | `default` | The stack deployed through the `compose` role from `docker/backup-agent/` (symlinked) and the catalog's own entry, with the `compose` role's label on the proxy and the agent. Per-app schedules and stop labels, encrypted archives that decrypt, least-capability volume reads, stale-schedule removal and the freshness push. |
+| | `no_stop_apps` | With no app to stop, no Docker API proxy is rendered, though the rules file is still deployed; a changed schedule recreates the agent. |
 | | `varying_cron` | Different cron cadences give different freshness thresholds, from the longest gap. |
-| | `docker_api_rules` | The proxy image started on the role's rules file in front of a fake Docker socket: each allowed call arrives and each refused call is stopped, call by call. |
+| | `docker_api_rules` | The proxy image started on the stack's rules file (`docker/backup-agent/configs/`) in front of a fake Docker socket: each allowed call arrives and each refused call is stopped, call by call. |
 | `cloud_sync` | `default` | Syncs each host's apps to their cloud targets; the job's real side effects, and repair of hand-edited units. |
 | `restore` | `default` | Stop, extract, overwrite, redeploy, with the archive's owners and modes. |
 | | `multi_volume` | Several volumes from one archive, ignoring a decoy and another app, each keeping the archive's owner. A scratch volume an earlier attempt left is reset before extracting, and a refused run removes it. |

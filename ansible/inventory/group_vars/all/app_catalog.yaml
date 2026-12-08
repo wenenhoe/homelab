@@ -33,6 +33,13 @@ app_catalog:
         mode: "0600"
         no_log: true
 
+  backup-agent:
+    doc: docs/topics/records/backup-agent.md
+    configs:
+      - src: docker-api-rules.cfg
+        dest: docker-api-rules.cfg
+        mode: "0644"
+
   beszel-hub:
     doc: docs/topics/records/beszel-hub.md
     volumes:

@@ -123,6 +123,7 @@ Service records: for each integrated system, what it depends on, holds, exposes,
 | [`seaweedfs.md`](records/seaweedfs.md) | The on-site S3 backup store. |
 | [`bind9.md`](records/bind9.md) | The internal DNS primary and secondary. |
 | [`beszel-hub.md`](records/beszel-hub.md) | The monitoring hub. |
+| [`backup-agent.md`](records/backup-agent.md) | The per-host backup agent. |
 | [`beszel-agent.md`](records/beszel-agent.md) | The per-host monitoring agent. |
 | [`gatus.md`](records/gatus.md) | The job-heartbeat monitor. |
 | [`caddy.md`](records/caddy.md) | The per-host reverse proxy and TLS terminator. |

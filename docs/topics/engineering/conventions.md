@@ -24,10 +24,11 @@ A stack the `compose` role deploys through `compose_apps` keeps its
 file under `docker/` as an app, so that directory holds nothing else
 ([`change-scoping.md`](ci/change-scoping.md)).
 
-A role that deploys a stack of its own, rendered from that role's data into
-a directory the role owns and outside `compose_apps`, keeps the template
-under its own `templates/`: `backup_agent`'s `compose.yaml.j2` is the one
-today.
+A stack whose content depends on data its own role derives per host keeps its
+compose file under `docker/<app>/` like any other, as a `compose.yaml.j2`. The
+host lists it in `compose_apps`, and the role deploys it through the `compose`
+role's `init` and `deploy` as a self-managed app (`compose_self_managed_apps`):
+`backup-agent` is the one today.
 
 A Molecule scenario's compose files live in its `files/docker/<app>/`. A
 fixture for an app that exists under `docker/` is a symlink to it, not a

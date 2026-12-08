@@ -183,7 +183,7 @@ def write(root: Path, rel: str, text: str) -> None:
 
 
 class TestAcrossTheRepo:
-    def test_the_scope_is_docker_and_role_templates_but_not_molecule(self, tmp_path):
+    def test_the_scope_is_docker_and_not_a_role_template_or_molecule(self, tmp_path):
         for rel in (
             "docker/a/compose.yaml",
             "docker/a/compose.restore.yaml",
@@ -196,7 +196,6 @@ class TestAcrossTheRepo:
         ):
             write(tmp_path, rel, service())
         assert rules.scoped_files(tmp_path) == [
-            "ansible/roles/r/templates/compose.yaml.j2",
             "docker/a/compose.restore.yaml",
             "docker/a/compose.yaml",
             "docker/b/compose.yaml.j2",
@@ -222,7 +221,7 @@ class TestRealRepo:
         files = rules.scoped_files(rules.REPO_ROOT)
         assert "docker/caddy/compose.yaml" in files
         assert "docker/minecraft/compose.restore.yaml" in files
-        assert "ansible/roles/backup_agent/templates/compose.yaml.j2" in files
+        assert "docker/backup-agent/compose.yaml.j2" in files
         assert not any("/molecule/" in path for path in files)
 
     def test_every_exception_names_a_reason(self):

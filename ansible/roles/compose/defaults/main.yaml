@@ -21,11 +21,8 @@ compose_cleanup_app_overrides: {}
 compose_cleanup_dry_run: true
 
 # Directories under compose_deploy_dir that cleanup_orphans.yaml never treats as
-# orphans, because they are not compose_apps entries. backup-agent runs a real
-# compose stack, so missing here it would have its container stopped and not
-# only be reported as orphaned.
+# orphans, because they are not compose_apps entries.
 compose_cleanup_exclude:
-  - backup-agent
   - cloud-sync
   # Hand-placed on security (snapshot-push.sh, rclone.conf, GPG key);
   # no compose file, see docs/topics/security/openbao/backup-restore.md.

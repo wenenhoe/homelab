@@ -33,14 +33,17 @@ compose_source_dir: "{{ (project_root ~ '/docker') | realpath }}"
 compose_deploy_dir: /opt/stacks
 
 # rejectattr('name', 'in', ...)'d out of compose_app's generic Play 4
-# loop — each of these deploys itself instead (Play 2/Play 3, or an
-# extra task ahead of the generic loop within Play 4 itself), because
-# each needs something the generic loop can't do: caddy/bind9 need
+# loop — each of these deploys itself instead (Play 2/Play 3, an
+# extra task ahead of the generic loop within Play 4 itself, or Play 8),
+# because each needs something the generic loop can't do: caddy/bind9 need
 # custom config generation between volume-init and compose-up; openbao
 # needs its data volume chowned to the image's own non-root user
 # before it ever starts (see roles/openbao's own comment for why that
-# couldn't just be another compose service). See docs/topics/deploy/deployment-flow.md.
+# couldn't just be another compose service); backup-agent mounts other
+# apps' volumes, which exist only after Play 4, and renders its schedules
+# and key before it starts. See docs/topics/deploy/deployment-flow.md.
 compose_self_managed_apps:
+  - backup-agent
   - bind9
   - caddy
   - openbao

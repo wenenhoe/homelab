@@ -10,8 +10,7 @@ exception, and an exception needs a line in EXCEPTIONS with the reason: a
 `security_opt` value other than the one above. The list also fails on an entry nothing uses
 any more, so it cannot keep a reason for something that is gone.
 
-In scope: the compose files under docker/ and the compose templates of Ansible
-roles. Jinja is read as text: `{{ ... }}` becomes a placeholder and a line that
+In scope: the compose files under docker/. Jinja is read as text: `{{ ... }}` becomes a placeholder and a line that
 holds only a `{% ... %}` statement is dropped, so the body of an `if` or `for`
 is read once. A statement inside a line is refused, since it cannot be
 dropped without changing the YAML. Molecule fixtures are test platforms and are
@@ -39,7 +38,6 @@ SCOPE_GLOBS = (
     "docker/**/compose*.yml",
     "docker/**/compose*.yaml.j2",
     "docker/**/compose*.yml.j2",
-    "ansible/roles/*/templates/**/compose*.j2",
 )
 
 NO_NEW_PRIVILEGES = ("no-new-privileges:true", "no-new-privileges=true")
@@ -60,7 +58,7 @@ EXCEPTIONS: Exceptions = {
             "docker-socket": "the socket proxy: the Docker API it filters comes from the socket, mounted read-only",
         },
     },
-    "ansible/roles/backup_agent/templates/compose.yaml.j2": {
+    "docker/backup-agent/compose.yaml.j2": {
         "backup-dockerproxy": {
             "docker-socket": "the socket proxy the backup agent stops containers through: the socket is mounted read-only",
         },

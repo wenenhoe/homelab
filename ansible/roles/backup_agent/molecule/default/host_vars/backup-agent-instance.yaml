@@ -19,7 +19,7 @@ server_timezone: "Etc/UTC"  # noqa: var-naming[no-role-prefix]
 # which coexist with backed-up apps: confirms the
 # backup_plan's skip of an app with no backup volumes actually
 # excludes it.
-app_catalog:  # noqa: var-naming[no-role-prefix]
+backup_agent_fixture_apps:  # noqa: var-naming[no-role-prefix]
   happy_app_stop:
     volumes:
       - name: data
@@ -52,7 +52,17 @@ app_catalog:  # noqa: var-naming[no-role-prefix]
     backup:
       volumes: [data]
       compression: none
+# backup-agent is the real catalog entry, deployed from the real compose file and rules
+# file by symlink (files/docker/backup-agent/).
+app_catalog: >-  # noqa: var-naming[no-role-prefix]
+  {{
+    (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+     | from_yaml).app_catalog
+    | dict2items | selectattr('key', 'equalto', 'backup-agent') | list | items2dict
+    | combine(backup_agent_fixture_apps)
+  }}
 compose_apps:  # noqa: var-naming[no-role-prefix]
+  - name: backup-agent
   - name: happy_app_stop
   - name: happy_app_nostop
   - name: happy_app_no_backup

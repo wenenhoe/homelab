@@ -13,7 +13,8 @@ one without a word), and, against the inventory (ADR
 0068), every cloud target it or `backup_defaults` names has to be defined in
 `cloud_sync_targets` and every host that runs a backed-up app has to have its
 own SeaweedFS secret pair and host variables, or the deploy fails late on an
-undefined variable. Every app a managed host lists in `compose_apps` has to have a catalog entry: the merge
+undefined variable, and has to list `backup-agent` in its `compose_apps`, which no other host does (ADR 0088). Every app
+a managed host lists in `compose_apps` has to have a catalog entry: the merge
 passes an unknown name through unchanged, so the app would be deployed with none of what the catalog states about
 it. Each violation is reported with the app's (or host's) name
 and the rule it breaks; any violation fails the check.
@@ -52,6 +53,7 @@ LEGACY_CLOUD_TARGETS_KEY = "extra_cloud_targets"
 RECOVERY_TIER_KEY = "recovery_tier"
 DOC_KEY = "doc"
 RESTART_AFTER_KEY = "restart_after"
+BACKUP_AGENT = "backup-agent"
 # A record is a topic doc named by its repo-relative path; that the file exists and holds the required sections is
 # check_doc_drift.py's to say.
 DOC_PATH_RE = re.compile(r"docs/topics/(?:[\w-]+/)+[\w.-]+\.md")
@@ -303,6 +305,19 @@ def _check_listed_apps(catalog: Catalog, inventory: BackupInventory) -> list[Vio
     ]
 
 
+def _check_backup_agent(catalog: Catalog, inventory: BackupInventory) -> list[Violation]:
+    """A host lists `backup-agent` exactly when its plan is non-empty: the role deploys the agent for that entry and fails without one."""
+    running = set(backup_hosts(catalog, inventory))
+    found = []
+    for host in inventory.managed_hosts:
+        listed = any(entry["name"] == BACKUP_AGENT for entry in inventory.compose_apps[host])
+        if host in running and not listed:
+            found.append(Violation(host, "backup-agent-missing", f"`{host}` runs a backed-up app, so `compose_apps` has to list `{BACKUP_AGENT}`"))
+        elif listed and host not in running:
+            found.append(Violation(host, "backup-agent-unneeded", f"`compose_apps` lists `{BACKUP_AGENT}`, but no app on `{host}` has backup volumes"))
+    return found
+
+
 def _check_restart_after(catalog: Catalog) -> list[Violation]:
     """Every `restart_after` is a list of other apps of the catalog."""
     found = []
@@ -363,7 +378,7 @@ def validate(catalog: Catalog, inventory: BackupInventory | None = None, open_ro
         found += _check_open_routes(catalog, open_routes)
     if inventory is not None:
         found += _check_listed_apps(catalog, inventory) + _check_defaults(inventory) + _check_overrides(inventory)
-        found += _check_cloud_targets(catalog, inventory) + _check_backup_hosts(catalog, inventory)
+        found += _check_cloud_targets(catalog, inventory) + _check_backup_hosts(catalog, inventory) + _check_backup_agent(catalog, inventory)
     return found
 
 

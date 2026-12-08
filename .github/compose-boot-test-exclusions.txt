@@ -45,3 +45,11 @@ molecule-dind
 # compose-syntax-check doesn't cover it either: its compose file is a .j2.
 # step_ca_cert's signal_chown scenario deploys that file instead.
 openbao
+
+# backup-agent: not a stack that boots in isolation. It mounts the volumes of
+# the host's other apps as external volumes, and its schedules, key, env file
+# and rules file are written by roles/backup_agent (a self-managed app,
+# compose_self_managed_apps), so a bare `docker compose up` has nothing to mount.
+# Its compose file is a .j2, which compose-syntax-check skips too; the
+# backup_agent Molecule scenarios deploy it through the compose role.
+backup-agent

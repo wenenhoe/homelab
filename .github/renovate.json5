@@ -85,8 +85,8 @@
     enabled: true,
   },
 
-  // backup_agent's compose file, and now several docker/<app>/ ones too
-  // (bind9, kms, lldap, minecraft, seaweedfs, step-ca — see
+  // Several docker/<app>/ compose files (backup-agent, bind9, kms, lldap,
+  // minecraft, seaweedfs, step-ca — see
   // docs/topics/deploy/adding-an-app.md), are Jinja2 templates (compose.yaml.j2) with
   // static, non-interpolated image: lines — Renovate can parse them
   // fine, it just never looks at .j2 files by default. This pattern is
@@ -599,7 +599,7 @@
 
     // ghcr.io/tecnativa/docker-socket-proxy is the same security-sensitive
     // sidecar pinned identically and independently in beszel-agent's compose
-    // file and backup_agent's compose template — group so a version bump is
+    // file and backup-agent's compose file — group so a version bump is
     // reviewed and rolled out once, not as two near-identical PRs.
     {
       matchDepNames: ["ghcr.io/tecnativa/docker-socket-proxy"],

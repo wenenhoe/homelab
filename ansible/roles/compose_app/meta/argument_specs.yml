@@ -5,7 +5,7 @@ argument_specs:
     description:
       - >-
         Runs `compose`'s `main` for each of the host's apps in turn, except those in
-        `compose_self_managed_apps`, which `bind9`, `caddy` and `openbao` deploy in their own
+        `compose_self_managed_apps`, which `backup-agent`, `bind9`, `caddy` and `openbao` deploy in their own
         roles. By default one app failing does not stop the rest; the play fails at the end naming
         those that did.
     options:
@@ -17,7 +17,7 @@ argument_specs:
       compose_self_managed_apps:
         type: list
         elements: str
-        description: The apps a role of their own deploys. `bind9`, `caddy` and `openbao` unless set.
+        description: The apps a role of their own deploys. `backup-agent`, `bind9`, `caddy` and `openbao` unless set.
       compose_app_continue_on_error:
         type: bool
         description: Whether the rest of the apps are still attempted after one fails. True unless set.

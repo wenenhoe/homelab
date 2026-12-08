@@ -44,7 +44,7 @@ def tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
-BACKUP_AGENT = {"ansible/roles/backup_agent/files/docker-api-rules.cfg"}
+BACKUP_AGENT = {"docker/backup-agent/configs/docker-api-rules.cfg"}
 
 
 @pytest.mark.parametrize(

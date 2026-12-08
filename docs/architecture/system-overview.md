@@ -11,22 +11,27 @@ flowchart TB
     clients(["Anything reaching<br/>a public hostname"])
     controller(["controller<br/>(operator's machine —<br/>never gets Docker or an app)"])
 
-    services["services<br/>DNS (BIND9), utility apps"]
-    play["play<br/>Minecraft"]
-    security["security<br/>LLDAP, Tinyauth, step-ca,<br/>OpenBao, Beszel hub"]
-    storage["storage<br/>SeaweedFS, cloud_sync"]
-    tailscale["tailscale<br/>subnet router<br/>(network_infra, patching only)"]
+    subgraph hosts["App hosts (managed_hosts)"]
+        services["services<br/>DNS (BIND9), utility apps"]
+        play["play<br/>Minecraft"]
+        security["security<br/>LLDAP, Tinyauth, step-ca,<br/>OpenBao, Beszel hub"]
+        storage["storage<br/>SeaweedFS, cloud_sync"]
+        services & play & security -- "nightly,<br/>GPG-encrypted" --> storage
+    end
+    tailscale["tailscale<br/>subnet router<br/>(network_infra,<br/>patching only)"]
     cdagent["cd-agent<br/>pull-based CD jobs<br/>(cd_agent)"]
 
     cloud[("Offsite cloud targets<br/>(R2 / B2 / OCI)")]
 
-    clients --> services & play & security & storage
-    services & play & security -- "nightly, GPG-encrypted" --> storage
+    clients --> hosts
     storage -- "already-encrypted,<br/>relay onward" --> cloud
-    controller -. "ansible-playbook<br/>(no manual host step)" .-> services & play & security & storage
+    controller -. "ansible-playbook<br/>(no manual host step)" .-> hosts
+    controller -. "AppRole login,<br/>fetch secrets" .-> security
     controller -. "maintenance.yaml" .-> tailscale
     controller -. "cd-agent.yaml" .-> cdagent
-    controller -. "AppRole login,<br/>fetch secrets" .-> security
+    %% Invisible links set the hosts outside the group below it, so the drawing stays narrow.
+    storage ~~~ tailscale
+    cloud ~~~ cdagent
 ```
 
 ## Low-level diagrams

@@ -16,11 +16,11 @@ from pathlib import Path
 
 from doc_scripts.doc_citations import lineage_citations
 from doc_scripts.doc_frontmatter import GENERATED_VIEWS, REVISION_PATH_RE, ROOT, Lineage, docs_in, is_template, load_lineages, read_frontmatter
-from doc_scripts.generate_doc_indexes import generated_blocks, intro_path
+from doc_scripts.generate_doc_indexes import generated_blocks, intro_path, planning_overview
 from doc_scripts.view_model import Block, Grid, Groups, Note, Table
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from doc_site import diagrams, home, icons
+from doc_site import diagrams, home, icons, overview
 from doc_site.diagrams import DiagramError, Draw, Drawn
 from doc_site.documents import MARKER, Rendered, render
 from doc_site.icons import Raster
@@ -43,10 +43,11 @@ class View:
     source: str  # the markdown view, from the repository root
     slug: str  # its directory on the site
     nav: str  # its label in the navigation
+    condensed: bool = False  # opens on a narrow screen with an overview, its sections folded below it
 
 
 VIEWS = (
-    View("docs/project-planning.md", "project-planning", "Planning"),
+    View("docs/project-planning.md", "project-planning", "Planning", condensed=True),
     View("docs/decision-index.md", "decision-index", "Decisions"),
     View("docs/topics/disaster-recovery/coverage.md", "dr-coverage", "DR coverage"),
 )
@@ -188,6 +189,11 @@ def _block(block: Block, resolve, anchors: Anchors, headings: list[Heading], chi
             tabs.append(f'<div class="tab">{link}<div class="panel"><h3 id="{anchor}">{label}</h3>{_table(table, resolve)}</div></div>')
         return f'<div class="tabs">{"".join(tabs)}</div>'
     raise TypeError(f"unknown block {block!r}")
+
+
+def _fold_count(block: Block) -> str:
+    """How many rows a folded section holds, said beside its heading. A roadmap row is an initiative, which is no count of anything."""
+    return str(len(block.rows)) if isinstance(block, Table) and "In progress" not in block.headers else ""
 
 
 # A document page with this many headings in its menu lists them on the page.
@@ -633,6 +639,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
                     "id": anchor,
                     "title": item.heading,
                     "caption": caption,
+                    "fold": _fold_count(item.block) if view.condensed else None,
                     "html": _block(item.block, resolve, anchors, headings, ROADMAP_COLUMNS if item.heading == "Roadmap" else ()),
                 }
             )
@@ -647,6 +654,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
                 lede=[inline(paragraph, resolve) for paragraph in lede],
                 legend=[inline(paragraph, resolve) for paragraph in legend],
                 sections=sections,
+                overview=overview.render(planning_overview(root), resolve) if view.condensed else "",
                 headings=headings[1:],
                 crumbs=_crumbs(Document(view.source, view.slug, {}), title, "../", lineages, root, set()),
                 nav=nav(view.slug, 1),

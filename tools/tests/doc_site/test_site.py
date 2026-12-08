@@ -79,9 +79,13 @@ def test_the_licence_served_is_the_vendored_one(tree):
     assert site.build(tree)["assets/simple-licence.txt"] == (site.PACKAGE / "vendor/simple.LICENSE").read_bytes()
 
 
+# What stands between a section and its heading where the section folds.
+FOLD = '<details class="fold view" open><summary>'
+
+
 def headings(html: str) -> list[tuple[str, str]]:
     """(anchor, text) of every heading on a page: the h1, each section's h2 (the id is on the section) and each h3."""
-    found = re.findall(r'<(?:h1|h3) id="([^"]+)">(.*?)</h[13]>|<section id="([^"]+)"><h2>(.*?)</h2>', html)
+    found = re.findall(rf'<(?:h1|h3) id="([^"]+)">(.*?)</h[13]>|<section id="([^"]+)">(?:{FOLD})?<h2>(.*?)</h2>', html)
     return [(a or c, re.sub(r"<[^>]+>", "", b or d).replace("&amp;", "&")) for a, b, c, d in found]
 
 
@@ -249,22 +253,26 @@ class TestIntroduction:
         (tree / intro_path(self.PLANNING.source)).write_text(f"# Planning view\n\n{intro}\n", encoding="utf-8")
         return site.build(tree)[f"{self.PLANNING.slug}/index.html"].decode()
 
+    LEGEND = '<details class="legend">'
+
     def test_a_paragraph_that_opens_with_a_sections_name_is_that_sections_caption(self, tree):
         html = self.page(tree, "The lede.\n\n**Roadmap** has one row for each initiative.\n\n**Projects** is every project.")
-        assert '<h2>Roadmap</h2>\n<p class="caption"><strong>Roadmap</strong> has one row for each initiative.</p>' in html
-        assert '<h2>Projects</h2>\n<p class="caption"><strong>Projects</strong> is every project.</p>' in html
+        for name, rest in (("Roadmap", "has one row for each initiative."), ("Projects", "is every project.")):
+            caption = rf'<h2>{name}</h2>(?:<span class="count">\d+</span>)?</summary>\n<p class="caption"><strong>{name}</strong> {re.escape(rest)}</p>'
+            assert re.search(caption, html), name
         assert '<p class="lede">The lede.</p>' in html
-        assert html.count('class="lede"') == 1 and "<details" not in html
+        assert html.count('class="lede"') == 1 and self.LEGEND not in html
 
     def test_a_paragraph_for_no_section_goes_in_a_legend_after_the_lede(self, tree):
         html = self.page(tree, "The lede.\n\n**Status**, in every table, is the lifecycle status.\n\n**Roadmap** has one row.")
-        legend = html[html.index('<details class="legend">') : html.index("</details>")]
+        start = html.index(self.LEGEND)
+        legend = html[start : html.index("</details>", start)]
         assert "<summary>How to read this page</summary>" in legend and "lifecycle status" in legend and "one row" not in legend
-        assert html.index("The lede.") < html.index("<details") < html.index('<div class="filter">')
+        assert html.index("The lede.") < start < html.index('<div class="filter">')
 
     def test_a_caption_whose_section_is_gone_is_not_lost(self, tree):
         html = self.page(tree, "The lede.\n\n**Renamed section** has rows.")
-        assert "<p>" in html[html.index("<details") :] and "Renamed section" in html[html.index("<details") :]
+        assert "Renamed section" in html[html.index(self.LEGEND) : html.index('<div class="filter">')]
         assert 'class="caption"' not in html
 
     def test_a_section_with_no_paragraph_has_no_caption(self, tree):

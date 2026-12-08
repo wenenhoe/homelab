@@ -34,7 +34,7 @@ from doc_scripts.doc_explorations import load_explorations
 from doc_scripts.doc_frontmatter import DECISION_INDEX, PLANNING_VIEW, ROOT, TOPICS, Lineage, docs_in, lineages_loaded_once, load_lineages, read_frontmatter
 from doc_scripts.doc_graph import duplicate_lineage_errors
 from doc_scripts.doc_reliance import unmet_reliances
-from doc_scripts.view_model import Block, Generated, Grid, GridCell, Groups, Note, Table
+from doc_scripts.view_model import Block, Generated, Grid, GridCell, Groups, Note, Plan, PlanHold, PlanItem, Table
 
 # Project status -> display text for the regenerated table.
 STATUS_DISPLAY = {
@@ -288,9 +288,9 @@ ROADMAP_COLUMNS = ("In progress", "Startable", "Waiting")
 NO_INITIATIVE = "(no initiative)"
 
 
-def roadmap_block(root: Path = ROOT) -> Block:
-    """One row per initiative in the kept order, then a row for projects with no `super_project`.
-    A project's column comes from its status and Blocker cell; a `done` project is not shown.
+def _roadmap(root: Path) -> list[tuple[str | None, list[tuple[str, str, Path, dict]]]]:
+    """The live projects of each initiative in the kept order, then those of none (`None`), each as (column, id, path, front matter),
+    ordered by column, then dependency depth, then file name. A `done` project is not shown.
     Fails, naming each, when the initiative list and the projects' `super_project` values disagree."""
     projects = _load_projects(root)
     order = load_initiative_order(root)
@@ -301,9 +301,8 @@ def roadmap_block(root: Path = ROOT) -> Block:
     decision_paths = _decision_paths(root)
     decision_shorts = _decision_shorts(root)
     depths = _dependency_depths(projects)
-    unblocks = _unblocks(projects)
     rests_on = _rests_on(root)
-    columns: dict[str | None, dict[str, list[tuple[int, str, str]]]] = {}
+    members: dict[str | None, list[tuple[str, str, Path, dict]]] = {}
     for pid, (path, fm) in projects.items():
         if fm["status"] == "done":
             continue
@@ -312,15 +311,105 @@ def roadmap_block(root: Path = ROOT) -> Block:
         )
         started = fm["status"] in ("building", "de-risking")
         column = "In progress" if started else ("Startable" if blocker == "—" else "Waiting")
-        count = f" (unblocks {unblocks[pid]})" if unblocks[pid] else ""
-        columns.setdefault(fm.get("super_project"), {}).setdefault(column, []).append((depths[pid], path.name, f"[`{path.stem}`](projects/{path.name}){count}"))
+        members.setdefault(fm.get("super_project"), []).append((column, pid, path, fm))
+    for entries in members.values():
+        entries.sort(key=lambda e: (ROADMAP_COLUMNS.index(e[0]), depths[e[1]], e[2].name))
+    return [(name, members.get(name, [])) for name in (*order, None)]
 
-    def row(label: str, initiative: str | None) -> tuple[str, ...]:
-        cells = [", ".join(cell for *_, cell in sorted(columns.get(initiative, {}).get(column, []))) or "—" for column in ROADMAP_COLUMNS]
-        return (label, *cells)
 
-    rows = (*(row(f"`{name}`", name) for name in order), row(NO_INITIATIVE, None))
+def roadmap_block(root: Path = ROOT) -> Block:
+    """One row per initiative in the kept order, then a row for projects with no `super_project`.
+    A project's column comes from its status and Blocker cell."""
+    unblocks = _unblocks(_load_projects(root))
+
+    def cell(entries: list[tuple[str, str, Path, dict]], column: str) -> str:
+        links = [
+            f"[`{path.stem}`](projects/{path.name})" + (f" (unblocks {unblocks[pid]})" if unblocks[pid] else "")
+            for own, pid, path, _ in entries
+            if own == column
+        ]
+        return ", ".join(links) or "—"
+
+    rows = tuple((NO_INITIATIVE if name is None else f"`{name}`", *(cell(entries, column) for column in ROADMAP_COLUMNS)) for name, entries in _roadmap(root))
     return Table(("Initiative", *ROADMAP_COLUMNS), (":---",) * 4, rows)
+
+
+# How many decisions the overview names, those with the most projects behind them.
+HOLDS_SHOWN = 4
+
+
+def _holds(root: Path, roadmap: list[tuple[str | None, list[tuple[str, str, Path, dict]]]]) -> tuple[PlanHold, ...]:
+    """The decisions that waiting projects are behind. A project is behind a decision when its `decision:` revision is not approved, when
+    that revision rests on it unmet, or when it depends on a project that is behind it. Only a decision that some project names is
+    listed, since the roadmap ranks no decision without one
+    ([ADR 0082](../../docs/decisions/0082-choosing-which-project-to-take-up-next/revision-002.md))."""
+    waiting = {pid: fm for _, entries in roadmap for column, pid, _, fm in entries if column == "Waiting"}
+    lineages = {lineage.id: lineage for lineage in load_lineages(root)}
+    statuses = _decision_statuses(root)
+    paths = _decision_paths(root)
+    rests_on: dict[str, set[str]] = {}
+    for unmet in unmet_reliances(root):
+        rests_on.setdefault(f"{unmet.reliant.fm['id']}/{unmet.reliant.label}", set()).add(unmet.target)
+    named = _implementing_projects(root)
+    open_refs = {ref.split("/")[0]: ref for ref in sorted(named) if statuses.get(ref) in ("working", "approved")}
+    behind: dict[str, set[str]] = {}
+    for pid, fm in waiting.items():
+        ref = fm.get("decision")
+        if ref is None:
+            continue
+        if statuses.get(ref) != "approved":
+            behind.setdefault(ref.split("/")[0], set()).add(pid)
+        for target in rests_on.get(ref, ()):
+            behind.setdefault(target, set()).add(pid)
+    for held in behind.values():
+        while True:
+            more = {pid for pid, fm in waiting.items() if pid not in held and any(d["project"] in held for d in fm.get("depends_on", []))}
+            if not more:
+                break
+            held |= more
+    holds = []
+    for adr, held in behind.items():
+        if not any(ref.split("/")[0] == adr for ref in named) or adr not in lineages:
+            continue
+        lineage = lineages[adr]
+        current = lineage.current()
+        target = f"decisions/{paths[open_refs[adr]]}" if adr in open_refs else f"decisions/{lineage.dir.name}/{current.path.name}"
+        holds.append(PlanHold(lineage.number, current.fm["short"], target, len(held)))
+    return tuple(sorted(holds, key=lambda hold: (-hold.projects, hold.number))[:HOLDS_SHOWN])
+
+
+def planning_overview(root: Path = ROOT) -> Plan:
+    """The roadmap with, for each waiting project, what it waits for, and the decisions that hold the most projects back. An initiative
+    with nothing live is left out."""
+    with lineages_loaded_once():
+        projects = _load_projects(root)
+        decisions = _decision_statuses(root)
+        unblocks = _unblocks(projects)
+        rests_on = _rests_on(root)
+        roadmap = _roadmap(root)
+
+        def stops(fm: dict) -> tuple[str, ...]:
+            found = [f"blocked: {fm['blocked_reason']}"] if fm.get("blocked") else []
+            predecessors = [projects[d["project"]][0].stem for d in fm.get("depends_on", []) if d["project"] in projects]
+            found += [f"after {name}" for name in predecessors]
+            ref = fm.get("decision")
+            if not predecessors and _awaits_decision(fm, decisions.get(ref)):
+                found.append(f"waits on ADR {ref.split('/')[0].removeprefix('ADR-')}")
+            found += [f"rests on ADR {unmet.split()[0].removeprefix('ADR-')}" for unmet in rests_on.get(ref, [])]
+            return tuple(found)
+
+        initiatives = tuple(
+            (
+                NO_INITIATIVE if name is None else name,
+                tuple(
+                    PlanItem(path.stem, f"projects/{path.name}", column, unblocks[pid], stops(fm) if column == "Waiting" else ())
+                    for column, pid, path, fm in entries
+                ),
+            )
+            for name, entries in roadmap
+            if entries
+        )
+        return Plan(initiatives, _holds(root, roadmap))
 
 
 ADR_STATUS_DISPLAY = {

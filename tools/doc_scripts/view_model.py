@@ -73,6 +73,36 @@ Block = Table | Note | Groups | Grid
 
 
 @dataclass(frozen=True)
+class PlanItem:
+    """One project of the planning overview."""
+
+    name: str  # its file name without `.md`
+    target: str  # the link to it from the view
+    column: str  # the roadmap column it is in
+    unblocks: int
+    stops: tuple[str, ...]  # what a waiting project waits for, each a short phrase, the first to show first
+
+
+@dataclass(frozen=True)
+class PlanHold:
+    """An unsettled decision and how many waiting projects are behind it, directly or through a chain."""
+
+    number: str
+    short: str
+    target: str
+    projects: int
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The planning view condensed for a small screen: the initiatives in the roadmap's order with their live projects, and the decisions that
+    hold the most of them back. Read from the same front matter as the view's tables, and not part of its markdown."""
+
+    initiatives: tuple[tuple[str, tuple[PlanItem, ...]], ...]
+    holds: tuple[PlanHold, ...]
+
+
+@dataclass(frozen=True)
 class Generated:
     """One generated section: the view file it belongs to, its `## heading`, and its rows."""
 

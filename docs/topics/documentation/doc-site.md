@@ -1,6 +1,6 @@
 # The doc site renderer
 
-`tools/doc_site` turns the repository's docs and the three generated views ([`project-planning`](https://wenenhoe.github.io/homelab/project-planning/), [`decision-index`](https://wenenhoe.github.io/homelab/decision-index/) and [`dr-coverage`](https://wenenhoe.github.io/homelab/dr-coverage/)) into a small static site, built from `main` and deployed on every push ([ADR 0117 (Generated doc views)](../../decisions/0117-delivering-the-generated-doc-views-to-readers/revision-000.md), [ADR 0119 (Docs as site pages)](../../decisions/0119-reading-the-documentation-tree-away-from-github/revision-001.md)). The views are not committed: a checkout writes them with the `generate-doc-indexes` hook ([`pre-commit.md`](../engineering/pre-commit.md)).
+`tools/doc_site` turns the repository's docs and the three generated views ([`project-planning`](https://wenenhoe.github.io/homelab/project-planning/), [`decision-index`](https://wenenhoe.github.io/homelab/decision-index/) and [`dr-coverage`](https://wenenhoe.github.io/homelab/dr-coverage/)) into a small static site, built from `main` and deployed on every push ([ADR 0117 (Generated doc views)](../../decisions/0117-delivering-the-generated-doc-views-to-readers/revision-000.md), [ADR 0119 (Docs as site pages)](../../decisions/0119-reading-the-documentation-tree-away-from-github/revision-002.md)). The views are not committed: a checkout writes them with the `generate-doc-indexes` hook ([`pre-commit.md`](../engineering/pre-commit.md)).
 
 ```mermaid
 flowchart LR
@@ -88,10 +88,10 @@ Where a choice about a page is open, these decide it.
 
 | Principle | What the site does |
 | :--- | :--- |
-| **Content first, no script needed** | A page is complete without JavaScript and, apart from its layout, without the stylesheet. The script only adds the row filter, the menu's open button and the copy buttons, and closes the contents list and the folded list on a narrow screen |
+| **Content first, no script needed** | A page is complete without JavaScript and, apart from its layout, without the stylesheet. The script only adds the row filter, the menu's open button and the copy buttons, and closes the contents list and the folds on a narrow screen |
 | **One source, two outputs** | The site adds navigation (menus, breadcrumbs, contents lists, tabs), never content. A page says what its file says, and links to it |
 | **Show where you are** | A breadcrumb, the page's own entry in the navigation, and a contents list of its headings |
-| **Orient, don't hide** | Show a page's shape rather than folding its narrative away. Only a list of links is tabbed, by a rule that names the one page, and only the project list's not-started rows are folded, on a phone |
+| **Orient, don't hide** | Show a page's shape rather than folding its narrative away. Only a list of links is tabbed, by a rule that names the one page. On a phone, the project list folds its not-started rows and the planning page folds its sections under an [overview](#the-planning-page-on-a-phone) |
 | **Every state has an address** | A heading, a tab and a view's section open from their anchor. A filter's text has no address |
 | **Readable measure, one column** | See [the stylesheet](#the-stylesheet) |
 | **Targets and contrast** | Menu, contents and tab links and copy buttons are at least 44 pixels tall; colours come from one set of tokens, light and dark. No check measures either, so read a page on a phone |
@@ -116,6 +116,19 @@ An introduction holds no `##` section, which the build refuses because the page 
 | Roadmap chips | Each project in the In progress, Startable and Waiting columns is a chip coloured by column, with an "unblocks N" badge. A cell that is not a list of project links shows as text |
 | By number grid | One row per ten numbers (`011x`). A cell links a lineage's current revision, `0030 → 0104` for a merged number; a dash is a free number. On a phone each row breaks in two |
 | By topic | Tabs without a script: the stylesheet shows the panel the address names, or the first. A filter shows every group with a match, and all groups show with no stylesheet |
+
+## The planning page on a phone
+
+Below 992 pixels the planning page opens on an overview ([`overview.py`](../../../tools/doc_site/overview.py)), in place of the lede and the counts strip:
+
+| Part | Shows |
+| :--- | :--- |
+| Key | how many projects are in progress, startable and waiting, with the mark for each |
+| Now | the startable projects, then those in progress, each in the roadmap's order with its initiative |
+| Initiatives | a row for each, in the roadmap's order, with a mark for each live project. Tapped, it names them, a waiting one with the first thing it waits for and how many more |
+| Decisions holding the most work | up to four decisions that some project names, by how many waiting projects are behind them: those whose decision revision is not approved or rests on it, and those that depend on one of them |
+
+The view's sections follow, each folded under its heading. A link to a section opens it, and typing in the filter opens them all. The rows come from `planning_overview` in `generate_doc_indexes.py`, which reads the same front matter as the tables; the view's markdown has none of it. From 992 pixels the overview is not shown and the folds are open.
 
 ## Document pages
 

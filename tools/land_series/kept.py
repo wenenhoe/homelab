@@ -150,18 +150,30 @@ def needs_of(repo: Path, pulls: Sequence[Pull]) -> tuple[str, list[tuple[int, st
     return after, sorted(set(needs))
 
 
+def approve(repo: Path, pull: Pull) -> None:
+    """Record that the maintainer reviewed the pull request's kept branch as built from its patches; a rebuilt branch is asked about again."""
+    record = _recorded(repo, pull)
+    if record is not None:
+        _record_path(repo, pull).write_text(json.dumps({**record, "approved": _patch_hash(pull)}))
+
+
+def is_approved(repo: Path, pull: Pull) -> bool:
+    record = _recorded(repo, pull)
+    return record is not None and record.get("approved") == _patch_hash(pull)
+
+
 def kept_tip(repo: Path, pull: Pull) -> tuple[str, str]:
     """The first and last commit of the pull request's kept branch, if the branch is still exactly what the tool built from its patches."""
     tip = _tip(repo, pull)
     if tip is None:
-        raise KeptError(f"pull request {pull.number} has no {branch_of(pull)}; run without --land first to build and review it")
+        raise KeptError(f"pull request {pull.number} has no {branch_of(pull)}; run again to replay the series")
     record = _recorded(repo, pull)
     if record is None or record["tip"] != tip:
-        raise KeptError(f"{branch_of(pull)} has changed since the tool built it; delete it and run without --land to rebuild it from its patches")
+        raise KeptError(f"{branch_of(pull)} has changed since the tool built it; delete it and run again to rebuild it from its patches")
     if "first" not in record:
-        raise KeptError(f"{branch_of(pull)} was kept by an older version of this tool; run without --land to rebuild it")
+        raise KeptError(f"{branch_of(pull)} was kept by an older version of this tool; delete it and run again to rebuild it")
     if record["patch"] != _patch_hash(pull):
-        raise KeptError(f"{branch_of(pull)} was built from different patches than pull request {pull.number} now has; run without --land to rebuild it")
+        raise KeptError(f"{branch_of(pull)} was built from different patches than pull request {pull.number} now has; run again to rebuild it")
     return record["first"], tip
 
 

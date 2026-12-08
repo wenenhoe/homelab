@@ -16,7 +16,8 @@ the checks and the stop list run again) and landing goes on, at most twice; `--n
 `--detach` runs the same command in the background, in a session of its own: `--attach` draws it from its start as it would have looked
 live, follows it, and answers the stop list and each merge on that terminal; `--status` says where it is and `--abort` stops it. Ctrl-C on
 an attach leaves the run going. A run that finished cleanly is deleted once an attach has drawn it (`--keep` keeps it).
-Runs go side by side, as long as no two hold the same branch slug.
+Runs go side by side, as long as no two hold the same branch slug, and one `--land` at a time lands on a base.
+A series with `# after: <slug>` in its manifest replays on that pull request's kept branch, and `--land` waits until it has landed.
 A check of the default set that already passed on the same state (the same commits' trees and messages, on this machine, within a week) is
 remembered and not run again; `--fresh` runs everything. A `--check` replaces the default set and remembers nothing.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
@@ -37,13 +38,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from land_series.advice import kept_advice, replay_advice
+from land_series.after import resolve, wait_landed
 from land_series.console import Console
 from land_series.follow import fast_forward
-from land_series.kept import BRANCH_PREFIX, KeptError, branch_of, common_dir, foreign, keep, leftovers, taken_message
+from land_series.kept import BRANCH_PREFIX, KeptError, branch_of, common_dir, foreign, keep, leftovers, needs_of, taken_message
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.live import Display, LiveBlock
 from land_series.lock import landing_lock
-from land_series.manifest import Layer, Pull, SeriesError, order_layers, parse_base, parse_series
+from land_series.manifest import Layer, Pull, SeriesError, group_pulls, order_layers, parse_after, parse_base, parse_series
 from land_series.passed import Passed
 from land_series.pick import choose
 from land_series.replay import PULL_BASE, Check, Confirm, ReplayError, TipCheck, replay
@@ -123,6 +125,17 @@ def base_of(files: Sequence[tuple[Path, bytes]]) -> str | None:
     if len({remote_branch(base) for base in named.values()}) > 1:
         raise SeriesError("the series files name different bases: " + ", ".join(f"{name} says {base}" for name, base in sorted(named.items())))
     return next(iter(named.values()), None)
+
+
+def after_of(files: Sequence[tuple[Path, bytes]], layers: Sequence[Layer]) -> str | None:
+    """The pull request the series follows, named by a `# after:` line of its files; files that name different ones, or one of the series' own, are refused."""
+    named = {path.name: slug for path, data in files if (slug := parse_after(data, path.name))}
+    if len(set(named.values())) > 1:
+        raise SeriesError("the series files follow different pull requests: " + ", ".join(f"{name} says {slug}" for name, slug in sorted(named.items())))
+    after = next(iter(named.values()), None)
+    if after in {layer.slug for layer in layers}:
+        raise SeriesError(f"`# after: {after}` names a pull request of this series, which cannot follow itself")
+    return after
 
 
 def ask_merge(pull: Pull, url: str, advice: Sequence[str] = ()) -> bool:
@@ -358,11 +371,14 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
         args.base = remote_branch(args.base or base_of(files) or DEFAULT_BASE)
         layers = order_layers([layer for path, data in files for layer in parse_series(data, path.name)])
         series = series_name(layers)
+        after = after_of(files, layers)
         refuse_taken(args, series, layers)
         surface.claim(series, [layer.slug for layer in layers])
         if not args.no_fetch:
             fetch(args.repo, args.base)
         if args.land:
+            followed, needs = needs_of(args.repo, group_pulls(list(layers)))
+            wait_landed(args.repo, args.base, followed, needs, say)
             with landing_lock(common_dir(args.repo), args.base, say):
                 landed = land_rebuilding(args, layers, surface, series)
             status = report(landed, surface)
@@ -372,18 +388,19 @@ def execute(args: argparse.Namespace, surface: Surface) -> int:
                 out(moved)
             return status
         checks, tip_checks, passed = replay_plan(args)
+        dependency = resolve(args.repo, after, args.base, lambda: bool(claimed_by(common_dir(args.repo), args.run_dir, [after])), say) if after else None
         results = replay(
             args.repo,
             layers,
             checks,
             accept if args.accept_stops else surface.ask_stops,
-            base=args.base,
+            base=dependency.ref if dependency else args.base,
             progress=say,
             display=surface.display,
             tip_checks=tip_checks,
             passed=passed,
         )
-        kept = [] if args.dry_run else keep(args.repo, results, series)
+        kept = [] if args.dry_run else keep(args.repo, results, series, after or "", dependency.needs if dependency else ())
     except LandError as error:
         console.fail()
         report(error.landed, surface)

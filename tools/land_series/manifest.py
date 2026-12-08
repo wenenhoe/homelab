@@ -9,8 +9,10 @@
 
 A manifest line is a patch id (four digits and a letter, the patch naming scheme) and a branch slug. The number is a pull
 request and the letter a commit in it, so the commits that share a number share one slug, and a slug belongs to one number.
-Blank lines and `#` comments are skipped, except two lines. A `# base: <branch>` line names the branch the series lands on (`develop`, say)
-and `--base` overrides it. A `# title <number>: <subject>` line names the title of the pull request with that number, which is otherwise
+Blank lines and `#` comments are skipped, except three lines. A `# base: <branch>` line names the branch the series lands on (`develop`, say)
+and `--base` overrides it. A `# after: <slug>` line says the series is built on a pull request of another series, whose branch the replay starts
+from and whose merge `--land` waits for.
+A `# title <number>: <subject>` line names the title of the pull request with that number, which is otherwise
 its first commit's subject. Commits land in id order, which the naming scheme keeps in step with the order they
 were written in; a pull request's commits are its branch, in that order.
 
@@ -27,6 +29,7 @@ from dataclasses import dataclass
 
 LAYER_ID = re.compile(r"\d{4}[a-z]")
 BASE_LINE = re.compile(r"#\s*base:(.*)")
+AFTER_LINE = re.compile(r"#\s*after:(.*)")
 BASE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 TITLE_LINE = re.compile(r"#\s*title\b(.*)")
 TITLE_BODY = re.compile(r"(\d{4}):\s*(.+)")
@@ -104,6 +107,22 @@ def parse_base(data: bytes, source: str = "series") -> str | None:
     if len(bases) > 1:
         raise SeriesError(f"{source}: the manifest names more than one base ({', '.join(sorted(bases))})")
     return bases.pop() if bases else None
+
+
+def parse_after(data: bytes, source: str = "series") -> str | None:
+    """The slug a `# after: <slug>` line in the manifest names, or None when it has none; two different ones, or one that is no branch slug, are refused."""
+    starts = [match.start() for match in _ENVELOPE.finditer(data)]
+    text = data[: starts[0] if starts else len(data)].decode("utf-8", errors="replace")
+    named = set()
+    for number, raw in enumerate(text.splitlines(), start=1):
+        if found := AFTER_LINE.fullmatch(raw.strip()):
+            slug = found.group(1).strip()
+            if not SLUG.fullmatch(slug) or slug in RESERVED_SLUGS:
+                raise SeriesError(f"{source}:{number}: {slug!r} is not a layer's branch slug; write `# after: write-the-parser`")
+            named.add(slug)
+    if len(named) > 1:
+        raise SeriesError(f"{source}: the manifest names more than one pull request to follow ({', '.join(sorted(named))})")
+    return named.pop() if named else None
 
 
 def _manifest_entries(text: str, source: str) -> list[tuple[str, str]]:

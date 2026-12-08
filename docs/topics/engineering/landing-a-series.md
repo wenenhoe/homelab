@@ -31,6 +31,7 @@ One plain-text `.series` file, or several: the tool takes more than one and read
 
 - A **manifest**: one line per patch, `<id> <slug>`, then a blank line. The id is four digits and a letter (`0007a`).
 - Optionally, in the manifest, a `# base: <branch>` comment line (`# base: develop`) naming the branch the series lands on, so the choice travels with the file. `--base` overrides it, files that name different bases are refused, and a series with neither lands on `main`. [`branching.md`](branching.md#choosing-the-branch-for-a-change) says which branch a change belongs on; the maintainer runs the command, so the choice stays theirs.
+- Optionally, a `# after: <slug>` comment line naming a pull request of another series that this one is built on ([following another series](#following-another-series)).
 - Optionally, in the manifest, a `# title <number>: <subject>` comment line (`# title 0004: feat(tofu): declare the production gateway`) naming the title of the pull request with that number, as [ADR 0118 (Layer pull request title)](../../decisions/0118-the-title-of-a-layers-pull-request/revision-000.md) decides. The title is a subject of the usual form ([`conventions.md`](conventions.md#commits)), so it is refused when it is longer than 72 characters or is not one, when the manifest lists no such number, and when a number is given two titles, in one file or in two. A layer with no title line is titled by its first commit's subject.
 - Then the patches, a single mbox of `git format-patch` messages in the manifest's order. Write them as plain `git format-patch` output: ordinary `diff --git` headers, readable paths, and no encoded or binary bodies, so each patch can be read in full before it is replayed, which the stop list below relies on.
 
@@ -190,6 +191,15 @@ Each detached run replays on its own scratch worktree of the base, so series tha
 
 Landing is one at a time per base. A `--land` takes a lock on the base (`land-series/locks/` beside the records) before it fetches or pushes anything, and a run that finds it held says `another run is landing on <base>; waiting for it to finish`, waits, and lands on what the other left; a base that moved meanwhile is [rebuilt](#when-the-base-moves) as usual. The lock belongs to the process, so a run that died releases it, and a replay without `--land` takes none.
 
+### Following another series
+
+A series written on top of another's unlanded pull request names it with `# after: <slug>` in its manifest, the slug being the branch of that pull request in the other series. Without the line the two are independent: each is replayed on the base, each lands on whatever the base is by then, and a base that moved is [rebuilt](#when-the-base-moves) or stops on a conflict. With it:
+
+1. The replay starts from the kept `series/<slug>` instead of the base, so the series is checked on the state it will merge onto, and its record keeps the commits of that branch the base does not hold yet. If a run that is going holds the slug and has not kept the branch yet, the replay waits for it. With no kept branch and no such run it stops and says so; if that series has landed already, remove the line.
+2. `--land` waits before it takes the landing lock, fetching the base every 30 seconds, until each of those commits is in it (matched by author time and subject, as every landed commit is, so a branch the other series rebuilt on the way in is still the one waited for), and gives up after six hours. It then lands as any series does: when the base holds exactly what the series was built on it goes on, and when it moved besides, it is rebuilt.
+
+If the other series fails or is abandoned, nothing here lands the one that follows it: stop its run with `--abort`, or remove the line and replay it on the base.
+
 A layer number such as `0001` belongs to its series file alone: it orders the commits within the file and groups them into one pull request, and a second series may use it again.
 
 ## What a failed check shows
@@ -211,6 +221,7 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | `--land`: the base moved and the change conflicts with it, or `--no-rebuild`, or it moved again after two rebuilds | Run the replay again, resolving the conflict in the patches first |
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
 | `--land` says another run is landing on the base | Nothing: it waits for that run to finish and goes on; `--status` shows both |
+| `--land` waits for the pull request it follows | Land that series, or stop this run (`--abort`); it goes on by itself once the commits are in the base |
 | A branch is held by another series or run | Give the pull request a slug of its own, or land that series first, or delete its kept branch |
 | A detached run is `waiting` or `died` | `--attach` answers a question it waits on; for `died`, read the `child.log` it names, then run again |
 | A required check failed, or 90 minutes passed | Read what the run printed under each failed check, or the pull request's checks; `--land` again continues |

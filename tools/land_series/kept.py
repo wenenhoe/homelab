@@ -101,11 +101,12 @@ def _read_record(path: Path) -> dict[str, str] | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def keep(repo: Path, results: Sequence[LayerResult], series: str = "") -> list[str]:
+def keep(repo: Path, results: Sequence[LayerResult], series: str = "", after: str = "", needs: Sequence[tuple[int, str]] = ()) -> list[str]:
     """Leave a branch for each pull request the replay applied, replacing one this tool left earlier; return the branch names.
 
     Refuses, before changing anything, a branch that exists but is not one this tool left unchanged, one that is checked out, and one that
-    another series left (`series` names this one; the branch's record holds the one that left it).
+    another series left (`series` names this one; the branch's record holds the one that left it). A series built on another's pull request
+    (`after`) records the (author time, subject) of each commit that pull request still needs to land (`needs`), which is how landing knows it has.
     """
     built = _built(results)
     if taken := foreign(repo, [pull.slug for pull, _, _ in built], series):
@@ -125,9 +126,28 @@ def keep(repo: Path, results: Sequence[LayerResult], series: str = "") -> list[s
             raise KeptError(f"cannot update {branch_of(pull)}: {git_text(created)}")
         path = _record_path(repo, pull)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"first": first, "tip": last, "patch": _patch_hash(pull), "series": series}))
+        path.write_text(
+            json.dumps({"first": first, "tip": last, "patch": _patch_hash(pull), "series": series, "after": after, "needs": [list(pair) for pair in needs]})
+        )
         names.append(branch_of(pull))
     return names
+
+
+def branch_tip_if_kept(repo: Path, slug: str) -> str | None:
+    """The tip of `series/<slug>` while it is still as this tool left it, else None."""
+    tip = _branch_tip(repo, f"{BRANCH_PREFIX}{slug}")
+    record = _read_record(_records_dir(repo) / f"{slug}.json")
+    return tip if tip is not None and record is not None and record["tip"] == tip else None
+
+
+def needs_of(repo: Path, pulls: Sequence[Pull]) -> tuple[str, list[tuple[int, str]]]:
+    """What the kept branches of `pulls` wait for: the pull request they follow and the commits of it that must have landed, each as (author time, subject)."""
+    after, needs = "", []
+    for pull in pulls:
+        record = _recorded(repo, pull) or {}
+        after = after or str(record.get("after", ""))
+        needs += [(int(stamp), str(subject)) for stamp, subject in record.get("needs", [])]
+    return after, sorted(set(needs))
 
 
 def kept_tip(repo: Path, pull: Pull) -> tuple[str, str]:

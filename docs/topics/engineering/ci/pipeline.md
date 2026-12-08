@@ -62,7 +62,7 @@ Some jobs run modules on the runner's own `python3` and install nothing. Those m
 | `provenance` | `tools/ci/provenance/**` or a file that can pin an image changed | Pinned digests are signed or attested by the publisher ([provenance check](image-provenance-check.md)). | yes |
 | `licences` | `tools/ci/licenses/**` or a file that can hold a pin changed | Every pin has an OSI-approved licence on record, and the pins the PR changes still carry it ([licence check](licence-check.md)). | yes |
 | `shell-tests` | `shell_tests` | Shell tests on the pinned Bats ([shell tests](../../testing/shell-tests.md)); a pin change also checks the [pinned tags](../../testing/shell-test-pins.md). | yes |
-| `mermaid-check` | `mermaid_check` | Every Mermaid block renders ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check)). | yes |
+| `mermaid-check` | `mermaid_check` | Every Mermaid block the pull request adds or changes renders ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check)). | yes |
 | `renovate-config-check` | `renovate_config` | `renovate.json5` is valid ([validating the config](renovate.md#validating-the-config)). | yes |
 | `doc-site` | `doc_site` | Builds the site and checks its layout, as `pages.yml` does ([doc site](../../documentation/doc-site.md#publishing)). | yes |
 | `tofu-checks` | `tofu/**` changed | `fmt`, `init`, `validate` and `test` in `tofu/`, `init` and `validate` in the scratch roots; no state or credentials. | yes |

@@ -628,8 +628,8 @@ jobs:
         run: python3 -m ci.licenses.verify --base "$BASE_SHA"
         working-directory: tools
 
-  # Renders every Mermaid block in the repo's markdown with the pinned
-  # mermaid-cli image (ADR 0078) — see docs/topics/documentation/doc-checks.md#mermaid-render-check.
+  # Renders the Mermaid blocks a pull request adds or changes (every block when
+  # check_mermaid.py itself changed) with the pinned mermaid-cli image (ADR 0078) — see docs/topics/documentation/doc-checks.md#mermaid-render-check.
   # Not a matrix job, so it can be required directly: a PR that changes no
   # markdown reports it skipped.
   mermaid-check:
@@ -638,15 +638,19 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
+      # The base commit is needed to read the diagrams it held.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # Stdlib-only, so plain python3 (no uv). Docker comes with the runner
       # image; the check pulls the mermaid-cli image itself.
-      - name: Render every Mermaid block
-        run: python3 -m doc_scripts.check_mermaid
+      - name: Render the Mermaid blocks the pull request adds or changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m doc_scripts.check_mermaid --base "$BASE_SHA"
         working-directory: tools
 
   # Validates .github/renovate.json5 with the Renovate version renovate.yml pins —

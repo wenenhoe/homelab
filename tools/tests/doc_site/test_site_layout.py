@@ -45,6 +45,14 @@ def test_text_of_twelve_pixels_passes(tmp_path):
     assert problems(tmp_path, '<p style="font-size:12px">fine</p>') == []
 
 
+@pytest.mark.parametrize(("drawn_at", "reported"), [pytest.param(300, True, id="shrunk"), pytest.param(675, False, id="floor")])
+def test_a_diagram_s_text_is_measured_as_it_is_drawn_and_its_frame_may_scroll(tmp_path, drawn_at, reported):
+    svg = f'<svg style="width:{drawn_at}px" viewBox="0 0 900 100"><text y="50" style="font-size:16px">a</text></svg>'
+    found = problems(tmp_path, f'<figure class="diagram" style="margin:0"><div class="canvas" style="overflow:auto">{svg}</div></figure>')
+    assert any("px text" in problem for problem in found) is reported
+    assert not any("past the" in problem for problem in found)
+
+
 def test_text_hidden_for_screen_readers_is_not_measured(tmp_path):
     hidden = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"
     body = f'<div style="{hidden}"><p style="font-size:9px;width:300px;white-space:nowrap">hidden header</p></div>'

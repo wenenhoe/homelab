@@ -337,22 +337,44 @@ def _page_addresses(targets: dict[str, str], depth: int) -> dict[str, str]:
     return {source: f"{'../' * depth}{slug}/" for source, slug in targets.items()}
 
 
-VIEWBOX_WIDTH = re.compile(r'<svg\b[^>]*?\bviewBox="[-\d.]+ [-\d.]+ ([\d.]+) [\d.]+"')
 # The column of the narrowest phone the layout check opens: a diagram no wider than this is never shrunk, so it takes no box to enlarge it.
 ALWAYS_FITS_PX = 328
+# The smallest a diagram's text is drawn: a diagram that would need to shrink past it keeps this size and scrolls in its frame.
+MIN_DRAWN_TEXT_PX = 12
+
+
+def _canvas(drawn: Drawn, form: str) -> tuple[str, int, int]:
+    """One form of a diagram in both renderings, with its own width and the narrowest it may be drawn."""
+    width = math.ceil(diagrams.width_of(drawn.light))
+    floor = math.ceil(width * min(1.0, MIN_DRAWN_TEXT_PX / drawn.text)) if drawn.text else width
+    # Reachable by the keyboard, so a drawing that scrolls can be scrolled without a pointer.
+    html = (
+        f'<div class="canvas{form}" tabindex="0" style="--full:{width}px;--floor:{floor}px">'
+        f'<div class="light">{drawn.light}</div><div class="dark">{drawn.dark}</div></div>'
+    )
+    return html, width, floor
 
 
 def _figure(drawn: Drawn) -> str:
     """A diagram in both renderings; the stylesheet shows the one that goes with the reader's colour scheme. A diagram that a screen can
-    shrink has a "Full size" box, which the stylesheet reads, so it needs no script. The box is hidden where the diagram is not shrunk."""
-    canvas = f'<div class="canvas"><div class="light">{drawn.light}</div><div class="dark">{drawn.dark}</div></div>'
-    found = VIEWBOX_WIDTH.search(drawn.light)
-    width = math.ceil(float(found[1])) if found else 0
+    shrink has a "Full size" box, which the stylesheet reads, so it needs no script. The box is hidden where the diagram is not shrunk.
+    Where there is a second, narrower form, it takes the place of the written one in a column too narrow to hold that at its floor."""
+    canvas, width, floor = _canvas(drawn, "")
     if width <= ALWAYS_FITS_PX:
         return f'<figure class="diagram">{canvas}</figure>'
-    hidden = f"<style>@container (min-width:{width}px){{.w{width}>.zoom{{display:none}}}}</style>"
+    classes = f"diagram w{width}"
+    rules = f"@container (min-width:{width}px){{.w{width}>.zoom{{display:none}}}}"
+    if drawn.narrow is not None:
+        second, narrow_width, _ = _canvas(drawn.narrow, " narrow")
+        canvas += second
+        pair = f"t{width}-{floor}-{narrow_width}"
+        classes += f" {pair}"
+        rules += (
+            f"@container (width<{floor}px){{.{pair}>.canvas{{display:none}}.{pair}>.canvas.narrow{{display:block}}}}"
+            f"@container ({narrow_width}px<=width<{floor}px){{.{pair}>.zoom{{display:none}}}}"
+        )
     box = '<label class="zoom"><input type="checkbox"> Full size</label>'
-    return f'<figure class="diagram w{width}" style="--full:{width}px">{hidden}{box}{canvas}</figure>'
+    return f'<figure class="{classes}"><style>{rules}</style>{box}{canvas}</figure>'
 
 
 def _targets(documents: list[Document]) -> dict[str, str]:

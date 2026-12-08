@@ -7,8 +7,9 @@ series are those in `--dir`, or in the directory `git config --local land-series
 `--repo` is the clone the current directory is in when not given. Commits that change code the replay
 runs are listed together before any check, and asked about once; `--accept-stops` answers for a dry run. `--land` pushes the
 kept branches, opens a pull request for each, waits for its checks and merges it once the maintainer confirms (`--yes`
-confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), and each
-merged commit is listed with its full SHA.
+confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), each
+merged commit is listed with its full SHA, and the local branch of the base is fast-forwarded to it when that loses nothing
+(`git config --local land-series.fast-forward false` turns that off).
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
 (the base for the first), and the pre-commit hooks over the files the commit changes, which is what committing runs; at each pull request's
 last commit the hooks run over every file as well, then the Python unit tests when CI's `python_unit_tests` filter is true for the
@@ -26,6 +27,7 @@ from pathlib import Path
 
 from land_series.advice import kept_advice, replay_advice
 from land_series.console import Console
+from land_series.follow import fast_forward
 from land_series.kept import KeptError, branch_of, keep, leftovers
 from land_series.land import Landed, LandError, fetch, land
 from land_series.live import LiveBlock
@@ -181,6 +183,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             status = report(landed)
             if status == 0 and not args.keep:
                 delete_landed(files)
+            if status == 0 and any(item.merged for item in landed) and (moved := fast_forward(args.repo, args.base)):
+                print(moved)
             return status
         checks = [Check(tuple(shlex.split(command))) for command in args.check] or default_checks()
         tip_checks = [] if args.check else default_tip_checks()

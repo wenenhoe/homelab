@@ -53,7 +53,7 @@ A fix to a layer that has landed is a new commit with the next letter, or a new 
 
 ## Replay
 
-The replay applies the series on a scratch worktree of `origin/main` (fetched first; `--no-fetch` skips it), one `git am` per commit with every hook off, so a patch is applied as written. It first applies every commit with nothing run, so one that does not apply stops the run at once and [the stop list](#the-stop-list) is asked about once. It then applies them again and runs the checks that need no Docker after each commit ([`checks-without-docker.md`](checks-without-docker.md)). The project scope check runs with its base set to the state before the layer's pull request: the tip of the pull request before it in the run, or `origin/main` for the first one applied. A layer can therefore use a widening made by an earlier pull request of the same run, and fails if the widening is in its own pull request or missing, before a pull request exists. `--check COMMAND` can name that commit as `{pull_base}`. `--check COMMAND` adds a check. Before it applies anything the replay checks that git has a committer identity, and stops naming what is missing. The generated views are not committed, so a patch holds none of them ([`pre-commit.md`](pre-commit.md#applying-patches-with-git-am)). The replay and the branches it keeps leave the clone's working tree alone, so a series that changes `tools/land_series` lands like any other: the tool in use is the clone's own and changes only when the clone is updated after the merge.
+The replay applies the series on a scratch worktree of `origin/main` (fetched first; `--no-fetch` skips it), one `git am` per commit with every hook off, so a patch is applied as written. It first applies every commit with nothing run, so one that does not apply stops the run at once and [the stop list](#the-stop-list) is asked about once. It then applies them again and runs the checks that need no Docker after each commit ([`checks-without-docker.md`](checks-without-docker.md)). The project scope check runs with its base set to the state before the layer's pull request: the tip of the pull request before it in the run, or `origin/main` for the first one applied. A layer can therefore use a widening made by an earlier pull request of the same run, and fails if the widening is in its own pull request or missing, before a pull request exists. `--check COMMAND` can name that commit as `{pull_base}`. `--check COMMAND` adds a check. Before it applies anything the replay checks that git has a committer identity, and stops naming what is missing. The generated views are not committed, so a patch holds none of them ([`pre-commit.md`](pre-commit.md#applying-patches-with-git-am)). The replay and the branches it keeps leave the clone's working tree alone, so a series that changes `tools/land_series` lands like any other: the tool in use is the clone's own and changes only when the clone is updated after the merge, which [`--land` does as its last step](#after-the-last-merge).
 
 - After each commit, `pre-commit run --from-ref HEAD^ --to-ref HEAD` runs the pre-commit-stage hooks over the files that commit changes, so a hook with a `files` filter sees what a commit would show it, and the hooks that always run (`check-doc-drift`, `check-moved-files`, `check-command-blocks` and the like) still look at the whole tree. A commit of seven files took about 7 seconds where a run over every file took about 18, with `zizmor` skipped and the images cached.
 - Once per pull request, after the checks of its last commit, the first tip check runs `pre-commit run --all-files`, as CI's `pre-commit-checks` does, so a hook whose `files` filter missed a file that only the whole pull request changes is caught here and not by CI. It has no filter and no gate. Then the replay runs the Python unit tests (`pytest ansible/tests/ tools/tests/`, whole, where CI runs the same files as [shards](ci/pipeline.md#sharded-unit-tests)) when CI would start that job: some file matching the `python_unit_tests` filter in `.github/detect-changes-filters.yml` changed for real between the pull request's base (the `{pull_base}` above) and its last commit, which [`ci.scope.filter_scope`](../../../tools/ci/scope/filter_scope.py) decides with the same no-op rule as `detect-changes`. A failure names the pull request's last commit and quotes the output; a pull request that does not need them says so in the progress lines. `--check COMMAND` replaces the default checks, these tests and [the CI jobs below](#ci-jobs-in-the-replay) with it. The replay is the commit stage: what committing each patch with the hooks installed would run, and `git am` runs no hook, so `pre-commit` is run for it. The pre-push hooks belong to [the push](#landing), not to the replay.
@@ -104,6 +104,12 @@ git config --local land-series.dir ~/Downloads
 
 `land-series.dir` is the directory the series files are downloaded to, with a leading `~` expanded. `--dir DIR` overrides it, and naming a file on the command line, with or without a `~`, bypasses it. With no terminal to ask on, a directory that holds several series files is an error that names them.
 
+```bash
+git config --local land-series.fast-forward false
+```
+
+`land-series.fast-forward` set to `false` stops [the move of the local branch](#after-the-last-merge) after a landing; it is on when unset. There is no flag for it.
+
 ## Landing
 
 `--land` replays nothing. Before it fetches or pushes anything it runs `gh auth status`, so a `gh` that is missing or logged out stops the run with that said, not at the first pull request. For each pull request in turn it:
@@ -119,6 +125,20 @@ The pre-push hooks are what `git push` would run: `pre-commit run --hook-stage p
 Once every pull request has merged, or is already in the base, `--land` deletes the series files; `--keep` leaves them. A run that stops, or leaves a pull request open, keeps them, since running it again reads them. A file whose content changed while the run was waiting is kept too. A file that cannot be deleted is named and does not fail the run. A commit counts as in the base by its author time and subject, not its content, so give an edited commit a new date or subject before landing it again.
 
 Each pull request becomes a merge commit, so one reverts alone. A merge to `main` is a deploy ([`branching.md`](branching.md)).
+
+### After the last merge
+
+Once everything has merged and the series files are dealt with, the local branch the series landed on (`main`, or the `--base` branch) is moved up to its `origin` branch, which the run fetched, so the next branch is cut from the merged state. It happens only for a `--land` that merged at least one pull request and ended with status 0, and only when it loses nothing:
+
+| The local branch is | The tool |
+| :--- | :--- |
+| Absent, already at `origin`, or the setting is `false` | Does nothing and says nothing |
+| Ahead of `origin` or diverged | Leaves it and says it has commits `origin` lacks |
+| Checked out in a worktree with changes to tracked files | Leaves it and names the worktree and `git merge --ff-only` |
+| Checked out in a worktree with none | Runs `git merge --ff-only` there, so the clone's `post-merge` hook runs as it does for a pull |
+| Checked out nowhere | Moves the ref only; no working tree is touched |
+
+A refusal by git is said with git's reason and does not change the exit status.
 
 `--base develop`, or `# base: develop` in the series file, lands on `origin/develop` instead of `origin/main`; the replay, the kept branches and the merges all use that base.
 

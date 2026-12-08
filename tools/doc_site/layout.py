@@ -87,6 +87,11 @@ MEASURE = """
   }
   for (const el of document.body.querySelectorAll('*')) {
     if (['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName) || !visible(el)) continue;
+    // A diagram scrolls inside its frame by design; the frame itself is held to the screen like any box.
+    if (el.closest('.diagram .canvas')) {
+      if (el.matches('.canvas') && el.getBoundingClientRect().right > root.clientWidth + tolerance) problems.push(`${name(el)} ends past the screen`);
+      continue;
+    }
     const rect = el.getBoundingClientRect();
     if (rect.width > 0 && rect.right > root.clientWidth + tolerance) {
       problems.push(`${name(el)} ends at ${Math.round(rect.right)}px, past the ${root.clientWidth}px screen`);
@@ -111,6 +116,16 @@ MEASURE = """
     if (size < minFont) small.add(`${name(parent)} has ${size}px text`);
   }
   problems.push(...small);
+  // A drawing's text is sized in the drawing's units, so what the screen shows is that size by the scale it is drawn at.
+  for (const svg of document.querySelectorAll('.diagram svg')) {
+    const box = svg.viewBox && svg.viewBox.baseVal;
+    if (!visible(svg) || !box || !box.width) continue;
+    const sizes = [...svg.querySelectorAll('*')]
+      .filter((el) => el.tagName !== 'style' && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+      .map((el) => parseFloat(getComputedStyle(el).fontSize));
+    const shown = Math.min(...sizes) * Math.min(1, svg.getBoundingClientRect().width / box.width);
+    if (sizes.length && shown < minFont - 0.1) problems.push(`${name(svg.closest('.diagram'))} is drawn with ${shown.toFixed(1)}px text`);
+  }
   return [...new Set(problems)];
 }
 """

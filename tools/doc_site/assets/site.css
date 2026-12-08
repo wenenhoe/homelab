@@ -309,12 +309,14 @@ main:has(.doc):not(:has(.with-toc,.diagram,th:nth-child(3))){max-width:calc(72ch
 
 /* diagrams, drawn at build time in a light and a dark rendering */
 .diagram{margin:1.25rem 0;container-type:inline-size}
-.diagram .canvas{overflow-x:auto}
+/* a drawing scrolls once it would shrink past its floor; the shade at an edge says there is more that way */
+.diagram .canvas{overflow-x:auto;background:linear-gradient(90deg,var(--bg) 30%,transparent) left/3rem 100% no-repeat local,linear-gradient(270deg,var(--bg) 30%,transparent) right/3rem 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgb(128 128 128/.45),transparent) left/.9rem 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgb(128 128 128/.45),transparent) right/.9rem 100% no-repeat scroll}
+.diagram .canvas.narrow{display:none}
 .diagram .zoom{display:flex;justify-content:flex-end;align-items:center;gap:.4rem;min-height:44px;margin:0;font-size:.85rem;color:var(--text-light);cursor:pointer}
 .diagram .zoom input{margin:0}
 /* ticked, the drawing takes its own width and the canvas scrolls */
 .diagram:has(.zoom input:checked) svg{width:var(--full);max-width:none!important}
-.diagram svg{display:block;margin-inline:auto;height:auto}
+.diagram svg{display:block;margin-inline:auto;height:auto;min-width:var(--floor,0)}
 .diagram .dark{display:none}
 @media (prefers-color-scheme:dark){.diagram .light{display:none}.diagram .dark{display:block}}
 

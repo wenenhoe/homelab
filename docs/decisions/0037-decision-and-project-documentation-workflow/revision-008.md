@@ -7,7 +7,7 @@ short: Decision and project workflow
 solution: "A project declares its initiative or why it has none when it is added, a helper lists a draft lineage's same-topic siblings, and the relations between lineages come from the text, with `narrows` and `related` removed"
 summary: "How a new project is placed in an initiative, how a new lineage finds its siblings, and how decisions are shown to be connected."
 topic: documentation-process
-status: approved
+status: accepted
 supersedes: 7
 ---
 
@@ -68,7 +68,6 @@ Merging and demoting accepted records stay retired, as revision 6 decided, and `
 - A connection is what the text cites, so it cannot go stale or point one way. An incidental mention counts as a citation, which makes "Cited by" a weaker signal than a hand-picked field was meant to be, but a true one.
 - The connections that only `related:` held, and `narrows` notes, are not recorded. The index still groups by topic, and a dependence stays in `relies_on:`.
 - A very large lineage that gains a case is revised or given a plain sibling, and no field says it replaced part of the older one. Revision 6's third trigger is where that shows.
-- The project start check, the frontmatter validation, the generated views, the README, the template and the revisions that carry either field change. That is a project's work, opened when this revision is `approved`.
 
 ## Invariants
 
@@ -87,14 +86,6 @@ Merging and demoting accepted records stay retired, as revision 6 decided, and `
 - Merging or demoting accepted records.
 - Changing `relies_on:`, which [ADR 0080](../0080-approved-decisions-resting-on-unfinished-ones/revision-000.md) owns.
 
-## Validation
-
-- The project start check's tests keep failing a start without an approved decision, a confirmed plan or a scope, and a narrowing of a building project's scope.
-- The grouping check's tests fail a doc that declares neither or both of `super_project:` and `standalone:`, and `standalone:` beside each signal, and pass a project that joins an initiative, one that forms one with an unlabelled project, and a `standalone:` project with no signal. They leave a project doc already in the tree alone.
-- The frontmatter tests fail a `narrows:` field and a `related:` field.
-- The generator's tests build cites and cited-by from the links in a lineage's current revision, count a link to any revision, ignore frontmatter, and show both on the index and the decision page.
-- The helper's tests rank only lineages of the draft's topic, leave out one the draft already cites, and change no file.
-
 ## Reconsideration triggers
 
 - A project is merged or split after it has built, for a reason a size rule would have shown at its start.
@@ -105,7 +96,3 @@ Merging and demoting accepted records stay retired, as revision 6 decided, and `
 - Records written after this revision still open a new lineage for a case of a question a cited sibling answers, which adds the read-only reviewer to the step.
 - A merge turns out to be needed that a check at creation could not have shown.
 - A new revision per case makes a lineage's Decision too long to read.
-
-## Revision notes
-
-Revision 8 adds the declaration a project makes when it is added, the helper that lists a draft's siblings, and the derivation of the links between lineages, with `narrows` and `related` removed. Revision 7's sizing and active-project rules, and revision 6's sibling check and the end of merging, stand. `relies_on:` stays and is changed only in ADR 0080.

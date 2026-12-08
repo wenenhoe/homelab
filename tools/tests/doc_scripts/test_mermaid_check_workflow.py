@@ -15,7 +15,7 @@ from doc_scripts import check_mermaid
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PR_CHECKS = REPO_ROOT / ".github/workflows/pr-checks.yml"
 FILTERS = REPO_ROOT / ".github/detect-changes-filters.yml"
-COMMAND = "python3 -m doc_scripts.check_mermaid"
+COMMAND = 'python3 -m doc_scripts.check_mermaid --base "$BASE_SHA"'
 
 
 @pytest.fixture(scope="module")
@@ -48,9 +48,13 @@ class TestJob:
         assert check_step(job)["working-directory"] == "tools"
 
     def test_the_job_holds_no_credential(self, job):
-        assert "env" not in check_step(job)
+        assert check_step(job)["env"] == {"BASE_SHA": "${{ github.event.pull_request.base.sha }}"}
         (checkout,) = [step for step in job["steps"] if step.get("name") == "Checkout"]
-        assert checkout["with"] == {"persist-credentials": False}
+        assert checkout["with"] == {"fetch-depth": 0, "persist-credentials": False}
+
+    def test_the_base_commit_is_in_the_checkout_so_the_diagrams_it_held_can_be_read(self, job):
+        (checkout,) = [step for step in job["steps"] if step.get("name") == "Checkout"]
+        assert checkout["with"]["fetch-depth"] == 0
 
     def test_it_is_not_a_matrix_job_so_it_can_be_required_directly(self, job):
         assert "strategy" not in job

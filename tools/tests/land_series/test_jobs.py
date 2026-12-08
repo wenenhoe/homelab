@@ -152,12 +152,16 @@ def test_the_mermaid_check_is_unavailable_without_docker(root: Path) -> None:
     assert machine.started == []
 
 
-def test_the_mermaid_check_runs_over_every_tracked_file_from_tools(root: Path) -> None:
+def test_the_mermaid_check_renders_what_the_pull_request_changes_from_tools(root: Path) -> None:
     machine = Machine()
 
     code = jobs.mermaid_check(context(root, machine, which=lambda name: "/usr/bin/docker"))
 
-    assert (code, machine.words(), [cwd for _, cwd, _ in machine.started]) == (0, [f"{sys.executable} -m doc_scripts.check_mermaid"], [root / "tools"])
+    assert (code, machine.words(), [cwd for _, cwd, _ in machine.started]) == (
+        0,
+        [f"{sys.executable} -m doc_scripts.check_mermaid --base base-sha"],
+        [root / "tools"],
+    )
 
 
 def test_a_diagram_that_does_not_render_is_the_jobs_failure(root: Path) -> None:

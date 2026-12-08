@@ -102,11 +102,11 @@ def doc_site(ctx: Context) -> int:
 
 
 def mermaid_check(ctx: Context) -> int:
-    """Render every Mermaid block of every tracked markdown file, as CI does. The check exits 2 when Docker could not run the image, which
-    leaves no verdict, so that is unavailable and not a pass or a failure."""
+    """Render the Mermaid blocks the pull request adds or changes, which is every block when the base cannot vouch for the rest. The check exits 2
+    when Docker could not run the image, which leaves no verdict, so that is unavailable and not a pass or a failure."""
     if not ctx.which("docker"):
         raise Unavailable("Docker is not installed, which runs the mermaid-cli image")
-    code = ctx.run(ctx.module("doc_scripts.check_mermaid"), ctx.tools, None)
+    code = ctx.run(ctx.module("doc_scripts.check_mermaid", "--base", ctx.base), ctx.tools, None)
     if code == MERMAID_NO_VERDICT:
         raise Unavailable("Docker could not run the mermaid-cli image")
     return code

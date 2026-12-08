@@ -274,3 +274,96 @@ class TestMain:
         runner = docker()
         assert cli.main(["--root", str(root)], runner) == 0
         assert sorted(run_inputs(runner)) == sorted([GOOD, BAD])
+
+
+class TestBase:
+    """`--base REV` renders only the blocks whose text REV does not already hold."""
+
+    def repo(self, root: Path, **files: str) -> GitRepo:
+        repo = GitRepo(root, cli)
+        repo.git("init", "-q")
+        repo.write(cli.MODULE, Path(cli.__file__).read_text(encoding="utf-8"))
+        for name, text in files.items():
+            repo.write(name.replace("__", "/").replace("_md", ".md"), text)
+        repo.commit("base")
+        return repo
+
+    def test_a_block_the_base_holds_is_not_rendered_and_a_new_one_is(self, root, capsys):
+        repo = self.repo(root, a_md=fence(GOOD))
+        repo.write("a.md", fence(GOOD) + "\n" + fence(GOOD + "\n    b --> c"))
+        runner = docker()
+
+        assert cli.main(["--root", str(root), "--base", "HEAD"], runner) == 0
+
+        assert run_inputs(runner) == [GOOD + "\n    b --> c"]
+        assert "All 1 changed Mermaid blocks render; 1 more are as they were in HEAD." in capsys.readouterr().out
+
+    def test_with_no_block_differing_nothing_is_pulled_or_rendered(self, root, capsys):
+        repo = self.repo(root, a_md=fence(GOOD))
+        repo.write("a.md", "# Changed prose\n\n" + fence(GOOD))
+        runner = docker()
+
+        assert cli.main(["--root", str(root), "--base", "HEAD"], runner) == 0
+
+        runner.assert_not_called()
+        assert "No Mermaid block differs from HEAD; 1 render as they did there." in capsys.readouterr().out
+
+    def test_a_block_moved_to_another_file_is_not_rendered_again(self, root):
+        repo = self.repo(root, a_md=fence(GOOD))
+        (root / "a.md").unlink()
+        repo.write("docs/b.md", fence(GOOD))
+        runner = docker()
+
+        assert cli.main(["docs/b.md", "--root", str(root), "--base", "HEAD"], runner) == 0
+
+        runner.assert_not_called()
+
+    def test_an_edited_block_is_rendered_and_a_failure_is_reported_as_without_a_base(self, root, capsys):
+        repo = self.repo(root, a_md=fence(GOOD))
+        repo.write("a.md", fence(BAD))
+        runner = docker({BAD: completed(1, "", PARSE_ERROR_STDERR)})
+
+        assert cli.main(["--root", str(root), "--base", "HEAD"], runner) == 1
+
+        out, err = capsys.readouterr()
+        assert "::error file=a.md,line=1::a.md:1: Parse error on line 3:" in out
+        assert "1 of 1 Mermaid blocks do not render." in err
+
+    def test_a_block_that_was_only_quoted_in_a_longer_fence_at_the_base_is_rendered(self, root):
+        repo = self.repo(root, a_md="````markdown\n" + fence(GOOD) + "````\n")
+        repo.write("a.md", fence(GOOD))
+        runner = docker()
+
+        assert cli.main(["--root", str(root), "--base", "HEAD"], runner) == 0
+
+        assert run_inputs(runner) == [GOOD]
+
+    def test_every_block_is_rendered_when_this_module_differs_at_the_base(self, root, capsys):
+        repo = self.repo(root, a_md=fence(GOOD))
+        repo.write(cli.MODULE, "# an older module\n")
+        repo.commit("older module")
+        repo.write(cli.MODULE, Path(cli.__file__).read_text(encoding="utf-8"))
+        runner = docker()
+
+        assert cli.main(["--root", str(root), "--base", "HEAD"], runner) == 0
+
+        assert run_inputs(runner) == [GOOD]
+        assert "so every block is rendered" in capsys.readouterr().err
+
+    def test_every_block_is_rendered_when_the_base_cannot_be_read(self, root, capsys):
+        self.repo(root, a_md=fence(GOOD))
+        runner = docker()
+
+        assert cli.main(["--root", str(root), "--base", "no-such-commit"], runner) == 0
+
+        assert run_inputs(runner) == [GOOD]
+        assert "Cannot take the blocks of no-such-commit as rendered" in capsys.readouterr().err
+
+    def test_a_base_with_no_markdown_renders_every_block(self, root):
+        repo = self.repo(root)
+        repo.write("a.md", fence(GOOD))
+        runner = docker()
+
+        assert cli.main(["a.md", "--root", str(root), "--base", "HEAD"], runner) == 0
+
+        assert run_inputs(runner) == [GOOD]

@@ -19,7 +19,9 @@ vocabulary, each row putting the lineage's short name beside the problem it
 solves and the solution it has now. On the site each area is a tab.
 **Status** is the state of the revision that answers the problem, with the
 generation when the lineage has more than one; a revision still being
-worked after it is named in Notes, and a lineage merged into another keeps
+worked after it is named in Notes, with the lineages it cites and the
+lineages that cite it, taken from the links in the text of its current
+revision, and a lineage merged into another keeps
 its old number there (`Formerly ADR-NNNN`).
 
 **Open decisions** is every `approved` or `working` revision, approved first,

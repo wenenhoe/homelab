@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from doc_scripts.doc_citations import lineage_citations
 from doc_scripts.doc_frontmatter import GENERATED_VIEWS, REVISION_PATH_RE, ROOT, Lineage, docs_in, is_template, load_lineages, read_frontmatter
 from doc_scripts.generate_doc_indexes import generated_blocks, intro_path
 from doc_scripts.view_model import Block, Grid, Groups, Note, Table
@@ -382,9 +383,12 @@ def _project_facts(document: Document, documents: list[Document], resolve) -> li
     return facts
 
 
-def _decision_facts(document: Document, documents: list[Document], lineages: dict[str, Lineage], root: Path, resolve) -> tuple[list[dict], str]:
+def _decision_facts(
+    document: Document, documents: list[Document], lineages: dict[str, Lineage], citations: tuple[dict, dict], root: Path, resolve
+) -> tuple[list[dict], str]:
     """The header of a decision revision, from its front matter, and the notice a superseded one carries: its state, what it replaces or is
-    replaced by, what it relies on and which projects implement it. A lineage that is not in the tree (a removed one) is named, not linked."""
+    replaced by, what it relies on, the lineages its lineage cites and the ones that cite it, and which projects implement it. A lineage
+    that is not in the tree (a removed one) is named, not linked."""
     front = document.front
     lineage = lineages[front["id"]]
     number = front["id"].removeprefix("ADR-")
@@ -423,6 +427,10 @@ def _decision_facts(document: Document, documents: list[Document], lineages: dic
         facts.append({"label": "Relies on", "html": items})
     if front.get("related"):
         facts.append({"label": "Related", "html": ", ".join(lineage_link(adr) for adr in front["related"])})
+    cites, cited_by = citations
+    for name, ids in (("Cites", cites[front["id"]]), ("Cited by", cited_by[front["id"]])):
+        if ids:
+            facts.append({"label": name, "html": ", ".join(lineage_link(adr) for adr in ids)})
     reference = f"{front['id']}/{label}"
     implementing = [
         other
@@ -590,6 +598,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
 
     lineage_list = load_lineages(root)
     lineages = {lineage.id: lineage for lineage in lineage_list}
+    citations = lineage_citations(lineage_list, root)
     documents = _documents(root, lineage_list)
     targets = _targets(documents)
 
@@ -668,7 +677,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
         resolve = link_resolver(document.source, _page_addresses(targets, document.depth), lambda path: (root / path).is_dir())
         revision_page = bool(REVISION_PATH_RE.search(document.source))
         if revision_page:
-            facts, notice = _decision_facts(document, documents, lineages, root, resolve)
+            facts, notice = _decision_facts(document, documents, lineages, citations, root, resolve)
         else:
             facts, notice = (_project_facts(document, documents, resolve) if document.source.startswith("docs/projects/") and document.front else []), ""
         base = "../" * document.depth

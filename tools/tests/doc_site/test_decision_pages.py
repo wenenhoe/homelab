@@ -77,6 +77,24 @@ def test_related_and_narrowed_lineages_are_links(tree):
     assert '<dt>Narrows</dt><dd><a href="../../../decisions/0001-a/revision-000/">ADR 0001 (0001-a)</a></dd>' in out
 
 
+def test_a_lineage_page_shows_what_it_cites_and_what_cites_it(tree):
+    revision(tree, "0001-a", 0, status="approved", short="First", body="# First\n\nSee [the second](../0002-b/revision-000.md).\n")
+    revision(tree, "0002-b", 0, status="approved", short="Second")
+    revision(tree, "0003-c", 0, status="approved", short="Third", body="# Third\n\nSee [the first](../0001-a/revision-000.md).\n")
+    first = page(tree, "0001-a/revision-000")
+    assert '<dt>Cites</dt><dd><a href="../../../decisions/0002-b/revision-000/">ADR 0002 (Second)</a></dd>' in first
+    assert '<dt>Cited by</dt><dd><a href="../../../decisions/0003-c/revision-000/">ADR 0003 (Third)</a></dd>' in first
+    second = page(tree, "0002-b/revision-000")
+    assert "<dt>Cites</dt>" not in second
+    assert '<dt>Cited by</dt><dd><a href="../../../decisions/0001-a/revision-000/">ADR 0001 (First)</a></dd>' in second
+
+
+def test_a_lineage_with_no_links_has_neither_citation_row(tree):
+    out = page(tree, "0002-b/revision-000")
+    assert "<dt>Cites</dt>" not in out
+    assert "<dt>Cited by</dt>" not in out
+
+
 def test_a_lineage_that_is_gone_is_named_and_not_linked(tree):
     revision(tree, "0003-c", 0, relies_on=[{"adr": "ADR-0099", "reason": "it held the boundary"}])
     assert '<span class="rely">ADR 0099<span class="why">it held the boundary</span></span>' in page(tree, "0003-c/revision-000")

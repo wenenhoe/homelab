@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from _series_repo import Author, series_file
-from land_series.manifest import Layer, Pull, SeriesError, group_pulls, order_layers, parse_base, parse_series
+from land_series.manifest import Layer, Pull, SeriesError, group_pulls, order_layers, parse_after, parse_base, parse_series
 
 
 def layer(layer_id: str, slug: str | None = None, source: str = "series") -> Layer:
@@ -124,6 +124,34 @@ def test_a_base_line_inside_a_patch_is_not_read(author: Author) -> None:
     patch = author.patch("docs: note", {"a.txt": "# base: develop\n"})
 
     assert parse_base(series_file([("0001a write-one", patch)])) is None
+
+
+def test_an_after_line_names_the_pull_request_the_series_follows(author: Author) -> None:
+    data = with_manifest_lines(author, "# a note", "#  after:  write-parser ", "# after: write-parser")
+
+    assert parse_after(data) == "write-parser"
+    assert [item.id for item in parse_series(data)] == ["0001a"]
+
+
+def test_a_manifest_without_an_after_line_follows_nothing(author: Author) -> None:
+    assert parse_after(with_manifest_lines(author, "# after a while")) is None
+
+
+def test_two_different_after_lines_are_refused(author: Author) -> None:
+    with pytest.raises(SeriesError, match="more than one pull request to follow"):
+        parse_after(with_manifest_lines(author, "# after: one-slug", "# after: two-slug"))
+
+
+@pytest.mark.parametrize("line", ["# after:", "# after: two words", "# after: Upper", "# after: main", "# after: a;b"])
+def test_an_after_line_that_is_not_a_layer_slug_is_refused(author: Author, line: str) -> None:
+    with pytest.raises(SeriesError, match="is not a layer's branch slug"):
+        parse_after(with_manifest_lines(author, line))
+
+
+def test_an_after_line_inside_a_patch_is_not_read(author: Author) -> None:
+    patch = author.patch("docs: note", {"a.txt": "# after: write-parser\n"})
+
+    assert parse_after(series_file([("0001a write-one", patch)])) is None
 
 
 def titled_pulls(author: Author, *lines: str) -> list[Pull]:

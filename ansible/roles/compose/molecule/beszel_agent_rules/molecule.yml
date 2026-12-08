@@ -1,0 +1,34 @@
+---
+# beszel-agent's Docker API rules are tried on the real proxy image in front of a fake
+# socket, so the play reads only the controller's Docker daemon and the checkout's
+# files. No platform is created, and what it writes stays under /tmp.
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: localhost
+provisioner:
+  name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
+  playbooks:
+    cleanup: cleanup.yml
+    prepare: ${MOLECULE_PROJECT_DIRECTORY}/../molecule_helpers/playbooks/reset_coverage.yml
+    converge: converge.yml
+verifier:
+  name: ansible
+scenario:
+  # Every run starts and removes a container, so a second converge reports
+  # changes by design; the checks are the converge's own assertions.
+  test_sequence:
+    - cleanup
+    - destroy
+    - syntax
+    - prepare
+    - converge
+    - cleanup

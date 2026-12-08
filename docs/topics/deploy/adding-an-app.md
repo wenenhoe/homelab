@@ -91,6 +91,8 @@ What each one keeps, and why:
 | `minecraft` `restore-backup` | `DAC_OVERRIDE`, `CHOWN`, `FOWNER` | Root: `run_restore.sh` deletes everything in `/data` (owned by uid 1000), then `tar` restores each file's owner and mode. Runs with `network_mode: none`. |
 | `test-upgrade` dry run | Nothing | Starts as uid 1000 instead of letting the image switch to it. |
 
+A `docker-socket-proxy` sidecar is given a rules file of the calls its consumer makes and no flag, as ADR 0004 decides. The file is an `app_catalog` `configs` entry and the sidecar mounts it read-only over `haproxy.cfg.template`, so an edit to it recreates the sidecar. A scenario starts the pinned proxy image on the stack's file in front of a fake socket and sends the calls the rules admit and the ones they refuse: `backup_agent`'s `docker_api_rules` for `backup-agent`'s proxy, and `compose`'s `beszel_agent_rules` for `beszel-agent`'s, which also runs the pinned agent image against its proxy ([`molecule-testing.md`](../testing/molecule-testing.md)). A new proxy's rules file gets such a check with it.
+
 ### Helper containers
 
 A container Ansible or systemd starts for one job gets the same pair, no

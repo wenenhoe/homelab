@@ -67,6 +67,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `scripts` | Both script deployment paths: direct copy and volume-seeded. |
 | | `mounted_files` | A changed read-only mounted config and script recreate the service that mounts them and no other, also on the run after one that failed before deploying; a second run changes nothing; an app with no such mount has no override file. |
 | | `real_step_ca` | The real step-ca stack: healthy on a fresh deploy with the entrypoint mounted read-only from the stack directory, and healthy again after a restart that counts no restart. |
+| | `beszel_agent_rules` | The proxy image started on `beszel-agent`'s rules file (`docker/beszel-agent/configs/`) in front of a fake Docker socket: each call the pinned agent makes arrives, and each other call, a write verb on any path and a container id that is not 12 to 64 hexadecimal digits is stopped, call by call. The pinned agent image run against that proxy lists the fake's container and reads its stats, shown by 200s in the proxy's request log. |
 | | `real_seaweedfs` | The real SeaweedFS stack: the identity file is mounted read-only from the stack directory at mode `0600` and owned by the image's `seaweed` user and group, only that user reads it, and the server, running as that user, enforces the identities in it, also after a restart. |
 | | `seed_recovery` | A seed that fails after staging and a seed with no restart after it are each finished by the next run, which seeds and restarts what is owed and leaves what the app wrote; a run with nothing to do seeds and restarts nothing. |
 | | `seed_records` | A volume with no record is taken as it is when it matches the staged content and seeded when it does not; a volume created again, also at once after the old one, is seeded. |
@@ -155,6 +156,7 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 | `caddy_cert_expiry/no_routed_apps` | Yes | Resolves its apps through the helper without creating the stacks directory. |
 | `bind9/invalid_host_records` | Yes | Every task is an `assert`, which a check run does run. |
 | `backup_agent/varying_cron` | Yes | Its tasks are `set_fact` and `assert`, which a check run does run. Its assertions on the freshness thresholds are in `converge.yml`, so it has no `verify.yml`, and it is not a refusal, so it keeps its idempotence step. |
+| `compose/beszel_agent_rules` | No | It starts the proxy and the agent image on the controller's Docker daemon and a fake socket process, which a check run would skip. What it writes stays under `/tmp/beszel-agent-rules` and in its `cleanup.yml`. Starting and removing the containers reports changes every run, so it has no idempotence step. It runs the checker of `backup_agent/docker_api_rules` from that role's directory. |
 | `backup_agent/docker_api_rules` | No | It starts the proxy image on the controller's Docker daemon and a fake socket process, which a check run would skip. What it writes stays under `/tmp/backup-agent-api-rules` and in its `cleanup.yml`. Starting and removing the container reports changes every run, so it has no idempotence step. |
 | `tailscale_node/no_key` | Yes | Runs the stub client from the checkout with its state under `/tmp`, so it has a `prepare` of its own that stages the stub and resets the coverage data. |
 | `restore/validation_failure`, `restore/confirmation_declined` | No | The role's archive probe is a `command`, which a check run skips. Each points `compose_deploy_dir` at a directory that does not exist, so a guard that stopped working fails at the stop task, which the scenario's failed-task assertion does not accept. What each writes stays under `/tmp` and in its `cleanup.yml`. They keep their idempotence step. |
@@ -164,7 +166,7 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 
 `openbao_cli`'s `not_running` cannot take another container name, so it fails to refuse on a machine whose daemon runs a container named `openbao`.
 
-Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller. `backup_agent`'s `docker_api_rules` reaches the proxy container by its bridge address, so the controller's Docker daemon must run on the same host.
+Beyond Docker, `cd_agent`'s and `openbao_cli`'s `default` need network access to GitHub, and `backup_agent`'s `default` needs `gpg` on the controller. `backup_agent`'s `docker_api_rules` and `compose`'s `beszel_agent_rules` reach the proxy container by its bridge address, so the controller's Docker daemon must run on the same host.
 
 The scaffolding the scenarios share, in `molecule_helpers`, and how its Docker-in-Docker containers work are in [`molecule-fixtures.md`](molecule-fixtures.md).
 
@@ -178,7 +180,7 @@ These scenarios have no `idempotence` step:
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |
-| It starts and removes a container each run | `backup_agent/docker_api_rules` |
+| It starts and removes a container each run | `backup_agent/docker_api_rules`, `compose/beszel_agent_rules` |
 
 [The doc-drift check](../documentation/doc-checks.md#indexes-and-reference-tables) holds this table to the scenarios whose `test_sequence` leaves the step out, so a scenario cannot lose it, and a row cannot outlive it, unnoticed.
 

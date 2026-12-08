@@ -76,3 +76,9 @@ def b2_api() -> B2Api:
 def identity_domains_client() -> IdentityDomainsClient:
     """A real OCI `IdentityDomainsClient` with its service calls stubbed (see `_oci_objects.py`)."""
     return stubbed_identity_domains_client()
+
+
+@pytest.fixture(autouse=True)
+def remembered_passes_in_a_scratch_cache(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """`land_series` remembers passed checks under the user's cache; a test that replays must not read or write the real one."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path_factory.mktemp("cache")))

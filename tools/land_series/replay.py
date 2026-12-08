@@ -8,6 +8,7 @@ who confirms them or stops the replay.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from land_series.live import Display, hidden
 from land_series.manifest import Layer, group_pulls
+from land_series.passed import Passed
 from land_series.review import Change, Stop
 from land_series.run import Completed, run
 
@@ -73,12 +75,14 @@ class TipCheck:
 
     `gate` prints `<filter>=true|false` as detect-changes does, for the range from `PULL_BASE` to the pull request's last commit;
     `run` is the job's own command and runs only when the gate says true. A job CI runs on every pull request has no gate.
-    `name` is the job's name in progress lines.
+    `name` is the job's name in progress lines. `remember` False runs the job every time, for one whose answer changes with what
+    it asks outside the code, such as a publisher's keys.
     """
 
     gate: Check | None
     run: Check
     name: str = ""
+    remember: bool = True
 
 
 @dataclass(frozen=True)
@@ -248,14 +252,50 @@ def unavailable_reason(output: str) -> str:
     return "it did not say what"
 
 
-def _run_tip_check(tree: Path, tip: TipCheck, layer: Layer, pull_base: str, progress: Progress, display: Display) -> None:
+def _pass_key(tree: Path, passed: Passed, check: Check, pull_base: str, where: str) -> str:
+    """What the check can see: the pull request's commits so far (trees and messages), the trees it is judged against, the command, the hooks skipped."""
+    commits = git_text(git_run(tree, "log", "--reverse", "--format=%T%n%B%x00", f"{pull_base}..HEAD"))
+    trees = [git_text(git_run(tree, "rev-parse", f"{rev}^{{tree}}")) for rev in (pull_base, "HEAD^")]
+    return passed.key([where, str(check), check.cwd, os.environ.get("SKIP", ""), commits, *trees])
+
+
+def _run_remembering(
+    tree: Path,
+    passed: Passed | None,
+    original: Check,
+    check: Check,
+    pull_base: str,
+    where: str,
+    layer: Layer,
+    progress: Progress,
+    display: Display,
+    suffix: str = "",
+) -> tuple[int, str]:
+    """Run `check`, unless the same state passed it before, and remember a pass; the exit status and the tail of what it printed.
+
+    `original` is the check before `PULL_BASE` is filled in, which is what its key names, since the commit that fills it changes each run.
+    A remembered pass is said as such and counts as a pass.
+    """
+    key = _pass_key(tree, passed, original, pull_base, where) if passed is not None else ""
+    if passed is not None and (before := passed.seen(key)):
+        progress(f"commit {layer.id}: `{check}` remembered, it passed on this state {before}")
+        return 0, ""
+    progress(f"commit {layer.id}: running `{check}`{suffix}")
+    code, output = run_with_status(tree, check, display, f"commit {layer.id}: `{check}`")
+    if passed is not None and code == 0:
+        passed.record(key)
+    return code, output
+
+
+def _run_tip_check(tree: Path, tip: TipCheck, layer: Layer, pull_base: str, progress: Progress, display: Display, passed: Passed | None = None) -> None:
     check = tip.run.at(pull_base)
     name = tip.name or str(check)
     if tip.gate is not None and not _gate_is_true(tree, tip.gate.at(pull_base), layer):
         progress(f"commit {layer.id}: `{check}` skipped, CI would not run it for this pull request")
         return
-    progress(f"commit {layer.id}: running `{check}` on the pull request's last commit")
-    code, output = run_with_status(tree, check, display, f"commit {layer.id}: `{check}`")
+    code, output = _run_remembering(
+        tree, passed if tip.remember else None, tip.run, check, pull_base, tip.name, layer, progress, display, " on the pull request's last commit"
+    )
     if code == UNAVAILABLE:
         progress(f"commit {layer.id}: {NOT_RUN}{name}: {unavailable_reason(output)}")
     elif code != 0:
@@ -271,6 +311,7 @@ def replay(
     progress: Progress = silent,
     display: Display = hidden,
     tip_checks: Sequence[TipCheck] = (),
+    passed: Passed | None = None,
 ) -> list[LayerResult]:
     """Apply each layer, in the order given, on a scratch worktree of `base`; run every check after each.
 
@@ -280,6 +321,8 @@ def replay(
     that pull request's own commits as CI will once the earlier pull requests have merged.
 
     A tip check runs once per pull request, after the checks of the pull request's last commit, when its gate says CI would run the job.
+
+    With `passed`, a check that already passed on the same state (see `land_series.passed`) is not run again, and the replay says so.
 
     Returns what happened to each layer. Raises ReplayError at the first layer that is refused, does not apply or fails a check.
     """
@@ -314,13 +357,13 @@ def replay(
                 current, pull_base = layer.number, git_text(git_run(tree, "rev-parse", "HEAD"))
             progress(f"commit {layer.id}: applying the patch on {onto}")
             apply_layer(tree, layer, onto)
-            for check in (check.at(pull_base) for check in checks):
-                progress(f"commit {layer.id}: running `{check}`")
-                failure = run_check(tree, check, display, f"commit {layer.id}: `{check}`")
-                if failure is not None:
-                    raise ReplayError(f"commit {layer.id} fails `{check}`:\n{failure}")
+            for original in checks:
+                check = original.at(pull_base)
+                code, output = _run_remembering(tree, passed, original, check, pull_base, "", layer, progress, display)
+                if code != 0:
+                    raise ReplayError(f"commit {layer.id} fails `{check}`:\n{output}")
             if tips[layer.number] == layer.id:
                 for tip in tip_checks:
-                    _run_tip_check(tree, tip, layer, pull_base, progress, display)
+                    _run_tip_check(tree, tip, layer, pull_base, progress, display, passed)
             results.append(LayerResult(layer, applied=True, commit=git_text(git_run(tree, "rev-parse", "HEAD"))))
     return results

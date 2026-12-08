@@ -86,6 +86,14 @@ def test_a_job_that_reports_not_run_is_not_counted_as_passed() -> None:
     assert stream.getvalue().splitlines()[-1] == "  ! doc-site: Google Chrome is not installed  not run"
 
 
+def test_a_remembered_check_counts_as_passed_and_says_how_long_ago() -> None:
+    stream = io.StringIO()
+
+    Console(stream).say("commit 0001a: `uv run pytest x` remembered, it passed on this state 3m ago")
+
+    assert stream.getvalue().splitlines()[-1] == "  ✓ pytest x  remembered: it passed on this state 3m ago"
+
+
 def test_a_skipped_check_says_why_without_a_time() -> None:
     stream = io.StringIO()
 

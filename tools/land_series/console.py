@@ -19,6 +19,7 @@ OK, FAILED, SKIPPED, NOTE = "✓", "✗", "-", "•"
 SUBJECT = re.compile(r"^((?:commit|pull request) \S+|#\d+): (.*)$")
 RUNNING = re.compile(r"^running `(.+?)`(?: (on the pull request's last commit))?$")
 SKIPPED_CHECK = re.compile(r"^`(.+?)` skipped, (.*)$")
+REMEMBERED_CHECK = re.compile(r"^`(.+?)` remembered, (.*)$")
 FULL_SHA = re.compile(r"\b([0-9a-f]{10})[0-9a-f]{30}\b")
 COMMAND_PREFIXES = ("uv run python -m ", "uv run ")
 
@@ -97,6 +98,8 @@ class Console:
             self._pending = (short_command(command) + (f"  {self.paint(f'({where})', DIM)}" if where else ""), self._clock())
         elif skipped := SKIPPED_CHECK.match(text):
             self._row(SKIPPED, YELLOW, short_command(skipped.group(1)), skipped.group(2))
+        elif remembered := REMEMBERED_CHECK.match(text):
+            self._row(OK, GREEN, short_command(remembered.group(1)), "remembered: " + remembered.group(2))
         elif text.startswith("not run: "):
             self._row("!", YELLOW, text.removeprefix("not run: "), "not run")
         else:

@@ -6,9 +6,6 @@ status: not-started
 blocked: false
 summary: "Replace the beszel-agent proxy's CONTAINERS=1 flag with a rules file naming the calls the pinned agent makes, delivered to the host and tried against the proxy image."
 super_project: compose-stack-files
-depends_on:
-  - project: PROJ-backup-agent-compose-app
-    reason: "That project moves the proxy rules file this one models its own on and settles how such a file reaches a host through the compose role."
 allowed_paths:
   - docker/beszel-agent/**
   - ansible/inventory/group_vars/all/app_catalog.yaml
@@ -73,7 +70,7 @@ Stop conditions are in [`README.md#stop-conditions`](README.md#stop-conditions);
 
 - **Allowed to change:** `allowed_paths` in the frontmatter, enforced.
 - **Must not change:** the `backup_agent` role and its scenario; the linked decision's text; which calls Beszel makes. A change to how `ansible/roles/compose/` deploys an app stops the work and goes to the maintainer.
-- **Relevant files and interfaces:** `docker/beszel-agent/compose.yaml`; `ansible/roles/backup_agent/files/docker-api-rules.cfg` and `ansible/roles/backup_agent/molecule/docker_api_rules/` for its fake-socket check and `ansible/roles/backup_agent/molecule/default/` for the shape of a rules file and its hash label; `ansible/playbooks/ci_boot_test.yaml` and the `compose-boot-test` job, which boot the real compose file in CI.
+- **Relevant files and interfaces:** `docker/beszel-agent/compose.yaml`; `docker/backup-agent/configs/docker-api-rules.cfg` and `ansible/roles/backup_agent/molecule/docker_api_rules/` for its fake-socket check and `docker/backup-agent/compose.yaml.j2` for the shape of a rules file mounted read-only; `ansible/playbooks/ci_boot_test.yaml` and the `compose-boot-test` job, which boot the real compose file in CI.
 - **Required checks:** `pre-commit run --all-files` with the hooks that need Docker or network skipped and named; `uv run pytest` from `tools/`; the call-set check on the pinned proxy image; a re-read of the agent's source at the pinned tag.
 
 ## Risks
@@ -83,7 +80,7 @@ Stop conditions are in [`README.md#stop-conditions`](README.md#stop-conditions);
 
 ## Open items
 
-1. How an edit to the rules file recreates the proxy. An `app_catalog` `configs` entry renders its source through `template`, which leaves a file with no Jinja syntax byte for byte, as the `backup_agent` rules file is. The file then reaches the host through the compose role, mounted read-only as [ADR 0087 (Ansible-rendered files in containers)](../decisions/0087-delivering-files-ansible-renders-to-a-container/revision-000.md) decides. A content label on the proxy, as `backup_agent` renders into its compose template, recreates it on a change until the compose role restarts a container whose mounted file changed; whether the label can be rendered from `docker/beszel-agent/compose.yaml` without a change under `ansible/roles/compose/` is settled in stage 1, and a change there stops the work.
+1. How an edit to the rules file recreates the proxy. An `app_catalog` `configs` entry renders its source through `template`, which leaves a file with no Jinja syntax byte for byte, as the `backup_agent` rules file is. The file then reaches the host through the compose role, mounted read-only as [ADR 0087 (Ansible-rendered files in containers)](../decisions/0087-delivering-files-ansible-renders-to-a-container/revision-000.md) decides. The compose role labels a service that mounts a file read-only from its stack directory with a checksum of that file, as it does for the `backup-agent` proxy, so a change recreates the proxy; stage 1 shows it for `beszel-agent`, and a change under `ansible/roles/compose/` stops the work.
 2. Where the call-set check runs. `beszel-agent` has no role or scenario of its own, and the fake socket and checker that `backup_agent` uses live under that role. Sharing them moves files out of a role this project must not change, so that needs its own change first; copying them duplicates a checker.
 
 The rules admit neither `GET /info` nor `GET /images/{name}/json`: today's flags refuse both, so the file changes nothing the hub shows.

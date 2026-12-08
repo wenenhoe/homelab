@@ -7,7 +7,7 @@ short: Role-deployed stack compose
 solution: "The stack's compose file lives under docker/ like every other app's, the host declares the app in compose_apps, and its own role deploys it through the compose role's tasks as a self-managed app"
 summary: "Where the compose file of a stack that its own role deploys lives, how a host declares that it runs the stack, and which mechanisms treat it like any other app."
 topic: deployment-platform
-status: approved
+status: accepted
 ---
 
 # 0088. Where a role-deployed stack's compose file lives
@@ -25,60 +25,40 @@ and checked like every other.
 
 ## Context
 
-- `backup-agent` is the only stack deployed the second way. Its role renders
-  `ansible/roles/backup_agent/templates/compose.yaml.j2` into
-  `{{ compose_deploy_dir }}/backup-agent` and runs `docker_compose_v2` itself,
-  in Play 8, after every other app's volumes exist. Every other compose file in
-  the repository is under `docker/<app>/`, and `bind9`, `caddy` and `openbao`
-  are the self-managed apps: listed in `compose_self_managed_apps`, left out of
-  `compose_app`'s loop, and deployed by their own roles through the `compose`
-  role's `init` and `deploy` tasks for their own `resolved_apps` entry.
-- What a stack gets from being in `compose_apps` and `docker/`:
-  - `compose/tasks/deploy.yaml` records its result, which the end-of-run
-    report reads. An app in `resolved_apps` with no recorded result is
-    reported as unfinished; `backup-agent` is not in `resolved_apps` and is
-    not reported.
-  - Orphan cleanup treats a stack directory that no host's `compose_apps`
-    names as removable. `backup-agent` is on `compose_cleanup_exclude` for
-    that reason, since cleanup would stop its container.
-  - CI decides its app set from `docker/<app>/compose.yaml*`, and a boot-test
-    exclusion file names the apps that cannot boot in isolation.
+- `backup-agent` was the only stack whose role rendered its own compose file and
+  ran Compose itself, in Play 8 after every other app's volumes exist. `bind9`,
+  `caddy` and `openbao` are the self-managed apps: listed in
+  `compose_self_managed_apps`, left out of `compose_app`'s loop, and deployed by
+  their own roles through the `compose` role's `init` and `deploy` for their own
+  `resolved_apps` entry.
+- A stack in `compose_apps` and `docker/` is recorded for the end-of-run report,
+  protected from orphan cleanup by being listed rather than by an exclusion, and
+  counted by CI, which reads `docker/<app>/compose.yaml*` and a boot-test
+  exclusion file.
 - A host runs the agent exactly when its `backup_plan` is non-empty
   ([ADR 0068 (Backup defaults)](../0068-where-per-app-backup-settings-get-their-defaults/revision-000.md)),
   and `backup_plan` is `resolved_apps | backup_plan(backup_defaults)`. The
-  catalog validator already computes which hosts run a backed-up app, from
-  plain inventory YAML, to check their SeaweedFS credentials.
+  catalog validator already computes which hosts run a backed-up app, from plain
+  inventory YAML.
 - Roles read `resolved_apps` and never `app_catalog`
   ([ADR 0065 (App defaults merge)](../0065-where-app-defaults-and-host-intent-are-merged/revision-000.md)).
-  The consumers of `resolved_apps` that look at an app's contents select on
-  `routes` being defined (`caddy`, `bind9`, `caddy_cert_expiry`) or read only
-  `name` (`deploy_report`). Stale-volume cleanup finds an app's volumes by the
-  label `homelab.app=<name>`, and the agent's volumes are other apps' external
-  volumes.
-- The stack's other files are not all static. The per-app `conf.d` schedules
-  come from a loop over `backup_plan`, `.env` and the GPG key carry secrets, and
-  `notification-failure.template` is Go template text whose `{{ ... }}` Jinja
-  would try to render. A catalog `configs` entry is a fixed `src`, `dest`,
-  `mode`, `owner`, `group`, `force` and `no_log`, rendered through `template`,
-  with no condition. The Docker API rules file for the proxy sidecar has no
-  Jinja delimiters, and the sidecar's compose label carries its hash.
-- `compose-syntax-check` skips `.j2` compose files, so a templated compose file
-  is checked by the Molecule scenarios that deploy it.
+- The stack's other files are not all static: the `conf.d` schedules come from a
+  loop over `backup_plan`, `.env` and the GPG key carry secrets, and the
+  notification template is Go template text that Jinja would try to render. A
+  catalog `configs` entry has no condition. The proxy's rules file has no Jinja
+  delimiters and passes through `template` byte for byte.
 - The `compose` role labels every service that mounts a file read-only from its
-  stack directory with a checksum of what it mounts, and recreates the service
-  when the checksum changes
+  stack directory with a checksum of what it mounts and recreates the service
+  when it changes
   ([`volumes.md`](../../topics/deploy/volumes.md#files-mounted-read-only-from-the-stack-directory)).
-  In this stack that is the proxy (the rules file) and the agent (`conf.d`, the
-  GPG key and the notification template), the same files the compose file's own
-  two checksum labels cover by hand. A deploy through the `compose` role adds
-  the label to both services, so it recreates both once whatever the compose
-  file's bytes are.
-- The rules file passes through the catalog's `template` path byte for byte: it
-  has no Jinja delimiters and `template` keeps its trailing newline, checked by
-  rendering it and comparing.
-- Every catalog entry names a service record in `doc:`, a topic doc with the
-  seven sections [ADR 0100 (Recording a system's integration)](../0100-recording-how-a-system-is-integrated/revision-001.md)
-  sets, and the docs check fails an entry without one.
+  Here that is the proxy (the rules file) and the agent (`conf.d`, the key, the
+  notification template), the files the compose file's own checksum labels
+  covered by hand. A deploy through the role adds the label, so it recreates both
+  once whatever the compose file's bytes are.
+- Every catalog entry names a service record in `doc:`
+  ([ADR 0100 (Recording a system's integration)](../0100-recording-how-a-system-is-integrated/revision-001.md)).
+- `compose-syntax-check` skips `.j2` compose files, so the Molecule scenarios
+  that deploy it check a templated one.
 
 ## Decision
 
@@ -138,22 +118,15 @@ and checked like every other.
 
 - A host's backup coverage depends on an entry written by hand. A missing entry
   fails the validator in CI and the role at deploy time; it cannot pass quietly.
-- The rules file sits on hosts that have no stop-during-backup app. The
-  `no_stop_apps` scenario asserts that the proxy service is absent instead of
-  the file.
-- `backup-agent` appears in the end-of-run report, and orphan cleanup removes
-  its stack on a host that drops the entry.
-- The first deploy recreates the agent and its proxy on every backup host,
-  once. A recreation during a running backup interrupts it, as an image bump or
-  an edit to a schedule does today.
-- The compose file's syntax is checked only by the role's Molecule scenarios,
-  as it is today.
+- The rules file sits on hosts that have no stop-during-backup app, where the
+  proxy service is absent.
+- `backup-agent` appears in the end-of-run report, and orphan cleanup removes its
+  stack on a host that drops the entry.
+- The first deploy recreates the agent and its proxy on every backup host, once.
+  A recreation during a running backup interrupts it, as an image bump or an
+  edit to a schedule does.
 - The files the role generates stay in the role. Moving the static ones that
   Jinja would not corrupt is a separate decision.
-- Topic docs that state where compose files live, how cleanup excludes stacks,
-  and which apps CI skips change in the pull requests that change those
-  behaviours. [`conventions.md`](../../topics/engineering/conventions.md) states
-  today's exception.
 
 ## Invariants
 
@@ -172,7 +145,11 @@ and checked like every other.
 
 ## Validation
 
-The catalog validator's two-way check on `backup-agent`, a unit test for it, the
-`backup_agent` Molecule scenarios deploying the symlinked compose file and
-asserting the rules file and that an edit to it recreates the proxy, and the
-`deploy_report` entry for the agent on every backup host.
+The catalog validator's two-way check on `backup-agent` with its unit tests; the
+`backup_agent` Molecule scenarios deploying the symlinked compose file through
+the `compose` role, asserting the rules file, the `compose` role's label on the
+proxy and the agent, and the proxy's absence on a host with no stop-during-backup
+app; the `no_stop_apps` scenario's recreation of the agent when a schedule
+changes; the `compose` role's `mounted_files` scenario, which shows a changed
+mounted file recreating its service; and the `deploy_report` entry for the agent
+on every backup host.

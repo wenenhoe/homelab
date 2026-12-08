@@ -7,7 +7,7 @@ short: On-site archive deletion
 solution: Object Lock in compliance mode on the backup bucket, with lifecycle rules run by an admin and worker beside SeaweedFS removing superseded versions once their lock ends
 summary: How an archive on `storage` survives a delete requested by the host that wrote it, and how the bucket still shrinks back to its retention window afterwards.
 topic: backup-recovery
-status: working
+status: approved
 ---
 
 # 0081. Protecting on-site backup archives from the host that wrote them
@@ -101,6 +101,43 @@ flags and the same identity shapes as production:
   target after it expired there
   ([`cloud-sync.md`](../../topics/disaster-recovery/cloud-sync.md)).
 
+Checked under Docker 29.9.3 and Compose 5.7.1, with the pinned images and the
+server's own flags:
+
+- An admin and a worker with `network_mode: service:seaweedfs` start beside the
+  server under its `cap_drop: [ALL]` and `no-new-privileges`, reach its master and
+  filer on localhost, and the worker registers `s3_lifecycle` and `vacuum`. The
+  image's entrypoint drops privilege with `su-exec`, which stops at `setgroups:
+  Operation not permitted` unless `CHOWN`, `SETGID` and `SETUID` are kept, as the
+  server keeps them. The admin listens on `127.0.0.1` only, on its HTTP and gRPC
+  ports and on the two compatibility listeners (12535, 22535, 23646, 33646). A
+  container on the server's network refused all four by the server's address and
+  reached its S3, filer and master ports.
+- A container joined with `network_mode: service:` keeps the namespace of the
+  server container it started beside. `docker compose up -d` after the server was
+  recreated started the admin and worker again in the new one. A restart of the
+  server in place (a crash, its restart policy, `docker restart`) did not: both
+  stayed `Up` in the dead namespace, retrying the master and never reconnecting,
+  until they were restarted themselves. Run under a shell wrapper that exits when
+  `localhost:9333/cluster/status` stops answering, both restarted once on their
+  own within a minute of the server's restart and the worker reconnected.
+- `docker-volume-backup` v2.51.0, the pinned image, uploaded as a backup identity
+  to a bucket with versioning and a one-day compliance default. Its prune
+  ("Pruned 4 out of 5 backups") left delete markers and removed no version. A
+  listing as that identity showed the newest archive only, and a delete of an
+  older version by `VersionId` was refused for it and for the bucket-admin
+  identity. The tool refuses to prune every archive it holds, so the run used a
+  negative `BACKUP_PRUNING_LEEWAY` to put the older ones past the deadline.
+  rclone 1.76, the pinned `cloud_sync` image, listed that prefix with and without
+  `--max-age`, copied the archive, and a second `copy --immutable` changed nothing.
+- A pruned archive became noncurrent at its delete marker's time, which is its
+  app's retention after the write and not the write time the version carries.
+- `storage`'s disk is 128 GB ([`tofu/main.tf`](../../../tofu/main.tf)) and the
+  largest archives are Minecraft's, about 1.7 GiB a day. The prune already holds
+  the bucket to the retention window, so the lifecycle adds the days between a
+  prune and the removal. How full the live volume is stays in the host and not in
+  this repository.
+
 ## Decision
 
 - **Lock the bucket.** The backup bucket has versioning enabled and Object Lock
@@ -128,12 +165,26 @@ flags and the same identity shapes as production:
   stack, in its network namespace (`network_mode: service:seaweedfs`), so the
   admin's loopback listener is the boundary. The admin API is never routed
   through Caddy and is not reachable from outside the stack. The worker's vacuum job replaces the master's sweep.
+  Both keep the server's capability set (`cap_drop: [ALL]`, with `CHOWN`,
+  `SETGID` and `SETUID` added back) and each runs under a wrapper that exits when
+  the master stops answering on localhost, so the restart policy rejoins the
+  server's current namespace after the server restarts in place.
+- **Notice a stopped worker.** A check on `storage` pushes its heartbeat to
+  Gatus only while no version has been noncurrent for more than two days,
+  counted from its delete marker's time, so a stopped worker shows as silence
+  ([ADR 0072 (Job heartbeats)](../0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)).
+  Two days is the rule's one day and a daily run, and the lock has ended by then
+  because no app's retention is shorter than the window.
+- **Notice a filling volume.** A second heartbeat of the same kind is withheld
+  while the data volume's free space is below a threshold kept in the repository.
 - **Convert once, then declare.** The existing bucket is converted in place by
   one runbook step through the S3 API: versioning back on, then the lock and the
   default retention. A rebuilt `storage` host takes the module's create path.
   After either, `seaweedfs_bucket` declares the state and is idempotent on it.
   Archives written before the conversion carry no lock and age out as they do
-  now.
+  now. The conversion waits until the volume has free space for four days of every
+  app's archives, the two the lifecycle adds and the two a stopped worker goes
+  unnoticed, which the operator measures on the live bucket first.
 - **Identities do not change.** Backup identities gain no action that sets
   retention or bypasses it, and the bucket-admin identity stays bucket-scoped.
 
@@ -157,40 +208,6 @@ flags and the same identity shapes as production:
 - **Leaving it as accepted residual risk.** The cloud copies cover the loss, but
   the first restore source would stay deletable by the host that wrote it.
 
-## Assumptions
-
-- **Claim:** the compose wiring works under Docker: the admin and worker start
-  in the server's network namespace, reach its master and filer on localhost,
-  and no container on `caddy-proxy` reaches the admin.
-  **Breaks if wrong:** the worker cannot connect, so there is no lifecycle and no
-  vacuum, or the admin needs a published port.
-  **Checked by:** a Molecule scenario on the SeaweedFS target. The listener and
-  reachability behaviour is checked in a bare namespace; `network_mode` itself
-  and the pinned image under Docker are not.
-- **Claim:** `docker-volume-backup`'s Go minio client uploads and prunes against
-  a versioned bucket with a default retention as the Python SDK did, and the
-  restore listing and `cloud_sync` work on the result.
-  **Breaks if wrong:** a backup fails to upload, or a pruned archive still shows
-  in a listing and is restored or relayed.
-  **Checked by:** the `backup_agent` and `cloud_sync` Molecule scenarios run
-  against a target created the way production will be.
-- **Claim:** a stopped or failing worker is noticed before the disk fills.
-  **Breaks if wrong:** lifecycle stops silently and the bucket grows.
-  **Checked by:** a check on `storage` that pushes its heartbeat to Gatus only
-  while no noncurrent version older than the lock window plus two days exists,
-  so a stopped worker shows as silence
-  ([ADR 0072 (Job heartbeats)](../0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)),
-  and a Molecule scenario that stops the worker and shows the heartbeat
-  withheld.
-- **Claim:** the data volume has room for the retention window plus two days of
-  the largest app's archives, with the rest of the host's use on top.
-  **Breaks if wrong:** the disk fills, and a locked archive cannot be removed over
-  S3 to make room.
-  **Checked by:** the volume's free space against the largest app's archive size,
-  before the conversion, and afterwards a heartbeat check of the same kind on the
-  volume's free space, withheld below a threshold kept in the repository and
-  tested the same way.
-
 ## Consequences
 
 - The lock is an S3-layer control. The filer API and `weed shell` bypass it, so
@@ -205,8 +222,8 @@ flags and the same identity shapes as production:
   cannot remove them over S3. It can fill the volume with them. This is a
   denial of space on `storage`, which the operator clears through the filer.
 - Writing a rogue newer archive is not addressed here; ADR 0079 covers it.
-- The stack gains two long-lived processes and the vacuum schedule moves to the
-  worker's job. A stopped worker means no lifecycle removal, while the master's
+- The stack gains two long-lived processes, each under a wrapper, and the vacuum
+  schedule moves to the worker's job. A stopped worker means no lifecycle removal, while the master's
   sweep resumes.
 - `amazon.aws` 11.5.0 has no lifecycle module. The rules need a collection that
   provides one or a direct API call.
@@ -246,7 +263,13 @@ flags and the same identity shapes as production:
   signing unit, and asserts it is removed on the same terms.
 - A unit test over `backup_plan` fails when an app's retention is below the lock
   window.
-- The operational signals for a stopped worker and for the volume's free space, once named.
+- A Molecule scenario stops the worker and shows the first heartbeat withheld,
+  and one that takes the volume's free space below the threshold shows the second
+  withheld; each is sent again once the cause is gone.
+- A Molecule scenario on the SeaweedFS target restarts the server in place and
+  shows the admin and worker rejoin it without anyone starting them.
+- The `backup_agent` and `cloud_sync` scenarios run against a target created the
+  way production will be, with versioning and the lock on.
 
 ## Reconsideration triggers
 

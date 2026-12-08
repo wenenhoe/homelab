@@ -231,7 +231,7 @@ jobs:
       - name: Setup uv
         uses: ./.github/actions/setup-uv-ansible
 
-      # The scope, close, start and accepted-records checks over the PR - see
+      # The scope, close, start, accepted-records and new-reliance checks over the PR - see
       # docs/topics/documentation/doc-checks.md.
       - name: Check the PR's changes to projects and accepted decisions
         run: >-

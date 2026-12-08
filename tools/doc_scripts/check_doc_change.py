@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Runs the four checks on a change to the documentation as one command.
+"""Runs the five checks on a change to the documentation as one command.
 
-The scope, close, start and accepted-records checks each judge one kind of
+The scope, close, start, accepted-records and new-reliance checks each judge one kind of
 change; they run together everywhere, so one entry point runs them. Every rule
 runs even when an earlier one fails, and the exit code is non-zero if any did.
 
@@ -41,10 +41,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from doc_scripts import check_accepted_records, check_project_close, check_project_scope, check_project_start
+from doc_scripts import check_accepted_records, check_new_reliance, check_project_close, check_project_scope, check_project_start
 from doc_scripts.doc_frontmatter import ROOT
 
-RULES = (check_project_scope, check_project_close, check_project_start, check_accepted_records)
+RULES = (check_project_scope, check_project_close, check_project_start, check_accepted_records, check_new_reliance)
 BASE_ENV = "CHECK_DOC_CHANGE_BASE"
 
 

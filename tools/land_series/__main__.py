@@ -10,6 +10,8 @@ kept branches, opens a pull request for each, waits for its checks and merges it
 confirms every merge). Once every pull request has landed the series files are deleted (`--keep` leaves them), each
 merged commit is listed with its full SHA, and the local branch of the base is fast-forwarded to it when that loses nothing
 (`git config --local land-series.fast-forward false` turns that off).
+A check of the default set that already passed on the same state (the same commits' trees and messages, on this machine, within a week) is
+remembered and not run again; `--fresh` runs everything. A `--check` replaces the default set and remembers nothing.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
 (the base for the first), and the pre-commit hooks over the files the commit changes, which is what committing runs; at each pull request's
 last commit the hooks run over every file as well, then the Python unit tests when CI's `python_unit_tests` filter is true for the
@@ -32,6 +34,7 @@ from land_series.kept import KeptError, branch_of, keep, leftovers
 from land_series.land import Landed, LandError, fetch, land
 from land_series.live import LiveBlock
 from land_series.manifest import Pull, SeriesError, order_layers, parse_base, parse_series
+from land_series.passed import Passed
 from land_series.pick import choose
 from land_series.replay import PULL_BASE, Check, ReplayError, TipCheck, replay
 from land_series.review import accept, ask
@@ -73,9 +76,13 @@ JOB_FILTERS = {
 }
 
 
+# Jobs whose answer changes with what they ask outside the code, so a pass is not remembered: `release-checksums` asks each publisher now.
+ALWAYS_RUN_JOBS = frozenset({"release-checksums"})
+
+
 def tip_check(job: str, command: Sequence[str], filter_name: str) -> TipCheck:
     gate = Check(("uv", "run", "python", "-m", "ci.scope.filter_scope", "--base", PULL_BASE, filter_name), cwd="tools")
-    return TipCheck(gate, Check(tuple(command), cwd="tools"), job)
+    return TipCheck(gate, Check(tuple(command), cwd="tools"), job, remember=job not in ALWAYS_RUN_JOBS)
 
 
 def default_tip_checks() -> list[TipCheck]:
@@ -142,6 +149,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--no-fetch", action="store_true")
     parser.add_argument("--check", action="append", default=[], metavar="COMMAND")
+    parser.add_argument("--fresh", action="store_true", help="run every check again, whatever passed before on the same state")
     parser.add_argument("--dry-run", action="store_true", help="replay and check only; leave no branches")
     parser.add_argument(
         "--accept-stops", action="store_true", help="with --dry-run on a throwaway machine, list the commits on the stop list and replay them without asking"
@@ -188,7 +196,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return status
         checks = [Check(tuple(shlex.split(command))) for command in args.check] or default_checks()
         tip_checks = [] if args.check else default_tip_checks()
-        results = replay(args.repo, layers, checks, accept if args.accept_stops else ask, base=args.base, progress=say, display=display, tip_checks=tip_checks)
+        passed = None if args.check else Passed(reuse=not args.fresh)
+        results = replay(
+            args.repo, layers, checks, accept if args.accept_stops else ask, base=args.base, progress=say, display=display, tip_checks=tip_checks, passed=passed
+        )
         kept = [] if args.dry_run else keep(args.repo, results)
     except LandError as error:
         console.fail()

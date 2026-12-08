@@ -9,7 +9,7 @@ import json
 import math
 import posixpath
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,12 +44,13 @@ class View:
     slug: str  # its directory on the site
     nav: str  # its label in the navigation
     condensed: bool = False  # opens on a narrow screen with an overview, its sections folded below it
+    at_rest: tuple[str, ...] = ()  # the columns a narrow screen shows of a row until it is opened
 
 
 VIEWS = (
     View("docs/project-planning.md", "project-planning", "Planning", condensed=True),
-    View("docs/decision-index.md", "decision-index", "Decisions"),
-    View("docs/topics/disaster-recovery/coverage.md", "dr-coverage", "DR coverage"),
+    View("docs/decision-index.md", "decision-index", "Decisions", at_rest=("ADR", "Decision", "Status")),
+    View("docs/topics/disaster-recovery/coverage.md", "dr-coverage", "DR coverage", at_rest=("App", "Routes", "Backup", "Record", "Tier")),
 )
 
 # What the home page says about each entry of the navigation.
@@ -142,8 +143,23 @@ def _chips(cell: str, resolve) -> str | None:
     return f'<div class="chips">{"".join(chips)}</div>'
 
 
-def _table(table: Table, resolve, chips: tuple[str, ...] = ()) -> str:
+def _has(cell: str) -> str:
+    return "\u2014" if cell in NO_VALUE else "\u2713"
+
+
+# What a closed row shows of a cell whose text is too long for a column on a narrow screen.
+SHORT_FORMS: dict[str, Callable[[str], str]] = {
+    "Routes": lambda cell: "\u2014" if cell in NO_VALUE else str(len(re.findall(r"`[^`]+`", cell))),
+    "Backup": _has,
+    "Record": _has,
+}
+
+
+def _table(table: Table, resolve, chips: tuple[str, ...] = (), at_rest: tuple[str, ...] = ()) -> str:
+    """The rows as a table, which a narrow screen shows as cards. Where the table has every column of `at_rest`, the script can close each
+    card to those; without it the cards are whole."""
     roles = roles_of(table.headers)
+    closes = bool(at_rest) and set(at_rest) <= set(table.headers)
     head = "".join(f"<th>{inline(h, resolve)}</th>" for h in table.headers)
     body = []
     for row in table.rows:
@@ -155,11 +171,24 @@ def _table(table: Table, resolve, chips: tuple[str, ...] = ()) -> str:
             if role == "status" and cell not in NO_VALUE:
                 key = status_key(text)
                 text = f'<span class="pill s-{key}">{text}</span>'
-            cells.append(f'<td class="{" ".join(classes)}" data-label="{inline(header, resolve)}">{text}</td>')
+            short = ""
+            if closes and header in at_rest:
+                classes.append("rest")
+                if header in SHORT_FORMS:
+                    short = f' data-short="{SHORT_FORMS[header](cell)}"'
+                    text = f'<span class="full">{text}</span>'
+            cells.append(f'<td class="{" ".join(classes)}" data-label="{inline(header, resolve)}"{short}>{text}</td>')
         has_eyebrow = any(role == "eyebrow" and cell not in NO_VALUE for role, cell in zip(roles, row, strict=True))
         classes = ([f"s-{key}"] if key else []) + ([] if has_eyebrow else ["ne"])
         body.append(f'<tr class="{" ".join(classes)}">{"".join(cells)}</tr>')
-    return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+    kind = ""
+    if closes:
+        # A table with a short form lines its closed rows up in columns, under their headings.
+        columns = any(header in SHORT_FORMS for header in at_rest)
+        kind = f' class="closes{" columns" if columns else ""}"'
+        if columns:
+            head = "".join(f"<th{' class="rest"' if h in at_rest else ''}>{inline(h, resolve)}</th>" for h in table.headers)
+    return f"<table{kind}><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
 
 
 def _grid(grid: Grid, resolve) -> str:
@@ -172,11 +201,11 @@ def _grid(grid: Grid, resolve) -> str:
     return f'<div class="numbers">{"".join(rows)}</div>'
 
 
-def _block(block: Block, resolve, anchors: Anchors, headings: list[Heading], chips: tuple[str, ...] = ()) -> str:
+def _block(block: Block, resolve, anchors: Anchors, headings: list[Heading], chips: tuple[str, ...] = (), at_rest: tuple[str, ...] = ()) -> str:
     if isinstance(block, Note):
         return f'<p class="note">{inline(block.text, resolve)}</p>'
     if isinstance(block, Table):
-        return _table(block, resolve, chips)
+        return _table(block, resolve, chips, at_rest)
     if isinstance(block, Grid):
         return _grid(block, resolve)
     if isinstance(block, Groups):
@@ -186,7 +215,7 @@ def _block(block: Block, resolve, anchors: Anchors, headings: list[Heading], chi
             headings.append(Heading(3, anchor, title))
             label = inline(title, resolve)
             link = f'<a class="tab-link" href="#{anchor}">{label}</a>'
-            tabs.append(f'<div class="tab">{link}<div class="panel"><h3 id="{anchor}">{label}</h3>{_table(table, resolve)}</div></div>')
+            tabs.append(f'<div class="tab">{link}<div class="panel"><h3 id="{anchor}">{label}</h3>{_table(table, resolve, at_rest=at_rest)}</div></div>')
         return f'<div class="tabs">{"".join(tabs)}</div>'
     raise TypeError(f"unknown block {block!r}")
 
@@ -640,7 +669,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
                     "title": item.heading,
                     "caption": caption,
                     "fold": _fold_count(item.block) if view.condensed else None,
-                    "html": _block(item.block, resolve, anchors, headings, ROADMAP_COLUMNS if item.heading == "Roadmap" else ()),
+                    "html": _block(item.block, resolve, anchors, headings, ROADMAP_COLUMNS if item.heading == "Roadmap" else (), view.at_rest),
                 }
             )
         files[f"{view.slug}/index.html"] = (

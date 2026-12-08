@@ -146,6 +146,45 @@ details.init>ul li:last-child{border-bottom:0}
  details.view[open]>summary::after{transform:rotate(90deg)}
 }
 
+/* cards a script has closed to their telling columns. A wide screen shows the whole table */
+td.more button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;background:none;color:var(--text-light);font-size:1.2rem;cursor:pointer}
+td.more button:enabled:hover{background:none;color:var(--accent)}
+td.more button::after{content:"\203A"}
+td.more button[aria-expanded="true"]::after{transform:rotate(90deg)}
+@media (min-width:62rem){td.more{display:none}}
+@media (max-width:61.99rem){
+ :is(section,.doc) tr[hidden]{display:none}
+ /* a panel of tabs is a flex item, which would grow to a closed row's unwrapped width */
+ .tabs>.tab>.panel{min-width:0}
+ :is(section,.doc) table.on tbody tr{cursor:pointer}
+ :is(section,.doc) table.on td.more{width:44px}
+ /* open, the card is as without the script, with the button at the end of its first line */
+ :is(section,.doc) table.on tr.open td.more{order:2;margin:-.5rem -.6rem -.5rem 0}
+ :is(section,.doc) table.on tr.open td.status+td.more,:is(section,.doc) table.on tr.open:not(:has(td.status:not(.none))) td.more{margin-left:auto}
+ /* closed: one line, which a long status drops from onto a second, with the button held at the row's end */
+ :is(section,.doc) table.on tbody tr:not(.open):not([hidden]){position:relative;gap:0 .6rem;min-height:44px;margin:0;padding:.2rem 44px .2rem .6rem;border-width:0 0 1px;border-radius:0;box-shadow:inset 4px 0 0 var(--c,transparent)}
+ :is(section,.doc) table.on tr:not(.open) td:not(.rest,.more){display:none}
+ :is(section,.doc) table.on tr:not(.open) td.more{position:absolute;right:0;top:50%;translate:0 -50%}
+ :is(section,.doc) table.on tr:not(.open) td.eyebrow::before{content:none}
+ :is(section,.doc) table.on tr:not(.open) td.eyebrow{order:0;flex:none}
+ :is(section,.doc) table.on tr:not(.open) td.title{order:1;flex:1 1 7rem;min-width:0;margin:0;font-size:1rem;overflow-wrap:anywhere}
+ :is(section,.doc) table.on tr:not(.open) td.status{order:2;flex:none;margin:0 0 0 auto}
+ /* in columns: the name takes the room left, each short form a column of its own under its heading */
+ :is(section,.doc) table.columns.on thead{position:static;display:block;width:auto;height:auto;overflow:visible;clip:auto}
+ :is(section,.doc) table.columns.on thead tr,:is(section,.doc) table.columns.on tbody tr:not(.open):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) repeat(4,3.1rem) 2rem;align-items:center;gap:0;padding:0 0 0 .6rem}
+ :is(section,.doc) table.columns.on tr:not(.open) td.more{position:static;order:3;translate:none}
+ :is(section,.doc) table.columns.on thead tr{border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;margin:0;background:none}
+ :is(section,.doc) table.columns.on thead th{position:static;display:none;padding:.25rem 0;border:0;background:none;font-size:.75rem;letter-spacing:0;text-transform:none;text-align:center}
+ :is(section,.doc) table.columns.on thead th.rest{display:block}
+ :is(section,.doc) table.columns.on thead th:first-child{text-align:left}
+ :is(section,.doc) table.columns.on tr:not(.open) td.rest:not(.title){display:block;order:2;width:auto;text-align:center}
+ :is(section,.doc) table.columns.on tr:not(.open) td.title{order:1}
+ :is(section,.doc) table.columns.on tr:not(.open) td.rest::before{content:none}
+ :is(section,.doc) table.columns.on tr:not(.open) td[data-short] .full{display:none}
+ :is(section,.doc) table.columns.on tr:not(.open) td[data-short]::after{content:attr(data-short)}
+ :is(section,.doc) table.columns.on tr:not(.open) td.more,:is(section,.doc) table.columns.on tr:not(.open) td.more button{width:2rem}
+}
+
 /* cards (phones, landscape phones, small tablets) */
 @media (max-width:61.99rem){
  :is(section,.doc) table,:is(section,.doc) tbody{display:block;border:0;border-radius:0;overflow:visible}

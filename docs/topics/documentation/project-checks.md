@@ -1,6 +1,6 @@
 # Project and Record Checks
 
-The hooks and jobs that keep project and decision records consistent: the project scope, close and start checks, the accepted-records check, the new-reliance check, the one command that runs them, the merge preparation that renumbers a patch series' lineages, and the helpers that suggest a project's scope and decision consolidations. The doc index, the drift check and the Mermaid render check are in [Doc Checks](doc-checks.md). How these sit in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md).
+The hooks and jobs that keep project and decision records consistent: the project scope, close and start checks, the accepted-records check, the new-reliance check, the one command that runs them, the merge preparation that renumbers a patch series' lineages, and the helpers that suggest a project's scope, decision consolidations and a draft decision's siblings. The doc index, the drift check and the Mermaid render check are in [Doc Checks](doc-checks.md). How these sit in the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md).
 
 ## The five project and record checks as one command
 
@@ -215,3 +215,22 @@ runs nowhere in CI and changes nothing. It lists accepted decisions that read li
 implementation detail (a Decision that names many files), which the maintainer may
 condense or move to a topic doc. With `--report` it adds where to find the approved
 revisions no project names. What a hit means is the maintainer's call.
+
+## Sibling suggestions
+
+[`tools/doc_scripts/suggest_adr_siblings.py`](../../../tools/doc_scripts/suggest_adr_siblings.py)
+is a helper, not a check: no hook or job runs it, it changes no file, and it exits 0 whatever it finds
+([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-008.md)).
+Run it from `tools/` on a draft revision 0 before opening a lineage, as item 4 of
+[the checklist before a lineage](../../decisions/README.md#lineages-and-revisions) asks:
+
+```text
+python3 -m doc_scripts.suggest_adr_siblings DRAFT [--top N]
+```
+
+`DRAFT` is the draft's file, in the tree or not, with `topic:` in its frontmatter. The lineages of that topic are
+ranked by how many distinct words their `short`, `summary` and Problem share with the draft's, a plural counted
+with its singular and common words left out. Lineages the draft already links, its own lineage, and those whose
+current revision is abandoned or retired are left out, as is one that shares no word. The top five, or `--top N`,
+are printed with their state, their summary and the words shared. Whether any of them is a sibling is the author's
+call: name the nearest one the record cites or would cite, and say why the new case is not its problem.

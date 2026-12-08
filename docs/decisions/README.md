@@ -68,8 +68,10 @@ Before creating a lineage, check that:
 2. a different solution could later answer the same problem;
 3. replacing the solution would replace the whole record. If part of it
    would still stand, that part is a second problem — make two lineages;
-4. no existing lineage already answers the question. Name the nearest
-   lineage the record cites or would cite, and say why the new case is not
+4. no existing lineage already answers the question. Run
+   [`suggest_adr_siblings`](../topics/documentation/project-checks.md#sibling-suggestions)
+   on the draft, which lists the lineages of its topic that share the most words
+   with it. Name the nearest lineage the record cites or would cite, and say why the new case is not
    that lineage's problem. A new case of a question an existing lineage
    answers is a new revision of it, which carries every Decision point,
    Invariant, Non-goal and trigger of the revision it supersedes and adds the

@@ -34,6 +34,12 @@ def resolve_link(referencing: Path, rel: str, root: Path = ROOT) -> Path | None:
     return None
 
 
+def linked_lineages(path: Path, body: str, by_dir: dict[Path, str], root: Path = ROOT) -> set[str]:
+    """The ids of the lineages the markdown links in `body`, a text at `path`, name. `by_dir` maps the resolved
+    directory of each lineage to its id."""
+    return {by_dir[target.parent] for rel in MD_LINK_RE.findall(body) if (target := resolve_link(path, rel, root)) and target.parent in by_dir}
+
+
 def lineage_citations(lineages: list[Lineage], root: Path = ROOT) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """`(cites, cited_by)`: for each lineage id, the sorted ids of the lineages its current revision links and
     of the lineages whose current revision links it. Every lineage has an entry, empty when it has none. A
@@ -44,8 +50,7 @@ def lineage_citations(lineages: list[Lineage], root: Path = ROOT) -> tuple[dict[
     for lineage in lineages:
         path = lineage.current().path
         _, body = split(path.read_text(encoding="utf-8"))
-        targets = {by_dir.get(target.parent) for rel in MD_LINK_RE.findall(body) if (target := resolve_link(path, rel, root))}
-        for other in sorted(t for t in targets if t is not None and t != lineage.id):
+        for other in sorted(linked_lineages(path, body, by_dir, root) - {lineage.id}):
             cites[lineage.id].append(other)
             cited_by[other].append(lineage.id)
     return cites, {lineage_id: sorted(citers) for lineage_id, citers in cited_by.items()}

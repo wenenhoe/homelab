@@ -36,7 +36,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 | :--- | :--- |
 | `generate_doc_indexes`, `check_doc_drift`, `check_doc_change` | pre-commit hooks; `check_doc_change` also in the `project-checks` job |
 | `check_mermaid` | the `mermaid-check` job only ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check), [ADR 0078 (Diagram render check)](../../../decisions/0078-checking-that-diagrams-in-docs-render/revision-000.md)) |
-| `suggest_project_scope`, `suggest_adr_consolidation` | nowhere: they print advice ([scope](../../documentation/project-checks.md#scope-suggestions), [consolidation](../../documentation/project-checks.md#consolidation-suggestions)) |
+| `suggest_project_scope`, `suggest_adr_consolidation`, `suggest_adr_siblings` | nowhere: they print advice ([scope](../../documentation/project-checks.md#scope-suggestions), [consolidation](../../documentation/project-checks.md#consolidation-suggestions), [siblings](../../documentation/project-checks.md#sibling-suggestions)) |
 
 Workflow YAML and `.github/scripts/` keep only what needs Actions (`uses:` steps, caches, registry login) or is a plain command sequence. `.github/scripts/` holds no Python.
 

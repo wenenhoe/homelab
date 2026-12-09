@@ -1,0 +1,19 @@
+[Unit]
+Description={{ item.description }}
+Documentation=https://github.com/wenenhoe/homelab/blob/main/docs/topics/monitoring/gatus.md
+StartLimitIntervalSec=0
+# Liveness signal only: a failed check pushes nothing, and Gatus alerts on the
+# missing heartbeat (docs/topics/monitoring/gatus.md).
+OnSuccess=gatus-push-{{ item.job }}.service
+
+[Service]
+Type=oneshot
+User=root
+# Without a timeout, a store that accepts the connection and never answers would
+# leave this unit activating for good and the timer would not run it again.
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ExecStart=/usr/bin/python3 /usr/local/libexec/seaweedfs-check.py {{ item.check }} /etc/seaweedfs-check/config.json

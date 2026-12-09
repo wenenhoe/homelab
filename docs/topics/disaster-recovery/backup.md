@@ -120,7 +120,8 @@ copy exists off-host," not HA for the backup target itself.
   jobs. A container keeps the namespace of the server container it started
   beside, so each exits when the master stops answering on localhost and its
   restart policy starts it in the server's current namespace after the server
-  restarts in place. The bucket does not use lifecycle rules yet.
+  restarts in place. One bucket-wide lifecycle rule, declared by `seaweedfs_bucket`, gives
+  the worker its work; see [Bucket creation](#bucket-creation).
 
 ## Bucket creation
 
@@ -139,8 +140,11 @@ locked version by its id is refused for the host that wrote it and for the
 bucket-admin identity alike, and no identity holds an action that sets or bypasses
 retention. Each agent still prunes by retention (see "What's backed up") with a
 plain delete, which on a versioned bucket adds a delete marker and keeps the
-archive as a noncurrent version. The archive's data stays stored until a lifecycle
-job removes it, and none runs yet, so the bucket only grows until then.
+archive as a noncurrent version. One lifecycle rule on the bucket removes a version
+a day after it became noncurrent, a delete marker with nothing behind it, and a
+multipart upload left open for a day. The worker runs it once a day and skips a
+version whose lock has not ended, so an archive's data is removed only after its
+prune and its lock are both over: about the retention window plus two days.
 
 The S3 module refuses to turn Object Lock on for a bucket that exists, so the role
 fails on a bucket made before it declared the lock, which includes the live one. Run the conversion below
@@ -149,6 +153,26 @@ deploy on an unconverted bucket leaves it versioned and unlocked, where a prune 
 nothing. A rebuilt `storage` host creates the bucket with the lock and
 needs no conversion. Archives written before the conversion carry no lock and
 age out as they do now.
+
+### Lifecycle checks
+
+`seaweedfs_bucket`'s `signals` tasks (Play 5, after the bucket) install two hourly
+systemd timers on `storage`. Each check pushes its Gatus heartbeat only when it finds
+nothing wrong, so a problem is the silence of `seaweedfs-lifecycle` or
+`seaweedfs-free-space`, which alerts to the `backups` topic within three hours
+([`gatus.md`](../monitoring/gatus.md)).
+
+- **`seaweedfs-lifecycle-check`** fails when a version has been noncurrent for more than
+  48 hours, counted from the delete marker or newer version that superseded it. The
+  rule's day and the worker's daily run explain two days; the lock has ended by then
+  because no app keeps archives for less than the lock window. It means the worker has
+  stopped or the job is failing: check `docker logs seaweedfs-worker`.
+- **`seaweedfs-free-space-check`** fails when the filesystem holding the data volume has
+  less than 20% free, the point at which Beszel's disk alert also fires. Clear space or
+  grow the disk before the volume fills, since a full volume stops every backup.
+
+`seaweedfs_bucket_noncurrent_max_age_hours` and `seaweedfs_bucket_min_free_percent` set
+the two limits in the role's defaults.
 
 ### Converting a bucket
 

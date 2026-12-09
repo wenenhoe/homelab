@@ -133,3 +133,46 @@
       ansible.builtin.assert:
         that:
           - (seaweedfs_bucket_workers_again.stdout | from_json | first).Capabilities.keys() | sort == ['s3_lifecycle', 'vacuum']
+
+    # --- the lifecycle rule and the job it drives ---------------------------------------------------------------------
+    - name: Run the lifecycle job once and read what it leaves
+      ansible.builtin.script:
+        cmd: >-
+          drive_lifecycle.py http://{{ seaweedfs_bucket_server_ip }}:8333 {{ seaweedfs_s3_bucket }}
+          {{ seaweedfs_admin_access_key }} {{ seaweedfs_admin_secret_key }}
+        executable: /usr/bin/python3
+      register: seaweedfs_bucket_drive
+      changed_when: false
+
+    - name: Parse the job's results
+      ansible.builtin.set_fact:
+        seaweedfs_bucket_drive_result: "{{ seaweedfs_bucket_drive.stdout | from_json }}"
+
+    - name: Confirm the role declared one rule with the three actions, and the scenario put it back
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_drive_result.declared | length == 1
+          - seaweedfs_bucket_drive_result.declared[0].ID == 'expire-superseded'
+          - seaweedfs_bucket_drive_result.declared[0].Status == 'Enabled'
+          - seaweedfs_bucket_drive_result.declared[0].NoncurrentVersionExpiration.NoncurrentDays == 1
+          - seaweedfs_bucket_drive_result.declared[0].Expiration.ExpiredObjectDeleteMarker
+          - seaweedfs_bucket_drive_result.declared[0].AbortIncompleteMultipartUpload.DaysAfterInitiation == 1
+          - seaweedfs_bucket_drive_result.restored == seaweedfs_bucket_drive_result.declared
+
+    - name: Confirm every version and marker was there before the job ran
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_drive_result.before.versions | length == 9
+          - seaweedfs_bucket_drive_result.before.markers | length == 4
+
+    # The unlocked superseded versions go down to one each, an archive's .sig on the same terms, and the locked archive's
+    # versions all stay. The marker over an orphaned key goes, and the markers over keys that still have a version stay.
+    - name: Confirm the job removed what was expired and nothing that is locked
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_drive_result.after_second.versions | select('equalto', 'app/a.tar.gpg') | list | length == 1
+          - seaweedfs_bucket_drive_result.after_second.versions | select('equalto', 'app/a.tar.gpg.sig') | list | length == 1
+          - seaweedfs_bucket_drive_result.after_second.versions | select('match', '^app/locked') | list | length == 3
+          - seaweedfs_bucket_drive_result.after_second.versions | select('match', '^app/orphan') | list | length == 0
+          - seaweedfs_bucket_drive_result.after_second.markers | sort == ['app/a.tar.gpg', 'app/a.tar.gpg.sig', 'app/locked.tar.gpg']
+        fail_msg: "{{ seaweedfs_bucket_drive_result | to_json }}"

@@ -1,0 +1,47 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    backup_defaults:
+      retention_days: 3
+    seaweedfs_s3_proto: http
+    seaweedfs_s3_bucket: molecule-test-signals-bucket
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+    # gatus_push's install.yaml reads these two maps; production derives them from heartbeat_jobs
+    # (group_vars/all/main.yaml). The host does not resolve, so a push unit's curl fails the way it does with no Gatus in
+    # CI, and verify.yml reads whether the unit started, not whether the push arrived.
+    heartbeat_push_urls:
+      seaweedfs-lifecycle: http://gatus-test.invalid/api/v1/endpoints/backups_seaweedfs-lifecycle/external?success=true
+      seaweedfs-free-space: http://gatus-test.invalid/api/v1/endpoints/backups_seaweedfs-free-space/external?success=true
+    heartbeat_job_tokens:
+      seaweedfs-lifecycle: molecule-dummy-gatus-token-lifecycle
+      seaweedfs-free-space: molecule-dummy-gatus-token-free-space
+  tasks:
+    # prepare.yml started the target; facts do not carry over from it.
+    - name: Discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_signals_info
+
+    - name: Point this scenario's endpoint at the discovered IP
+      # noqa: var-naming[no-role-prefix] — the role consumes this global name, and the IP is known only after the
+      # discovery above.
+      ansible.builtin.set_fact:
+        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_signals_info.container.NetworkSettings.Networks.bridge.IPAddress }}:8333"
+
+    - name: Create the bucket
+      ansible.builtin.include_role:
+        name: seaweedfs_bucket
+
+    # The mount of the throwaway filesystem the instance already has, so the free-space check reads a path that exists.
+    - name: Install the checks
+      vars:
+        seaweedfs_bucket_data_path: /var
+        seaweedfs_bucket_noncurrent_max_age_hours: 48
+        seaweedfs_bucket_min_free_percent: 1
+      ansible.builtin.include_role:
+        name: seaweedfs_bucket
+        tasks_from: signals.yaml

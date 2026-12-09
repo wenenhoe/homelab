@@ -21,4 +21,4 @@ backup_agent:
 seaweedfs_bucket:
   - [server_error, default, wrong_credentials]
   - [cold_start, identity_scoping, converted_bucket]
-  - [lifecycle_jobs, unlocked_bucket]
+  - [lifecycle_jobs, unlocked_bucket, signals]

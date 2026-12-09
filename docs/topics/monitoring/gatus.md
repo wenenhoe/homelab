@@ -40,6 +40,7 @@ rather than a shorter interval.
 | :--- | :--- | :--- | :--- |
 | `backup-security`, `backup-services`, `backup-play` | `backups` | 1 hour | 3 hours |
 | `cloud-sync` | `backups` | 1 day | 26 hours |
+| `seaweedfs-lifecycle`, `seaweedfs-free-space` | `backups` | 1 hour | 3 hours |
 | `rotation-read-watcher` | `backups` | 10 minutes | 15 minutes |
 | `cert-expiry-security`, `-storage`, `-play`, `-services` | `certs` | 1 day | 26 hours |
 | `cert-renewer-lldap`, `cert-renewer-openbao` | `certs` | 1 day | 26 hours |
@@ -149,6 +150,7 @@ the config or the unit changed.
 | Job | Pushed from | Unit that triggers it |
 | :--- | :--- | :--- |
 | `cloud-sync` | `cloud_sync` on `storage` | `cloud-sync.service` |
+| `seaweedfs-lifecycle`, `seaweedfs-free-space` | `seaweedfs_bucket`'s `signals` tasks on `storage` | `seaweedfs-lifecycle-check.service`, `seaweedfs-free-space-check.service` |
 | `cert-expiry-<host>` | `caddy_cert_expiry` on each app host | `cert-expiry-check.service` |
 | `cert-renewer-<app>` | `step_ca_cert` for each app | `cert-renewer-heartbeat@<app>.service`, below |
 

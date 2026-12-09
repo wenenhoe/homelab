@@ -206,6 +206,7 @@ ENTRIES: tuple[Entry, ...] = (
     collection("community.docker", "GPL-3.0", "ansible-collections/community.docker", "COPYING"),
     collection("ansible.posix", "GPL-3.0", "ansible-collections/ansible.posix", "COPYING"),
     collection("amazon.aws", "GPL-3.0", "ansible-collections/amazon.aws", "COPYING"),
+    collection("community.aws", "GPL-3.0", "ansible-collections/community.aws", "COPYING"),
     collection("community.hashi_vault", "GPL-3.0", "ansible-collections/community.hashi_vault", "LICENSE"),
     collection("community.crypto", "GPL-3.0", "ansible-collections/community.crypto", "COPYING"),
     collection("konstruktoid.hardening", "Apache-2.0", "konstruktoid/ansible-collection-hardening", "LICENSE"),

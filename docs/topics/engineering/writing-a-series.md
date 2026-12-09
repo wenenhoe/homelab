@@ -52,7 +52,7 @@ One line per layer, in landing order, in a file written outside the checkout:
 
 - The commits are those above `origin/<base>`, oldest first, and the counts add up to all of them.
 - A layer of one commit may leave out its title, which is then its commit's subject. A layer of several is given one, a subject of [the commit form](conventions.md#commits) of at most 72 characters ([naming a layer](#naming-a-layer)).
-- Numbering starts at `0001`, or after the highest number in each series file given with `--after`, the files not yet merged. A slug of those files is not reused.
+- Numbering starts at `0001`, or after the highest number in each series file given with `--after`, the files not yet merged. A slug of those files is not reused. The manifest then says `# after: <slug>` for the last pull request of those files, so [`land_series`](landing-a-series.md#following-another-series) waits for it or meets it by order, and the delivery replays those files together with the new one, so the combination is what is checked.
 
 For example, a layer of two commits and one of a single commit:
 
@@ -106,4 +106,4 @@ The options:
 | `--slug SLUG`, `--title TITLE` | With no plan file, the one layer's slug (the branch's name otherwise) and title. They are refused beside a plan file |
 | `--out DIR` | The directory for the series file and its log, a new one otherwise. One inside the checkout is refused, since the file would be an untracked change |
 | `--base BRANCH` | The branch the series lands on, `main` otherwise; it puts `# base: BRANCH` in the manifest |
-| `--after FILE` | A series file not merged yet, which numbering follows (repeatable) |
+| `--after FILE` | A series file not merged yet, which numbering, `# after:` and the replay follow (repeatable) |

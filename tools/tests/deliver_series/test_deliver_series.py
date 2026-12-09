@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from _delivery_repo import BOT, MAINTAINER, TRAILER, Workspace, commit, git, message
 from deliver_series.__main__ import main
-from land_series.manifest import order_layers, parse_base, parse_series
+from land_series.manifest import order_layers, parse_after, parse_base, parse_series
 
 TITLE = "feat(gateway): declare the production gateway"
 
@@ -89,6 +89,17 @@ def test_numbering_follows_a_series_not_yet_merged(workspace: Workspace, plan_fi
 
     [second] = series_files(workspace)
     assert [layer.id for layer in parse_series(second.read_bytes())] == ["0002a"]
+    assert parse_after(second.read_bytes()) == "first-try"
+
+
+def test_a_series_that_follows_none_has_no_after_line(workspace: Workspace, plan_file: Path) -> None:
+    workspace.commit("feat(gateway): add the vm")
+    plan_file.write_text("first-try 1\n")
+
+    assert deliver(workspace, plan_file) == 0
+
+    [written] = series_files(workspace)
+    assert parse_after(written.read_bytes()) is None
 
 
 def test_a_series_for_another_branch_names_it(workspace: Workspace, plan_file: Path) -> None:

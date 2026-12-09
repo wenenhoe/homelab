@@ -15,6 +15,9 @@ allowed_paths:
   - ansible/roles/cloud_sync/molecule/**
   - ansible/tests/test_backup_plan.py
   - .config/.trivyignore
+  - tools/ci/gates/compose_hardening_rules.py
+  - docs/topics/records/seaweedfs.md
+  - .github/molecule-shards.yml
   - docs/topics/disaster-recovery/**
   - docs/topics/testing/molecule-testing.md
 ---

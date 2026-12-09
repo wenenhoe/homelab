@@ -1,0 +1,121 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    seaweedfs_s3_bucket: molecule-test-signals-bucket
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+  tasks:
+    # --- what was installed -----------------------------------------------------------------------------------------
+    - name: Read the checks' configuration
+      ansible.builtin.slurp:
+        src: /etc/seaweedfs-check/config.json
+      register: seaweedfs_bucket_signals_config
+      no_log: true
+
+    - name: Read its mode and the script's
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: seaweedfs_bucket_signals_stat
+      loop:
+        - /etc/seaweedfs-check
+        - /etc/seaweedfs-check/config.json
+        - /usr/local/libexec/seaweedfs-check.py
+
+    - name: Confirm the configuration holds the key and is readable by root alone
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_signals_config.content | b64decode | from_json).bucket == seaweedfs_s3_bucket
+          - (seaweedfs_bucket_signals_config.content | b64decode | from_json).max_noncurrent_age_hours == 48
+          - seaweedfs_bucket_signals_stat.results[0].stat.mode == '0700'
+          - seaweedfs_bucket_signals_stat.results[1].stat.mode == '0600'
+          - seaweedfs_bucket_signals_stat.results[2].stat.mode == '0755'
+          - seaweedfs_bucket_signals_stat.results | map(attribute='stat.pw_name') | unique | list == ['root']
+
+    - name: Read each check's service and timer
+      ansible.builtin.slurp:
+        src: "/etc/systemd/system/{{ item }}"
+      register: seaweedfs_bucket_signals_units
+      loop:
+        - seaweedfs-lifecycle-check.service
+        - seaweedfs-lifecycle-check.timer
+        - seaweedfs-free-space-check.service
+        - seaweedfs-free-space-check.timer
+
+    - name: Confirm each service pushes its own heartbeat on success only, and never on failure
+      ansible.builtin.assert:
+        that:
+          - "'OnSuccess=gatus-push-seaweedfs-lifecycle.service' in (seaweedfs_bucket_signals_units.results[0].content | b64decode)"
+          - "'seaweedfs-check.py lifecycle ' in (seaweedfs_bucket_signals_units.results[0].content | b64decode)"
+          - "'OnSuccess=gatus-push-seaweedfs-free-space.service' in (seaweedfs_bucket_signals_units.results[2].content | b64decode)"
+          - "'seaweedfs-check.py free-space ' in (seaweedfs_bucket_signals_units.results[2].content | b64decode)"
+          - "'OnFailure' not in (seaweedfs_bucket_signals_units.results[0].content | b64decode)"
+          - "'OnFailure' not in (seaweedfs_bucket_signals_units.results[2].content | b64decode)"
+          - "'OnCalendar=hourly' in (seaweedfs_bucket_signals_units.results[1].content | b64decode)"
+          - "'OnCalendar=hourly' in (seaweedfs_bucket_signals_units.results[3].content | b64decode)"
+
+    - name: Read whether each timer is enabled and running
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+      register: seaweedfs_bucket_signals_timers
+      loop:
+        - seaweedfs-lifecycle-check.timer
+        - seaweedfs-free-space-check.timer
+
+    - name: Confirm both timers are enabled and running
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_signals_timers.results | map(attribute='status.UnitFileState') | unique | list == ['enabled']
+          - seaweedfs_bucket_signals_timers.results | map(attribute='status.ActiveState') | unique | list == ['active']
+
+    - name: Read each push unit's curl configuration
+      ansible.builtin.slurp:
+        src: "/etc/gatus-push/gatus-push-{{ item }}.curlrc"
+      register: seaweedfs_bucket_signals_curlrc
+      no_log: true
+      loop:
+        - seaweedfs-lifecycle
+        - seaweedfs-free-space
+
+    - name: Confirm each pushes to its own endpoint with its own token
+      ansible.builtin.assert:
+        that:
+          - >-
+            'backups_seaweedfs-lifecycle/external' in (seaweedfs_bucket_signals_curlrc.results[0].content | b64decode)
+            and 'molecule-dummy-gatus-token-lifecycle' in (seaweedfs_bucket_signals_curlrc.results[0].content | b64decode)
+          - >-
+            'backups_seaweedfs-free-space/external' in (seaweedfs_bucket_signals_curlrc.results[1].content | b64decode)
+            and 'molecule-dummy-gatus-token-free-space' in (seaweedfs_bucket_signals_curlrc.results[1].content | b64decode)
+
+    # --- each check withholds its heartbeat on its own condition, and sends it again once that is gone -----------------
+    - name: Discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_signals_target
+
+    # Two versions of one key leave the first noncurrent from the moment the second was written.
+    - name: Write a key twice, so the first version is noncurrent
+      ansible.builtin.script:
+        cmd: >-
+          put_twice.py http://{{ seaweedfs_bucket_signals_target.container.NetworkSettings.Networks.bridge.IPAddress }}:8333
+          {{ seaweedfs_s3_bucket }} {{ seaweedfs_admin_access_key }} {{ seaweedfs_admin_secret_key }} app/archive.tar.gpg
+        executable: /usr/bin/python3
+      changed_when: false
+
+    # A noncurrent version older than no time at all is older than the limit, which is what a worker that stopped days ago
+    # leaves; the limit of two days is what the healthy case reads.
+    - name: Run the lifecycle check through its unit
+      ansible.builtin.include_tasks: tasks/cycle.yml
+      vars:
+        seaweedfs_bucket_signals_check: seaweedfs-lifecycle-check
+        seaweedfs_bucket_signals_job: seaweedfs-lifecycle
+        seaweedfs_bucket_signals_failing: {max_noncurrent_age_hours: 0}
+
+    # More free than any filesystem has, which is what a nearly full volume reads as.
+    - name: Run the free-space check through its unit
+      ansible.builtin.include_tasks: tasks/cycle.yml
+      vars:
+        seaweedfs_bucket_signals_check: seaweedfs-free-space-check
+        seaweedfs_bucket_signals_job: seaweedfs-free-space
+        seaweedfs_bucket_signals_failing: {min_free_percent: 101}

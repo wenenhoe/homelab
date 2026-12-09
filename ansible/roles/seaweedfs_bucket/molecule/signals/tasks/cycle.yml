@@ -1,0 +1,84 @@
+---
+# One check through its own unit: it runs and its push unit starts, then a failing configuration makes it exit nonzero
+# and the push unit does not start again, then the configuration is put back and the push unit starts again. Needs
+# seaweedfs_bucket_signals_check (the check's unit), seaweedfs_bucket_signals_job (its heartbeat job) and
+# seaweedfs_bucket_signals_failing (the configuration keys that make it fail).
+- name: Read the configuration the checks run with
+  ansible.builtin.slurp:
+    src: /etc/seaweedfs-check/config.json
+  register: seaweedfs_bucket_signals_config
+  no_log: true
+
+- name: Read when the push unit last started
+  ansible.builtin.systemd:
+    name: gatus-push-{{ seaweedfs_bucket_signals_job }}.service
+  register: seaweedfs_bucket_signals_pushed_0
+
+- name: Run the check with a healthy store
+  ansible.builtin.systemd:
+    name: "{{ seaweedfs_bucket_signals_check }}.service"
+    state: started
+
+- name: Wait for the push unit to start
+  ansible.builtin.systemd:
+    name: gatus-push-{{ seaweedfs_bucket_signals_job }}.service
+  register: seaweedfs_bucket_signals_pushed_1
+  until: >-
+    seaweedfs_bucket_signals_pushed_1.status.ExecMainStartTimestampMonotonic
+    != seaweedfs_bucket_signals_pushed_0.status.ExecMainStartTimestampMonotonic
+  retries: 10
+  delay: 1
+
+- name: Make the check find a problem
+  ansible.builtin.copy:
+    dest: /etc/seaweedfs-check/config.json
+    content: "{{ (seaweedfs_bucket_signals_config.content | b64decode | from_json) | combine(seaweedfs_bucket_signals_failing) | to_nice_json }}"
+    mode: "0600"
+  no_log: true
+
+- name: Run the check, which must fail
+  ansible.builtin.systemd:
+    name: "{{ seaweedfs_bucket_signals_check }}.service"
+    state: started
+  register: seaweedfs_bucket_signals_failed
+  failed_when: false
+
+# A push unit started by OnSuccess starts within a moment of its check ending; wait longer than that.
+- name: Give a push unit time to start if it were going to
+  ansible.builtin.pause:
+    seconds: 5
+
+- name: Read when the push unit last started
+  ansible.builtin.systemd:
+    name: gatus-push-{{ seaweedfs_bucket_signals_job }}.service
+  register: seaweedfs_bucket_signals_pushed_2
+
+- name: Confirm the check failed and the heartbeat was withheld
+  ansible.builtin.assert:
+    that:
+      - "'Unable to start service' in seaweedfs_bucket_signals_failed.msg | default('')"
+      - >-
+        seaweedfs_bucket_signals_pushed_2.status.ExecMainStartTimestampMonotonic
+        == seaweedfs_bucket_signals_pushed_1.status.ExecMainStartTimestampMonotonic
+
+- name: Put the configuration back
+  ansible.builtin.copy:
+    dest: /etc/seaweedfs-check/config.json
+    content: "{{ (seaweedfs_bucket_signals_config.content | b64decode | from_json) | to_nice_json }}"
+    mode: "0600"
+  no_log: true
+
+- name: Run the check again
+  ansible.builtin.systemd:
+    name: "{{ seaweedfs_bucket_signals_check }}.service"
+    state: started
+
+- name: Confirm the heartbeat is sent again
+  ansible.builtin.systemd:
+    name: gatus-push-{{ seaweedfs_bucket_signals_job }}.service
+  register: seaweedfs_bucket_signals_pushed_3
+  until: >-
+    seaweedfs_bucket_signals_pushed_3.status.ExecMainStartTimestampMonotonic
+    != seaweedfs_bucket_signals_pushed_2.status.ExecMainStartTimestampMonotonic
+  retries: 10
+  delay: 1

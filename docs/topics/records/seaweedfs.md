@@ -30,6 +30,7 @@ The on-site S3 store that every host's backups go to, running single-node on `st
 
 - The container health check requests the filer and the S3 listener's `/healthz`, and Beszel reports its state ([`beszel.md`](../monitoring/beszel.md)).
 - The hourly backup freshness check pushes `backup-*` heartbeats and `cloud-sync` pushes its own, so a store that stops accepting or relaying archives raises a Gatus alert ([`gatus.md`](../monitoring/gatus.md)).
+- `seaweedfs-lifecycle` and `seaweedfs-free-space` push hourly while no version has stayed noncurrent for more than two days and the data volume has at least 20% free, so a stopped lifecycle worker or a filling volume raises a Gatus alert ([`backup.md`](../disaster-recovery/backup.md#lifecycle-checks)).
 - Beszel alerts when disk usage on `storage` stays above 80% for 10 minutes. The alert is set by hand in the hub ([`beszel.md`](../monitoring/beszel.md#alerts)).
 
 ## Disaster recovery

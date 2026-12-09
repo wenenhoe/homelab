@@ -1,0 +1,11 @@
+[Unit]
+Description=Timer for {{ item.description | lower }}
+
+[Timer]
+Persistent=true
+OnCalendar=hourly
+AccuracySec=5m
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

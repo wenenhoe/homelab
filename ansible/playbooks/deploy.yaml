@@ -88,6 +88,15 @@
       tags:
         - images
 
+    # The checks that withhold a Gatus heartbeat when the lifecycle worker stops or
+    # the data volume fills (ADR 0081).
+    - name: Install the SeaweedFS lifecycle and free-space checks
+      ansible.builtin.include_role:
+        name: seaweedfs_bucket
+        tasks_from: signals.yaml
+      tags:
+        - images
+
 # Play 6 — Wire step-ca into its consumers. Runs after
 # lldap/step-ca/tinyauth/openbao all deploy (Play 4, on `security`):
 # step_ca_client needs a running step-ca to read its root cert from;

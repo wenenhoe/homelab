@@ -1,0 +1,9 @@
+{{ {
+  'endpoint_url': seaweedfs_s3_proto ~ '://' ~ seaweedfs_s3_endpoint,
+  'bucket': seaweedfs_s3_bucket,
+  'access_key': seaweedfs_admin_access_key,
+  'secret_key': seaweedfs_admin_secret_key,
+  'max_noncurrent_age_hours': seaweedfs_bucket_noncurrent_max_age_hours | int,
+  'min_free_percent': seaweedfs_bucket_min_free_percent | int,
+  'data_path': seaweedfs_bucket_data_path
+} | to_nice_json }}

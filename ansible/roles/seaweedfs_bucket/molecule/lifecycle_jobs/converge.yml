@@ -33,3 +33,20 @@
       loop_control:
         loop_var: compose_app_item
         label: "{{ compose_app_item.name }}"
+
+    - name: Read the server's address on caddy-proxy
+      community.docker.docker_container_info:
+        name: seaweedfs
+      register: seaweedfs_bucket_server
+
+    # The role calls the server's S3 listener directly, as the Caddy route would. Its rule is declared here and read back
+    # by verify.yml, and the idempotence run shows the lifecycle task reports no change the second time.
+    - name: Declare the bucket and its lifecycle rule
+      # noqa: var-naming[no-role-prefix] — the role consumes these global names, which can't be renamed.
+      ansible.builtin.include_role:
+        name: seaweedfs_bucket
+      vars:
+        seaweedfs_s3_proto: http
+        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_server.container.NetworkSettings.Networks['caddy-proxy'].IPAddress }}:8333"
+        backup_defaults:
+          retention_days: 3

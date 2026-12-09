@@ -1,0 +1,120 @@
+---
+# Entry point `signals`, run on `storage` after the bucket: two hourly checks, each
+# its own systemd unit. A check that finds a problem exits nonzero, so its unit
+# pushes no Gatus heartbeat and Gatus alerts on the silence (ADR 0081,
+# docs/topics/monitoring/gatus.md). Neither check has a failure notifier of its own:
+# the missing heartbeat is the signal.
+#
+# The heartbeat jobs are in heartbeat_jobs (group_vars/all/main.yaml). Both
+# gatus_push installs register the same result variables, so the first install's
+# change is kept before the second replaces it.
+- name: Ensure boto3 is available to the lifecycle check
+  ansible.builtin.apt:
+    name:
+      - python3-boto3
+      - python3-botocore
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure the checks' configuration directory exists
+  ansible.builtin.file:
+    path: /etc/seaweedfs-check
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# The file holds the bucket-admin key.
+- name: Render the checks' configuration
+  ansible.builtin.template:
+    src: config.json.j2
+    dest: /etc/seaweedfs-check/config.json
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Install the check script
+  ansible.builtin.copy:
+    src: check.py
+    dest: /usr/local/libexec/seaweedfs-check.py
+    owner: root
+    group: root
+    mode: "0755"
+
+# The units below notify a handler that only exists once its role has loaded;
+# see systemd_reload/tasks/reload.yaml.
+- name: Load the shared Reload systemd handler
+  ansible.builtin.include_role:
+    name: systemd_reload
+
+- name: Install the Gatus push-on-success unit for the lifecycle check
+  ansible.builtin.include_role:
+    name: gatus_push
+    tasks_from: install.yaml
+  vars:
+    gatus_push_job: seaweedfs-lifecycle
+    gatus_push_description: Gatus heartbeat for a SeaweedFS lifecycle check that found nothing stuck
+
+- name: Keep the first push unit's change, which the second install's results replace
+  ansible.builtin.set_fact:
+    seaweedfs_bucket_first_push_changed: "{{ gatus_push_curlrc_result.changed or gatus_push_service_result.changed }}"
+
+- name: Install the Gatus push-on-success unit for the free-space check
+  ansible.builtin.include_role:
+    name: gatus_push
+    tasks_from: install.yaml
+  vars:
+    gatus_push_job: seaweedfs-free-space
+    gatus_push_description: Gatus heartbeat for a SeaweedFS free-space check that found room
+
+- name: Install the check services
+  ansible.builtin.template:
+    src: check.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    mode: "0644"
+  notify: Reload systemd
+  loop: &seaweedfs_bucket_checks
+    - name: seaweedfs-lifecycle-check
+      check: lifecycle
+      job: seaweedfs-lifecycle
+      description: SeaweedFS lifecycle check, for versions the worker has left in place
+    - name: seaweedfs-free-space-check
+      check: free-space
+      job: seaweedfs-free-space
+      description: SeaweedFS free-space check on the data volume's filesystem
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install the check timers
+  ansible.builtin.template:
+    src: check.timer.j2
+    dest: "/etc/systemd/system/{{ item.name }}.timer"
+    mode: "0644"
+  notify: Reload systemd
+  loop: *seaweedfs_bucket_checks
+  loop_control:
+    label: "{{ item.name }}"
+
+# systemd_reload's reload.yaml also reads telegram_notify's results, which this
+# entry point has no use for, so the push units' changes are read here instead.
+- name: Reload systemd when a push unit changed
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: >-
+    seaweedfs_bucket_first_push_changed | bool or gatus_push_curlrc_result.changed
+    or gatus_push_service_result.changed
+  changed_when: false
+
+- name: Flush handlers so systemd has the current unit definitions
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the check timers
+  ansible.builtin.systemd:
+    name: "{{ item.name }}.timer"
+    state: started
+    enabled: true
+  loop: *seaweedfs_bucket_checks
+  loop_control:
+    label: "{{ item.name }}"

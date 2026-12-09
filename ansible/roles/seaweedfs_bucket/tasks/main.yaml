@@ -129,3 +129,26 @@
     or seaweedfs_bucket_create.msg | default('') is search('existing buckets is not supported')
   retries: 15
   delay: 2
+
+# One bucket-wide rule, and the only one: an archive is removed when its writer's
+# prune has made it a noncurrent version and its lock has ended, so the data
+# outlives the retention window by about two days (ADR 0081). The worker's
+# s3_lifecycle job skips a version whose lock has not ended, so the day count
+# alone cannot remove an archive early. The rule also drops a delete marker that
+# has nothing behind it and aborts a multipart upload left open for a day.
+# amazon.aws has no lifecycle module, so this is community.aws's; against the
+# pinned SeaweedFS image it stores the three actions as one rule and reports no
+# change when it runs again.
+- name: Declare the lifecycle rule on the backup bucket
+  community.aws.s3_lifecycle:
+    name: "{{ seaweedfs_s3_bucket }}"
+    rule_id: expire-superseded
+    status: enabled
+    state: present
+    noncurrent_version_expiration_days: 1
+    expire_object_delete_marker: true
+    abort_incomplete_multipart_upload_days: 1
+    endpoint_url: "{{ seaweedfs_s3_proto }}://{{ seaweedfs_s3_endpoint }}"
+    access_key: "{{ seaweedfs_admin_access_key }}"
+    secret_key: "{{ seaweedfs_admin_secret_key }}"
+    region: us-east-1

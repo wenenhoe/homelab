@@ -1,13 +1,15 @@
 ---
 argument_specs:
   main:
-    short_description: Create the locked, versioned backup bucket in SeaweedFS when it does not exist
+    short_description: Create the locked, versioned backup bucket in SeaweedFS and declare its lifecycle rule
     description:
       - >-
           Installs the S3 client libraries and creates the bucket with SeaweedFS's admin identity,
           retrying while the gateway starts. The bucket has versioning and Object Lock, with a
           compliance default retention of `backup_defaults.retention_days`. A bucket that already
-          exists without the lock is refused until it has been converted.
+          exists without the lock is refused until it has been converted. One lifecycle rule then removes
+          a version a day after it became noncurrent, a delete marker with nothing behind it, and a
+          multipart upload a day after it started.
     options:
       seaweedfs_s3_bucket:
         type: str
@@ -37,3 +39,59 @@ argument_specs:
         description: >-
           The backup settings an app leaves out. The role reads `retention_days`, an integer
           number of days, as the bucket's lock window.
+  signals:
+    short_description: Install the checks that withhold a Gatus heartbeat when the lifecycle worker or the volume needs attention
+    description:
+      - >-
+          Installs `seaweedfs-lifecycle-check` and `seaweedfs-free-space-check`, each a systemd unit on an hourly timer. A check
+          that finds a problem exits nonzero, so its heartbeat is not pushed and Gatus alerts on the silence. The lifecycle check
+          fails when a version has been noncurrent for longer than `seaweedfs_bucket_noncurrent_max_age_hours`. The free-space
+          check fails when the filesystem that holds `seaweedfs_bucket_data_path` has less than `seaweedfs_bucket_min_free_percent`
+          free.
+      - >-
+          Also required, and checked by gatus_push's own assertion: `seaweedfs-lifecycle` and `seaweedfs-free-space` must be keys
+          of `heartbeat_push_urls` and `heartbeat_job_tokens`.
+    options:
+      seaweedfs_s3_bucket:
+        type: str
+        required: true
+        description: The name of the bucket.
+      seaweedfs_s3_proto:
+        type: str
+        required: true
+        description: The scheme of the SeaweedFS S3 address.
+      seaweedfs_s3_endpoint:
+        type: str
+        required: true
+        description: The host name of the SeaweedFS S3 address.
+      seaweedfs_admin_access_key:
+        type: str
+        required: true
+        no_log: true
+        description: The access key of the SeaweedFS admin identity, which lists the bucket's versions.
+      seaweedfs_admin_secret_key:
+        type: str
+        required: true
+        no_log: true
+        description: The secret key of the SeaweedFS admin identity.
+      heartbeat_push_urls:
+        type: dict
+        required: true
+        description: Job id to the URL its heartbeat is posted to.
+      heartbeat_job_tokens:
+        type: dict
+        required: true
+        no_log: true
+        description: Job id to the bearer token it is posted with.
+      seaweedfs_bucket_noncurrent_max_age_hours:
+        type: int
+        default: 48
+        description: How long a version may stay noncurrent before the lifecycle check fails.
+      seaweedfs_bucket_min_free_percent:
+        type: int
+        default: 20
+        description: The free space, as a percentage of the filesystem, below which the free-space check fails.
+      seaweedfs_bucket_data_path:
+        type: str
+        default: /var/lib/docker/volumes/seaweedfs_data/_data
+        description: A path on the filesystem that holds the server's data volume.

@@ -87,6 +87,10 @@ heartbeat_jobs:
   - {id: backup-play, group: backups, period_minutes: 60}
   # cloud-sync.timer: daily, see host_vars/storage.yaml.
   - {id: cloud-sync, group: backups, period_minutes: 1440}
+  # seaweedfs-lifecycle-check.timer and seaweedfs-free-space-check.timer: hourly, on storage. Each is
+  # withheld while its condition fails (docs/topics/disaster-recovery/backup.md).
+  - {id: seaweedfs-lifecycle, group: backups, period_minutes: 60}
+  - {id: seaweedfs-free-space, group: backups, period_minutes: 60}
   # rotation-read-watcher-heartbeat.timer: every 10 minutes. A 15-minute interval
   # gives an alert 15 to 30 minutes after a stop (docs/topics/security/openbao/rotation-read-watcher.md).
   - {id: rotation-read-watcher, group: backups, period_minutes: 10, slack_minutes: 5}

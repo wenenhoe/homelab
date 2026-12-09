@@ -67,6 +67,7 @@ S3ENV
     rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 lsf \
     ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/" \
     --max-age "${max_age}" \
+    --exclude "*.sig" \
     --files-only 2>"${rclone_stderr}")
   rc=$?
   set -e

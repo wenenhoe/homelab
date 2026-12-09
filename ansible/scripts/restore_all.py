@@ -99,6 +99,9 @@ INVENTORY_ARGS = ["-i", "inventory/inventory.yaml", "-i", "inventory/tofu-hosts.
 # the manifest carries the zone per host.
 _TIMESTAMP_RE = r"(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})"
 _TIMESTAMP_FORMAT = "%Y-%m-%dT%H-%M-%S"
+# A signature object sits beside its archive under the same name plus this
+# suffix and is never an archive itself.
+_SIGNATURE_SUFFIX = ".sig"
 
 
 class RestoreAllError(RuntimeError):
@@ -301,7 +304,7 @@ def rclone_lsjson(remote: str, bucket: str, prefix: str) -> list[dict] | None:
 
 
 def pick_latest(objects: list[dict], host: str, app: str, timezone: str) -> tuple[str, datetime] | None:
-    """The newest object named for the app. A key such as `<name>.gpg/part` is listed as a directory entry, which is skipped."""
+    """The newest archive named for the app, never a `.sig`. A key such as `<name>.gpg/part` is listed as a directory entry, which is skipped."""
     pattern = re.compile(r"^" + re.escape(f"{host}-{app}-") + _TIMESTAMP_RE + r"\.")
     zone = ZoneInfo(timezone)
     best: tuple[str, datetime] | None = None
@@ -310,7 +313,7 @@ def pick_latest(objects: list[dict], host: str, app: str, timezone: str) -> tupl
             continue
         name = obj.get("Name", "")
         match = pattern.match(name)
-        if not match:
+        if not match or name.endswith(_SIGNATURE_SUFFIX):
             continue
         timestamp = datetime.strptime(match.group(1), _TIMESTAMP_FORMAT).replace(tzinfo=zone)
         if best is None or timestamp > best[1]:

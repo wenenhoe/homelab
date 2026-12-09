@@ -227,3 +227,99 @@
     name: check-freshness.timer
     state: started
     enabled: true
+
+# --- Archive signing ---------------------------------------------------
+# docs/topics/disaster-recovery/backup.md (Archive signing). The key is
+# generated on this host, root-only and outside every directory the agent
+# container mounts (compose.yaml.j2 mounts only the volumes, the GPG public
+# key and conf.d), and never leaves the host: only its public half is read back.
+
+- name: Set the signing key path
+  ansible.builtin.set_fact:
+    backup_agent_signing_key_path: /etc/backup-signing/id_ed25519
+
+- name: Install the OpenSSH client that signs
+  ansible.builtin.apt:
+    name: openssh-client
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the signing key directory
+  ansible.builtin.file:
+    path: "{{ backup_agent_signing_key_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate this host's signing key once
+  ansible.builtin.command:
+    cmd: >-
+      ssh-keygen -q -t ed25519 -N '' -C {{ inventory_hostname }}
+      -f {{ backup_agent_signing_key_path }}
+    creates: "{{ backup_agent_signing_key_path }}"
+
+- name: Read the signing public key
+  ansible.builtin.slurp:
+    src: "{{ backup_agent_signing_key_path }}.pub"
+  register: backup_agent_signing_pub
+
+# The line to add to allowed_signers through a pull request; the restore
+# refuses this host's archives until it is pinned.
+- name: Set the signing public key as an allowed_signers line
+  ansible.builtin.set_fact:
+    backup_agent_allowed_signers_line: >-
+      {{ inventory_hostname }} namespaces="homelab-backup"
+      {{ (backup_agent_signing_pub.content | b64decode).split()[0:2] | join(' ') }}
+
+- name: Show the allowed_signers line to pin
+  ansible.builtin.debug:
+    msg: "{{ backup_agent_allowed_signers_line }}"
+
+- name: Install Telegram alerting for signing failures
+  ansible.builtin.include_role:
+    name: telegram_notify
+    tasks_from: install.yaml
+  vars:
+    telegram_notify_unit_name: telegram-notify-backup-signing
+    telegram_notify_description: Telegram alert for a failed backup signing run
+    telegram_notify_message: >-
+      Backup signing failed on `{{ ansible_facts['hostname'] }}` -
+      check `journalctl -u sign-archives.service`
+    telegram_notify_topic_id: "{{ telegram_topic_id_backups }}"
+
+- name: Render the signing script
+  ansible.builtin.template:
+    src: sign-archives.sh.j2
+    dest: "{{ backup_agent_deploy_dir }}/sign-archives.sh"
+    owner: root
+    group: root
+    mode: "0700"
+  # Embeds seaweedfs_s3_secret_key.
+  no_log: true
+
+- name: Install the signing systemd service
+  ansible.builtin.template:
+    src: sign-archives.service.j2
+    dest: /etc/systemd/system/sign-archives.service
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install the signing systemd timer
+  ansible.builtin.template:
+    src: sign-archives.timer.j2
+    dest: /etc/systemd/system/sign-archives.timer
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Reload systemd and flush handlers so systemd has the signing units
+  ansible.builtin.include_role:
+    name: systemd_reload
+    tasks_from: reload.yaml
+
+- name: Enable and start the signing timer
+  ansible.builtin.systemd:
+    name: sign-archives.timer
+    state: started
+    enabled: true

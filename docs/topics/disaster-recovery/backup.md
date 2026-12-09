@@ -92,6 +92,38 @@ so `DAC_OVERRIDE` is not needed. The proxy sidecar drops every capability, adds
 none back and sets `no-new-privileges`. See
 [Container hardening](../deploy/adding-an-app.md#container-hardening).
 
+## Archive signing
+
+Each backup host signs its own archives, so a restore can tell an archive that
+host wrote from an object someone else put under its prefix
+([ADR 0079 (Backup archive authenticity)](../../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md)).
+
+- The `backup_agent` role generates an Ed25519 key on the host the first time it
+  runs, at `/etc/backup-signing/id_ed25519`, readable by root only. It is in none of
+  the directories the agent container mounts, and the role never reads the private half
+  back; only the public half is read, and the role prints it as an `allowed_signers` line.
+- `sign-archives.timer` runs every ten minutes and starts `sign-archives.service`, a
+  root script on the host. For each app it lists `<host>-<app>/`, downloads each
+  archive that has no `.sig` beside it through the host's own SeaweedFS identity,
+  signs the bytes stored with `ssh-keygen -Y sign -n homelab-backup`, and uploads
+  `<archive>.sig` to the same prefix. The signature therefore covers the encrypted
+  `.gpg` object, which a restore verifies before it decrypts.
+- A `.sig` whose archive is no longer listed is deleted, and one whose archive is
+  listed never is. The agent still prunes archives alone, and a failed listing ends
+  that app's pass without deleting anything. A run that could not list, sign or upload fails
+  the unit, and `telegram-notify-backup-signing` alerts.
+- A `.sig` is not an archive: the freshness check leaves `*.sig` out of what it counts,
+  and `restore_all.py`'s `pick_latest` never picks one.
+- `cloud_sync` copies the whole prefix, so a `.sig` travels with its archive.
+
+### Pinning a host's key
+
+A host's archives are only trusted once its public key is in the repository. After a
+deploy that first runs the role on a host, the role prints the line for that host, in the
+form `<host> namespaces="homelab-backup" ssh-ed25519 <key>`, in its
+`Show the allowed_signers line to pin` task. Add the line to `allowed_signers` through a
+pull request. A replaced or rebuilt host gets a new key and a new line.
+
 ## Storage host
 
 SeaweedFS runs single-node (`weed server -filer -s3`) — sufficient for "a

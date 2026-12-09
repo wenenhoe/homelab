@@ -1,0 +1,10 @@
+[Unit]
+Description=Timer for signing backup archives
+
+[Timer]
+Persistent=true
+OnCalendar=*:0/10
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

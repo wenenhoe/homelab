@@ -96,6 +96,19 @@ class TestPickLatest:
         objects = [{"Name": "services-wastebin-2026-09-09T12-00-00.tar.gz.gpg", "IsDir": True}]
         assert restore_all.pick_latest(objects, "services", "wastebin", "UTC") is None
 
+    def test_never_picks_a_signature_object_even_when_it_is_the_newest(self):
+        objects = [
+            {"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"},
+            {"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg.sig"},
+            {"Name": "services-wastebin-2026-09-02T12-00-00.tar.gz.gpg.sig"},
+        ]
+        name, _ = restore_all.pick_latest(objects, "services", "wastebin", "UTC")
+        assert name == "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"
+
+    def test_returns_none_when_only_signature_objects_are_listed(self):
+        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg.sig"}]
+        assert restore_all.pick_latest(objects, "services", "wastebin", "UTC") is None
+
     def test_returns_none_for_an_empty_object_list(self):
         assert restore_all.pick_latest([], "services", "wastebin", "UTC") is None
 

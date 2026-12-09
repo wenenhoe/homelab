@@ -1,0 +1,10 @@
+[Unit]
+Description=Sign this host's backup archives and upload their signatures
+# Fires when the unit could not list, sign or upload, so a host that stopped
+# signing is noticed before a restore skips an archive it should have used.
+OnFailure=telegram-notify-backup-signing.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/sh {{ backup_agent_deploy_dir }}/sign-archives.sh

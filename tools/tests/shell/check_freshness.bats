@@ -132,8 +132,16 @@ header = "Authorization: Bearer GATUSTOKEN"'
   render_check one
   run "$SCRIPT"
   assert_success
-  run grep -e '--network net ' -e '--cap-drop ALL' -e '--security-opt no-new-privileges:true' -e ' lsf :s3:b/h-one/ --max-age 25h --files-only' "$CALLS"
+  run grep -e '--network net ' -e '--cap-drop ALL' -e '--security-opt no-new-privileges:true' -e ' lsf :s3:b/h-one/ --max-age 25h --exclude *.sig --files-only' "$CALLS"
   assert_equal "${#lines[@]}" 1
+}
+
+@test "the list leaves out a .sig object, so a signature never counts as a backup" {
+  render_check one
+  run "$SCRIPT"
+  assert_success
+  run grep -cF -e '--exclude \*.sig' "$CALLS"
+  assert_output 1
 }
 
 @test "a host with no Gatus job fails the render instead of skipping the push" {

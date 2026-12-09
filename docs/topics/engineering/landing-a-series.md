@@ -96,7 +96,7 @@ A control or format character in a subject, a file name or a diff is shown as an
 
 Otherwise the replay keeps each pull request as the local branch `series/<slug>`, the first on the base and each next on the last commit of the one before. Next to the git directory, in `land-series/<slug>.json`, it records the first and last commit and a hash of the patches the branch was built from. Review the branches as any other.
 
-A branch kept by an earlier run is replaced when its record still matches; one that has changed, or that is checked out, makes the run stop before it changes anything. Switch to another branch first.
+A branch kept by an earlier run is replaced when its record still matches; one that has changed, or that is checked out, makes the run stop before it changes anything. Switch to another branch first. A branch another series kept stops the run too, unless `--take-over SLUG` names it ([several series](#several-series-at-once)).
 
 ## Settings a clone keeps
 
@@ -199,7 +199,21 @@ A reply is a file in the run's directory, so whoever can write it as this user c
 Each detached run replays on its own scratch worktree of the base, so series that do not depend on each other can be started one after another and replayed at the same time. A series is named by the slug of its first pull request, and a pull request's branch is its slug, so two series cannot hold one:
 
 - A run says which slugs it holds when it starts, and a run started while another that is going holds one of them stops before anything runs, naming the slug and the run.
-- A kept branch's record carries the series that left it. A replay of another series that would replace it stops, naming the slug and the series that holds it, until that series has landed or its branch is deleted with `git branch -D`. A series redelivered with the same first slug replaces its own branches, whatever its files are called.
+- A kept branch's record carries the series that left it. A replay of another series that would replace a branch that still exists stops, naming the slug and the series that holds it, until that series has landed, the pull request is given a slug of its own, or the replay [takes the branch over](#recutting-a-pull-request-under-another-series-name). A record whose branch has been deleted holds nothing: the next replay overwrites it, so `git branch -D` alone clears a block. A series redelivered with the same first slug replaces its own branches, whatever its files are called.
+
+### Recutting a pull request under another series name
+
+A series is named by the slug of its first pull request, so a recut that drops the merged first pull request and starts at the one that is still open has another name, and its first pull request's kept branch belongs to the old name. When the recut replaces that pull request (the open one failed a check and the fix is a new commit for it), name it:
+
+```bash
+uv run python -m land_series --land --take-over backup-archive-signing-stage-1
+```
+
+`--take-over SLUG` (repeatable) replaces the kept branch and record of that pull request although they name another series, and says so (`took over series/<slug> from series <name>`). Landing pushes the branch with a lease on the remote branch's current commit and reuses the open pull request from that branch, so it is the same pull request, updated. It is explicit because the tool cannot tell an abandoned series from one another file still holds. It is refused when:
+
+- the slug is not one of this series' pull requests;
+- the branch is checked out (switch away first);
+- the branch tip is not the commit recorded, which is the same rule as for a branch of your own series: work done on it by hand is never overwritten.
 
 Landing is one at a time per base. A `--land` takes a lock on the base (`land-series/locks/` beside the records) before it fetches or pushes anything, and a run that finds it held says `another run is landing on <base>; waiting for it to finish`, waits, and lands on what the other left; a base that moved meanwhile is [rebuilt](#when-the-base-moves) as usual. The lock belongs to the process, so a run that died releases it, and a replay without `--land` takes none.
 
@@ -237,7 +251,8 @@ After the replay, and again before each merge prompt of `--land`, the tool appli
 | A pre-push hook fails | Fix the cause and run `--land` again, or replay if the series changed |
 | `--land` says another run is landing on the base | Nothing: it waits for that run to finish and goes on; `--status` shows both |
 | `--land` waits for the pull request it follows | Land that series, or stop this run (`--abort`); it goes on by itself once the commits are in the base |
-| A branch is held by another series or run | Give the pull request a slug of its own, or land that series first, or delete its kept branch |
+| A branch is held by another series | The recut replaces that pull request: run again with `--take-over <slug>` ([when](#recutting-a-pull-request-under-another-series-name)). Otherwise give the pull request a slug of its own, or land that series first. A deleted branch holds nothing |
+| A branch is held by a run still going | Wait for that run, or give the pull request a slug of its own |
 | A detached run is `waiting` or `died` | `--attach` answers a question it waits on; for `died`, read the `child.log` it names, then run again |
 | A required check failed, or 90 minutes passed | Read what the run printed under each failed check, or the pull request's checks; `--land` again continues |
 | GitHub refuses the merge | Act on its reason; the pull request stays open and `--land` continues |

@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 from land_series.manifest import Layer, Pull, group_pulls
@@ -30,9 +30,10 @@ class KeptError(Exception):
 
 def taken_message(taken: Sequence[tuple[str, str]], series: str) -> str:
     named = ", ".join(f"{BRANCH_PREFIX}{slug} (series {owner})" for slug, owner in taken)
+    flags = " ".join(f"--take-over {slug}" for slug, _ in taken)
     return (
         f"{named} belongs to another series than {series or 'this one'}: a branch slug is one pull request, so give the pull request a slug of its own, "
-        "or land the other series, or delete its branch with `git branch -D` once you no longer need it"
+        f"or land the other series, or, when this series replaces that pull request (a recut that changed the series' first slug), run again with `{flags}`"
     )
 
 
@@ -86,33 +87,67 @@ def _built(results: Sequence[LayerResult]) -> list[tuple[Pull, str, str]]:
     return built
 
 
-def foreign(repo: Path, slugs: Sequence[str], series: str) -> list[tuple[str, str]]:
-    """The slugs among `slugs` whose kept branch belongs to another series, each with that series' name.
+def foreign(repo: Path, slugs: Sequence[str], series: str, take_over: Collection[str] = ()) -> list[tuple[str, str]]:
+    """The slugs among `slugs` whose kept branch belongs to another series and is not named in `take_over`, each with that series' name.
 
     A pull request's branch is its slug, so two series cannot share one: the second replay would replace the first's branch. A record from before
-    a series was named belongs to whoever runs next.
+    a series was named belongs to whoever runs next, and a record whose branch is gone belongs to nobody: `keep` overwrites it.
     """
+    return [(slug, owner) for slug, owner in _held(repo, slugs, series) if slug not in take_over]
+
+
+def _held(repo: Path, slugs: Sequence[str], series: str) -> list[tuple[str, str]]:
     found = []
     for slug in dict.fromkeys(slugs):
         owner = (_read_record(_records_dir(repo) / f"{slug}.json") or {}).get("series", "")
-        if owner and owner != series:
+        if owner and owner != series and _branch_tip(repo, f"{BRANCH_PREFIX}{slug}") is not None:
             found.append((slug, owner))
     return found
+
+
+def takeovers(repo: Path, slugs: Sequence[str], series: str, take_over: Collection[str]) -> list[tuple[str, str]]:
+    """The (slug, previous series) pairs this replay takes over from another series; raises when a takeover is not allowed.
+
+    A takeover replaces another series' branch and record, so it is refused for a slug that is not one of this series' pull requests, for a branch
+    that is checked out and for one whose tip is not the recorded commit (work nobody reviewed is not overwritten).
+    """
+    if outside := sorted(set(take_over) - set(slugs)):
+        raise KeptError(f"--take-over {', '.join(outside)}: not a pull request of this series, which has {', '.join(dict.fromkeys(slugs))}")
+    taken = [(slug, owner) for slug, owner in _held(repo, slugs, series) if slug in take_over]
+    checked_out = _checked_out(repo)
+    for slug, owner in taken:
+        branch = f"{BRANCH_PREFIX}{slug}"
+        if branch in checked_out:
+            raise KeptError(f"--take-over {slug}: {branch} is checked out; switch to another branch (`git switch main`), then run again")
+        if (_read_record(_records_dir(repo) / f"{slug}.json") or {}).get("tip") != _branch_tip(repo, branch):
+            raise KeptError(f"--take-over {slug}: {branch} (series {owner}) is not as this tool left it; delete or rename it, or land from it as it is")
+    return taken
 
 
 def _read_record(path: Path) -> dict[str, str] | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def keep(repo: Path, results: Sequence[LayerResult], series: str = "", after: str = "", needs: Sequence[tuple[int, str]] = ()) -> list[str]:
+def keep(
+    repo: Path,
+    results: Sequence[LayerResult],
+    series: str = "",
+    after: str = "",
+    needs: Sequence[tuple[int, str]] = (),
+    take_over: Collection[str] = (),
+    say: Callable[[str], None] = lambda text: None,
+) -> list[str]:
     """Leave a branch for each pull request the replay applied, replacing one this tool left earlier; return the branch names.
 
     Refuses, before changing anything, a branch that exists but is not one this tool left unchanged, one that is checked out, and one that
-    another series left (`series` names this one; the branch's record holds the one that left it). A series built on another's pull request
+    another series left (`series` names this one; the branch's record holds the one that left it) unless `take_over` names its slug and
+    `takeovers` allows it; `say` reports each branch taken over. A series built on another's pull request
     (`after`) records the (author time, subject) of each commit that pull request still needs to land (`needs`), which is how landing knows it has.
     """
     built = _built(results)
-    if taken := foreign(repo, [pull.slug for pull, _, _ in built], series):
+    slugs = [pull.slug for pull, _, _ in built]
+    taken_over = takeovers(repo, slugs, series, take_over)
+    if taken := foreign(repo, slugs, series, take_over):
         raise KeptError(taken_message(taken, series))
     for pull, _, _ in built:
         tip, record = _tip(repo, pull), _recorded(repo, pull)
@@ -133,6 +168,8 @@ def keep(repo: Path, results: Sequence[LayerResult], series: str = "", after: st
             json.dumps({"first": first, "tip": last, "patch": _patch_hash(pull), "series": series, "after": after, "needs": [list(pair) for pair in needs]})
         )
         names.append(branch_of(pull))
+    for slug, owner in taken_over:
+        say(f"took over {BRANCH_PREFIX}{slug} from series {owner}; its record now names series {series}")
     return names
 
 

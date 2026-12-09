@@ -8,6 +8,7 @@
     seaweedfs_s3_bucket: molecule-test-ensure-bucket
     seaweedfs_admin_access_key: molecule-test-access-key
     seaweedfs_admin_secret_key: molecule-test-secret-key
+    seaweedfs_bucket_expected_days: 3
   tasks:
     # Facts don't persist between converge.yml and verify.yml (separate
     # ansible-playbook runs) — re-discover seaweedfs-test's IP the same
@@ -53,12 +54,52 @@
       register: seaweedfs_bucket_listing
       changed_when: false
 
+    # What the role declares: versioning on, and Object Lock with a compliance default retention of the days
+    # converge.yml set in backup_defaults.
+    - name: Read the bucket's versioning and Object Lock configuration
+      community.docker.docker_container:
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        name: "seaweedfs-bucket-verify-{{ item.name }}"
+        image: "{{ molecule_helpers_aws_cli_image }}"
+        env:
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
+          AWS_DEFAULT_REGION: us-east-1
+        command: >-
+          --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
+          s3api {{ item.command }} --bucket {{ seaweedfs_s3_bucket }}
+        detach: false
+        cleanup: true
+        output_logs: true
+      loop:
+        - { name: versioning, command: get-bucket-versioning }
+        - { name: lock, command: get-object-lock-configuration }
+      loop_control:
+        label: "{{ item.name }}"
+      register: seaweedfs_bucket_config
+      changed_when: false
+
+    - name: Confirm the bucket is versioned and locked in compliance mode for the window
+      vars:
+        seaweedfs_bucket_lock: "{{ seaweedfs_bucket_config.results[1].container.Output | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_config.results[0].container.Output | from_json).Status == 'Enabled'
+          - seaweedfs_bucket_lock.ObjectLockConfiguration.ObjectLockEnabled == 'Enabled'
+          - seaweedfs_bucket_lock.ObjectLockConfiguration.Rule.DefaultRetention.Mode == 'COMPLIANCE'
+          - seaweedfs_bucket_lock.ObjectLockConfiguration.Rule.DefaultRetention.Days == seaweedfs_bucket_expected_days | int
+        fail_msg: >-
+          versioning: {{ seaweedfs_bucket_config.results[0].container.Output | default('') }}
+          lock: {{ seaweedfs_bucket_config.results[1].container.Output | default('') }}
+
     # backup_agent prunes by retention with a plain delete. On a versioned
-    # bucket that leaves the archive stored as a noncurrent version behind a
-    # delete marker, so the bucket would only ever grow. The probe object
-    # must therefore leave no version and no marker after one plain delete.
-    # The listing before the delete is the positive control: without it, a
-    # listing of the wrong prefix would look the same as an empty one.
+    # bucket that adds a delete marker and keeps the archive as a noncurrent
+    # version, which the lifecycle rules remove once its lock has ended. The
+    # probe is listed before the delete as a version with no marker, so the
+    # listing after it shows a marker and the version it left behind.
     - name: Write a probe object into the bucket
       community.docker.docker_container:
         cap_drop:
@@ -78,40 +119,7 @@
         detach: false
         cleanup: true
         output_logs: true
-      register: seaweedfs_bucket_probe_put
       changed_when: false
-
-    - name: List the probe's versions before the delete
-      community.docker.docker_container:
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        name: seaweedfs-bucket-verify-probe-list-before
-        image: "{{ molecule_helpers_aws_cli_image }}"
-        env:
-          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
-          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
-          AWS_DEFAULT_REGION: us-east-1
-        command: >-
-          --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
-          s3api list-object-versions --bucket {{ seaweedfs_s3_bucket }}
-          --prefix retention-probe/
-        detach: false
-        cleanup: true
-        output_logs: true
-      register: seaweedfs_bucket_probe_before
-      changed_when: false
-
-    - name: Confirm the probe is listed, so an empty listing afterwards means something
-      ansible.builtin.assert:
-        that:
-          - "'retention-probe/archive.bin' in (seaweedfs_bucket_probe_before.container.Output | default(''))"
-        fail_msg: >-
-          The probe object was not listed after being written, so the check
-          below could not tell a deleted object from a failed listing. put:
-          {{ seaweedfs_bucket_probe_put.container.Output | default('') }}
-          listing: {{ seaweedfs_bucket_probe_before.container.Output | default('') }}
 
     - name: Delete the probe with a plain delete, as the retention prune does
       community.docker.docker_container:
@@ -156,75 +164,16 @@
       register: seaweedfs_bucket_probe_after
       changed_when: false
 
-    - name: Confirm the delete left neither a version nor a delete marker
+    - name: Confirm the delete left the version stored behind a delete marker
+      vars:
+        seaweedfs_bucket_after: "{{ seaweedfs_bucket_probe_after.container.Output | from_json }}"
       ansible.builtin.assert:
         that:
-          - "'\"Versions\"' not in (seaweedfs_bucket_probe_after.container.Output | default(''))"
-          - "'\"DeleteMarkers\"' not in (seaweedfs_bucket_probe_after.container.Output | default(''))"
+          - seaweedfs_bucket_after.Versions | length == 1
+          - seaweedfs_bucket_after.Versions[0].Key == 'retention-probe/archive.bin'
+          - not seaweedfs_bucket_after.Versions[0].IsLatest
+          - seaweedfs_bucket_after.DeleteMarkers | length == 1
+          - seaweedfs_bucket_after.DeleteMarkers[0].IsLatest
         fail_msg: >-
-          A plain delete left the probe stored, which is what a versioned
-          bucket does and what retention pruning must not meet. listing:
-          {{ seaweedfs_bucket_probe_after.container.Output | default('') }}
-
-    # The control for the two absence checks above: the same listing, on a
-    # bucket that does keep versions, writes both strings. Versioning is
-    # switched on only now, after every check of the role's own state, and
-    # the control object is written and deleted under it, so the listing
-    # holds a version and a delete marker.
-    - name: Switch versioning on to build the control, after the checks
-      community.docker.docker_container:
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        name: seaweedfs-bucket-verify-control-versioning
-        image: "{{ molecule_helpers_aws_cli_image }}"
-        env:
-          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
-          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
-          AWS_DEFAULT_REGION: us-east-1
-        command: >-
-          --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
-          s3api put-bucket-versioning --bucket {{ seaweedfs_s3_bucket }}
-          --versioning-configuration Status=Enabled
-        detach: false
-        cleanup: true
-        output_logs: true
-      changed_when: false
-
-    - name: Write and plainly delete a control object, then list its versions
-      community.docker.docker_container:
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        name: "seaweedfs-bucket-verify-control-{{ item.name }}"
-        image: "{{ molecule_helpers_aws_cli_image }}"
-        env:
-          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
-          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
-          AWS_DEFAULT_REGION: us-east-1
-        command: >-
-          --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
-          s3api {{ item.command }}
-        detach: false
-        cleanup: true
-        output_logs: true
-      loop:
-        - { name: put, command: "put-object --bucket {{ seaweedfs_s3_bucket }} --key retention-control/archive.bin --body /etc/hostname" }
-        - { name: delete, command: "delete-object --bucket {{ seaweedfs_s3_bucket }} --key retention-control/archive.bin" }
-        - { name: list, command: "list-object-versions --bucket {{ seaweedfs_s3_bucket }} --prefix retention-control/" }
-      loop_control:
-        label: "{{ item.name }}"
-      register: seaweedfs_bucket_control
-      changed_when: false
-
-    - name: Confirm the listing writes the strings the absence checks search for
-      ansible.builtin.assert:
-        that:
-          - "'\"Versions\"' in seaweedfs_bucket_control.results[2].container.Output"
-          - "'\"DeleteMarkers\"' in seaweedfs_bucket_control.results[2].container.Output"
-        fail_msg: >-
-          The listing of a versioned bucket does not hold "Versions" and
-          "DeleteMarkers", so the absence checks above could not have failed.
-          listing: {{ seaweedfs_bucket_control.results[2].container.Output | default('') }}
+          A plain delete on the locked bucket did not leave one stored version
+          behind one delete marker. listing: {{ seaweedfs_bucket_probe_after.container.Output | default('') }}

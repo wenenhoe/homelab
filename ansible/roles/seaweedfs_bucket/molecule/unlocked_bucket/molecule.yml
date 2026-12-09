@@ -1,13 +1,11 @@
 ---
-# A bucket that already has versioning enabled, which the role must suspend.
-# Every other scenario starts with no bucket, so none of them can tell the
-# role's `versioning: false` from the module leaving a never-versioned bucket
-# alone. prepare.yml makes the bucket and enables versioning, converge.yml is
-# the role alone.
+# A bucket that exists without Object Lock, as the live one does until the conversion runbook has been run. The module
+# cannot enable the lock on an existing bucket, so the role must fail without retrying. prepare.yml makes the bucket,
+# converge.yml is the role alone and its failure is expected.
 driver:
   name: docker
 platforms:
-  - name: seaweedfs-bucket-versioned-instance
+  - name: seaweedfs-bucket-unlocked-instance
     image: ghcr.io/wenenhoe/molecule-dind:general@sha256:8d5ea87bcc258b02cff28ff24b2b425e2a3bb0597303bf108917c5ca9b0fffa0
     privileged: true
     cgroupns_mode: host

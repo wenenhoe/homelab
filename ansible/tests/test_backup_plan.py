@@ -264,3 +264,20 @@ def test_the_validator_derives_the_backup_hosts_ansible_does(real_inventory_outp
 
 def test_the_validator_and_the_filter_agree_on_the_backup_settings():
     assert set(validator.BACKUP_SETTINGS) == set(filter_mod.BACKUP_SETTINGS)
+
+
+def _below_the_lock_window(plan: list[dict], window: int) -> list[str]:
+    """The apps in one host's plan whose retention is shorter than the bucket's lock window."""
+    return [entry["name"] for entry in plan if entry["retention_days"] < window]
+
+
+def test_an_app_with_a_retention_below_the_lock_window_is_found():
+    plan = backup_plan([_app("short", retention_days=2), _app("exact", retention_days=7), _app("long", retention_days=30), _app("default")], DEFAULTS)
+    assert _below_the_lock_window(plan, DEFAULTS["retention_days"]) == ["short"]
+
+
+def test_no_app_keeps_archives_for_less_than_the_lock_window(real_inventory_output):
+    """The bucket's lock window is `backup_defaults.retention_days`, so a shorter app retention would prune an archive that stays stored."""
+    _, plans = real_inventory_output
+    window = _load(INVENTORY_DIR / "group_vars" / "all" / "main.yaml")["backup_defaults"]["retention_days"]
+    assert {host: _below_the_lock_window(plan, window) for host, plan in plans.items()} == {host: [] for host in plans}

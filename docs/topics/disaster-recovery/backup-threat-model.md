@@ -24,12 +24,14 @@ A compromised `security` host reaches the secrets store, and through it the clou
 
 A compromised app host can still tamper with its own SeaweedFS archives: whatever produces a backup needs some write path to stage it, and that path is equally available to whatever is compromised on the host.
 
+On a bucket with Object Lock ([`backup.md`](backup.md#bucket-creation)) it cannot delete or shorten an archive version it wrote before the window has passed, since its identity holds no action that sets or bypasses retention and compliance binds the bucket-admin identity too. It can still write new objects, which fill the volume, and the lock is an S3-layer control: the filer API and `weed shell` bypass it, and a compromised `storage` host remains out of scope.
+
 ## Why the cloud copy holds
 
 `cloud_sync` relays with rclone `copy --immutable`, never `sync`, so nothing on-prem, even fully compromised, can delete or overwrite what has already landed in the cloud: a changed source object fails the relay job instead of replacing the cloud copy. A compromised app host tampering with an archive that has already landed can't change the cloud copy for the same reason. A new archive it makes is relayed like any other, and nothing in the relay judges its contents. Its size is bounded: each job has a cap on what one run copies ([`cloud-sync.md`](cloud-sync.md#transfer-cap)). Setup, per-provider retention and the sync mechanism are in [`cloud-sync.md`](cloud-sync.md).
 
 ## Automated coverage
 
-`ansible/roles/seaweedfs_bucket/molecule/identity_scoping` renders the real `s3-identity.json.j2` against a live throwaway SeaweedFS target with two fake backup hosts, and asserts that cross-prefix write and read are denied, that Admin actions aren't available to a scoped identity, and that the `cloud-sync-reader` identity can read and list the whole bucket but cannot write a new object, overwrite one or delete one.
+`ansible/roles/seaweedfs_bucket/molecule/identity_scoping` renders the real `s3-identity.json.j2` against a live throwaway SeaweedFS target with two fake backup hosts, and asserts that cross-prefix write and read are denied, that Admin actions aren't available to a scoped identity, and that the `cloud-sync-reader` identity can read and list the whole bucket but cannot write a new object, overwrite one or delete one. The bucket is made by the role, and a delete of a fresh archive by its version id is refused for the writing host and for the bucket-admin identity, with the version still stored afterwards.
 
 The write-denial assertion matches the `AccessDenied` substring, confirmed against a real SeaweedFS error (`An error occurred (AccessDenied) when calling the PutObject operation: Access Denied.`). The read-denial and Admin-action assertions use the same substring match but haven't been checked against real output; if one proves fragile, that is the assertion to revisit.

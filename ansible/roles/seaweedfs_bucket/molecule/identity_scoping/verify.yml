@@ -67,6 +67,59 @@
           {{ seaweedfs_bucket_alpha_read_own.rc }} stdout/stderr:
           {{ seaweedfs_bucket_alpha_read_own.stdout }} {{ seaweedfs_bucket_alpha_read_own.stderr }}
 
+    # --- nobody can delete a fresh archive by its version ----------------
+    # The bucket has versioning and a compliance default retention, so the
+    # version alpha just wrote is locked. Alpha's own identity holds Write on the
+    # prefix, which a delete is, and the bucket-admin identity holds every action.
+    - name: Read the version id of alpha's archive with the admin identity
+      community.docker.docker_container_exec:
+        container: identity-scoping-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
+          s3api list-object-versions --bucket {{ molecule_test_bucket }} --prefix alpha-owned.txt
+      register: seaweedfs_bucket_alpha_versions
+      changed_when: false
+
+    - name: Name the version
+      ansible.builtin.set_fact:
+        seaweedfs_bucket_alpha_version: "{{ (seaweedfs_bucket_alpha_versions.stdout | from_json).Versions[0].VersionId }}"
+
+    - name: Alpha and the admin identity each delete that version — both must be denied
+      community.docker.docker_container_exec:
+        container: "identity-scoping-{{ item }}-cli"
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
+          s3api delete-object --bucket {{ molecule_test_bucket }} --key alpha-owned.txt
+          --version-id {{ seaweedfs_bucket_alpha_version }}
+      register: seaweedfs_bucket_version_deletes
+      changed_when: false
+      failed_when: false
+      loop:
+        - alpha
+        - admin
+
+    - name: Read the versions again with the admin identity
+      community.docker.docker_container_exec:
+        container: identity-scoping-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333
+          s3api list-object-versions --bucket {{ molecule_test_bucket }} --prefix alpha-owned.txt
+      register: seaweedfs_bucket_alpha_versions_after
+      changed_when: false
+
+    - name: Confirm both were refused and the version is still stored
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_version_deletes.results | map(attribute='rc') | select('equalto', 0) | list | length == 0
+          - seaweedfs_bucket_version_deletes.results | map(attribute='stderr') | select('search', 'AccessDenied') | list | length == 2
+          - (seaweedfs_bucket_alpha_versions_after.stdout | from_json).Versions | map(attribute='VersionId') | list == [seaweedfs_bucket_alpha_version]
+        fail_msg: >-
+          A locked archive version must survive a delete by version id from its
+          writer and from the bucket-admin identity.
+          alpha: {{ seaweedfs_bucket_version_deletes.results[0].stderr }}
+          admin: {{ seaweedfs_bucket_version_deletes.results[1].stderr }}
+          versions: {{ seaweedfs_bucket_alpha_versions_after.stdout }}
+
     # --- beta writes its own object, for the cross-prefix checks below ---
     - name: Beta writes into its own prefix (setup for the cross-prefix checks)
       community.docker.docker_container_exec:

@@ -1,11 +1,13 @@
 ---
 argument_specs:
   main:
-    short_description: Create the backup bucket in SeaweedFS when it does not exist
+    short_description: Create the locked, versioned backup bucket in SeaweedFS when it does not exist
     description:
       - >-
           Installs the S3 client libraries and creates the bucket with SeaweedFS's admin identity,
-          retrying while the gateway starts.
+          retrying while the gateway starts. The bucket has versioning and Object Lock, with a
+          compliance default retention of `backup_defaults.retention_days`. A bucket that already
+          exists without the lock is refused until it has been converted.
     options:
       seaweedfs_s3_bucket:
         type: str
@@ -29,3 +31,9 @@ argument_specs:
         required: true
         no_log: true
         description: The secret key of the SeaweedFS admin identity.
+      backup_defaults:
+        type: dict
+        required: true
+        description: >-
+          The backup settings an app leaves out. The role reads `retention_days`, an integer
+          number of days, as the bucket's lock window.

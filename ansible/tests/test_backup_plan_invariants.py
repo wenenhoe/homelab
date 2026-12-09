@@ -2,8 +2,8 @@
 
 Only `backup_plan` applies a backup default or decides that an app is backed up,
 so no role, template or playbook reads an app's `backup` block or
-`backup_defaults`; the Molecule stand-in that computes the plan from them is the
-one place that names `backup_defaults`.
+`backup_defaults`; the Molecule stand-in that computes the plan from them, and the
+bucket role's lock window, are the places that name `backup_defaults`.
 
 Run via `uv run pytest ansible/tests/ -v`.
 """
@@ -30,7 +30,9 @@ CONSUMER_GLOBS = (
 # Matched in the text: Jinja inside YAML and templates has no parser here that lists the variables a file reads.
 # Reading an app's own `backup` block, in any of the ways Jinja offers, or the defaults it would fall back to.
 BACKUP_BLOCK_READ = re.compile(r"\.backup\b|\[['\"]backup['\"]\]|selectattr\(['\"]backup|attribute=['\"]backup|\bbackup_defaults\b")
-BACKUP_DEFAULTS_ALLOWED = {"roles/molecule_helpers/tasks/resolve_backup_plan.yaml"}
+# The Molecule stand-in computes the plan from the defaults. seaweedfs_bucket reads `backup_defaults.retention_days` as the
+# bucket's lock window, which belongs to no app and so is in no plan (ADR 0081).
+BACKUP_DEFAULTS_ALLOWED = {"roles/molecule_helpers/tasks/resolve_backup_plan.yaml", "roles/seaweedfs_bucket/tasks/main.yaml"}
 
 
 def _consumer_files() -> list[Path]:

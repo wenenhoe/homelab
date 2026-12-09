@@ -71,14 +71,23 @@
 # just `changed: false` from this module, not an error to special-case
 # around.
 #
-# versioning: false suspends versioning on a bucket that has it enabled and
-# changes nothing on one that doesn't. It must not be true: with versioning
-# enabled, the plain DeleteObject behind backup_agent's BACKUP_RETENTION_DAYS
-# prune only adds a delete marker and the archive stays stored forever; with
-# it suspended the delete removes the data and leaves only a delete marker
-# whose id is "null". Both confirmed live against the
-# pinned SeaweedFS image (docker/seaweedfs/compose.yaml.j2). Trivy's AWS-0090
-# flags this setting; see .config/.trivyignore.
+# versioning, Object Lock and the compliance default retention are what keep an
+# archive stored for the shared backup window whatever its writer asks of
+# SeaweedFS (ADR 0081). The default retention stamps every new object, a
+# multipart upload from a scoped identity included, and compliance binds every S3
+# identity, the bucket-admin one too. backup_agent's prune is still a plain
+# delete: on a versioned bucket it adds a delete marker and keeps the data, which
+# the lifecycle rules remove once the lock has ended. Confirmed live against the
+# pinned SeaweedFS image (docker/seaweedfs/compose.yaml.j2).
+#
+# The module refuses to enable Object Lock on a bucket that exists without it,
+# so a bucket made before this role declared the lock fails here until the
+# conversion in docs/topics/disaster-recovery/backup.md has been run on it. The
+# module then treats a converted bucket as one created with the lock and changes
+# nothing. The refusal is not retried: it has no HTTP status to tell it from a
+# connection failure, and waiting does not change it. The module turns versioning
+# on before it refuses the lock, so a deploy that reaches an unconverted bucket
+# leaves it versioned and unlocked: run the conversion first.
 #
 # public_access and logging are deliberately not set here — confirmed
 # live on this same pinned image that PutPublicAccessBlock and
@@ -107,11 +116,16 @@
     access_key: "{{ seaweedfs_admin_access_key }}"
     secret_key: "{{ seaweedfs_admin_secret_key }}"
     region: us-east-1
-    versioning: false
+    versioning: true
+    object_lock_enabled: true
+    object_lock_default_retention:
+      mode: COMPLIANCE
+      days: "{{ backup_defaults.retention_days }}"
   register: seaweedfs_bucket_create
   until: >-
     seaweedfs_bucket_create is succeeded
     or (seaweedfs_bucket_create.response_metadata.http_status_code | default(0) | int >= 400
         and seaweedfs_bucket_create.response_metadata.http_status_code | default(0) | int < 500)
+    or seaweedfs_bucket_create.msg | default('') is search('existing buckets is not supported')
   retries: 15
   delay: 2

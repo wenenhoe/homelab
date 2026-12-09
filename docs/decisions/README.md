@@ -158,7 +158,8 @@ return the revision to `working`; the project stops (see
 [`docs/projects/README.md#stop-conditions`](../projects/README.md#stop-conditions)).
 An agent implementing a project may do exactly that — append an open
 assumption and set `approved` → `working` — and nothing else to its
-`approved` or `accepted` revision, except adding a diagram or table under
+`approved` or `accepted` revision, except condensing it in the change that sets
+it `accepted` ([Editing a revision](#editing-a-revision)), adding a diagram or table under
 [Diagrams and tables](#diagrams-and-tables) and adding or correcting a
 short name in a link's text under [Citing a decision](#citing-a-decision).
 
@@ -178,10 +179,12 @@ maintainer's reading of the series.
 - **Condensing** (removing narration, history, or text another doc
   already holds, without changing what was decided or why) — editorial
   in a `superseded` or `abandoned` revision, since it is a record of what
-  was tried and no reasoning is left to protect. In an `accepted`
-  revision it is the maintainer's compaction, never part of other work
-  ([Compacting accepted records](#compacting-accepted-records)); any other
-  edit of that kind is material.
+  was tried and no reasoning is left to protect. In an `approved`
+  revision it is part of the change that sets it `accepted`, made by whoever
+  makes that change, since the revision is frozen afterwards
+  ([Compacting accepted records](#compacting-accepted-records)). In an
+  `accepted` revision it is the maintainer's compaction; any other edit of
+  that kind is material.
 - **A moved file** (a note after a file's first mention in the revision
   that it was renamed or removed: `old (renamed: new)`, `old (removed)`
   or `old (removed; replaced by: new)`) — editorial in any state,
@@ -270,8 +273,10 @@ what was decided.
 ## Compacting accepted records
 
 An `accepted` revision cannot be edited, but it may be shortened in place if
-what it decided is unchanged. Condensing is the maintainer's, never an agent's
-working a project, and a pull request that does it says so. A record is never
+what it decided is unchanged. The change that sets a revision `accepted`
+condenses it first, whoever makes that change, while the revision is still
+`approved` and can be edited in place. Condensing one that is already `accepted`
+is the maintainer's, and a pull request that does it says so. A record is never
 merged into another and never removed: a change to what it decided is a new
 revision, and a record that was only an implementation detail is not written as
 a decision ([Weights](#weights)).

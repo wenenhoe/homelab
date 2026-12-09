@@ -36,7 +36,7 @@ Not in scope: rollback to an older genuine archive by deleting newer ones; the c
 
 ## Decision
 
-Implements [ADR 0079 (Backup archive authenticity)](../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md). The revision is `working` on three assumptions; the project does not start building until they are resolved and it is `approved`. Rationale, threat model and rotation are there.
+Implements [ADR 0079 (Backup archive authenticity)](../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md). The revision is `approved`. Rationale, threat model and rotation are there.
 
 ## Execution plan
 
@@ -46,7 +46,7 @@ Update at the start and end of each PR that works a stage.
 | :-: | :--- | :--- | :--- |
 | 1 | Sign each archive on its host | Not started | A Molecule scenario shows a `.sig` uploaded beside each archive by a unit on the host, signed with a root-only key that the agent container cannot read, the unit deletes the `.sig` of an archive that is no longer listed, and `backup.md` describes it |
 | 2 | Relay the signature | Not started | A Molecule scenario relays an archive and its `.sig` to a target, and `cloud-sync.md` says each target's retention keeps a signature as long as its archive |
-| 3 | Verify at restore | Not started | The unit tests listed under Validation in ADR 0079 pass, the lag between an archive and its `.sig` is measured, a restore of an archive filed under another host's prefix is refused in a Molecule scenario with two fake hosts, and `restore.md` and `backup-threat-model.md` describe the check and the refusal |
+| 3 | Verify at restore | Not started | The unit tests listed under Validation in ADR 0079 pass, a newer object with no `.sig` is skipped and named, a restore of an archive filed under another host's prefix is refused in a Molecule scenario with two fake hosts, and `restore.md` and `backup-threat-model.md` describe the check and the refusal |
 | 4 | Cover every backup host | Not started | A test fails when an app host has a backup schedule and no line in `allowed_signers`, and the restore has an explicit, logged override for archives written before signing |
 | 5 | Rotate a key and alert on unsigned archives | Not started | A replaced host's old line carries `valid-before` and an archive it signed still verifies, and the hourly freshness check alerts on an archive left unsigned past a set time |
 
@@ -71,7 +71,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Risks
 
-- A signature that arrives after its archive makes a restore see an unsigned object, so the verify stage measures the lag before the check treats a missing `.sig` as a refusal.
+- A signature that arrives after its archive makes a restore skip that archive for the previous signed one, so the freshness check's threshold for an unsigned archive is set from the unit's schedule.
 - A restore of a host whose key was never pinned refuses until a pull request pins it, which adds a step to a first deploy.
 - Archives written before signing carry no signature, so the override of the coverage stage is needed until the retention window has passed.
 

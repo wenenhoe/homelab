@@ -7,7 +7,7 @@ short: Backup archive authenticity
 solution: A detached signature per archive from a per-host key, checked at restore against public keys pinned in the repository
 summary: How a restore shows that the archive it is about to apply was written by the host it claims to be from, whoever else can write to the places archives are kept.
 topic: backup-recovery
-status: working
+status: approved
 ---
 
 # 0079. Knowing a backup archive came from its host
@@ -70,6 +70,32 @@ already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
 - A listed key can carry `valid-before=`, and `-Overify-time=` makes a
   retired key verify only for what it signed before its cutoff.
 
+Checked on a bucket with versioning and a compliance default, with the pinned
+images:
+
+- A host's own identity downloaded the archive `backup_agent` had just uploaded,
+  byte for byte (its ETag was the MD5 of the bytes), signed that file, and
+  uploaded the `.sig` beside it under its `Write` action. No second copy of the
+  archive is kept on the host beyond the download. Signing the same bytes twice
+  with one key gave the same file, so a `.sig` written again does not trip
+  `rclone copy --immutable`.
+- The agent container mounts the volumes it backs up, the public key and
+  `conf.d` and nothing else ([`compose.yaml.j2`](../../../docker/backup-agent/compose.yaml.j2)),
+  so a root-only key kept outside those is not visible in it.
+- `cloud_sync` runs `rclone copy --immutable` on a whole prefix with no name
+  filter ([`run.sh.j2`](../../../ansible/roles/cloud_sync/templates/run.sh.j2)),
+  so a `.sig` travels with its archive. R2 and B2 apply one lock and one
+  delete-after to every object in the bucket and OCI's rules are bucket-wide
+  ([`cloud-sync.md`](../../topics/disaster-recovery/cloud-sync.md)), and a
+  signature is uploaded after its archive, so each target keeps it at least as
+  long as the archive. OCI's `max_age` is read from the source object's
+  last-modified time, which is later for the `.sig`, so a signature can be
+  offered after its archive passed the ceiling and never the other way round.
+- `pick_latest` in `restore_all.py` takes any object named
+  `<host>-<app>-<timestamp>.` followed by anything, so a `.sig` would be chosen
+  as the newest object, and the hourly freshness check counts any object newer
+  than its age as a backup. Both have to exclude `.sig` objects.
+
 ## Decision
 
 - **One key per host.** Each `backup_agent` host has an Ed25519 signing key,
@@ -86,7 +112,15 @@ already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
 - **Verify before use.** A restore verifies the archive's signature against the
   principal for the host in its manifest entry before it decrypts or applies
   anything. Candidates for "newest" are only objects that have a `.sig`; `.sig`
-  objects are never themselves candidates.
+  objects are never themselves candidates. A newer object with no `.sig` is
+  skipped, not refused, and the restore names each one it skipped. An unsigned
+  object is never applied, and a signature that arrives late costs a restore in
+  that window the previous signed archive and nothing else.
+- **Alert on a signature that does not come.** The hourly freshness check
+  ([ADR 0012](../0012-verifying-backups-actually-land/revision-000.md)) also
+  alerts on an archive left without a `.sig` past a threshold kept in the
+  repository, so a unit that stopped signing is noticed before a restore skips
+  what it should have used.
 - **Refuse, don't fall back.** If the newest object fails verification, the
   restore stops, names the object and why, and applies nothing. An operator can
   name an older archive on purpose; the restore never chooses one silently.
@@ -121,31 +155,6 @@ already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
   writer, and every host would then hold a key that decrypts its backups, which
   the offline private key exists to prevent.
 
-## Assumptions
-
-- **Claim:** the host-side unit can sign exactly the bytes the agent uploaded,
-  without a second copy of every archive on the host and without giving the agent
-  container the key.
-  **Breaks if wrong:** the signature covers something other than the uploaded
-  object, so a genuine archive fails verification, or the key ends up readable
-  from the container and the signature proves nothing.
-  **Checked by:** a spike on one host: sign from the object the host's own
-  identity downloads after the upload, compare it with the agent's output, and
-  confirm the container cannot read the key.
-- **Claim:** `cloud_sync` copies `.sig` objects with their archives under every
-  target's retention, so a signature is never expired before its archive.
-  **Breaks if wrong:** a restore from the cloud copy finds archives with no
-  signature and refuses all of them.
-  **Checked by:** reading `cloud_sync`'s command and each target's lifecycle
-  rule, and a Molecule scenario that relays an archive and its signature.
-- **Claim:** a signature arrives shortly after its archive, so a restore that
-  finds an archive with no `.sig` yet is looking at a run in progress and not a
-  failure.
-  **Breaks if wrong:** the hourly freshness check ([ADR 0012](../0012-verifying-backups-actually-land/revision-000.md))
-  reports unsigned archives as missing, or a restore refuses the latest good one.
-  **Checked by:** measuring the lag on one host, and extending the freshness check
-  to alert on an archive left unsigned past a set time.
-
 ## Consequences
 
 - Every archive gains a second object, and a new unit on each backup host.
@@ -155,6 +164,9 @@ already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
 - A restore of a host whose key was never pinned refuses until the key is
   pinned. First deploy of a host adds a step: its public key goes into
   `allowed_signers` through a pull request.
+- A restore that runs before a signature lands, or after one is removed, takes
+  the previous signed archive and names what it skipped. Removing a `.sig` is
+  therefore the same rollback as removing the archive, which is out of scope.
 - Archives made before this lands have no signature. The restore needs an
   explicit, logged override for them until the retention window has passed.
 - [`backup-threat-model.md`](../../topics/disaster-recovery/backup-threat-model.md),
@@ -185,7 +197,10 @@ already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
   passes; an altered archive, a signature by another host's key, an unlisted key,
   another namespace and a missing `.sig` each refuse; a newest object that fails
   does not fall through to the previous one; `.sig` objects are never picked as
-  the archive.
+  the archive; a newer object with no `.sig` is skipped and named, and the
+  previous signed archive is chosen.
+- A Molecule scenario relays an archive and its `.sig` to a target and shows both
+  there, and the agent container cannot read the signing key.
 - A Molecule scenario with two fake hosts: each signs, and the controller
   verifies each and refuses the other's archive filed under the wrong prefix.
 - A test that fails when an app host has a backup schedule and no line in

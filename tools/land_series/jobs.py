@@ -59,6 +59,7 @@ class Context:
     env: Mapping[str, str] = field(default_factory=lambda: os.environ)
     which: Callable[[str], str | None] = shutil.which
     chrome: Path = CHROME_PATH
+    cpus: int = field(default_factory=lambda: os.cpu_count() or 1)
 
     @property
     def tools(self) -> Path:
@@ -73,14 +74,18 @@ def first_failure(*codes: int) -> int:
 
 
 def shell_tests(ctx: Context) -> int:
-    """The Bats suite on the pinned Bats clones, which are kept in the user's cache so they are fetched once."""
+    """The Bats suite on the pinned clones, kept in the user's cache so they are fetched once; one file per core where `parallel` is installed."""
     if not any((ctx.root / "tools/tests/shell").rglob("*.bats")):
         print("tools/tests/shell holds no .bats file, so there is no suite to run")
         return 0
     cache = Path(ctx.env.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "homelab" / "bats"
     if ctx.run(ctx.module("ci.shell_tests.fetch", str(cache)), ctx.tools, None) != 0:
         raise Unavailable("the pinned Bats clones could not be fetched, which takes git and GitHub")
-    return ctx.run(["env", f"BATS_LIB_PATH={cache}", str(cache / "bats-core/bin/bats"), "--print-output-on-failure", "tools/tests/shell"], ctx.root, None)
+    # CI runs the files side by side, which `--jobs` can only do with GNU `parallel`; without it the run is serial, as before.
+    side_by_side = ["--jobs", str(ctx.cpus), "--no-parallelize-within-files"] if ctx.which("parallel") else []
+    return ctx.run(
+        ["env", f"BATS_LIB_PATH={cache}", str(cache / "bats-core/bin/bats"), *side_by_side, "--print-output-on-failure", "tools/tests/shell"], ctx.root, None
+    )
 
 
 def doc_site(ctx: Context) -> int:

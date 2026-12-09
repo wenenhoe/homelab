@@ -33,6 +33,60 @@ services:
       - '8888' # Filer web UI, fronted by Tinyauth via Caddy
     security_opt:
       - no-new-privileges:true
+  # The admin and worker share the server's network namespace, so the admin's
+  # loopback listener is the only boundary and Caddy never routes to it. A
+  # container keeps the namespace of the server container it started beside:
+  # after the server restarts in place it would stay up with no path to the
+  # master, so each exits when the master stops answering and its restart
+  # policy rejoins the server's current namespace. The addresses are 127.0.0.1,
+  # not localhost: where a container has IPv6, BusyBox wget tries only ::1 for
+  # localhost, and the admin and master listen on IPv4 loopback.
+  seaweedfs-admin:
+    image: ghcr.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    container_name: seaweedfs-admin
+    network_mode: service:seaweedfs
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+        restart: true
+    environment:
+      TZ: "{{ server_timezone }}"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - /entrypoint.sh admin -master=127.0.0.1:9333 -dataDir=/data/admin & while sleep 10; do wget -q -T 3 -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1; done
+    restart: unless-stopped
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+  seaweedfs-worker:
+    image: ghcr.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    container_name: seaweedfs-worker
+    network_mode: service:seaweedfs
+    depends_on:
+      seaweedfs-admin:
+        condition: service_started
+        restart: true
+    environment:
+      TZ: "{{ server_timezone }}"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - /entrypoint.sh worker -admin=127.0.0.1:12535 -jobType=s3_lifecycle,vacuum & while sleep 10; do wget -q -T 3 -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1; done
+    restart: unless-stopped
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 networks:
   caddy-proxy:
     external: true

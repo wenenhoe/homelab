@@ -1,0 +1,35 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  tasks:
+    # The template reads the hosts that back up from hostvars, as production does; a host added here carries a
+    # backup_plan, which is what makes it one (as in seaweedfs_bucket's identity_scoping).
+    - name: Register a host that backs up, so the template renders its identity
+      # An added host lives only for one ansible-playbook run, so add_host reports changed on the idempotence run too.
+      changed_when: false
+      ansible.builtin.add_host:
+        name: alpha
+        groups: molecule_fake_backup_hosts
+        seaweedfs_s3_access_key: molecule-test-alpha-ak
+        seaweedfs_s3_secret_key: molecule-test-alpha-sk
+        backup_plan:
+          - name: molecule_app
+
+    - name: Work out which hosts back up, the way group_vars/all does for managed_hosts
+      ansible.builtin.set_fact:
+        backup_hosts: "{{ groups['molecule_fake_backup_hosts'] | backup_hosts(hostvars) }}"  # noqa: var-naming[no-role-prefix]
+
+    - name: Resolve compose_apps against the app catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+
+    - name: Initialise and deploy SeaweedFS
+      ansible.builtin.include_role:
+        name: compose
+        tasks_from: main.yaml
+      loop: "{{ resolved_apps }}"
+      loop_control:
+        loop_var: compose_app_item
+        label: "{{ compose_app_item.name }}"

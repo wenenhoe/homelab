@@ -1,0 +1,135 @@
+---
+# converge.yml deployed the real SeaweedFS stack: the server, the admin and the worker.
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Wait for SeaweedFS to report healthy
+      community.docker.docker_container_info:
+        name: seaweedfs
+      register: seaweedfs_bucket_server
+      until: (seaweedfs_bucket_server.container.State.Health.Status | default('')) == 'healthy'
+      retries: 30
+      delay: 5
+
+    - name: Read the admin's view of its workers, from the server's namespace
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        command: wget -q -T 3 -O - http://127.0.0.1:12535/api/plugin/workers
+      register: seaweedfs_bucket_workers
+      until: seaweedfs_bucket_workers.rc | default(1) == 0 and (seaweedfs_bucket_workers.stdout | from_json | length) == 1
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    # The jobs are the two the worker was started with and no others, such as the erasure-coding or balance jobs that
+    # `-jobType` left out.
+    - name: Confirm one worker is registered, for the lifecycle and vacuum jobs only
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_workers.stdout | from_json | first).Capabilities.keys() | sort == ['s3_lifecycle', 'vacuum']
+
+    - name: Read the server's address on caddy-proxy
+      ansible.builtin.set_fact:
+        seaweedfs_bucket_server_ip: "{{ seaweedfs_bucket_server.container.NetworkSettings.Networks['caddy-proxy'].IPAddress }}"
+
+    - name: Reach the server's ports from a container on caddy-proxy
+      community.docker.docker_container:
+        name: "reach-{{ item }}"
+        image: ghcr.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+        entrypoint:
+          - /bin/sh
+          - -c
+          - wget -q -T 3 -O /dev/null http://{{ seaweedfs_bucket_server_ip }}:{{ item }}/
+        networks:
+          - name: caddy-proxy
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges:true
+        detach: false
+        cleanup: true
+        auto_remove: false
+      register: seaweedfs_bucket_reach
+      failed_when: false
+      changed_when: false
+      loop:
+        - 8888
+        - 9333
+        - 12535
+        - 22535
+        - 23646
+        - 33646
+
+    # The filer and master answer, which shows the path from caddy-proxy works at all, and the admin's four listeners do not.
+    - name: Confirm the admin's four ports are refused and the others are not
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_reach.results[0].status == 0
+          - seaweedfs_bucket_reach.results[1].status == 0
+          - seaweedfs_bucket_reach.results[2:] | map(attribute='status') | select('equalto', 0) | list | length == 0
+
+    - name: Resolve the scenario's app against the catalog
+      ansible.builtin.include_role:
+        name: molecule_helpers
+        tasks_from: resolve_compose_apps.yaml
+      vars:
+        molecule_helpers_create_stacks_dir: false
+
+    - name: Read the app's routes
+      ansible.builtin.set_fact:
+        seaweedfs_bucket_upstreams: "{{ (resolved_apps | first).routes.values() | map(attribute='upstream') | list }}"
+
+    - name: Confirm no route points at the admin
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_upstreams | select('search', ':(12535|22535|23646|33646)$') | list | length == 0
+          - seaweedfs_bucket_upstreams | length == 2
+
+    - name: Read how often the admin and worker have restarted
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      register: seaweedfs_bucket_before
+      loop:
+        - seaweedfs-admin
+        - seaweedfs-worker
+
+    - name: Restart the server in place
+      ansible.builtin.command: docker restart seaweedfs  # noqa: command-instead-of-module
+      changed_when: true
+
+    - name: Wait for the server to report healthy again
+      community.docker.docker_container_info:
+        name: seaweedfs
+      register: seaweedfs_bucket_server_again
+      until: (seaweedfs_bucket_server_again.container.State.Health.Status | default('')) == 'healthy'
+      retries: 30
+      delay: 5
+
+    # Both containers kept the namespace of the server container that was stopped, so each only runs again if its own
+    # wrapper exits and the restart policy starts it.
+    - name: Wait for the admin and worker to have restarted themselves
+      community.docker.docker_container_info:
+        name: "{{ item.item }}"
+      register: seaweedfs_bucket_after
+      until: seaweedfs_bucket_after.container.RestartCount | int > item.container.RestartCount | int and seaweedfs_bucket_after.container.State.Running
+      retries: 30
+      delay: 5
+      loop: "{{ seaweedfs_bucket_before.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read the admin's workers again, from the new namespace
+      community.docker.docker_container_exec:
+        container: seaweedfs
+        command: wget -q -T 3 -O - http://127.0.0.1:12535/api/plugin/workers
+      register: seaweedfs_bucket_workers_again
+      until: seaweedfs_bucket_workers_again.rc | default(1) == 0 and (seaweedfs_bucket_workers_again.stdout | from_json | length) == 1
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    - name: Confirm the worker is registered again
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_workers_again.stdout | from_json | first).Capabilities.keys() | sort == ['s3_lifecycle', 'vacuum']

@@ -2,11 +2,11 @@
 id: PROJ-backup-archive-retention-lock
 title: "Backup Archive Retention Lock"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: Lock the on-site backup bucket in compliance mode so the host that wrote an archive cannot delete it, and expire superseded versions once their lock ends, as ADR 0081 decides.
 decision: ADR-0081/0
-plan: draft
+plan: confirmed
 super_project: backup-archive-protection
 allowed_paths:
   - docker/seaweedfs/**
@@ -42,7 +42,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Run the admin and worker beside SeaweedFS | Not started | A Molecule scenario on the SeaweedFS target shows the worker registering `s3_lifecycle` and `vacuum` over loopback, no container on `caddy-proxy` reaching the admin, the admin API unrouted through Caddy, and the admin and worker rejoining the server on their own after it restarts in place |
+| 1 | Run the admin and worker beside SeaweedFS | Done | A Molecule scenario on the SeaweedFS target shows the worker registering `s3_lifecycle` and `vacuum` over loopback, no container on `caddy-proxy` reaching the admin, the admin API unrouted through Caddy, and the admin and worker rejoining the server on their own after it restarts in place |
 | 2 | Declare the locked bucket | Not started | `seaweedfs_bucket` creates a bucket with versioning, Object Lock and a compliance default retention of `backup_defaults.retention_days`, is idempotent on it, a unit test over `backup_plan` fails when an app's retention is below that window, the `identity_scoping` scenario shows a scoped identity's delete of a fresh archive by `VersionId` refused and the bucket-admin identity's too, and the `AWS-0090` entry in `.trivyignore` is removed |
 | 3 | Declare the lifecycle rules and the signal | Not started | A Molecule scenario drives the lifecycle job on demand against a target with a short explicit retention, and an expired superseded version, an orphaned marker and a pruned archive's `.sig` are removed while a locked version is not; the stopped-worker signal and the free-space signal each fire in their tests |
 

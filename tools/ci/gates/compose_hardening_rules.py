@@ -115,6 +115,16 @@ EXCEPTIONS: Exceptions = {
             "cap_add:SETGID": "the entrypoint drops to another user after the chown",
             "cap_add:SETUID": "the entrypoint drops to another user after the chown",
         },
+        "seaweedfs-admin": {
+            "cap_add:CHOWN": "the image's entrypoint chowns its data directory before it drops to another user",
+            "cap_add:SETGID": "the entrypoint drops to another user, and stops at setgroups without it",
+            "cap_add:SETUID": "the entrypoint drops to another user",
+        },
+        "seaweedfs-worker": {
+            "cap_add:CHOWN": "the image's entrypoint chowns its data directory before it drops to another user",
+            "cap_add:SETGID": "the entrypoint drops to another user, and stops at setgroups without it",
+            "cap_add:SETUID": "the entrypoint drops to another user",
+        },
     },
     "docker/minecraft/compose.restore.yaml": {
         "restore-backup": {

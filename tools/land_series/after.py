@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from land_series.kept import BRANCH_PREFIX, KeptError, branch_tip_if_kept
+from land_series.kept import BRANCH_PREFIX, KeptError, branch_tip_if_kept, has_landed
 from land_series.land import LandError, fetch
 from land_series.replay import git_run, git_text, landed_in
 
@@ -40,8 +40,9 @@ def resolve(
 ) -> Dependency:
     """The kept branch of `slug`, waiting for it while a run that is going holds the slug and has not kept it yet.
 
-    A branch that is not there with no run to leave it is an error: either the other series was never replayed here, or it has landed and
-    this series needs its `# after:` line removed.
+    A pull request that merged from this clone leaves no branch and no dependency: the series replays on the base. A branch that is not there
+    with no run to leave it and no merge from this clone is an error: the other series was never replayed here, or it landed from another clone
+    and this series needs its `# after:` line removed.
     """
     waited = False
     for _ in range(polls):
@@ -50,10 +51,13 @@ def resolve(
             if waited:
                 say(f"{BRANCH_PREFIX}{slug} is kept; replaying on it")
             return Dependency(f"{BRANCH_PREFIX}{slug}", _needs(repo, tip, base))
+        if has_landed(repo, slug):
+            say(f"{BRANCH_PREFIX}{slug} has landed from this clone; replaying on {base}")
+            return Dependency(base, ())
         if not held():
             raise KeptError(
                 f"`# after: {slug}`: there is no kept {BRANCH_PREFIX}{slug} and no run is making it. Replay the series that holds it first; "
-                "if it has landed already, remove the `# after:` line"
+                "if it landed from another clone, remove the `# after:` line"
             )
         if not waited:
             say(f"waiting for the run that holds {slug} to keep {BRANCH_PREFIX}{slug}")

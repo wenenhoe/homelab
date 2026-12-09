@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from _series_github import FakeGitHub
 from _series_repo import Author, Repo, git, series_file
 from land_series import __main__ as cli
 from land_series.after import POLL_SECONDS, resolve, wait_landed
-from land_series.kept import KeptError, keep, needs_of
+from land_series.kept import KeptError, has_landed, keep, needs_of
 from land_series.land import LandError
 from land_series.manifest import group_pulls, order_layers, parse_series
 from land_series.replay import replay
@@ -219,3 +220,37 @@ def test_the_series_that_follows_is_rebuilt_when_the_base_moved_besides_the_firs
 
     assert "origin/main moved while the series was landing; rebuilding what is left on it" in capsys.readouterr().err
     assert (github.file_on_main("b.txt"), github.file_on_main("elsewhere.txt")) == ("two", "someone else's change")
+
+
+def test_a_series_that_follows_one_that_landed_from_this_clone_replays_on_the_base(
+    github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = Stacked(repo, author, tmp_path)
+    assert run(files.first, repo, "--land", "--yes") == 0
+    assert git(repo.path, "branch", "--list", "series/*") == ""
+    capsys.readouterr()
+
+    assert run(files.second, repo) == 0
+
+    assert "series/write-one has landed from this clone; replaying on origin/main" in capsys.readouterr().err
+    record = json.loads((common_dir(repo) / "land-series" / "write-two.json").read_text())
+    assert (record["after"], record["needs"]) == ("write-one", [])
+    assert run(files.second, repo, "--land", "--yes") == 0
+    assert github.merges_on_main() == ["Merge pull request #2", "Merge pull request #1"]
+
+
+def test_a_merge_leaves_a_mark_that_the_pull_request_landed_and_old_marks_go(github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path) -> None:
+    files = Stacked(repo, author, tmp_path)
+    marks = common_dir(repo) / "land-series" / "landed"
+    marks.mkdir(parents=True)
+    stale = marks / "ancient.json"
+    stale.write_text("{}")
+    os.utime(stale, (0, 0))
+
+    assert run(files.first, repo, "--land", "--yes") == 0
+
+    assert sorted(path.name for path in marks.iterdir()) == ["write-one.json"]
+
+
+def test_a_slug_nothing_landed_has_no_mark(github: FakeGitHub, repo: Repo, author: Author, tmp_path: Path) -> None:
+    assert not has_landed(repo.path, "write-one")

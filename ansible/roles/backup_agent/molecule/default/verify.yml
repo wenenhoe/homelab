@@ -33,3 +33,6 @@
 
     - name: Freshness check — liveness signal for Gatus
       ansible.builtin.import_tasks: verify_freshness_check.yml
+
+    - name: Archive signing — a signature beside each archive, root-only key
+      ansible.builtin.import_tasks: verify_signing.yml

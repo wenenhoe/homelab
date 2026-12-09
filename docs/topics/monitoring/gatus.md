@@ -171,7 +171,8 @@ Three producers do not use the role:
 ### The backup freshness check
 
 `check-freshness.timer` runs hourly on each backup host. It checks, with `rclone lsf --max-age`, that every app's
-newest SeaweedFS object is within that app's threshold, and pushes only if all are.
+newest SeaweedFS object is within that app's threshold, and pushes only if all are. A `*.sig` object is
+not counted, so a signature never stands in for a missing archive ([`backup.md`](../disaster-recovery/backup.md#archive-signing)).
 
 - **Outside the backup container:** `docker-volume-backup`'s exec hooks need Docker `exec`, which the socket proxy
   refuses.

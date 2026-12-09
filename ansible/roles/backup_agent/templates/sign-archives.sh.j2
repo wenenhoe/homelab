@@ -1,0 +1,93 @@
+#!/bin/sh
+# Signs each archive this host uploaded and uploads `<archive>.sig` beside it,
+# and deletes the `.sig` of an archive that is no longer listed.
+# docs/topics/disaster-recovery/backup.md (Archive signing) describes the design.
+#
+# Runs as root on the host because the signing key is root-only and must never
+# be visible to the agent container. The archive is downloaded through this
+# host's own SeaweedFS identity and signed as the bytes stored, so the
+# signature covers the encrypted object a restore fetches. Signing the same
+# bytes with one key gives the same file, so a repeated upload is harmless
+# to `rclone copy --immutable` on `storage`.
+set -eu
+
+KEY={{ backup_agent_signing_key_path }}
+NAMESPACE=homelab-backup
+RCLONE_IMAGE=rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+
+work_dir=$(mktemp -d)
+s3_env_file=$(mktemp)
+chmod 600 "${s3_env_file}"
+trap 'rm -rf "${work_dir}" "${s3_env_file}"' EXIT
+# The container runs as nobody and writes the downloaded archive here.
+chown 65534:65534 "${work_dir}"
+chmod 0700 "${work_dir}"
+
+# Credentials go in an env file, not docker run's arguments, which any local
+# user can read through ps/proc.
+cat > "${s3_env_file}" <<S3ENV
+RCLONE_S3_ENDPOINT={{ seaweedfs_s3_proto }}://{{ seaweedfs_s3_endpoint }}
+RCLONE_S3_ACCESS_KEY_ID={{ seaweedfs_s3_access_key }}
+RCLONE_S3_SECRET_ACCESS_KEY={{ seaweedfs_s3_secret_key }}
+RCLONE_S3_PROVIDER=Other
+RCLONE_S3_REGION=global
+RCLONE_S3_FORCE_PATH_STYLE=true
+S3ENV
+
+# rclone_s3 ARGS...: rclone in a throwaway container on the agent's network,
+# with only the work directory mounted and no capability.
+rclone_s3() {
+  docker run --rm --network {{ backup_agent_network_name }} --env-file "${s3_env_file}" \
+    --cap-drop ALL --security-opt no-new-privileges:true --read-only --user 65534:65534 \
+    -v "${work_dir}:/work" "${RCLONE_IMAGE}" "$@"
+}
+
+failed=false
+
+sign_app() {
+  s3_path="$1"
+  # A listing that fails ends this app: nothing is signed or deleted from a
+  # list that may be short.
+  if ! listing=$(rclone_s3 lsf ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/" --files-only); then
+    echo "${s3_path}: listing failed" >&2
+    failed=true
+    return 0
+  fi
+
+  printf '%s\n' "${listing}" | while IFS= read -r name; do
+    case "${name}" in
+      '' | *.sig) continue ;;
+    esac
+    if printf '%s\n' "${listing}" | grep -qxF "${name}.sig"; then
+      continue
+    fi
+    echo "${s3_path}: signing ${name}"
+    rm -f "${work_dir}/${name}" "${work_dir}/${name}.sig"
+    rclone_s3 copyto ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}" "/work/${name}"
+    ssh-keygen -q -Y sign -f "${KEY}" -n "${NAMESPACE}" "${work_dir}/${name}"
+    rclone_s3 copyto "/work/${name}.sig" ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}.sig"
+    rm -f "${work_dir}/${name}" "${work_dir}/${name}.sig"
+  done || failed=true
+
+  # A signature goes only after its archive is no longer listed.
+  printf '%s\n' "${listing}" | while IFS= read -r name; do
+    case "${name}" in
+      *.sig) ;;
+      *) continue ;;
+    esac
+    if printf '%s\n' "${listing}" | grep -qxF "${name%.sig}"; then
+      continue
+    fi
+    echo "${s3_path}: deleting ${name}, its archive is no longer listed"
+    rclone_s3 deletefile ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}"
+  done || failed=true
+}
+
+{% for app in backup_agent_schedules %}
+sign_app "{{ inventory_hostname }}-{{ app.app }}"
+{% endfor %}
+
+if [ "${failed}" = "true" ]; then
+  exit 1
+fi
+exit 0

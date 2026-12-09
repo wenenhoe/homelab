@@ -1,0 +1,203 @@
+---
+# --- Archive signing -----------------------------------------------------
+# A real run of the signing unit against the test SeaweedFS target, then a real
+# `ssh-keygen -Y verify` of what it uploaded. Runs after verify_s3_and_gpg.yml,
+# which registers the network name and confirms the archives exist.
+
+- name: Stat the signing key and its directory
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: backup_agent_verify_signing_files
+  loop:
+    - /etc/backup-signing
+    - /etc/backup-signing/id_ed25519
+    - /etc/backup-signing/id_ed25519.pub
+
+- name: Confirm the key is root-only
+  ansible.builtin.assert:
+    that:
+      - backup_agent_verify_signing_files.results | map(attribute='stat.exists') | list == [true, true, true]
+      - backup_agent_verify_signing_files.results[0].stat.mode == '0700'
+      - backup_agent_verify_signing_files.results[1].stat.mode == '0600'
+      - backup_agent_verify_signing_files.results | map(attribute='stat.pw_name') | unique | list == ['root']
+
+- name: Read the agent container's mounts
+  ansible.builtin.command: docker inspect backup-agent --format '{% raw %}{{ range .Mounts }}{{ .Source }} {{ end }}{% endraw %}'
+  register: backup_agent_verify_signing_mounts
+  changed_when: false
+
+- name: Look for the key inside the agent container  # noqa: command-instead-of-module
+  ansible.builtin.command: docker exec backup-agent ls /etc/backup-signing
+  register: backup_agent_verify_signing_in_container
+  changed_when: false
+  failed_when: false
+
+- name: Confirm the agent container cannot see the key
+  ansible.builtin.assert:
+    that:
+      - "'/etc/backup-signing' not in backup_agent_verify_signing_mounts.stdout"
+      - backup_agent_verify_signing_in_container.rc != 0
+    fail_msg: >-
+      The agent container mounts {{ backup_agent_verify_signing_mounts.stdout }} and
+      `ls /etc/backup-signing` exited {{ backup_agent_verify_signing_in_container.rc }}.
+
+# A signature for an archive that is not listed, which the unit must delete,
+# and one for an archive that is, which it must keep.
+- name: Upload a signature whose archive does not exist
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-sig-orphan
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: >-
+      --endpoint-url http://seaweedfs-test:8333 s3api put-object --bucket {{ molecule_test_bucket }}
+      --key backup-agent-instance-happy_app_nostop/backup-agent-instance-happy_app_nostop-2000-01-01T00-00-00.tar.gz.gpg.sig
+    detach: false
+    cleanup: true
+  changed_when: false
+
+- name: List the bucket before signing
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-s3-listing-unsigned
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: "--endpoint-url http://seaweedfs-test:8333 s3 ls s3://{{ molecule_test_bucket }} --recursive"
+    detach: false
+    cleanup: true
+    output_logs: true
+  register: backup_agent_unsigned_listing
+  changed_when: false
+
+# The schedule runs every minute, so an archive can land between the unit and the
+# listing below; only what existed before the unit ran must have a signature.
+- name: Note the archives the unit has to sign
+  ansible.builtin.set_fact:
+    backup_agent_verify_before: >-
+      {{ backup_agent_unsigned_listing.container.Output.splitlines() | map('split') | map('last')
+         | select('search', '\.gpg$') | list }}
+
+- name: Run the signing unit for real
+  ansible.builtin.command: systemctl start sign-archives.service  # noqa: command-instead-of-module
+  register: backup_agent_verify_signing_run
+  changed_when: false
+
+- name: List the bucket after signing
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-s3-listing-signed
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: "--endpoint-url http://seaweedfs-test:8333 s3 ls s3://{{ molecule_test_bucket }} --recursive"
+    detach: false
+    cleanup: true
+    output_logs: true
+  register: backup_agent_signed_listing
+  changed_when: false
+
+- name: Work out which archives and signatures are listed
+  ansible.builtin.set_fact:
+    backup_agent_verify_objects: "{{ backup_agent_signed_listing.container.Output.splitlines() | map('split') | map('last') | list }}"
+
+- name: Confirm each archive has a signature beside it, and the orphan is gone
+  ansible.builtin.assert:
+    that:
+      - backup_agent_verify_before | length > 0
+      - >-
+        backup_agent_verify_before | map('regex_replace', '$', '.sig')
+        | difference(backup_agent_verify_objects) | list | length == 0
+      - "'2000-01-01T00-00-00' not in backup_agent_signed_listing.container.Output"
+    fail_msg: "Listing after signing: {{ backup_agent_signed_listing.container.Output }}"
+
+- name: Pick an archive to verify
+  ansible.builtin.set_fact:
+    backup_agent_verify_archive: >-
+      {{ (backup_agent_verify_objects | select('search', 'happy_app_nostop-.*\.gpg$') | list | first) | basename }}
+
+- name: Read the public key
+  ansible.builtin.slurp:
+    src: /etc/backup-signing/id_ed25519.pub
+  register: backup_agent_verify_pub
+
+- name: Pin it the way the repository's allowed_signers does
+  ansible.builtin.copy:
+    content: "{{ backup_agent_allowed_signers_expected }}\n"
+    dest: /root/allowed_signers
+    mode: "0600"
+  vars:
+    backup_agent_allowed_signers_expected: >-
+      {{ inventory_hostname }} namespaces="homelab-backup"
+      {{ (backup_agent_verify_pub.content | b64decode).split()[0:2] | join(' ') }}
+
+- name: Create the directory the download lands in
+  ansible.builtin.file:
+    path: /root/sig-check
+    state: directory
+    mode: "0777"
+
+- name: Download the archive and its signature
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-sig-download
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - /root/sig-check:/out
+    command: >-
+      --endpoint-url http://seaweedfs-test:8333 s3 cp s3://{{ molecule_test_bucket }}/backup-agent-instance-happy_app_nostop/
+      /out/ --recursive --exclude '*' --include '{{ backup_agent_verify_archive }}*'
+    detach: false
+    cleanup: true
+  changed_when: false
+
+- name: Verify the signature as the restore will
+  ansible.builtin.shell:
+    cmd: >-
+      ssh-keygen -Y verify -f /root/allowed_signers -I {{ inventory_hostname }} -n homelab-backup
+      -s /root/sig-check/{{ backup_agent_verify_archive }}.sig < /root/sig-check/{{ backup_agent_verify_archive }}
+  register: backup_agent_verify_good
+  changed_when: false
+
+- name: Verify it fails for another namespace and for an altered archive
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      ! ssh-keygen -Y verify -f /root/allowed_signers -I {{ inventory_hostname }} -n other-namespace \
+        -s /root/sig-check/{{ backup_agent_verify_archive }}.sig < /root/sig-check/{{ backup_agent_verify_archive }}
+      ! { (cat /root/sig-check/{{ backup_agent_verify_archive }}; echo x) | \
+        ssh-keygen -Y verify -f /root/allowed_signers -I {{ inventory_hostname }} -n homelab-backup \
+        -s /root/sig-check/{{ backup_agent_verify_archive }}.sig; }
+  changed_when: false

@@ -14,6 +14,7 @@ allowed_paths:
   - ansible/roles/backup_agent/molecule/**
   - ansible/roles/cloud_sync/molecule/**
   - ansible/tests/test_backup_plan.py
+  - ansible/tests/test_backup_plan_invariants.py
   - .config/.trivyignore
   - tools/ci/gates/compose_hardening_rules.py
   - docs/topics/records/seaweedfs.md

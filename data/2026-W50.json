@@ -1040,6 +1040,482 @@
      "opened (not-started)"
     ]
    ]
+  },
+  {
+   "cat": "built",
+   "sha": "e9133288527b7cdc64bd48b89da52e0296de87b4",
+   "date": "2026-12-08T13:53:51+08:00",
+   "kind": "pr",
+   "pr": 1468,
+   "title": "scan a pull request's commits for secrets",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "cdc5ff416a0eb1a8553ff37eced39d4cbebd579a",
+   "date": "2026-12-08T13:56:40+08:00",
+   "kind": "pr",
+   "pr": 1469,
+   "title": "run hooks per commit on its files, all once per layer",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "4ba013643b903b76defe14ddd06f0cafd996ed3d",
+   "date": "2026-12-08T13:59:27+08:00",
+   "kind": "pr",
+   "pr": 1470,
+   "title": "fast-forward the landed-on branch after landing",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a7c5d4944a3fd2ec8a245ade5f013083ef2eb725",
+   "date": "2026-12-08T14:31:16+08:00",
+   "kind": "pr",
+   "pr": 1471,
+   "title": "fail a reliance added on an unaccepted target",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0080 r000 \u00b7 approved decisions resting on unfinished ones",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0080 r001 \u00b7 approved decisions resting on unfinished ones",
+     "approved \u2192 accepted"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "0161d78379b63d4580a6e37c8887cf9e21151c7f",
+   "date": "2026-12-08T15:08:03+08:00",
+   "kind": "pr",
+   "pr": 1472,
+   "title": "start building decision-workflow-tooling",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": [
+    [
+     "project",
+     "decision-workflow-tooling",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "d234d4b19bed06038179b460e454a2e23bdd5bee",
+   "date": "2026-12-08T15:10:52+08:00",
+   "kind": "pr",
+   "pr": 1473,
+   "title": "show what a decision cites and what cites it",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c3f43fd045843488c188fb29564219e86949caf8",
+   "date": "2026-12-08T16:09:17+08:00",
+   "kind": "pr",
+   "pr": 1474,
+   "title": "remember checks that passed on the same state",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "333cd2c55d2b99cf77740b601c4ec6740bae7ef4",
+   "date": "2026-12-08T16:12:06+08:00",
+   "kind": "pr",
+   "pr": 1475,
+   "title": "run in the background and attach to it later",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: gatehouse",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "4ed98f55ea9edd16b386d5cec65a74492d8faadf",
+   "date": "2026-12-08T16:39:53+08:00",
+   "kind": "pr",
+   "pr": 1476,
+   "title": "make pages easier to read",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "964c563df07411a89bafc6816ff6f35e4e3a2973",
+   "date": "2026-12-08T16:43:03+08:00",
+   "kind": "pr",
+   "pr": 1477,
+   "title": "condense the planning page on a phone",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0119 r001 \u00b7 reading the documentation tree away from github",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0119 r002 \u00b7 reading the documentation tree away from github",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "75956dbe9deb342b02d2a36c15b6c32bf34d65ff",
+   "date": "2026-12-08T17:31:08+08:00",
+   "kind": "pr",
+   "pr": 1478,
+   "title": "rebuild what is left when the base moves in --land",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b1808b8149c7f30820805ee8d589634baf571a1f",
+   "date": "2026-12-08T17:33:56+08:00",
+   "kind": "pr",
+   "pr": 1479,
+   "title": "run the cheapest once-per-layer checks first",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "547b0e31ac38e5e89c8d751e116673992fb1eab4",
+   "date": "2026-12-08T18:00:39+08:00",
+   "kind": "pr",
+   "pr": 1480,
+   "title": "close the other views' rows on a phone",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0119 r002 \u00b7 reading the documentation tree away from github",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0119 r003 \u00b7 reading the documentation tree away from github",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "e67c2d42b743185159b78d147e317422dd43bf60",
+   "date": "2026-12-08T18:03:28+08:00",
+   "kind": "pr",
+   "pr": 1481,
+   "title": "keep diagram text readable on a narrow screen",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0119 r003 \u00b7 reading the documentation tree away from github",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0119 r004 \u00b7 reading the documentation tree away from github",
+     "added (accepted)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "3ec6c18eaa5010cd4d42a8cb097a9d9ea5109d0a",
+   "date": "2026-12-08T22:34:33+08:00",
+   "kind": "pr",
+   "pr": 1482,
+   "title": "fold the doc site's three new revisions into one",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": [
+    [
+     "adr",
+     "ADR 0119 r001 \u00b7 reading the documentation tree away from github",
+     "superseded \u2192 accepted"
+    ],
+    [
+     "adr",
+     "ADR 0119 r002 \u00b7 reading the documentation tree away from github",
+     "superseded \u2192 approved"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "a82edb50f69525c8723a9fa89d60ace673b23bd9",
+   "date": "2026-12-08T23:17:36+08:00",
+   "kind": "pr",
+   "pr": 1483,
+   "title": "remove the narrows and related fields",
+   "type": "refactor",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6d6f38ac4bc67f103ffb967c116f5e11fb187389",
+   "date": "2026-12-08T23:20:26+08:00",
+   "kind": "pr",
+   "pr": 1484,
+   "title": "fail a new project that has no place",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d6e03ad3a3c51f325e3ce059f55e2f1cfd0f8a11",
+   "date": "2026-12-08T23:23:39+08:00",
+   "kind": "pr",
+   "pr": 1485,
+   "title": "list the siblings of a draft decision",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6c54dbaadfc4f6a80b93cf746604a01744ab1d6a",
+   "date": "2026-12-08T23:41:45+08:00",
+   "kind": "pr",
+   "pr": 1486,
+   "title": "run series side by side without sharing a branch",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "19321b2813057389e9da5713401f93b852cbe674",
+   "date": "2026-12-08T23:44:36+08:00",
+   "kind": "pr",
+   "pr": 1487,
+   "title": "land one run at a time per base",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7cef2cd6a07ff7b56301a8c2a1c70c0a577a040a",
+   "date": "2026-12-08T23:47:47+08:00",
+   "kind": "pr",
+   "pr": 1488,
+   "title": "follow a pull request of another series",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "8ad33b4dbd91aaed62fb5d206ca3a851afabff36",
+   "date": "2026-12-08T23:56:31+08:00",
+   "kind": "pr",
+   "pr": 1489,
+   "title": "accept the decision and project workflow revision 8",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: decision-workflow-tooling",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r007 \u00b7 decision and project documentation workflow",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0037 r008 \u00b7 decision and project documentation workflow",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "decision-workflow-tooling",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "3241f0d384b2bbd14d126e53bcdcafb6fe181508",
+   "date": "2026-12-09T00:44:11+08:00",
+   "kind": "pr",
+   "pr": 1490,
+   "title": "replay and ask in the one --land command",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "8d3b9b731c94cb44d11b9d7b891e1007f95d1428",
+   "date": "2026-12-09T01:01:15+08:00",
+   "kind": "pr",
+   "pr": 1491,
+   "title": "narrow wide diagrams and link topic neighbours",
+   "type": "docs",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0119 r001 \u00b7 reading the documentation tree away from github",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0119 r002 \u00b7 reading the documentation tree away from github",
+     "approved \u2192 accepted"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "413e4209829176bbffdba12645f54655f5b48440",
+   "date": "2026-12-09T02:15:50+08:00",
+   "kind": "pr",
+   "pr": 1492,
+   "title": "start the backup agent compose app",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-agent-compose-app",
+   "events": [
+    [
+     "adr",
+     "ADR 0088 r000 \u00b7 where a role deployed stack compose file lives",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "backup-agent-compose-app",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "acaa843ff3aaac7f0ddc04a14eac0ec7c39a047c",
+   "date": "2026-12-09T02:25:09+08:00",
+   "kind": "pr",
+   "pr": 1493,
+   "title": "deploy the backup agent through the compose role",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-agent-compose-app",
+   "events": [
+    [
+     "component",
+     "app backup-agent",
+     "added"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "cffe8c82329be7a7f4002e5087d23a9304e6934e",
+   "date": "2026-12-09T02:57:23+08:00",
+   "kind": "pr",
+   "pr": 1494,
+   "title": "render only the diagrams a change adds",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "cc2da43ea9af25e8c5aaf6c2056068f13ed7ca01",
+   "date": "2026-12-09T03:00:12+08:00",
+   "kind": "pr",
+   "pr": 1495,
+   "title": "render only the diagrams a pull request changes",
+   "type": "ci",
+   "bot": false,
+   "group": ".github/ and repo config",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "7ceb5e6637194df1818862bb22afb123f978b13b",
+   "date": "2026-12-09T03:09:17+08:00",
+   "kind": "pr",
+   "pr": 1496,
+   "title": "close the backup agent compose app",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-agent-compose-app",
+   "events": [
+    [
+     "adr",
+     "ADR 0088 r000 \u00b7 where a role deployed stack compose file lives",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "backup-agent-compose-app",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "241ceb2c70fb04eac0d892e8fd8d2c4e24a49dae",
+   "date": "2026-12-09T03:31:54+08:00",
+   "kind": "pr",
+   "pr": 1497,
+   "title": "skip per-commit hooks on a single-commit pull request",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
   }
  ]
 }

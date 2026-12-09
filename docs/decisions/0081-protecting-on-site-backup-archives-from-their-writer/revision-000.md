@@ -7,7 +7,7 @@ short: On-site archive deletion
 solution: Object Lock in compliance mode on the backup bucket, with lifecycle rules run by an admin and worker beside SeaweedFS removing superseded versions once their lock ends
 summary: How an archive on `storage` survives a delete requested by the host that wrote it, and how the bucket still shrinks back to its retention window afterwards.
 topic: backup-recovery
-status: approved
+status: accepted
 ---
 
 # 0081. Protecting on-site backup archives from the host that wrote them
@@ -47,96 +47,64 @@ bucket currently has versioning suspended, which makes the prune free space
 ([`backup.md`](../../topics/disaster-recovery/backup.md#bucket-creation)), and
 also means no lock is possible: Object Lock needs versioning on.
 
-Checked on the pinned SeaweedFS image, in a throwaway server run with the same
-flags and the same identity shapes as production:
+Checked on the pinned SeaweedFS image, run with the same flags and identity
+shapes as production:
 
 - A backup identity can delete its own version by `VersionId` on a versioned
   bucket. Versioning alone protects nothing.
-- A bucket with Object Lock and a default retention stamps every new object,
-  including a multipart upload from the scoped identity. In compliance mode a
-  delete by `VersionId` is refused for the backup identity and for the
-  bucket-admin identity alike, with or without the governance-bypass header. In
-  governance mode the bucket-admin identity can delete with the bypass header.
-- The backup identity cannot choose its own retention on upload: a request that
-  carries lock headers is refused. Its uploads take the bucket default.
-- Once a version's lock has ended, the backup identity can delete it again.
-- A lifecycle rule is accepted and stored. Its `s3_lifecycle` job, run by
-  `weed worker` against `weed admin`, removed noncurrent versions down to a rule's
-  count, left versions still under a lock untouched, and removed a delete marker
-  that had nothing behind it. The job runs once a day by default and can be run
-  on demand through the admin API.
-- The day-based rule removes what it should and no earlier. On a bucket with a
-  one-day compliance default and a one-day noncurrent rule, with the clock moved
-  forward in steps, a run at the start and a run twelve hours on removed nothing.
-  At twenty-five hours a version superseded at the start, and a version behind a
-  delete marker, were removed, and an incomplete multipart upload was aborted. A
-  version superseded at twelve hours was still there at twenty-five and gone at
-  thirty-seven. The delete marker left alone by that removal went on the next run
-  and a current version was never touched.
-- The clients behave as they do without a lock. A multipart upload from the
-  minio Python SDK as the backup identity took the default retention. A bulk
-  delete of the oldest archive left a marker, after which a listing, `rclone lsf
-  --max-age`, `rclone lsjson` and `rclone copy` 1.75.0 showed only the remaining
-  archives, and the same name could be written again.
-- The admin binds its HTTP and gRPC ports to loopback only. A worker started
-  with `-jobType=s3_lifecycle,vacuum` in the same network namespace as the
-  server connected over loopback and registered those two jobs. A peer namespace
-  on the same subnet reached the S3, filer and master ports and was refused on
-  the admin's two.
-- With a worker connected, the master's own vacuum sweep is switched off and the
-  worker's `vacuum` job takes over; the master's sweep comes back about half a
-  minute after the worker disconnects. A worker started with only
-  `s3_lifecycle,vacuum` registers only those two jobs.
+- With Object Lock and a default retention, every new object is stamped,
+  multipart uploads from the scoped identity included. In compliance mode a
+  delete by `VersionId` is refused for the backup identity and the bucket-admin
+  identity alike, with or without the governance-bypass header. In governance
+  mode the bucket-admin identity can delete with the bypass header.
+- The backup identity cannot choose its own retention: a request that carries
+  lock headers is refused. Once a version's lock has ended it can delete it
+  again.
+- A lifecycle rule is accepted and stored. The `s3_lifecycle` job, run by
+  `weed worker` against `weed admin`, leaves versions still under a lock
+  untouched, removes noncurrent versions and a delete marker with nothing behind
+  it, and runs daily or on demand through the admin API. Against a one-day
+  compliance default and a one-day noncurrent rule, with the clock moved forward,
+  it removed nothing early and a current version was never touched. A marker left
+  by a removal goes on the next run.
+- The clients behave as they do without a lock: the minio SDK's multipart upload
+  takes the default retention, and after a prune a listing and `rclone` 1.75.0
+  show only the remaining archives. `docker-volume-backup` v2.51.0 prunes by
+  leaving delete markers and removing no version, and a pruned archive becomes
+  noncurrent at its delete marker's time, not at its write time. It refuses to
+  prune every archive it holds.
 - The filer HTTP API deletes a version that is still locked. The lock is
   enforced by the S3 layer only.
 - `amazon.aws.s3_bucket` creates a bucket with Object Lock and a default
-  retention, is idempotent on it, and changes the default retention in place. It
-  refuses to enable Object Lock on an existing bucket, although the S3 call
-  itself works on one and a bucket converted that way is then handled by the
-  module as if it had been created with the lock.
-- A listing as the backup identity returns current objects only, not superseded
-  versions or delete markers. `rclone copy`, which `cloud_sync` runs with no age
-  filter, copies every object it lists that the target lacks, so an app's on-site
-  retention that outlasts a target's delete-after would be copied back to that
-  target after it expired there
+  retention and is idempotent on it. It refuses to enable Object Lock on an
+  existing bucket, although the S3 call works on one and a bucket converted that
+  way is then handled as if created with the lock.
+- A listing as the backup identity returns current objects only. `rclone copy`
+  copies every listed object a target lacks, so an app's on-site retention that
+  outlasts a target's delete-after would be copied back after it expired there
   ([`cloud-sync.md`](../../topics/disaster-recovery/cloud-sync.md)).
 
-Checked under Docker 29.9.3 and Compose 5.7.1, with the pinned images and the
-server's own flags:
+Checked under Docker 29.9.3 and Compose 5.7.1, with the pinned images:
 
-- An admin and a worker with `network_mode: service:seaweedfs` start beside the
-  server under its `cap_drop: [ALL]` and `no-new-privileges`, reach its master and
-  filer on localhost, and the worker registers `s3_lifecycle` and `vacuum`. The
-  image's entrypoint drops privilege with `su-exec`, which stops at `setgroups:
-  Operation not permitted` unless `CHOWN`, `SETGID` and `SETUID` are kept, as the
-  server keeps them. The admin listens on `127.0.0.1` only, on its HTTP and gRPC
-  ports and on the two compatibility listeners (12535, 22535, 23646, 33646). A
-  container on the server's network refused all four by the server's address and
-  reached its S3, filer and master ports.
+- An admin and a worker with `network_mode: service:seaweedfs` start under the
+  server's `cap_drop: [ALL]` and `no-new-privileges`. The image's entrypoint
+  drops privilege with `su-exec`, which stops at `setgroups: Operation not
+  permitted` unless `CHOWN`, `SETGID` and `SETUID` are kept, as the server keeps
+  them. The admin listens on `127.0.0.1` only, on four ports, and a container on
+  the server's network refused all four while reaching the S3, filer and master
+  ports.
 - A container joined with `network_mode: service:` keeps the namespace of the
-  server container it started beside. `docker compose up -d` after the server was
-  recreated started the admin and worker again in the new one. A restart of the
-  server in place (a crash, its restart policy, `docker restart`) did not: both
-  stayed `Up` in the dead namespace, retrying the master and never reconnecting,
-  until they were restarted themselves. Run under a shell wrapper that exits when
-  `localhost:9333/cluster/status` stops answering, both restarted once on their
-  own within a minute of the server's restart and the worker reconnected.
-- `docker-volume-backup` v2.51.0, the pinned image, uploaded as a backup identity
-  to a bucket with versioning and a one-day compliance default. Its prune
-  ("Pruned 4 out of 5 backups") left delete markers and removed no version. A
-  listing as that identity showed the newest archive only, and a delete of an
-  older version by `VersionId` was refused for it and for the bucket-admin
-  identity. The tool refuses to prune every archive it holds, so the run used a
-  negative `BACKUP_PRUNING_LEEWAY` to put the older ones past the deadline.
-  rclone 1.76, the pinned `cloud_sync` image, listed that prefix with and without
-  `--max-age`, copied the archive, and a second `copy --immutable` changed nothing.
-- A pruned archive became noncurrent at its delete marker's time, which is its
-  app's retention after the write and not the write time the version carries.
+  server container it started beside. A restart of the server in place left both
+  `Up` in the dead namespace, never reconnecting, until restarted themselves.
+  Under a shell wrapper that exits when `localhost:9333/cluster/status` stops
+  answering, both restarted within a minute and the worker reconnected.
+- With a worker connected, the master's own vacuum sweep is switched off and the
+  worker's `vacuum` job takes over; the sweep returns about half a minute after
+  the worker disconnects.
 - `storage`'s disk is 128 GB ([`tofu/main.tf`](../../../tofu/main.tf)) and the
   largest archives are Minecraft's, about 1.7 GiB a day. The prune already holds
   the bucket to the retention window, so the lifecycle adds the days between a
-  prune and the removal. How full the live volume is stays in the host and not in
-  this repository.
+  prune and the removal.
 
 ## Decision
 
@@ -225,12 +193,11 @@ server's own flags:
 - The stack gains two long-lived processes, each under a wrapper, and the vacuum
   schedule moves to the worker's job. A stopped worker means no lifecycle removal, while the master's
   sweep resumes.
-- `amazon.aws` 11.5.0 has no lifecycle module. The rules need a collection that
-  provides one or a direct API call.
+- `amazon.aws` has no lifecycle module, so the rules are declared with
+  `community.aws.s3_lifecycle`.
 - [`backup.md`](../../topics/disaster-recovery/backup.md) and
   [`backup-threat-model.md`](../../topics/disaster-recovery/backup-threat-model.md)
-  describe the lock, and the accepted residual risk narrows, when this lands. The
-  Molecule probe that asserts a plain delete leaves no marker changes with it.
+  describe the lock and the narrowed residual risk.
 
 ## Invariants
 
@@ -252,24 +219,13 @@ server's own flags:
 
 ## Validation
 
-- Extend the `identity_scoping` scenario: a scoped identity's delete of a freshly
-  written archive by `VersionId` is refused, and so is the bucket-admin
-  identity's.
-- A Molecule scenario drives the lifecycle job on demand through the admin API
-  against a target with a short explicit retention, and asserts that an expired
-  superseded version and an orphaned marker are removed and a locked one is not.
-  A count-based rule stands in for the day count there, since a day cannot
-  elapse in a test. The scenario includes an archive's `.sig`, pruned by the
-  signing unit, and asserts it is removed on the same terms.
-- A unit test over `backup_plan` fails when an app's retention is below the lock
-  window.
-- A Molecule scenario stops the worker and shows the first heartbeat withheld,
-  and one that takes the volume's free space below the threshold shows the second
-  withheld; each is sent again once the cause is gone.
-- A Molecule scenario on the SeaweedFS target restarts the server in place and
-  shows the admin and worker rejoin it without anyone starting them.
-- The `backup_agent` and `cloud_sync` scenarios run against a target created the
-  way production will be, with versioning and the lock on.
+The Molecule scenarios of `seaweedfs_bucket` ([`molecule-testing.md`](../../topics/testing/molecule-testing.md))
+show a delete of a fresh archive by `VersionId` refused for the writing host and
+the bucket-admin identity, the lifecycle job removing what was pruned and
+unlocked, a pruned archive's `.sig` and an orphaned marker but not a locked
+version, each check withholding its heartbeat and sending it again, and the
+admin and worker rejoining after the server restarts in place. A unit test over
+`backup_plan` fails when an app's retention is below the lock window.
 
 ## Reconsideration triggers
 

@@ -150,7 +150,25 @@ a rebuild of `security` restore the hub first.
 | Compose file | Image | Network | Notes |
 | :--- | :--- | :--- | :--- |
 | `docker/beszel-hub/compose.yaml` | `henrygd/beszel` | Joins `caddy-proxy`, exposes `8090` to Caddy | Persists `data` volume to `/beszel_data` |
-| `docker/beszel-agent/compose.yaml` | `henrygd/beszel-agent` | `network_mode: host` (required for host-level network interface stats — also means it doesn't join `caddy-proxy`, since it isn't routed through Caddy at all) | Container stats via a `dockerproxy` sidecar (`CONTAINERS=1`-scoped, socket mounted read-only), reached over `DOCKER_HOST: tcp://localhost:2375` rather than mounting the socket itself. The agent container and the sidecar both drop every capability and set `no-new-privileges` |
+| `docker/beszel-agent/compose.yaml` | `henrygd/beszel-agent` | `network_mode: host` (required for host-level network interface stats — also means it doesn't join `caddy-proxy`, since it isn't routed through Caddy at all) | Container stats via a `dockerproxy` sidecar that admits only the calls in [Docker API rules](#docker-api-rules) (socket mounted read-only), reached over `DOCKER_HOST: tcp://localhost:2375` rather than mounting the socket itself. The agent container and the sidecar both drop every capability and set `no-new-privileges` |
+
+## Docker API rules
+
+The sidecar mounts `docker/beszel-agent/configs/docker-api-rules.cfg` read-only over the proxy image's `haproxy.cfg.template` and sets no `CONTAINERS`, `POST` or other flag. The `app_catalog` entry delivers the file to the stack directory, and the compose role labels the sidecar with a checksum of it, so an edit to the file recreates the sidecar on the next deploy ([`volumes.md`](../deploy/volumes.md) describes the label); the file has no Jinja syntax, so the `template` step leaves it byte for byte, as with [`backup-agent`'s rules file](../records/backup-agent.md). Anything the rules do not name gets a `403` from the proxy and never reaches the socket.
+
+The rules admit these `GET` calls, which the pinned agent makes (read from its source at the `v0.21.0` tag; the agent sends no API version prefix), and nothing else. A container id must be 12 to 64 hexadecimal digits.
+
+| Call | Made |
+| :--- | :--- |
+| `/containers/json` | Every poll |
+| `/containers/{id}/stats` | For each listed container, every poll |
+| `/version` | At start and after the first list; also the sidecar's healthcheck |
+| `/containers/{id}/json` | When the hub asks for a container's details |
+| `/containers/{id}/logs` | When the hub asks for a container's logs |
+
+`/info` and `/images/{name}/json`, which the agent also tries for the host's details and for image digests, stay refused: it ignores the errors, so the hub shows what it did before. The agent removes `Config.Env` from the inspect data before it sends it to the hub, but the proxy cannot, so an inspect call still gives the environment to the agent process.
+
+A new agent version can make a call the rules refuse, so a bump of the agent image is reviewed against the agent's source at the new tag.
 
 ## Alerts
 

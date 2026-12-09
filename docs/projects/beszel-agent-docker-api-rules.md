@@ -2,7 +2,7 @@
 id: PROJ-beszel-agent-docker-api-rules
 title: "Beszel Agent Docker API Rules"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Replace the beszel-agent proxy's CONTAINERS=1 flag with a rules file naming the calls the pinned agent makes, delivered to the host and tried against the proxy image."
 super_project: compose-stack-files
@@ -38,8 +38,8 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The rules file and its delivery | Not started | `beszel.md` describes the rules file and what the proxy admits, no doc still says the sidecar is scoped by `CONTAINERS=1`, and open item 1 is closed in this doc; the proxy mounts the rules file read-only over the template and sets no flag, and editing the file recreates the proxy, shown by a changed file giving a new container |
-| 2 | The call-set check | Not started | `adding-an-app.md` and `molecule-testing.md` describe the check, and open item 2 is closed in this doc. Every call in the call set below reaches a fake socket as the same method and target, with and without a query string, for the seven calls the rules admit and none other. Every other call gets a 403 and never arrives: `archive`, `export`, `top`, `events`, `info` and the image calls, a write verb on any path, and a container id that is not 12 to 64 hex digits. The pinned agent image run against the proxy reads the container list and a container's stats, shown by 200s in the proxy's request log |
+| 1 | The rules file and its delivery | Done | `beszel.md` describes the rules file and what the proxy admits, no doc still says the sidecar is scoped by `CONTAINERS=1`, and open item 1 is closed in this doc; the proxy mounts the rules file read-only over the template and sets no flag, and editing the file recreates the proxy, shown by a changed file giving a new container |
+| 2 | The call-set check | Not started | `adding-an-app.md` and `molecule-testing.md` describe the check, and open item 1 is closed in this doc. Every call in the call set below reaches a fake socket as the same method and target, with and without a query string, for the seven calls the rules admit and none other. Every other call gets a 403 and never arrives: `archive`, `export`, `top`, `events`, `info` and the image calls, a write verb on any path, and a container id that is not 12 to 64 hex digits. The pinned agent image run against the proxy reads the container list and a container's stats, shown by 200s in the proxy's request log |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
@@ -84,8 +84,7 @@ Stop conditions are in [`README.md#stop-conditions`](README.md#stop-conditions);
 
 ## Open items
 
-1. How an edit to the rules file recreates the proxy. An `app_catalog` `configs` entry renders its source through `template`, which leaves a file with no Jinja syntax byte for byte, as the `backup_agent` rules file is. The file then reaches the host through the compose role, mounted read-only as [ADR 0087 (Ansible-rendered files in containers)](../decisions/0087-delivering-files-ansible-renders-to-a-container/revision-000.md) decides. The compose role labels a service that mounts a file read-only from its stack directory with a checksum of that file, as it does for the `backup-agent` proxy, so a change recreates the proxy; stage 1 shows it for `beszel-agent`, and a change under `ansible/roles/compose/` stops the work.
-2. Where the call-set check runs. `beszel-agent` has no role or scenario of its own, and the fake socket and checker that `backup_agent` uses live under that role. Sharing them moves files out of a role this project must not change, so that needs its own change first; copying them duplicates a checker.
+1. Where the call-set check runs. `beszel-agent` has no role or scenario of its own, and the fake socket and checker that `backup_agent` uses live under that role. Sharing them moves files out of a role this project must not change, so that needs its own change first; copying them duplicates a checker.
 
 The rules admit neither `GET /info` nor `GET /images/{name}/json`: today's flags refuse both, so the file changes nothing the hub shows.
 

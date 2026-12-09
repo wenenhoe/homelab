@@ -21,6 +21,14 @@ allowed_paths:
   - .github/molecule-shards.yml
   - docs/topics/disaster-recovery/**
   - docs/topics/testing/molecule-testing.md
+  - ansible/requirements.yml
+  - ansible/roles/molecule_helpers/requirements.yml
+  - .github/renovate.json5
+  - tools/ci/licenses/registry.py
+  - ansible/inventory/group_vars/all/main.yaml
+  - ansible/inventory/group_vars/all/secret_catalog.yaml
+  - docs/topics/monitoring/gatus.md
+  - ansible/playbooks/deploy.yaml
 ---
 
 # Backup Archive Retention Lock
@@ -36,6 +44,8 @@ Not in scope: the agents' pruning, which stays a plain delete; the identities, w
 ## Decision
 
 Implements [ADR 0081 (On-site archive deletion)](../decisions/0081-protecting-on-site-backup-archives-from-their-writer/revision-000.md). The revision is `approved`. Rationale, the threat model and what was checked on the pinned images are there.
+
+The lifecycle rules are declared with `community.aws.s3_lifecycle`, pinned beside `amazon.aws` in `ansible/requirements.yml` and in the Molecule helpers' requirements, since `amazon.aws` 12.1.0 has no lifecycle module. Against the pinned SeaweedFS image it stores the noncurrent-version, delete-marker and multipart rules in one rule and reports no change on a second run.
 
 ## Execution plan
 
@@ -81,7 +91,7 @@ Run by the operator on `storage`, through the S3 API, before the deploy that car
 
 ## Open items
 
-1. Which collection or API call declares the lifecycle rules, since `amazon.aws` 11.5.0 has no lifecycle module.
+None.
 
 ## Closing checklist
 

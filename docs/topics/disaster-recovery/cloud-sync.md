@@ -121,6 +121,22 @@ grown, raise the cap in `host_vars/storage.yaml` and deploy to `storage`, or run
 the relay by hand after checking the prefix. A target without `max_transfer` has
 no cap, and its column in the job manifest holds `-`.
 
+## Signatures
+
+Each archive has a `<archive name>.sig` beside it, uploaded by its host after the
+archive ([`backup.md`](backup.md)). The job copies a whole prefix with no name
+filter, so the signature reaches every target its archive does, and
+the `default` scenario shows both there with the signature's bytes unchanged.
+Each target keeps it at least as long as the archive:
+
+- **R2, B2:** one lock and one delete-after apply to every object in the bucket,
+  and the signature is uploaded after its archive, so it is deleted no earlier.
+- **OCI:** its rules are bucket-wide too. `max_age` is read from the source
+  object's last-modified time, which is later for the signature, so a signature
+  can be offered after its archive has passed the ceiling and never the other
+  way round. An archive the ceiling holds back may therefore leave a signature
+  in OCI with no archive beside it; a restore ignores it.
+
 ## Mechanism
 
 `cloud-sync.timer` fires daily, after `backup_defaults.cron` so that every host's

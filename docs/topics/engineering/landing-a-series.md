@@ -210,6 +210,8 @@ A series written on top of another's unlanded pull request names it with `# afte
 1. The replay starts from the kept `series/<slug>` instead of the base, so the series is checked on the state it will merge onto, and its record keeps the commits of that branch the base does not hold yet. If a run that is going holds the slug and has not kept the branch yet, the replay waits for it. With no kept branch and no such run it stops and says so; if that series has landed already, remove the line.
 2. `--land` waits before it takes the landing lock, fetching the base every 30 seconds, until each of those commits is in it (matched by author time and subject, as every landed commit is, so a branch the other series rebuilt on the way in is still the one waited for), and gives up after six hours. It then lands as any series does: when the base holds exactly what the series was built on it goes on, and when it moved besides, it is rebuilt.
 
+A `# after:` that names a pull request of the series itself, because the files of both series are given together, is met by the order they land in: the replay stacks them as it does any one series and neither waits nor looks for a kept branch. The pull request it names must come before every layer of its own file.
+
 If the other series fails or is abandoned, nothing here lands the one that follows it: stop its run with `--abort`, or remove the line and replay it on the base.
 
 A layer number such as `0001` belongs to its series file alone: it orders the commits within the file and groups them into one pull request, and a second series may use it again.

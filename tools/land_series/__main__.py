@@ -136,14 +136,25 @@ def base_of(files: Sequence[tuple[Path, bytes]]) -> str | None:
 
 
 def after_of(files: Sequence[tuple[Path, bytes]], layers: Sequence[Layer]) -> str | None:
-    """The pull request the series follows, named by a `# after:` line of its files; files that name different ones, or one of the series' own, are refused."""
-    named = {path.name: slug for path, data in files if (slug := parse_after(data, path.name))}
+    """The pull request outside the series that it follows, named by a `# after:` line of its files.
+
+    A line naming a pull request of the series itself is met by the order the files land in, so it names nothing outside; it must name one
+    that comes before every layer of its own file. Files that name different pull requests outside are refused.
+    """
+    named: dict[str, str] = {}
+    for path, data in files:
+        slug = parse_after(data, path.name)
+        if slug is None:
+            continue
+        own = {layer.number for layer in parse_series(data, path.name)}
+        earlier = [layer for layer in layers if layer.slug == slug]
+        if not earlier:
+            named[path.name] = slug
+        elif max(layer.number for layer in earlier) >= min(own):
+            raise SeriesError(f"{path.name}: `# after: {slug}` names a pull request that does not come before the file's own, which cannot follow it")
     if len(set(named.values())) > 1:
         raise SeriesError("the series files follow different pull requests: " + ", ".join(f"{name} says {slug}" for name, slug in sorted(named.items())))
-    after = next(iter(named.values()), None)
-    if after in {layer.slug for layer in layers}:
-        raise SeriesError(f"`# after: {after}` names a pull request of this series, which cannot follow itself")
-    return after
+    return next(iter(named.values()), None)
 
 
 def ask_merge(pull: Pull, url: str, advice: Sequence[str] = ()) -> bool:

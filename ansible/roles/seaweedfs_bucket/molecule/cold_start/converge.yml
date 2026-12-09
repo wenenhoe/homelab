@@ -30,6 +30,18 @@
       ansible.builtin.set_fact:
         seaweedfs_s3_endpoint: "{{ molecule_helpers_seaweedfs_ip }}:8333"
 
+    # The outage lasts a fixed time from when it starts, and the role installs boto3 before its first S3 call. A slow
+    # download would end the outage before that call, so the packages are installed first and the role's own install
+    # finds them there.
+    - name: Install the packages the role needs before the outage starts
+      ansible.builtin.apt:
+        name:
+          - python3-boto3
+          - python3-botocore
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
     # The helper has already waited for the filer, so the target is healthy
     # and only its S3 port is closed: the connection is refused at once, the
     # failure a gateway that is not listening yet gives, with no HTTP response

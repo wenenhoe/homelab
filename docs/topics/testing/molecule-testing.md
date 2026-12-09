@@ -108,6 +108,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `server_error` | A gateway that answers every request with 503 is retried until the attempts run out. |
 | | `wrong_credentials` | Bad credentials fail at once instead of being retried. |
 | | `identity_scoping` | The production `s3-identity.json.j2`: each host reaches only its own prefix, and the cloud-sync reader cannot write. |
+| | `lifecycle_jobs` | The real SeaweedFS stack: the worker registers the `s3_lifecycle` and `vacuum` jobs only, a container on `caddy-proxy` is refused on all four of the admin's ports and no route points at them, and after the server restarts in place the admin and worker restart themselves and the worker registers again. |
 | `step_ca_client` | `default` | The cached root certificate matches the CA's byte for byte. |
 | | `not_running` | No step-ca: the first guard fails. |
 | `step_ca_cert` | `default` | First certificate for lldap on an empty volume, recovery from its crash loop, and the renewal unit's commands and effects. |

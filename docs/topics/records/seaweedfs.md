@@ -18,6 +18,7 @@ The on-site S3 store that every host's backups go to, running single-node on `st
 - The S3 API is routed through Caddy with `auth: false`, because a non-interactive S3 client cannot complete forward auth; access is by SigV4 keypairs. The filer web UI is routed behind Tinyauth and is read-only: Caddy answers anything but `GET` and `HEAD` with 405.
 - Identities: one bucket-admin identity held only by `storage`, one narrow path-scoped identity per backup host, and one read-only bucket-wide identity for the cloud relay ([`backup-threat-model.md`](../disaster-recovery/backup-threat-model.md)).
 - It keeps `CHOWN`, `SETUID` and `SETGID` for its entrypoint ([`adding-an-app.md`](../deploy/adding-an-app.md#container-hardening)).
+- An admin and a worker run beside it in its network namespace, so the admin listens on loopback only and no route reaches it. The worker serves the `s3_lifecycle` and `vacuum` jobs only. Each keeps the same three capabilities for the same reason, and each exits when the master stops answering on localhost, so its restart policy rejoins the server after the server restarts in place.
 
 ## Threat model
 

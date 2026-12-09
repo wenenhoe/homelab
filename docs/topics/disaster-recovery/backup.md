@@ -114,6 +114,13 @@ copy exists off-host," not HA for the backup target itself.
   [`backup-threat-model.md`](backup-threat-model.md) for why, and the [SeaweedFS S3 Configuration
   wiki](https://github.com/seaweedfs/seaweedfs/wiki/S3-Configuration) to
   adjust the scoping.
+- **Admin and worker** — `seaweedfs-admin` and `seaweedfs-worker` run in the
+  server's network namespace, so the admin listens on loopback only and no
+  Caddy route reaches it. The worker serves the `s3_lifecycle` and `vacuum`
+  jobs. A container keeps the namespace of the server container it started
+  beside, so each exits when the master stops answering on localhost and its
+  restart policy starts it in the server's current namespace after the server
+  restarts in place. The bucket does not use lifecycle rules yet.
 
 ## Bucket creation
 

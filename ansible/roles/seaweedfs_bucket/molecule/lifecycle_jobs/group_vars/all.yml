@@ -1,0 +1,20 @@
+---
+ansible_user: root
+compose_deploy_dir: /opt/stacks  # noqa: var-naming[no-role-prefix]
+compose_source_dir: "{{ playbook_dir }}/files/docker"  # noqa: var-naming[no-role-prefix]
+project_root: "{{ playbook_dir }}"  # noqa: var-naming[no-role-prefix]
+# The real catalog entry, extracted rather than copied (docs/topics/testing/molecule-fixtures.md).
+app_catalog: >-  # noqa: var-naming[no-role-prefix]
+  {{
+    (lookup('file', playbook_dir ~ '/../../../../inventory/group_vars/all/app_catalog.yaml')
+     | from_yaml).app_catalog
+  }}
+compose_apps:  # noqa: var-naming[no-role-prefix]
+  - name: seaweedfs
+# What compose.yaml.j2 and the identity template read. Throwaway values: the secrets role makes the real ones.
+server_timezone: Asia/Singapore  # noqa: var-naming[no-role-prefix]
+seaweedfs_s3_bucket: molecule-test-backups  # noqa: var-naming[no-role-prefix]
+seaweedfs_admin_access_key: molecule-test-admin-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_admin_secret_key: molecule-test-admin-sk  # noqa: var-naming[no-role-prefix]
+seaweedfs_cloud_sync_reader_access_key: molecule-test-reader-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_cloud_sync_reader_secret_key: molecule-test-reader-sk  # noqa: var-naming[no-role-prefix]

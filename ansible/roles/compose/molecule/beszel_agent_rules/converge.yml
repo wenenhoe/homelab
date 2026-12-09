@@ -1,0 +1,305 @@
+---
+# beszel-agent's Docker API rules on the real proxy image, in front of a fake socket.
+# The proxy is in front of the real Docker socket in production, so the rules are
+# tried on a copy of it started from the same image and the stack's rules file, in
+# front of a socket that only records what reaches it. The image and the capabilities
+# of the proxy and the agent are read from the stack's compose file, so a change to
+# any of them is the one this scenario runs against. The checker is the one
+# backup_agent's docker_api_rules scenario runs; this one reads it in place.
+- name: Check the Docker API rules against the proxy image
+  hosts: all
+  gather_facts: false
+  vars:
+    compose_beszel_rules_dir: /tmp/beszel-agent-rules
+    compose_beszel_rules_stack_dir: "{{ (playbook_dir ~ '/../../../../../docker/beszel-agent') | realpath }}"
+    compose_beszel_rules_checker: "{{ (playbook_dir ~ '/../../../backup_agent/molecule/docker_api_rules/files/check_docker_api_rules.py') | realpath }}"
+    compose_beszel_rules_python: "{{ ansible_playbook_python }}"
+    compose_beszel_rules_proxy_service: "{{ (compose_beszel_rules_compose.content | b64decode | from_yaml).services.dockerproxy }}"
+    compose_beszel_rules_agent_service: "{{ (compose_beszel_rules_compose.content | b64decode | from_yaml).services['beszel-agent'] }}"
+    # The containers are on the default bridge alone.
+    compose_beszel_rules_proxy_ip: "{{ (compose_beszel_rules_proxy.container.NetworkSettings.Networks.values() | first).IPAddress }}"
+    compose_beszel_rules_id: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    # A public key only: the agent needs one to start, and nothing connects to it.
+    compose_beszel_rules_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f"
+    # The calls beszel-agent makes at v0.21.0, with and without a query string, and the
+    # one the proxy's own healthcheck makes. The agent sends no API version prefix. The
+    # id is any 12 to 64 hexadecimal digits, in either case. The last encodes "json"
+    # as %6Ason: it decodes to the allowed path.
+    compose_beszel_rules_allowed:
+      - [GET, /version]
+      # HAProxy's GET matches HEAD too, which reads as much as a GET does.
+      - [HEAD, /version]
+      - [GET, /containers/json]
+      - [GET, "/containers/json?all=1"]
+      - [GET, "/containers/json?filters=%7B%22status%22%3A%5B%22running%22%5D%7D"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/stats"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:12] }}/stats?stream=0&one-shot=1"]
+      - [GET, "/containers/{{ compose_beszel_rules_id | upper }}/stats?stream=0&one-shot=1"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/json"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/json?size=0"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:12] }}/json"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/logs"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/logs?timestamps=1&stdout=1&stderr=1&tail=200"]
+      - [GET, "/containers/%6Ason"]
+    compose_beszel_rules_refused:
+      # What the old flags admitted and the agent does not call
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/archive"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/export"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/top"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/changes"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/attach/ws"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/exec"]
+      - [GET, /events]
+      - [GET, /_ping]
+      - [HEAD, /_ping]
+      # What the agent tries and ignores the answer to
+      - [GET, /info]
+      - [GET, "/images/web:1/json"]
+      - [GET, "/images/{{ compose_beszel_rules_id }}/json"]
+      - [GET, /images/json]
+      # Other endpoints
+      - [GET, /volumes]
+      - [GET, /networks]
+      - [GET, /system/df]
+      - [GET, /services]
+      - [GET, /secrets]
+      - [GET, /configs]
+      - [GET, /plugins]
+      - [GET, /swarm]
+      # A write verb on every path the rules admit, and on the ones they do not
+      - [POST, /version]
+      - [PUT, /version]
+      - [DELETE, /version]
+      - [POST, /containers/json]
+      - [PUT, /containers/json]
+      - [DELETE, /containers/json]
+      - [POST, /containers/create]
+      - [POST, "/containers/create?name=x"]
+      - [POST, "/containers/prune"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/stats"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/json"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/logs"]
+      - [PUT, "/containers/{{ compose_beszel_rules_id }}/stats"]
+      - [PUT, "/containers/{{ compose_beszel_rules_id }}/json"]
+      - [DELETE, "/containers/{{ compose_beszel_rules_id }}"]
+      - [DELETE, "/containers/{{ compose_beszel_rules_id }}/json"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/start"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/stop"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/restart"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/kill"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/exec"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/update"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/pause"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/rename"]
+      - [POST, "/containers/{{ compose_beszel_rules_id }}/attach"]
+      - [PUT, "/containers/{{ compose_beszel_rules_id }}/archive"]
+      - [POST, /build]
+      - [POST, /commit]
+      - [POST, /session]
+      - [POST, /exec/abc/start]
+      - [POST, "/images/create?fromImage=x"]
+      - [POST, /volumes/create]
+      # An id that is not 12 to 64 hexadecimal digits
+      - [GET, /containers/web/stats]
+      - [GET, /containers/web/json]
+      - [GET, /containers/web/logs]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:11] }}/stats"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:11] }}/json"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:11] }}/logs"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}0/stats"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}0/json"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}0/logs"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:11] }}g/stats"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:11] }}-/stats"]
+      - [GET, "/containers//stats"]
+      - [GET, "/containers/{{ compose_beszel_rules_id[:12] }}.x/stats"]
+      # Paths that end, begin or climb out of the allowed ones
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/stats/"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/stats/x"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/statsx"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/stats%3Fx"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/logs/../archive"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/stats/../archive"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/%73tats/../archive"]
+      - [GET, "/containers/{{ compose_beszel_rules_id }}/json/../archive"]
+      - [GET, "/containers/json/../{{ compose_beszel_rules_id }}/archive"]
+      - [GET, "/containers/%6Ason/../{{ compose_beszel_rules_id }}/archive"]
+      - [GET, /containers/json/]
+      - [GET, /containers/jsonx]
+      - [GET, //containers/json]
+      - [GET, "//containers/{{ compose_beszel_rules_id }}/stats"]
+      - [GET, /version/]
+      - [GET, /version/x]
+      - [GET, /versionx]
+      - [GET, /version/../info]
+      - [GET, /v1.52/version]
+      - [GET, /v1.52/containers/json]
+      - [GET, "/v1.52/containers/{{ compose_beszel_rules_id }}/stats"]
+      - [GET, /v1.52/../containers/json]
+  tasks:
+    - name: Run the checks
+      block:
+        - name: Clear any fake socket left by an earlier run
+          ansible.builtin.shell:
+            cmd: test ! -s "{{ compose_beszel_rules_dir }}/pid" || kill "$(cat "{{ compose_beszel_rules_dir }}/pid")" || true
+          changed_when: false
+
+        - name: Create the fake socket's directory
+          ansible.builtin.file:
+            path: "{{ compose_beszel_rules_dir }}"
+            state: "{{ item }}"
+            mode: "0755"
+          loop: [absent, directory]
+
+        - name: Copy the fake socket
+          ansible.builtin.copy:
+            src: fake_docker_api.py
+            dest: "{{ compose_beszel_rules_dir }}/fake_docker_api.py"
+            mode: "0644"
+
+        - name: Read the stack's compose file
+          ansible.builtin.slurp:
+            src: "{{ compose_beszel_rules_stack_dir }}/compose.yaml"
+          register: compose_beszel_rules_compose
+
+        - name: Write the calls to try
+          ansible.builtin.copy:
+            dest: "{{ compose_beszel_rules_dir }}/cases.json"
+            mode: "0644"
+            content: "{{ {'allowed': compose_beszel_rules_allowed, 'refused': compose_beszel_rules_refused} | to_json }}"
+
+        - name: Start the fake Docker socket
+          ansible.builtin.shell:
+            cmd: >-
+              nohup "{{ compose_beszel_rules_python }}" "{{ compose_beszel_rules_dir }}/fake_docker_api.py"
+              "{{ compose_beszel_rules_dir }}/docker.sock" "{{ compose_beszel_rules_dir }}/requests.log" "{{ compose_beszel_rules_id }}"
+              >"{{ compose_beszel_rules_dir }}/fake.out" 2>&1 &
+              echo $! > "{{ compose_beszel_rules_dir }}/pid"
+          changed_when: true
+
+        - name: Wait for the fake socket to exist
+          ansible.builtin.wait_for:
+            path: "{{ compose_beszel_rules_dir }}/docker.sock"
+            timeout: 30
+
+        # Mounted as the real proxy mounts the real socket: a file, read-only. The
+        # capabilities and the proxy's flags are the compose file's, which has none: the
+        # environment is the image's own.
+        - name: Assert the compose file switches no flag on
+          ansible.builtin.assert:
+            that: compose_beszel_rules_proxy_service.environment is not defined
+            fail_msg: The proxy service sets an environment, so the rules file is not all that decides what it admits.
+
+        - name: Start the proxy image on the stack's rules file, in front of the fake socket
+          community.docker.docker_container:
+            name: beszel-agent-rules-check
+            image: "{{ compose_beszel_rules_proxy_service.image }}"
+            volumes:
+              - "{{ compose_beszel_rules_stack_dir }}/configs/docker-api-rules.cfg:/usr/local/etc/haproxy/haproxy.cfg.template:ro"
+              - "{{ compose_beszel_rules_dir }}/docker.sock:/var/run/docker.sock:ro"
+            cap_drop: "{{ compose_beszel_rules_proxy_service.cap_drop }}"
+            security_opts: "{{ compose_beszel_rules_proxy_service.security_opt }}"
+            state: started
+            detach: true
+
+        - name: Find the proxy's address
+          community.docker.docker_container_info:
+            name: beszel-agent-rules-check
+          register: compose_beszel_rules_proxy
+
+        - name: Wait until the proxy answers the healthcheck's call
+          ansible.builtin.uri:
+            url: "http://{{ compose_beszel_rules_proxy_ip }}:2375/version"
+          register: compose_beszel_rules_ping
+          until: compose_beszel_rules_ping.status == 200
+          retries: 30
+          delay: 1
+
+        - name: Send every call and compare what the proxy did with what the rules say
+          ansible.builtin.command:
+            argv:
+              - "{{ compose_beszel_rules_python }}"
+              - "{{ compose_beszel_rules_checker }}"
+              - "{{ compose_beszel_rules_proxy_ip }}"
+              - "2375"
+              - "{{ compose_beszel_rules_dir }}/requests.log"
+              - "{{ compose_beszel_rules_dir }}/cases.json"
+          register: compose_beszel_rules_check
+          changed_when: false
+
+        # With debug logging on, the agent collects its stats once as it starts, before any
+        # hub has asked, so no hub is needed.
+        # It runs from the stack's image and capabilities, reaching the proxy over the
+        # bridge where production reaches it on the host's loopback address.
+        - name: Start the pinned agent image against the proxy
+          community.docker.docker_container:
+            name: beszel-agent-rules-agent
+            image: "{{ compose_beszel_rules_agent_service.image }}"
+            env:
+              DOCKER_HOST: "tcp://{{ compose_beszel_rules_proxy_ip }}:2375"
+              KEY: "{{ compose_beszel_rules_key }}"
+              LOG_LEVEL: debug
+            cap_drop: "{{ compose_beszel_rules_agent_service.cap_drop }}"
+            security_opts: "{{ compose_beszel_rules_agent_service.security_opt }}"
+            state: started
+            detach: true
+
+        - name: Read the proxy's request log until the agent has listed a container and read its stats
+          ansible.builtin.command:
+            argv: [docker, logs, beszel-agent-rules-check]
+          register: compose_beszel_rules_proxy_logs
+          changed_when: false
+          # Every condition of the list has to hold.
+          until:
+            - compose_beszel_rules_proxy_logs.stdout is search(' 200 [^"]*"GET /containers/json HTTP/1[.]1"')
+            - >-
+              compose_beszel_rules_proxy_logs.stdout is search(' 200 [^"]*"GET /containers/'
+              ~ compose_beszel_rules_id[:12] ~ '/stats[?]stream=0&one-shot=1 HTTP/1[.]1"')
+          retries: 30
+          delay: 1
+
+      rescue:
+        - name: Collect the proxy's own output
+          ansible.builtin.command:
+            argv: [docker, logs, beszel-agent-rules-check]
+          register: compose_beszel_rules_failure_logs
+          changed_when: false
+          failed_when: false
+
+        - name: Collect the agent's own output
+          ansible.builtin.command:
+            argv: [docker, logs, beszel-agent-rules-agent]
+          register: compose_beszel_rules_agent_logs
+          changed_when: false
+          failed_when: false
+
+        - name: Fail with what the proxy, the agent and the checker said
+          ansible.builtin.fail:
+            msg: >-
+              The Docker API rules did not hold. Checker output:
+              {{ (compose_beszel_rules_check | default({})).stdout | default('(it did not run)') }}
+              {{ (compose_beszel_rules_check | default({})).stderr | default('') }}
+              Proxy output: {{ compose_beszel_rules_failure_logs.stdout | default('') }}
+              {{ compose_beszel_rules_failure_logs.stderr | default('') }}
+              Agent output: {{ compose_beszel_rules_agent_logs.stdout | default('') }}
+              {{ compose_beszel_rules_agent_logs.stderr | default('') }}
+
+      always:
+        - name: Remove the proxy and agent copies
+          community.docker.docker_container:
+            name: "{{ item }}"
+            state: absent
+            force_kill: true
+          loop:
+            - beszel-agent-rules-agent
+            - beszel-agent-rules-check
+
+        - name: Stop the fake socket
+          ansible.builtin.shell:
+            cmd: test ! -s "{{ compose_beszel_rules_dir }}/pid" || kill "$(cat "{{ compose_beszel_rules_dir }}/pid")" || true
+          changed_when: false
+
+        - name: Remove the fake socket's directory
+          ansible.builtin.file:
+            path: "{{ compose_beszel_rules_dir }}"
+            state: absent

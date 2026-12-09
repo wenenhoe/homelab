@@ -168,7 +168,7 @@ The rules admit these `GET` calls, which the pinned agent makes (read from its s
 
 `/info` and `/images/{name}/json`, which the agent also tries for the host's details and for image digests, stay refused: it ignores the errors, so the hub shows what it did before. The agent removes `Config.Env` from the inspect data before it sends it to the hub, but the proxy cannot, so an inspect call still gives the environment to the agent process.
 
-A new agent version can make a call the rules refuse, so a bump of the agent image is reviewed against the agent's source at the new tag.
+A new agent version can make a call the rules refuse, so a bump of the agent image is reviewed against the agent's source at the new tag. The `beszel_agent_rules` scenario of the `compose` role sends each call above, and a set of refused ones, through the pinned proxy image in front of a fake socket, and runs the pinned agent image against it ([`molecule-testing.md`](../testing/molecule-testing.md)); it proves the rules against the calls listed here, not against a newer agent or the hub's view of the data.
 
 ## Alerts
 

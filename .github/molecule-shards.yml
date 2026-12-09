@@ -14,7 +14,7 @@ step_ca_cert:
 compose:
   - [seed_recovery, restart_after, scripts]
   - [seed_records, reset, volumes, build]
-  - [seed_reset_tags, mounted_files, cleanup, default, real_seaweedfs, real_step_ca]
+  - [seed_reset_tags, mounted_files, cleanup, default, real_seaweedfs, real_step_ca, beszel_agent_rules]
 backup_agent:
   - [default]
   - [no_stop_apps, varying_cron, docker_api_rules]

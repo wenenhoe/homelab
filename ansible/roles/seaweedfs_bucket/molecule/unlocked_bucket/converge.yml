@@ -1,0 +1,49 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    ansible_user: root
+    server_timezone: "Etc/UTC"
+    backup_defaults:
+      retention_days: 3
+
+    seaweedfs_s3_proto: "http"
+    seaweedfs_s3_bucket: molecule-test-unlocked-bucket
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+  tasks:
+    # prepare.yml started the target; facts do not carry over from it.
+    - name: Discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_unlocked_info
+
+    - name: Point this scenario's endpoint at the discovered IP
+      # noqa: var-naming[no-role-prefix] — see the identical comment in
+      # ../default/converge.yml.
+      ansible.builtin.set_fact:
+        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_unlocked_info.container.NetworkSettings.Networks.bridge.IPAddress }}:8333"
+
+    - name: "Run seaweedfs_bucket [block / rescue] (a bucket without the lock, failure is deliberate and expected)"
+      block:
+        - name: Run seaweedfs_bucket on the unlocked bucket
+          ansible.builtin.include_role:
+            name: seaweedfs_bucket
+      rescue:
+        # Any failure inside the block would read as a pass, so the failure is checked to be the module refusing to
+        # turn the lock on at once, not a connection or credential error.
+        - name: Confirm the failure was the refusal to enable Object Lock
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg | default('') is search('existing buckets is not supported')
+              - ansible_failed_result.attempts | default(0) == 1
+            fail_msg: >-
+              seaweedfs_bucket failed, but not for the reason this scenario exists to test.
+              msg: {{ ansible_failed_result.msg | default('unknown') }}
+
+        - name: Leave a marker proving the refusal surfaced
+          ansible.builtin.copy:
+            dest: /tmp/seaweedfs_bucket_unlocked_halt_marker
+            content: "refusal caught as expected\n"
+            mode: "0644"

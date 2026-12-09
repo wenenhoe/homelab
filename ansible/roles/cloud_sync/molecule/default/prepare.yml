@@ -93,7 +93,29 @@
     # seaweedfs_bucket/molecule/identity_scoping/converge.yml).
     # changed_when: false throughout: these are fixture-setup steps, not the
     # role under test.
-    - name: Create the three test buckets
+    # The source bucket is made as production makes it, with Object Lock, which
+    # turns versioning on, and a compliance default retention; the relay reads
+    # its current objects. The destinations stand for the clouds, whose lock and
+    # lifecycle are their own.
+    - name: Create the source bucket with Object Lock
+      community.docker.docker_container_exec:
+        container: cloud-sync-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333
+          s3api create-bucket --bucket {{ molecule_source_bucket }} --object-lock-enabled-for-bucket
+      changed_when: false
+
+    - name: Set the source bucket's compliance default retention
+      community.docker.docker_container_exec:
+        container: cloud-sync-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333
+          s3api put-object-lock-configuration --bucket {{ molecule_source_bucket }}
+          --object-lock-configuration
+          ObjectLockEnabled=Enabled,Rule={DefaultRetention={Mode=COMPLIANCE,Days=1}}
+      changed_when: false
+
+    - name: Create the two destination buckets
       community.docker.docker_container_exec:
         container: cloud-sync-test-admin-cli
         command: "aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333 s3 mb s3://{{ item }}"
@@ -101,7 +123,6 @@
       changed_when: false
       failed_when: cloud_sync_bucket_create.rc != 0
       loop:
-        - "{{ molecule_source_bucket }}"
         - "{{ molecule_dest_a_bucket }}"
         - "{{ molecule_dest_b_bucket }}"
 

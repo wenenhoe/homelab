@@ -1,0 +1,40 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    seaweedfs_s3_bucket: molecule-test-unlocked-bucket
+  tasks:
+    - name: Confirm the refusal was caught, not swallowed
+      ansible.builtin.stat:
+        path: /tmp/seaweedfs_bucket_unlocked_halt_marker
+      register: seaweedfs_bucket_unlocked_marker
+      failed_when: not seaweedfs_bucket_unlocked_marker.stat.exists
+
+    - name: Re-discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_unlocked_info
+
+    - name: Set the discovered IP as a fact
+      ansible.builtin.set_fact:
+        seaweedfs_bucket_unlocked_ip: "{{ seaweedfs_bucket_unlocked_info.container.NetworkSettings.Networks.bridge.IPAddress }}"
+
+    - name: Read the bucket's Object Lock configuration
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-unlocked-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_unlocked_ip }}:8333
+          s3api get-object-lock-configuration --bucket {{ seaweedfs_s3_bucket }}
+      register: seaweedfs_bucket_unlocked_lock
+      changed_when: false
+      failed_when: false
+
+    # The module turns versioning on before it refuses the lock, so the bucket
+    # is not asserted unversioned: the conversion runs before the deploy.
+    - name: Confirm the bucket still has no lock
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_unlocked_lock.rc != 0
+          - seaweedfs_bucket_unlocked_lock.stderr is search('ObjectLockConfigurationNotFoundError')
+        fail_msg: "{{ seaweedfs_bucket_unlocked_lock.stdout }} {{ seaweedfs_bucket_unlocked_lock.stderr }}"

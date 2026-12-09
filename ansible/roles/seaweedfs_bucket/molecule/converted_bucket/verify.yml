@@ -1,0 +1,112 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    seaweedfs_s3_bucket: molecule-test-converted-bucket
+  tasks:
+    # Facts don't persist from converge.yml, but the containers do.
+    - name: Re-discover seaweedfs-test's IP on the default bridge network
+      community.docker.docker_container_info:
+        name: seaweedfs-test
+      register: seaweedfs_bucket_converted_info
+
+    - name: Set the discovered IP as a fact
+      ansible.builtin.set_fact:
+        seaweedfs_bucket_converted_ip: "{{ seaweedfs_bucket_converted_info.container.NetworkSettings.Networks.bridge.IPAddress }}"
+
+    - name: Read the bucket's versioning and Object Lock configuration
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-converted-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_converted_ip }}:8333
+          s3api {{ item }} --bucket {{ seaweedfs_s3_bucket }}
+      loop:
+        - get-bucket-versioning
+        - get-object-lock-configuration
+      register: seaweedfs_bucket_converted_config
+      changed_when: false
+
+    - name: Confirm the role left the conversion as it was
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_converted_config.results[0].stdout | from_json).Status == 'Enabled'
+          - (seaweedfs_bucket_converted_config.results[1].stdout | from_json).ObjectLockConfiguration.Rule.DefaultRetention.Mode == 'COMPLIANCE'
+          - (seaweedfs_bucket_converted_config.results[1].stdout | from_json).ObjectLockConfiguration.Rule.DefaultRetention.Days == 3
+
+    # What the conversion does and does not reach.
+    - name: Read the archive written before the conversion
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-converted-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_converted_ip }}:8333
+          s3api head-object --bucket {{ seaweedfs_s3_bucket }}
+          --key written-before-lock/archive.bin
+      register: seaweedfs_bucket_converted_old
+      changed_when: false
+
+    - name: Write an archive after the conversion
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-converted-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_converted_ip }}:8333
+          s3api put-object --bucket {{ seaweedfs_s3_bucket }}
+          --key written-after-lock/archive.bin --body /etc/hostname
+      register: seaweedfs_bucket_converted_put
+      changed_when: false
+
+    - name: Read the archive written after the conversion
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-converted-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_converted_ip }}:8333
+          s3api head-object --bucket {{ seaweedfs_s3_bucket }}
+          --key written-after-lock/archive.bin
+      register: seaweedfs_bucket_converted_new
+      changed_when: false
+
+    - name: Confirm only the later archive carries the lock
+      ansible.builtin.assert:
+        that:
+          - (seaweedfs_bucket_converted_old.stdout | from_json).ContentLength is defined
+          - (seaweedfs_bucket_converted_old.stdout | from_json).ObjectLockMode is not defined
+          - (seaweedfs_bucket_converted_new.stdout | from_json).ObjectLockMode == 'COMPLIANCE'
+        fail_msg: >-
+          before the conversion: {{ seaweedfs_bucket_converted_old.stdout }}
+          after it: {{ seaweedfs_bucket_converted_new.stdout }}
+
+    # The control for the refusal: the same delete on the archive written
+    # before the conversion succeeds, so a refusal below is the lock.
+    - name: Delete the archive written after the conversion by its version id
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-converted-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_converted_ip }}:8333
+          s3api delete-object --bucket {{ seaweedfs_s3_bucket }}
+          --key written-after-lock/archive.bin
+          --version-id {{ (seaweedfs_bucket_converted_put.stdout | from_json).VersionId }}
+      register: seaweedfs_bucket_converted_locked_delete
+      changed_when: false
+      failed_when: false
+
+    - name: Delete the archive written before the conversion by its version id
+      community.docker.docker_container_exec:
+        container: seaweedfs-bucket-converted-cli
+        command: >-
+          aws --endpoint-url http://{{ seaweedfs_bucket_converted_ip }}:8333
+          s3api delete-object --bucket {{ seaweedfs_s3_bucket }}
+          --key written-before-lock/archive.bin
+          --version-id {{ (seaweedfs_bucket_converted_old.stdout | from_json).VersionId }}
+      register: seaweedfs_bucket_converted_free_delete
+      changed_when: false
+      failed_when: false
+
+    - name: Confirm the lock refused the admin identity and its absence did not
+      ansible.builtin.assert:
+        that:
+          - seaweedfs_bucket_converted_locked_delete.rc != 0
+          - seaweedfs_bucket_converted_locked_delete.stderr is search('AccessDenied')
+          - seaweedfs_bucket_converted_free_delete.rc == 0
+        fail_msg: >-
+          locked: {{ seaweedfs_bucket_converted_locked_delete.stderr }}
+          unlocked: {{ seaweedfs_bucket_converted_free_delete.stderr }}

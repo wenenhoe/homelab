@@ -102,12 +102,13 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `bind9` | `default` | Zone rendering and reload with no secondary: transfers refused, no key rendered. A zone change whose seed fails is seeded and restarted onto by the next run. A run with nothing to change is the idempotence run, and `compose`'s `seed_recovery` covers one after a recovery. |
 | | `secondary` | Primary and secondary: keyed transfers only, matching serials, and a new record arrives without a restart. |
 | | `invalid_host_records` | The role hands its checks its own values: a bad name, a name held twice and a missing host zone are each refused by the check that names it, and a valid host passes. Every case is tested in [`test_bind9_host_records.py`](../../../ansible/tests/test_bind9_host_records.py). |
-| `seaweedfs_bucket` | `default` | Creates a missing bucket; a plain delete leaves no version or delete marker, so a prune frees space. The listing is shown to write both strings on a versioned bucket, so their absence means something. |
-| | `versioning_suspended` | A bucket that already has versioning enabled is suspended, keeps what it held, and a plain delete leaves no stored version. |
+| `seaweedfs_bucket` | `default` | Creates a missing bucket with versioning and a compliance default retention of the window `backup_defaults` sets; a plain delete leaves the version stored behind a delete marker. |
+| | `converted_bucket` | A bucket made before the lock and converted by the runbook's two S3 calls is accepted as it is: the role changes nothing, the archive written before the conversion has no lock, the next one has it, and a delete of the locked version by its id is refused for the admin identity. |
+| | `unlocked_bucket` | A bucket that exists without Object Lock makes the role fail on the module's refusal at the first attempt, with the bucket still unlocked. |
 | | `cold_start` | A gateway whose S3 port refuses connections for the first seconds is retried until it answers, and the bucket is then created. |
 | | `server_error` | A gateway that answers every request with 503 is retried until the attempts run out. |
 | | `wrong_credentials` | Bad credentials fail at once instead of being retried. |
-| | `identity_scoping` | The production `s3-identity.json.j2`: each host reaches only its own prefix, and the cloud-sync reader cannot write. |
+| | `identity_scoping` | The production `s3-identity.json.j2`, with the bucket made by the role: each host reaches only its own prefix, the cloud-sync reader cannot write, and a delete of a fresh archive by its version id is refused for the writing host and for the admin identity. |
 | | `lifecycle_jobs` | The real SeaweedFS stack: the worker registers the `s3_lifecycle` and `vacuum` jobs only, a container on `caddy-proxy` is refused on all four of the admin's ports and no route points at them, and after the server restarts in place the admin and worker restart themselves and the worker registers again. |
 | `step_ca_client` | `default` | The cached root certificate matches the CA's byte for byte. |
 | | `not_running` | No step-ca: the first guard fails. |

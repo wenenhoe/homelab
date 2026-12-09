@@ -121,17 +121,20 @@
       loop_control:
         label: "{{ item.name }}"
 
-    - name: Create the test bucket using the admin identity's persistent container
-      community.docker.docker_container_exec:
-        container: identity-scoping-admin-cli
-        command: "aws --endpoint-url http://{{ seaweedfs_bucket_test_ip }}:8333 s3 mb s3://{{ molecule_test_bucket }}"
-      register: seaweedfs_bucket_test_bucket_create
-      changed_when: false
-      # Tolerate "already exists" (BucketAlreadyOwnedByYou is what a
-      # single-owner target like this one actually returns on an
-      # idempotent re-run, and itself exits nonzero — see header
-      # comment above). Anything else is a real failure.
-      failed_when: >-
-        seaweedfs_bucket_test_bucket_create.rc != 0
-        and 'BucketAlreadyExists' not in (seaweedfs_bucket_test_bucket_create.stdout ~ seaweedfs_bucket_test_bucket_create.stderr)
-        and 'BucketAlreadyOwnedByYou' not in (seaweedfs_bucket_test_bucket_create.stdout ~ seaweedfs_bucket_test_bucket_create.stderr)
+    # The bucket is made by the role, as production makes it, so the checks in
+    # verify.yml run against a bucket with versioning and a compliance default.
+    - name: Point the role's endpoint at the discovered IP
+      # noqa: var-naming[no-role-prefix] — seaweedfs_s3_endpoint is a fixed
+      # global var name the role consumes, known only after the discovery.
+      ansible.builtin.set_fact:
+        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_test_ip }}:8333"
+
+    - name: Create the test bucket with the role
+      # noqa: var-naming[no-role-prefix] — the role consumes these global
+      # names (seaweedfs_s3_proto, backup_defaults); they can't be renamed.
+      ansible.builtin.include_role:
+        name: seaweedfs_bucket
+      vars:
+        seaweedfs_s3_proto: http
+        backup_defaults:
+          retention_days: 1

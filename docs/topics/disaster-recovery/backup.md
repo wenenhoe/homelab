@@ -130,10 +130,84 @@ explicitly (Play 5 in `deploy.yaml`, `storage` only, after SeaweedFS
 deploys and before `backup_agent` runs). Kept out of `backup_agent` itself
 since bucket creation is a one-time storage-side concern.
 
-The role leaves the bucket's versioning suspended. Each agent prunes by
-retention (see "What's backed up") with a plain delete, which on a versioned
-bucket only adds a delete marker and keeps the archive stored; suspended, the
-delete frees the data. A pruned archive still leaves a zero-byte delete marker.
+The role declares the bucket with versioning and Object Lock, with a default
+retention in compliance mode of `backup_defaults.retention_days`, the same
+window every app's retention is held to (`test_backup_plan.py` fails an app that
+keeps archives for less). The default retention stamps every new object, a
+multipart upload included, and compliance binds every S3 identity: a delete of a
+locked version by its id is refused for the host that wrote it and for the
+bucket-admin identity alike, and no identity holds an action that sets or bypasses
+retention. Each agent still prunes by retention (see "What's backed up") with a
+plain delete, which on a versioned bucket adds a delete marker and keeps the
+archive as a noncurrent version. The archive's data stays stored until a lifecycle
+job removes it, and none runs yet, so the bucket only grows until then.
+
+The S3 module refuses to turn Object Lock on for a bucket that exists, so the role
+fails on a bucket made before it declared the lock, which includes the live one. Run the conversion below
+once, then deploy: the module turns versioning on before it refuses the lock, so a
+deploy on an unconverted bucket leaves it versioned and unlocked, where a prune frees
+nothing. A rebuilt `storage` host creates the bucket with the lock and
+needs no conversion. Archives written before the conversion carry no lock and
+age out as they do now.
+
+### Converting a bucket
+
+First check that the volume has free space for four days of every app's archives:
+the two days the lifecycle adds after a prune, and the two a stopped worker goes
+unnoticed ([ADR 0081](../../decisions/0081-protecting-on-site-backup-archives-from-their-writer/revision-000.md)).
+
+On `storage`, with the admin identity's keys in a `0600` env file that is removed
+afterwards, through the S3 API on the `caddy-proxy` network. The keys are read from
+the rendered identity file so they are never typed or shown:
+
+```sh
+# on storage: paste alone
+umask 077
+env_file=$(mktemp)
+sudo python3 -c 'import json,sys; c=next(i for i in json.load(open(sys.argv[1]))["identities"] if i["name"]=="seaweedfs-bucket-admin")["credentials"][0]; print(c["accessKey"]); print(c["secretKey"])' /opt/stacks/seaweedfs/s3-identity.json | { read -r ak; read -r sk; printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$ak" "$sk" > "$env_file"; }
+```
+
+Versioning first, then the lock with its default retention. `window` is
+`backup_defaults.retention_days`:
+
+```sh
+# on storage: same shell as the block above
+bucket=homelab-backups
+IMG=amazon/aws-cli:2.43.3@sha256:60216609894490414bd7b7e59738bd5fccbc885d131dd2d862c704766307c25d
+docker run --rm --network caddy-proxy --env-file "$env_file" --env AWS_DEFAULT_REGION=us-east-1 \
+  --cap-drop ALL --security-opt no-new-privileges:true --read-only \
+  "$IMG" --endpoint-url http://seaweedfs:8333 s3api put-bucket-versioning \
+  --bucket "$bucket" --versioning-configuration Status=Enabled
+```
+
+```sh
+# on storage: same shell; window is backup_defaults.retention_days
+window=7
+docker run --rm --network caddy-proxy --env-file "$env_file" --env AWS_DEFAULT_REGION=us-east-1 \
+  --cap-drop ALL --security-opt no-new-privileges:true --read-only \
+  "$IMG" --endpoint-url http://seaweedfs:8333 s3api put-object-lock-configuration \
+  --bucket "$bucket" --object-lock-configuration \
+  "ObjectLockEnabled=Enabled,Rule={DefaultRetention={Mode=COMPLIANCE,Days=$window}}"
+```
+
+A compliance default cannot be undone for an object that has it, and lowering it
+affects only later uploads, so check `window` before running the block. Read the
+result back, then remove the file:
+
+```sh
+# on storage: same shell
+docker run --rm --network caddy-proxy --env-file "$env_file" --env AWS_DEFAULT_REGION=us-east-1 \
+  --cap-drop ALL --security-opt no-new-privileges:true --read-only \
+  "$IMG" --endpoint-url http://seaweedfs:8333 s3api get-object-lock-configuration --bucket "$bucket"
+```
+
+```sh
+# on storage: same shell
+rm -f "$env_file"; unset env_file
+```
+
+The next archive of each app carries the lock. The `converted_bucket` scenario
+runs these two calls and then the role, which changes nothing.
 
 ## Encryption
 

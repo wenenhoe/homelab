@@ -20,5 +20,5 @@ backup_agent:
   - [no_stop_apps, varying_cron, docker_api_rules]
 seaweedfs_bucket:
   - [server_error, default, wrong_credentials]
-  - [cold_start, identity_scoping, versioning_suspended]
-  - [lifecycle_jobs]
+  - [cold_start, identity_scoping, converted_bucket]
+  - [lifecycle_jobs, unlocked_bucket]

@@ -5,8 +5,10 @@
   vars:
     ansible_user: root
     server_timezone: "Etc/UTC"
+    backup_defaults:
+      retention_days: 3
 
-    seaweedfs_s3_bucket: molecule-test-versioned-bucket
+    seaweedfs_s3_bucket: molecule-test-converted-bucket
     seaweedfs_s3_proto: "http"
     seaweedfs_admin_access_key: molecule-test-access-key
     seaweedfs_admin_secret_key: molecule-test-secret-key
@@ -14,14 +16,21 @@
     - name: Find the SeaweedFS target prepare.yml started
       community.docker.docker_container_info:
         name: seaweedfs-test
-      register: seaweedfs_bucket_versioned_info
+      register: seaweedfs_bucket_converted_info
 
     - name: Point this scenario's endpoint at it
       # noqa: var-naming[no-role-prefix] — see the identical comment in
       # ../default/converge.yml.
       ansible.builtin.set_fact:
-        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_versioned_info.container.NetworkSettings.Networks.bridge.IPAddress }}:8333"
+        seaweedfs_s3_endpoint: "{{ seaweedfs_bucket_converted_info.container.NetworkSettings.Networks.bridge.IPAddress }}:8333"
 
     - name: Run seaweedfs_bucket
       ansible.builtin.include_role:
         name: seaweedfs_bucket
+
+    # A converted bucket is the one the role declares, so the module has
+    # nothing to change.
+    - name: Confirm the role changed nothing on the converted bucket
+      ansible.builtin.assert:
+        that:
+          - not seaweedfs_bucket_create.changed

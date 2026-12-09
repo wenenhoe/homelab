@@ -5,6 +5,8 @@
   vars:
     ansible_user: root
     server_timezone: "Etc/UTC"
+    backup_defaults:
+      retention_days: 3
 
     seaweedfs_s3_bucket: molecule-test-cold-start-bucket
     seaweedfs_s3_proto: "http"

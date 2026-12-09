@@ -45,7 +45,21 @@ from land_series.advice import kept_advice, replay_advice
 from land_series.after import resolve, wait_landed
 from land_series.console import Console
 from land_series.follow import fast_forward
-from land_series.kept import BRANCH_PREFIX, KeptError, approve, branch_of, common_dir, foreign, is_approved, keep, kept_tip, leftovers, needs_of, taken_message
+from land_series.kept import (
+    BRANCH_PREFIX,
+    KeptError,
+    approve,
+    branch_of,
+    common_dir,
+    foreign,
+    is_approved,
+    keep,
+    kept_tip,
+    leftovers,
+    needs_of,
+    taken_message,
+    takeovers,
+)
 from land_series.land import BaseMoved, Landed, LandError, fetch, land
 from land_series.live import Display, LiveBlock
 from land_series.lock import landing_lock
@@ -271,7 +285,8 @@ def refuse_taken(args: argparse.Namespace, series: str, layers: Sequence[Layer])
         raise KeptError(
             f"{named} is held by a run that is still going: a branch slug is one pull request, so give the pull request a slug of its own, or wait for that run"
         )
-    if taken := foreign(args.repo, slugs, series):
+    takeovers(args.repo, slugs, series, args.take_over)
+    if taken := foreign(args.repo, slugs, series, args.take_over):
         raise KeptError(taken_message(taken, series))
 
 
@@ -316,6 +331,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep",
         action="store_true",
         help="with --land, keep the series files instead of deleting them once everything has landed; with --attach, keep the run's log after a clean finish",
+    )
+    parser.add_argument(
+        "--take-over",
+        action="append",
+        default=[],
+        metavar="SLUG",
+        help="replace the kept branch and record of this pull request though another series holds it, for a recut that replaces it; repeatable",
     )
     parser.add_argument(
         "--detach", action="store_true", help="run in the background, in a session of its own; `--attach` follows it, `--status` and `--abort` manage it"
@@ -412,7 +434,7 @@ def build(
         tip_checks=tip_checks,
         passed=passed,
     )
-    kept = [] if args.dry_run else keep(args.repo, results, series, after or "", dependency.needs if dependency else ())
+    kept = [] if args.dry_run else keep(args.repo, results, series, after or "", dependency.needs if dependency else (), args.take_over, surface.console.say)
     return results, kept
 
 

@@ -113,7 +113,8 @@ host wrote from an object someone else put under its prefix
   that app's pass without deleting anything. A run that could not list, sign or upload fails
   the unit, and `telegram-notify-backup-signing` alerts.
 - A `.sig` is not an archive: the freshness check leaves `*.sig` out of what it counts,
-  and `restore_all.py`'s `pick_latest` never picks one.
+  and a restore never picks one. A restore chooses only an archive with a `.sig` beside it and
+  verifies the signature before it decrypts ([`restore.md`](restore.md#signature-check)).
 - `cloud_sync` copies the whole prefix, so a `.sig` travels with its archive.
 
 ### Pinning a host's key
@@ -121,8 +122,9 @@ host wrote from an object someone else put under its prefix
 A host's archives are only trusted once its public key is in the repository. After a
 deploy that first runs the role on a host, the role prints the line for that host, in the
 form `<host> namespaces="homelab-backup" ssh-ed25519 <key>`, in its
-`Show the allowed_signers line to pin` task. Add the line to `allowed_signers` through a
-pull request. A replaced or rebuilt host gets a new key and a new line.
+`Show the allowed_signers line to pin` task. Add the line to
+[`allowed_signers`](../../../ansible/roles/restore_discovery/files/allowed_signers) through a
+pull request. Until it is there a restore of that host's archives refuses. A replaced or rebuilt host gets a new key and a new line.
 
 ## Storage host
 

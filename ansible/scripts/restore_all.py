@@ -60,6 +60,27 @@ modification time is more than an hour from the instant the archive's name
 stamps, which says the archive was copied without its original time; that is a
 warning and does not change the exit status.
 
+    python3 ansible/scripts/restore_all.py --only kms
+                                                   # one app, the single-app
+                                                   # restore: same download,
+                                                   # verification and decrypt
+
+--only names the apps to restore and is the single-app restore: it downloads,
+verifies and decrypts the archive the same way a batch does, then runs
+`playbooks/restore.yaml` for it.
+
+Every archive's signature is verified before it is decrypted or applied
+(docs/topics/disaster-recovery/backup.md, "Archive signing"). An archive is a
+candidate only when its `<name>.sig` is listed beside it; a newer archive with
+no `.sig` is skipped and named. The signature is checked with
+`ssh-keygen -Y verify` against the line for the archive's host in
+`ansible/roles/restore_discovery/files/allowed_signers` in this checkout, never
+a file fetched with the archives. The newest candidate failing the check stops
+that app's restore: no older archive is chosen in its place. An archive written
+before signing was introduced carries no signature and is let through only when
+named, with --allow-unsigned OBJECT, which is printed and written to the audit
+log.
+
 Exit status: 0 if every in-scope app restored successfully, 1 otherwise
 (including an aborted batch).
 """
@@ -70,7 +91,7 @@ import argparse
 import json
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -82,6 +103,11 @@ MANIFEST_PATH = RESTORE_DIR / "manifest.json"
 RCLONE_CONF_PATH = RESTORE_DIR / "rclone.conf"
 SCRATCH_DIR = RESTORE_DIR / "scratch"
 AUDIT_LOG_PATH = RESTORE_DIR / "audit-log.jsonl"
+# Read from the checkout the restore runs from and never from RESTORE_DIR or an
+# archive store, so an object someone can write to a bucket cannot vouch for itself.
+ALLOWED_SIGNERS_PATH = ANSIBLE_DIR / "roles/restore_discovery/files/allowed_signers"
+# What the signing unit passes to `ssh-keygen -Y sign -n`.
+SIGNATURE_NAMESPACE = "homelab-backup"
 # Passed with -i rather than left to ansible.cfg, so an ANSIBLE_INVENTORY in the
 # environment cannot point a restore at another inventory. Both files, because
 # a rebuilt host's address and login user come from the second.
@@ -125,25 +151,31 @@ class DiscoveryResult:
     object_name: str
     backup_timestamp: datetime
     decrypted_path: Path
+    # "verified", or "unsigned (named with --allow-unsigned)" for an archive the operator let through.
+    signature: str = "verified"
+    # Archives newer than object_name that were passed over because no .sig was listed beside them.
+    skipped_unsigned: list[str] = field(default_factory=list)
 
 
-def select_entries(entries: list[AppManifestEntry], hosts: list[str], skip: list[str]) -> list[AppManifestEntry]:
+def select_entries(entries: list[AppManifestEntry], hosts: list[str], skip: list[str], only: list[str] | None = None) -> list[AppManifestEntry]:
     """The manifest entries a run covers: those on `hosts` (every host when none is named), without the apps in `skip`.
 
+    `only` narrows the run to the apps it names, which is the single-app restore.
     A name the manifest does not hold is an error, not an empty selection: a typo would otherwise restore
     nothing, or, for --skip, everything the run meant to leave out.
     """
+    only = only or []
     known_hosts = sorted({entry.host for entry in entries})
     known_apps = sorted({entry.app for entry in entries})
     unknown_hosts = sorted(set(hosts) - set(known_hosts))
-    unknown_apps = sorted(set(skip) - set(known_apps))
+    unknown_apps = sorted((set(skip) | set(only)) - set(known_apps))
     if unknown_hosts:
         raise SystemExit(f"unknown host(s) {', '.join(unknown_hosts)}; the manifest has: {', '.join(known_hosts)}")
     if unknown_apps:
         raise SystemExit(f"unknown app(s) {', '.join(unknown_apps)}; the manifest has: {', '.join(known_apps)}")
-    selected = [entry for entry in entries if (not hosts or entry.host in hosts) and entry.app not in skip]
+    selected = [entry for entry in entries if (not hosts or entry.host in hosts) and entry.app not in skip and (not only or entry.app in only)]
     if not selected:
-        raise SystemExit("nothing is left to restore after --host and --skip")
+        raise SystemExit("nothing is left to restore after --host, --only and --skip")
     return selected
 
 
@@ -321,27 +353,81 @@ def pick_latest(objects: list[dict], host: str, app: str, timezone: str) -> tupl
     return best
 
 
-def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str) -> DiscoveryResult:
+def pick_signed(
+    objects: list[dict], host: str, app: str, timezone: str, allow_unsigned: frozenset[str] = frozenset()
+) -> tuple[tuple[str, datetime] | None, list[str]]:
+    """The newest archive that has a `.sig` listed beside it, and the newer archives that have none.
+
+    An archive named in `allow_unsigned` is a candidate without one. The skipped names are newest first.
+    """
+    listed = {obj.get("Name", "") for obj in objects if not obj.get("IsDir")}
+    pattern = re.compile(r"^" + re.escape(f"{host}-{app}-") + _TIMESTAMP_RE + r"\.")
+    zone = ZoneInfo(timezone)
+    archives: list[tuple[datetime, str]] = []
+    for name in listed:
+        match = pattern.match(name)
+        if match and not name.endswith(_SIGNATURE_SUFFIX):
+            archives.append((datetime.strptime(match.group(1), _TIMESTAMP_FORMAT).replace(tzinfo=zone), name))
+    skipped: list[str] = []
+    for timestamp, name in sorted(archives, reverse=True):
+        if name + _SIGNATURE_SUFFIX in listed or name in allow_unsigned:
+            return (name, timestamp), skipped
+        skipped.append(name)
+    return None, skipped
+
+
+def verify_signature(archive_path: Path, signature_path: Path, host: str) -> None:
+    """Raises RestoreAllError unless the signature on the archive's bytes is by `host`'s pinned key.
+
+    The principal is the host the manifest gives the app, so an archive another host signed and
+    filed under this host's prefix fails here.
+    """
+    if not ALLOWED_SIGNERS_PATH.is_file():
+        raise RestoreAllError(f"{ALLOWED_SIGNERS_PATH} not found, so no signature can be verified")
+    command = ["ssh-keygen", "-Y", "verify", "-f", str(ALLOWED_SIGNERS_PATH), "-I", host, "-n", SIGNATURE_NAMESPACE, "-s", str(signature_path)]
+    try:
+        with archive_path.open("rb") as archive:
+            result = subprocess.run(command, stdin=archive, capture_output=True, text=True, timeout=300, check=False)
+    except FileNotFoundError:
+        raise RestoreAllError("ssh-keygen is not on PATH, so no signature can be verified") from None
+    except subprocess.TimeoutExpired:
+        raise RestoreAllError(f"ssh-keygen -Y verify of {archive_path.name} timed out") from None
+    if result.returncode != 0:
+        reason = (result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}").splitlines()[-1]
+        raise RestoreAllError(
+            f"{archive_path.name}: the signature does not verify against the key pinned for {host} ({reason}); "
+            "nothing was decrypted and no older archive was chosen in its place"
+        )
+
+
+def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str, allow_unsigned: frozenset[str] = frozenset()) -> DiscoveryResult:
     prefix = entry.seaweedfs_path
     remotes = [("seaweedfs", seaweedfs_bucket), *((target["name"], target["bucket"]) for target in entry.cloud_targets)]
     source = bucket = None
     objects: list[dict] = []
+    chosen: tuple[str, datetime] | None = None
+    skipped: list[str] = []
     outcomes: list[str] = []
     for remote, remote_bucket in remotes:
         listing = rclone_lsjson(remote, remote_bucket, prefix)
-        if listing:
+        if not listing:
+            outcomes.append(f"{remote} ({'unreachable' if listing is None else 'empty'})")
+            continue
+        if pick_latest(listing, entry.host, entry.app, entry.timezone) is None:
+            raise RestoreAllError(
+                f"none of the {len(listing)} object(s) under {prefix}/ on {remote} match the expected '{entry.host}-{entry.app}-<timestamp>.*' filename pattern"
+            )
+        chosen, skipped = pick_signed(listing, entry.host, entry.app, entry.timezone, allow_unsigned)
+        if chosen is not None:
             source, bucket, objects = remote, remote_bucket, listing
             break
-        outcomes.append(f"{remote} ({'unreachable' if listing is None else 'empty'})")
-    if source is None or bucket is None:
-        raise RestoreAllError(f"no objects found under {prefix}/ on any of: {', '.join(outcomes)}")
-
-    latest = pick_latest(objects, entry.host, entry.app, entry.timezone)
-    if latest is None:
-        raise RestoreAllError(
-            f"none of the {len(objects)} object(s) under {prefix}/ on {source} match the expected '{entry.host}-{entry.app}-<timestamp>.*' filename pattern"
-        )
-    name, backup_timestamp = latest
+        outcomes.append(f"{remote} (no signed archive; unsigned: {', '.join(skipped)})")
+    if source is None or bucket is None or chosen is None:
+        what = "no signed archive" if any("no signed archive" in outcome for outcome in outcomes) else "no objects"
+        raise RestoreAllError(f"{what} found under {prefix}/ on any of: {', '.join(outcomes)}")
+    name, backup_timestamp = chosen
+    for unsigned in skipped:
+        print(f"  {entry.app}: skipping {unsigned}, it has no .sig beside it")
 
     if not name.endswith(".gpg"):
         raise RestoreAllError(
@@ -351,6 +437,7 @@ def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str) -> Disc
 
     SCRATCH_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)
     encrypted_path = SCRATCH_DIR / name
+    signature_path = SCRATCH_DIR / (name + _SIGNATURE_SUFFIX)
     decrypted_path = SCRATCH_DIR / name[: -len(".gpg")]
     # Neither the ciphertext nor a half-written plaintext may outlive a
     # failed or interrupted download or decrypt.
@@ -366,6 +453,19 @@ def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str) -> Disc
             raise RestoreAllError(f"rclone copyto from {source} timed out or was interrupted")
         if copy_result.returncode != 0:
             raise RestoreAllError(f"rclone copyto from {source} failed: {copy_result.stderr.strip()}")
+
+        # The signature is on the encrypted bytes, so it is checked before gpg reads them.
+        signature = "verified"
+        if name + _SIGNATURE_SUFFIX not in {obj.get("Name") for obj in objects}:
+            signature = "unsigned (named with --allow-unsigned)"
+            print(f"  {entry.app}: {name} has no signature and is let through because --allow-unsigned names it")
+        else:
+            sig_result = _run_rclone(["copyto", f"{source}:{bucket}/{prefix}/{name}{_SIGNATURE_SUFFIX}", str(signature_path)], timeout=300)
+            if sig_result is None:
+                raise RestoreAllError(f"rclone copyto of the signature of {name} from {source} timed out or was interrupted")
+            if sig_result.returncode != 0:
+                raise RestoreAllError(f"rclone copyto of the signature of {name} from {source} failed: {sig_result.stderr.strip()}")
+            verify_signature(encrypted_path, signature_path, entry.host)
 
         # --batch --yes, no --passphrase/--pinentry-mode: relies entirely on
         # gpg-agent already holding the unlocked private key (see this
@@ -392,6 +492,7 @@ def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str) -> Disc
         raise
     finally:
         encrypted_path.unlink(missing_ok=True)
+        signature_path.unlink(missing_ok=True)
 
     return DiscoveryResult(
         entry=entry,
@@ -399,12 +500,14 @@ def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str) -> Disc
         object_name=name,
         backup_timestamp=backup_timestamp,
         decrypted_path=decrypted_path,
+        signature=signature,
+        skipped_unsigned=skipped,
     )
 
 
 def print_summary(results: dict[str, DiscoveryResult], errors: dict[str, str]) -> None:
     print("\n--- Batch restore summary ---")
-    rows = [("APP", "HOST", "SOURCE", "OBJECT", "TIMESTAMP")]
+    rows = [("APP", "HOST", "SOURCE", "OBJECT", "TIMESTAMP", "SIGNATURE")]
     for entry_app, result in results.items():
         rows.append(
             (
@@ -413,11 +516,17 @@ def print_summary(results: dict[str, DiscoveryResult], errors: dict[str, str]) -
                 result.source,
                 result.object_name,
                 result.backup_timestamp.isoformat(),
+                result.signature,
             )
         )
-    widths = [max(len(row[i]) for row in rows) for i in range(5)]
+    widths = [max(len(row[i]) for row in rows) for i in range(6)]
     for row in rows:
         print("  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)))
+    skipped = [(app, name) for app, result in results.items() for name in result.skipped_unsigned]
+    if skipped:
+        print("\nSKIPPED, newer than the archive chosen and with no .sig beside them:")
+        for app, name in skipped:
+            print(f"  {app}: {name}")
     if errors:
         print("\nFAILED DISCOVERY (will not be restored):")
         for app, message in errors.items():
@@ -429,6 +538,20 @@ def append_audit_log(entries: list[dict]) -> None:
     with AUDIT_LOG_PATH.open("a") as f:
         for entry in entries:
             f.write(json.dumps(entry) + "\n")
+
+
+def audit_entry(result: DiscoveryResult, ok: bool) -> dict:
+    return {
+        "restored_at": datetime.now(UTC).isoformat(),
+        "app": result.entry.app,
+        "host": result.entry.host,
+        "source": result.source,
+        "object": result.object_name,
+        "backup_timestamp": result.backup_timestamp.isoformat(),
+        "signature": result.signature,
+        "skipped_unsigned": result.skipped_unsigned,
+        "status": "success" if ok else "failed",
+    }
 
 
 def run_app_restore(result: DiscoveryResult) -> bool:
@@ -506,11 +629,25 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true", help="list the newest backup of each app on every source and its age, and restore nothing")
     parser.add_argument("--max-age-hours", type=float, default=30, metavar="N", help="with --check, how old the newest backup may be (default 30)")
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="APP",
+        help="restore only this app, the single-app restore; repeat for several",
+    )
+    parser.add_argument(
+        "--allow-unsigned",
+        action="append",
+        default=[],
+        metavar="OBJECT",
+        help="let this exact archive through with no signature, for one written before signing; repeat for several. It is printed and logged",
+    )
     args = parser.parse_args()
 
     run_discovery_setup()
     seaweedfs_bucket, manifest_entries = load_manifest()
-    manifest_entries = select_entries(manifest_entries, args.host, args.skip)
+    manifest_entries = select_entries(manifest_entries, args.host, args.skip, args.only)
     if args.check:
         return run_check(manifest_entries, seaweedfs_bucket, args.max_age_hours)
 
@@ -530,11 +667,15 @@ def run_batch(args: argparse.Namespace, seaweedfs_bucket: str, manifest_entries:
     for entry in manifest_entries:
         print(f"Discovering {entry.app} ({entry.host})...")
         try:
-            results[entry.app] = discover_and_decrypt(entry, seaweedfs_bucket)
+            results[entry.app] = discover_and_decrypt(entry, seaweedfs_bucket, frozenset(args.allow_unsigned))
         except RestoreAllError as exc:
             errors[entry.app] = str(exc)
 
     print_summary(results, errors)
+    unused = sorted(set(args.allow_unsigned) - {result.object_name for result in results.values()})
+    if unused:
+        print(f"\n--allow-unsigned names an object that was not chosen for any app: {', '.join(unused)}. Nothing has been restored.")
+        return 1
     print(f"Hosts in scope: {', '.join(sorted({entry.host for entry in manifest_entries}))}")
 
     # step-ca gates the rest only when this run covers it.
@@ -561,17 +702,7 @@ def run_batch(args: argparse.Namespace, seaweedfs_bucket: str, manifest_entries:
     if step_ca_selected:
         step_ca_result = results["step-ca"]
         step_ca_ok = run_app_restore(step_ca_result)
-        audit_entries.append(
-            {
-                "restored_at": datetime.now(UTC).isoformat(),
-                "app": "step-ca",
-                "host": step_ca_result.entry.host,
-                "source": step_ca_result.source,
-                "object": step_ca_result.object_name,
-                "backup_timestamp": step_ca_result.backup_timestamp.isoformat(),
-                "status": "success" if step_ca_ok else "failed",
-            }
-        )
+        audit_entries.append(audit_entry(step_ca_result, step_ca_ok))
         step_ca_result.decrypted_path.unlink(missing_ok=True)
         append_audit_log(audit_entries)
 
@@ -586,19 +717,7 @@ def run_batch(args: argparse.Namespace, seaweedfs_bucket: str, manifest_entries:
         if ok and app == "minecraft":
             ok = run_minecraft_world_restore()
         overall_ok = overall_ok and ok
-        append_audit_log(
-            [
-                {
-                    "restored_at": datetime.now(UTC).isoformat(),
-                    "app": app,
-                    "host": result.entry.host,
-                    "source": result.source,
-                    "object": result.object_name,
-                    "backup_timestamp": result.backup_timestamp.isoformat(),
-                    "status": "success" if ok else "failed",
-                }
-            ]
-        )
+        append_audit_log([audit_entry(result, ok)])
         result.decrypted_path.unlink(missing_ok=True)
 
     if errors:

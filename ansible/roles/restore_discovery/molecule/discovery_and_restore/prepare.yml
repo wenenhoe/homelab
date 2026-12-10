@@ -15,9 +15,9 @@
     # Both packages come from this base image's default apt sources (Ubuntu
     # universe), at versions that have `rclone lsjson`, `--config` and batch
     # GPG key generation.
-    - name: Install rclone and gnupg
+    - name: Install rclone, gnupg and ssh-keygen
       ansible.builtin.apt:
-        name: [rclone, gnupg2]
+        name: [rclone, gnupg2, openssh-client]
         update_cache: true
 
     - name: Generate a real, passphrase-less GPG keypair (test stand-in for the offline backup key)
@@ -116,6 +116,84 @@
       loop_control:
         label: "{{ item.encrypted }}"
 
+    # Two fake backup hosts, each with a signing key of its own, and the
+    # allowed_signers file the restore reads from the checkout it runs from.
+    # restore_all.py is copied below to <root>/ansible/scripts, so its own
+    # default path resolves to the file written here. The lines have the form
+    # the backup_agent role prints for a host to pin.
+    - name: Make the directory that holds the fake hosts' signing keys
+      ansible.builtin.file:
+        path: "{{ restore_test_keys_dir }}"
+        state: directory
+        mode: "0700"
+
+    # No ansible.builtin module generates SSH keys.
+    - name: Generate each fake host's Ed25519 signing key
+      ansible.builtin.command: ssh-keygen -q -t ed25519 -N '' -f {{ restore_test_keys_dir }}/id_{{ item }}  # noqa: command-instead-of-module
+      changed_when: true
+      loop: [alpha, beta]
+
+    - name: Read each public key
+      ansible.builtin.slurp:
+        src: "{{ restore_test_keys_dir }}/id_{{ item }}.pub"
+      register: restore_discovery_test_public_keys
+      loop: [alpha, beta]
+
+    - name: Make the directory the restore reads allowed_signers from
+      ansible.builtin.file:
+        path: "{{ restore_test_root }}/ansible/roles/restore_discovery/files"
+        state: directory
+        mode: "0755"
+
+    - name: Pin both hosts' keys, one line each
+      ansible.builtin.copy:
+        dest: "{{ restore_test_root }}/ansible/roles/restore_discovery/files/allowed_signers"
+        mode: "0644"
+        content: |
+          {% for key in restore_discovery_test_public_keys.results %}
+          {{ key.item }} namespaces="homelab-backup" {{ (key.content | b64decode).split()[0] }} {{ (key.content | b64decode).split()[1] }}
+          {% endfor %}
+
+    # An archive newer than the happy-path one, with no signature beside it:
+    # the restore must skip it and name it.
+    - name: Encrypt an unsigned archive newer than kms's signed one
+      ansible.builtin.command: >-
+        gpg --batch --yes --trust-model always
+        -o {{ restore_test_fixtures_dir }}/alpha-kms-2026-04-01T04-00-00.tar.gz.gpg
+        -e -r molecule-test
+        {{ restore_test_fixtures_dir }}/newer-marker.txt
+      changed_when: true
+
+    # An archive alpha wrote and signed, filed under beta's prefix and named as
+    # beta's own, newer than a genuine signed beta archive.
+    - name: Encrypt the two archives of the forged prefix
+      ansible.builtin.command: >-
+        gpg --batch --yes --trust-model always
+        -o {{ restore_test_fixtures_dir }}/{{ item.encrypted }}
+        -e -r molecule-test
+        {{ restore_test_fixtures_dir }}/{{ item.plain }}
+      changed_when: true
+      loop:
+        - { plain: older-marker.txt, encrypted: "beta-forged-2026-04-01T00-00-00.tar.gz.gpg" }
+        - { plain: newer-marker.txt, encrypted: "beta-forged-2026-05-01T00-00-00.tar.gz.gpg" }
+      loop_control:
+        label: "{{ item.encrypted }}"
+
+    - name: Sign each archive the way the signing unit does, with its own host's key
+      ansible.builtin.command: >-
+        ssh-keygen -q -Y sign -f {{ restore_test_keys_dir }}/id_{{ item.signer }}
+        -n homelab-backup {{ restore_test_fixtures_dir }}/{{ item.encrypted }}
+      changed_when: true
+      loop:
+        - { signer: alpha, encrypted: "alpha-kms-2026-03-01T04-00-00.tar.gz.gpg" }
+        - { signer: beta, encrypted: "beta-lldap-2026-01-01T00-00-00.tar.gz.gpg" }
+        - { signer: beta, encrypted: "beta-lldap-2026-06-15T12-00-00.tar.gz.gpg" }
+        - { signer: beta, encrypted: "beta-forged-2026-04-01T00-00-00.tar.gz.gpg" }
+        # alpha's key, on an archive that claims to be beta's.
+        - { signer: alpha, encrypted: "beta-forged-2026-05-01T00-00-00.tar.gz.gpg" }
+      loop_control:
+        label: "{{ item.signer }} signs {{ item.encrypted }}"
+
     - name: Start a persistent aws-cli utility container, sharing the fixtures dir
       community.docker.docker_container:
         cap_drop:
@@ -145,20 +223,39 @@
         - "{{ molecule_fallback_bucket }}"
 
 
-    - name: Upload the happy-path object to the primary bucket
+    # The signed happy-path archive and its signature, and the unsigned newer one.
+    - name: Upload the kms objects to the primary bucket
       community.docker.docker_container_exec:
         container: restore-discovery-test-admin-cli
         command: >-
           aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
-          s3 cp /fixtures/alpha-kms-2026-03-01T04-00-00.tar.gz.gpg
-          s3://{{ molecule_primary_bucket }}/alpha-kms/alpha-kms-2026-03-01T04-00-00.tar.gz.gpg
+          s3 cp /fixtures/{{ item }}
+          s3://{{ molecule_primary_bucket }}/alpha-kms/{{ item }}
       changed_when: false
+      loop:
+        - alpha-kms-2026-03-01T04-00-00.tar.gz.gpg
+        - alpha-kms-2026-03-01T04-00-00.tar.gz.gpg.sig
+        - alpha-kms-2026-04-01T04-00-00.tar.gz.gpg
+
+    - name: Upload the forged prefix to the primary bucket
+      community.docker.docker_container_exec:
+        container: restore-discovery-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ molecule_helpers_seaweedfs_ip }}:8333
+          s3 cp /fixtures/{{ item }}
+          s3://{{ molecule_primary_bucket }}/beta-forged/{{ item }}
+      changed_when: false
+      loop:
+        - beta-forged-2026-04-01T00-00-00.tar.gz.gpg
+        - beta-forged-2026-04-01T00-00-00.tar.gz.gpg.sig
+        - beta-forged-2026-05-01T00-00-00.tar.gz.gpg
+        - beta-forged-2026-05-01T00-00-00.tar.gz.gpg.sig
 
     # Fallback bucket only — the primary bucket has nothing under
     # beta-lldap/, so "SeaweedFS unreachable" (via the deliberately bad
     # seaweedfs_s3_endpoint passed to the role's fallback run
     # below) is what forces the fallback path, not a missing prefix.
-    - name: Upload both lldap objects (older + newer) to the fallback bucket only
+    - name: Upload both lldap objects (older + newer) and their signatures to the fallback bucket only
       community.docker.docker_container_exec:
         container: restore-discovery-test-admin-cli
         command: >-
@@ -167,7 +264,9 @@
           s3://{{ molecule_fallback_bucket }}/beta-lldap/{{ item }}
       loop:
         - beta-lldap-2026-01-01T00-00-00.tar.gz.gpg
+        - beta-lldap-2026-01-01T00-00-00.tar.gz.gpg.sig
         - beta-lldap-2026-06-15T12-00-00.tar.gz.gpg
+        - beta-lldap-2026-06-15T12-00-00.tar.gz.gpg.sig
       changed_when: false
 
     - name: Ensure the test root's ansible/scripts/ directory exists (ansible.builtin.copy doesn't create parent dirs)
@@ -203,18 +302,47 @@
           sys.path.insert(0, "{{ restore_test_root }}/ansible/scripts")
           import restore_all
 
-          def run(label, restore_dir, app_name, scratch_dir):
+          # The default signature path is the one the restore uses in production,
+          # <root>/ansible/roles/restore_discovery/files/allowed_signers, and is
+          # not reassigned: this copy of restore_all.py sits under the test root.
+          assert restore_all.ALLOWED_SIGNERS_PATH == Path("{{ restore_test_root }}/ansible/roles/restore_discovery/files/allowed_signers")
+
+          def configure(restore_dir, scratch_dir):
               restore_all.MANIFEST_PATH = Path(restore_dir) / "manifest.json"
               restore_all.RCLONE_CONF_PATH = Path(restore_dir) / "rclone.conf"
               restore_all.SCRATCH_DIR = Path(scratch_dir)
-              seaweedfs_bucket, entries = restore_all.load_manifest()
+              return restore_all.load_manifest()
+
+          def run(label, restore_dir, app_name, scratch_dir):
+              seaweedfs_bucket, entries = configure(restore_dir, scratch_dir)
               entry = next(e for e in entries if e.app == app_name)
               result = restore_all.discover_and_decrypt(entry, seaweedfs_bucket)
               Path(f"/tmp/{label}-result.json").write_text(json.dumps({
                   "source": result.source,
                   "object_name": result.object_name,
+                  "signature": result.signature,
+                  "skipped_unsigned": result.skipped_unsigned,
                   "decrypted_content": Path(result.decrypted_path).read_text(),
+              }))
+
+          # An archive alpha signed, filed under beta's prefix as beta's newest.
+          # beta's own older archive there is genuine, and must not be used instead.
+          def run_forged(label, restore_dir, scratch_dir):
+              seaweedfs_bucket, _ = configure(restore_dir, scratch_dir)
+              entry = restore_all.AppManifestEntry(
+                  app="forged", host="beta", seaweedfs_path="beta-forged", volumes=[], cloud_targets=[], timezone="Etc/UTC",
+              )
+              try:
+                  restore_all.discover_and_decrypt(entry, seaweedfs_bucket)
+              except restore_all.RestoreAllError as exc:
+                  error = str(exc)
+              else:
+                  error = None
+              Path(f"/tmp/{label}-result.json").write_text(json.dumps({
+                  "error": error,
+                  "scratch": sorted(p.name for p in Path(scratch_dir).iterdir()) if Path(scratch_dir).exists() else [],
               }))
 
           run("happy", "{{ restore_test_root }}/happy", "kms", "/tmp/scratch-happy")
           run("fallback", "{{ restore_test_root }}/fallback", "lldap", "/tmp/scratch-fallback")
+          run_forged("forged", "{{ restore_test_root }}/happy", "/tmp/scratch-forged")

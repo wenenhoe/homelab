@@ -46,7 +46,7 @@ Update at the start and end of each PR that works a stage.
 | :-: | :--- | :--- | :--- |
 | 1 | Sign each archive on its host | Done | A Molecule scenario shows a `.sig` uploaded beside each archive by a unit on the host, signed with a root-only key that the agent container cannot read, the unit deletes the `.sig` of an archive that is no longer listed, the host's public key is exposed for pinning, `pick_latest` and the freshness check never pick or count a `.sig` (covered by `test_restore_all.py` and `check_freshness.bats`), and `backup.md` describes the signing and how a key is pinned |
 | 2 | Relay the signature | Done | A Molecule scenario relays an archive and its `.sig` to a target, and `cloud-sync.md` says each target's retention keeps a signature as long as its archive |
-| 3 | Verify at restore | Not started | The unit tests listed under Validation in ADR 0079 pass, a newer object with no `.sig` is skipped and named, a restore of an archive filed under another host's prefix is refused in a Molecule scenario with two fake hosts, the single-app restore verifies the signature of the encrypted object before it is decrypted, the restore has an explicit, logged override for archives written before signing, `allowed_signers` is read from `ansible/roles/restore_discovery/files/allowed_signers`, and `restore.md` and `backup-threat-model.md` describe the check and the refusal |
+| 3 | Verify at restore | Done | The unit tests listed under Validation in ADR 0079 pass, a newer object with no `.sig` is skipped and named, a restore of an archive filed under another host's prefix is refused in a Molecule scenario with two fake hosts, the single-app restore verifies the signature of the encrypted object before it is decrypted, the restore has an explicit, logged override for archives written before signing, `allowed_signers` is read from `ansible/roles/restore_discovery/files/allowed_signers`, and `restore.md` and `backup-threat-model.md` describe the check and the refusal |
 | 4 | Cover every backup host | Not started | A test fails when an app host has a backup schedule and no line in `allowed_signers`, and the override is covered by a test that names the archives it lets through |
 | 5 | Rotate a key and alert on unsigned archives | Not started | A replaced host's old line carries `valid-before` and an archive it signed still verifies, and the hourly freshness check alerts on an archive left unsigned past a set time |
 
@@ -77,9 +77,11 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Open items
 
-Settled when the plan was confirmed: `allowed_signers` lives at `ansible/roles/restore_discovery/files/allowed_signers`, and the single-app restore goes through a controller helper that downloads, verifies and then decrypts, since the `restore` role takes an already-decrypted archive.
+Settled when the plan was confirmed: `allowed_signers` lives at `ansible/roles/restore_discovery/files/allowed_signers`, and the single-app restore goes through a controller helper that downloads, verifies and then decrypts, since the `restore` role takes an already-decrypted archive. That helper is `restore_all.py --only`.
 
-1. How long an archive may stay unsigned before the freshness check alerts.
+Settled at stage 3: an archive may stay unsigned for one hour before the freshness check alerts. The signing timer fires every ten minutes and a signature normally lands within about twenty, the freshness check runs hourly, and a signer that fails already alerts on its own, so the check is the backstop for a signer that is not running at all.
+
+1. `allowed_signers` holds no host's key yet, because a key exists only once the role has run on its host. Until each is pinned, a restore of that host refuses, and an archive from before signing needs `--allow-unsigned`. Stage 4's test is what keeps a host from lacking its line.
 
 ## Closing checklist
 

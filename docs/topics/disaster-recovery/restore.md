@@ -144,7 +144,8 @@ the archive store, so a bucket cannot vouch for its own objects.
 - **An archive written before signing** has no `.sig`. `--allow-unsigned OBJECT` lets that exact
   object through, is repeatable and takes the full object name. The summary shows it as
   `unsigned (named with --allow-unsigned)`, the audit log records it, and a name no app chose
-  stops the run before anything is restored. The override does not cover a newer archive it does not
+  stops the run before anything is restored. It matches the whole object name: a prefix, a name without
+  its `.gpg` suffix or a glob lets nothing through. The override does not cover a newer archive it does not
   name, and an archive that has a signature is still verified. Use it only until the retention window
   has passed.
 

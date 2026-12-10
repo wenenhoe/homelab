@@ -127,7 +127,9 @@ deploy that first runs the role on a host, the role prints the line for that hos
 form `<host> namespaces="homelab-backup" ssh-ed25519 <key>`, in its
 `Show the allowed_signers line to pin` task. Add the line to
 [`allowed_signers`](../../../ansible/roles/restore_discovery/files/allowed_signers) through a
-pull request. Until it is there a restore of that host's archives refuses.
+pull request. Until it is there a restore of that host's archives refuses, and
+`test_backup_plan.py` fails for a host with a backup schedule and no current line in the file, so a
+new backup host cannot merge without its key. A line for a retired key does not count.
 
 ### Replacing a host's key
 

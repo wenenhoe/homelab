@@ -961,6 +961,50 @@ class TestUnsignedOverride:
         assert decrypted == []
 
 
+class TestOverrideNamesTheArchives:
+    """`--allow-unsigned` lets through the exact objects it names, so each test below names them."""
+
+    _PRE_SIGNING = ("services-wastebin-2026-08-01T12-00-00.tar.gz.gpg", "services-wastebin-2026-08-02T12-00-00.tar.gz.gpg")
+
+    def test_only_the_named_archives_are_candidates_and_the_newest_of_them_is_chosen(self, signers, store):
+        objects, _, decrypted = store
+        for name in [*self._PRE_SIGNING, _NEWER]:
+            objects[name] = _ARCHIVE_BYTES
+        signers.key("services")
+
+        chosen = restore_all.discover_and_decrypt(_entry(), "the-bucket", frozenset(self._PRE_SIGNING))
+
+        assert (chosen.object_name, chosen.skipped_unsigned, decrypted) == (self._PRE_SIGNING[1], [_NEWER], [self._PRE_SIGNING[1]])
+
+    @pytest.mark.parametrize("named", ["services-wastebin-2026-08-02", _OLDER.removesuffix(".gpg"), "*", ""], ids=["prefix", "without-suffix", "glob", "empty"])
+    def test_a_name_that_is_not_the_whole_object_name_lets_nothing_through(self, signers, store, named):
+        objects, _, decrypted = store
+        objects[_OLDER] = _ARCHIVE_BYTES
+        signers.key("services")
+
+        with pytest.raises(restore_all.RestoreAllError, match="no signed archive"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket", frozenset({named}))
+
+        assert decrypted == []
+
+    @pytest.mark.usefixtures("batch_environment")
+    def test_the_names_on_the_command_line_are_what_every_app_is_discovered_with(self, run_with, monkeypatch):
+        names = ["services-wastebin-2026-08-02T12-00-00.tar.gz.gpg", "security-lldap-2026-08-02T12-00-00.tar.gz.gpg"]
+        argv = ["restore_all.py", "--yes", *(arg for name in names for arg in ("--allow-unsigned", name))]
+        monkeypatch.setattr(sys, "argv", argv)
+        results = {"wastebin": _result("wastebin", "services"), "lldap": _result("lldap", "security")}
+        for result, name in zip(results.values(), names, strict=True):
+            result.object_name = name
+            result.signature = "unsigned (named with --allow-unsigned)"
+
+        rc, _, _ = run_with([_entry("wastebin", "services"), _entry("lldap", "security")], results, {"wastebin": True, "lldap": True})
+
+        assert rc == 0
+        assert {call.args[2] for call in restore_all.discover_and_decrypt.call_args_list} == {frozenset(names)}
+        logged = [call.args[0][0] for call in restore_all.append_audit_log.call_args_list]
+        assert {(entry["object"], entry["signature"]) for entry in logged} == {(name, "unsigned (named with --allow-unsigned)") for name in names}
+
+
 class TestPickSigned:
     def test_a_signature_object_is_never_an_archive(self):
         objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg.sig"}]

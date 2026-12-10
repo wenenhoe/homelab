@@ -4,3 +4,6 @@
 # The backup_agent role prints a host's line the first time it runs there; add it
 # through a pull request (docs/topics/disaster-recovery/backup.md, "Pinning a
 # host's key"). A restore of a host with no line here refuses.
+play namespaces="homelab-backup" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJTPY/X69j+1rRbi1NbdA1rCajAWcORM1xaiH9p0sPnS
+services namespaces="homelab-backup" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKQy7F4sG0/2IPiuTDxg4Zo2pSN9Z8Av8HDTtjPDkm+k
+security namespaces="homelab-backup" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHLY7GoMV9iKMBObaOT1jLYMyEjDt2wHtOsE9Pv5z87K

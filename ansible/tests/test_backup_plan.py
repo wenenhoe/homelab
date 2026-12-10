@@ -12,6 +12,7 @@ Run via `uv run pytest ansible/tests/ -v`.
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import os
@@ -281,3 +282,95 @@ def test_no_app_keeps_archives_for_less_than_the_lock_window(real_inventory_outp
     _, plans = real_inventory_output
     window = _load(INVENTORY_DIR / "group_vars" / "all" / "main.yaml")["backup_defaults"]["retention_days"]
     assert {host: _below_the_lock_window(plan, window) for host, plan in plans.items()} == {host: [] for host in plans}
+
+
+# --- Every backup host has a pinned signing key ------------------------------------------------
+# A restore refuses an archive whose host has no line in allowed_signers
+# (docs/topics/disaster-recovery/restore.md, "Signature check"), so a host that backs up and
+# has no line could never be restored. ADR 0079 asks that to fail here rather than at a restore.
+
+ALLOWED_SIGNERS = ANSIBLE_DIR / "roles" / "restore_discovery" / "files" / "allowed_signers"
+SIGNATURE_NAMESPACE = "homelab-backup"
+
+
+def _signer_lines(text: str) -> list[tuple[str, dict[str, str], str, str]]:
+    """The (principal, options, key type, key) of each line, leaving out blank lines and comments."""
+    out = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        principal, rest = line.split(None, 1)
+        options: dict[str, str] = {}
+        if not rest.startswith("ssh-"):
+            option_field, rest = rest.split(None, 1)
+            for option in option_field.split(","):
+                name, _, value = option.partition("=")
+                options[name] = value.strip('"')
+        key_type, key = rest.split()[:2]
+        out.append((principal, options, key_type, key))
+    return out
+
+
+def _hosts_with_a_current_key(text: str) -> set[str]:
+    """Hosts that have a line a restore can verify a new archive against: for the backup namespace and not retired."""
+    return {
+        principal
+        for principal, options, _, _ in _signer_lines(text)
+        if "valid-before" not in options and SIGNATURE_NAMESPACE in options.get("namespaces", "").split(",")
+    }
+
+
+def _unpinned(hosts: list[str], text: str) -> list[str]:
+    return [host for host in hosts if host not in _hosts_with_a_current_key(text)]
+
+
+# An all-zero key: parses as an ed25519 key and is no host's.
+_KEY = "AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+
+def test_a_backup_host_with_no_line_is_found():
+    text = f'services namespaces="homelab-backup" ssh-ed25519 {_KEY}\n'
+    assert _unpinned(["services", "security", "play"], text) == ["security", "play"]
+
+
+def test_a_host_with_a_line_for_the_backup_namespace_is_not_reported():
+    text = f'# a comment\n\nservices namespaces="homelab-backup" ssh-ed25519 {_KEY}\n'
+    assert _unpinned(["services"], text) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f'services namespaces="another-namespace" ssh-ed25519 {_KEY}',
+        f'services namespaces="homelab-backup",valid-before="20260901180000Z" ssh-ed25519 {_KEY}',
+        f'# services namespaces="homelab-backup" ssh-ed25519 {_KEY}',
+        f'other namespaces="homelab-backup" ssh-ed25519 {_KEY}',
+    ],
+    ids=["another-namespace", "only-a-retired-key", "commented-out", "another-host"],
+)
+def test_a_line_a_restore_could_not_use_does_not_pin_the_host(line):
+    assert _unpinned(["services"], line + "\n") == ["services"]
+
+
+def test_a_host_whose_old_key_was_retired_is_pinned_by_its_new_line():
+    text = f'services namespaces="homelab-backup",valid-before="20260901180000Z" ssh-ed25519 {_KEY}\nservices namespaces="homelab-backup" ssh-ed25519 {_KEY}\n'
+    assert _unpinned(["services"], text) == []
+
+
+def test_every_backup_host_has_a_pinned_signing_key(real_inventory_output):
+    hosts, _ = real_inventory_output
+    assert _unpinned(hosts["backup_hosts"], ALLOWED_SIGNERS.read_text()) == [], (
+        "a host with a backup schedule has no line in allowed_signers; pin the line its backup_agent run prints "
+        "(docs/topics/disaster-recovery/backup.md, 'Pinning a host's key')"
+    )
+
+
+def test_every_pinned_line_is_an_ed25519_key_for_the_backup_namespace():
+    lines = _signer_lines(ALLOWED_SIGNERS.read_text())
+    assert lines, "allowed_signers pins no host"
+    for principal, options, key_type, key in lines:
+        blob = base64.b64decode(key, validate=True)
+        header_length = int.from_bytes(blob[:4], "big")
+        assert (key_type, blob[4 : 4 + header_length].decode()) == ("ssh-ed25519", "ssh-ed25519"), principal
+        assert SIGNATURE_NAMESPACE in options.get("namespaces", "").split(","), principal

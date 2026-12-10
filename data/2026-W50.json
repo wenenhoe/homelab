@@ -1516,6 +1516,304 @@
    "bot": false,
    "group": "tools/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "71fc653761e5145409663c60b53a36f707ad7fea",
+   "date": "2026-12-09T12:49:15+08:00",
+   "kind": "pr",
+   "pr": 1498,
+   "title": "resolve the backup archive protection assumptions",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": [
+    [
+     "adr",
+     "ADR 0079 r000 \u00b7 knowing a backup archive came from its host",
+     "working \u2192 approved"
+    ],
+    [
+     "adr",
+     "ADR 0081 r000 \u00b7 protecting on site backup archives from their writer",
+     "working \u2192 approved"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "6b74a1341663bfe9172319d345db068e4ed1bf63",
+   "date": "2026-12-09T13:55:47+08:00",
+   "kind": "pr",
+   "pr": 1499,
+   "title": "widen the scope of the beszel agent rules project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: beszel-agent-docker-api-rules",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "769a3bfdfffe0e9a836dec4cda3a4022fcc63203",
+   "date": "2026-12-09T14:04:41+08:00",
+   "kind": "pr",
+   "pr": 1500,
+   "title": "replace the proxy's CONTAINERS flag with rules",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: beszel-agent-docker-api-rules",
+   "events": [
+    [
+     "project",
+     "beszel-agent-docker-api-rules",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "159b7f7dfac26c013e40c04989ccb9326590170c",
+   "date": "2026-12-09T14:14:40+08:00",
+   "kind": "pr",
+   "pr": 1501,
+   "title": "check the beszel-agent proxy rules and close the project",
+   "type": "test",
+   "bot": false,
+   "group": "Project: beszel-agent-docker-api-rules",
+   "events": [
+    [
+     "project",
+     "beszel-agent-docker-api-rules",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "246f4f8604f1b1406ddbf3cb97e4c1afd4854da6",
+   "date": "2026-12-09T14:32:00+08:00",
+   "kind": "pr",
+   "pr": 1502,
+   "title": "run the shell tests a file per core",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2a6fc11351845b6fa812ebd7d35207726ac90aa7",
+   "date": "2026-12-09T15:01:52+08:00",
+   "kind": "pr",
+   "pr": 1503,
+   "title": "meet an after line by the order of files together",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "683f928a234d76a5b9d217a0eacfad3d106b57f5",
+   "date": "2026-12-09T15:05:02+08:00",
+   "kind": "pr",
+   "pr": 1504,
+   "title": "replay on the base after a landed # after: slug",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "bda0a3499f7bc7edcf0f563e30eab1d1001704d0",
+   "date": "2026-12-09T15:07:31+08:00",
+   "kind": "pr",
+   "pr": 1505,
+   "title": "write # after: and replay the --after files too",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "4659ed8f701762d7be1c5e713cc8ce3683ea8203",
+   "date": "2026-12-09T16:40:10+08:00",
+   "kind": "pr",
+   "pr": 1506,
+   "title": "widen the backup archive retention lock scope",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "86103baa62edfd7304f825fcba228c2ac976c7e0",
+   "date": "2026-12-09T17:26:31+08:00",
+   "kind": "pr",
+   "pr": 1507,
+   "title": "run the lifecycle admin and worker beside the server",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": [
+    [
+     "project",
+     "backup-archive-retention-lock",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "182a808fe09c9bf9799e761ffe55ebbc7a51ab45",
+   "date": "2026-12-09T19:18:07+08:00",
+   "kind": "pr",
+   "pr": 1508,
+   "title": "add the backup plan invariants test to the lock scope",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "87e5ffff083d7ef43453f83fbfce47841cc431d4",
+   "date": "2026-12-09T19:25:59+08:00",
+   "kind": "pr",
+   "pr": 1509,
+   "title": "declare the locked, versioned backup bucket",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "bd3ae57fce9371f558205c7875c3554917746a74",
+   "date": "2026-12-09T21:51:32+08:00",
+   "kind": "pr",
+   "pr": 1510,
+   "title": "widen the lock scope for the lifecycle rules",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d3208e64e20dcc32d954fd7d5db4caac3a4e4880",
+   "date": "2026-12-09T22:06:17+08:00",
+   "kind": "pr",
+   "pr": 1511,
+   "title": "declare the lifecycle rule and its checks",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "f2ee44d80863a411a0b6b9ce00488a756f979e8a",
+   "date": "2026-12-09T22:56:49+08:00",
+   "kind": "pr",
+   "pr": 1512,
+   "title": "the change that accepts a revision condenses it",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "c141501e027f21c0d5441ce4bc14c5cfa8e1452d",
+   "date": "2026-12-09T23:15:33+08:00",
+   "kind": "pr",
+   "pr": 1513,
+   "title": "close the backup archive retention lock",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-retention-lock",
+   "events": [
+    [
+     "adr",
+     "ADR 0081 r000 \u00b7 protecting on site backup archives from their writer",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "backup-archive-retention-lock",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "7e27ac3c8aab51425d97f38aec881484fc1d4066",
+   "date": "2026-12-10T00:48:20+08:00",
+   "kind": "pr",
+   "pr": 1514,
+   "title": "confirm the backup archive signing plan",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": [
+    [
+     "project",
+     "backup-archive-signing",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "7476dd387b943665a5c93df850dd0bb0dc0a68f9",
+   "date": "2026-12-10T01:30:22+08:00",
+   "kind": "pr",
+   "pr": 1515,
+   "title": "sign each backup archive on its host",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "856ab25b8f47e92db53813e29fabd16607b15856",
+   "date": "2026-12-10T01:42:02+08:00",
+   "kind": "pr",
+   "pr": 1516,
+   "title": "take over a pull request another series holds",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "247fa80676856badfbb93a749063d302195c2add",
+   "date": "2026-12-10T12:10:37+08:00",
+   "kind": "pr",
+   "pr": 1517,
+   "title": "show a signature relayed with its archive",
+   "type": "test",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "59a2fbc379673c09353ddef79157641711d38319",
+   "date": "2026-12-10T13:27:42+08:00",
+   "kind": "pr",
+   "pr": 1518,
+   "title": "verify each archive's signature before decrypting",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": []
   }
  ]
 }

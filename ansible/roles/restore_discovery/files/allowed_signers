@@ -1,0 +1,6 @@
+# One line per backup host: the public key its signing unit signs archives with,
+# which a restore verifies each archive against before it decrypts anything.
+# Form: <host> namespaces="homelab-backup" ssh-ed25519 <key>
+# The backup_agent role prints a host's line the first time it runs there; add it
+# through a pull request (docs/topics/disaster-recovery/backup.md, "Pinning a
+# host's key"). A restore of a host with no line here refuses.

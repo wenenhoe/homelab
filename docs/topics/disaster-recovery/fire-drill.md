@@ -22,10 +22,11 @@ the manifest/rclone.conf against synthetic fixtures and asserts on
 their content (scope derivation, step-ca ordering, cloud-target
 fan-out). `discovery_and_restore` runs the real role against a real
 throwaway SeaweedFS target and a real freshly-generated GPG keypair,
-proving `restore_all.py`'s own discovery logic — newest-object-by-
-timestamp selection, and falling over to a cloud target when
-SeaweedFS is unreachable — against genuine S3 responses and a
-genuine decrypt, not mocked. Neither touches a real app host or the
+proving `restore_all.py`'s own discovery logic — newest-signed-object-by-
+timestamp selection, the skipping of a newer unsigned archive, the refusal of
+an archive another host's key signed under a host's prefix, and falling over to
+a cloud target when SeaweedFS is unreachable — against genuine S3 responses, a
+genuine signature check and a genuine decrypt, not mocked. Neither touches a real app host or the
 real offline private key.
 
 ## Real fire drill
@@ -48,8 +49,10 @@ half and a contained half instead:
      playbooks/restore-discovery-setup.yaml \
      -i inventory/inventory.yaml --limit localhost
    ```
-2. Discover and decrypt one real app's latest backup directly — still
-   read-only (list + `gpg --decrypt` only), still nothing remote.
+2. Discover, verify and decrypt one real app's latest signed backup directly — still
+   read-only (list, download, `ssh-keygen -Y verify` and `gpg --decrypt` only), still
+   nothing remote. The host's key has to be pinned in `allowed_signers` first, or this
+   refuses ([signature check](restore.md#signature-check)).
    Pick a simple app for a first drill (`wastebin`: single volume,
    not stopped during backup). Run it from the repo root, since the
    step before leaves the shell in `ansible/`:

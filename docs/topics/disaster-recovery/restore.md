@@ -26,8 +26,34 @@ Two gates block the destructive steps, each covered by a
 
 ## Running a restore
 
+A single app is restored with `restore_all.py --only`, which finds the app's
+newest signed archive, [verifies its signature](#signature-check), decrypts it and
+runs the playbook below for it. It is the same download, check and decrypt as
+[a batch](#batch-restore-all-apps-disaster-recovery-scenario), narrowed to the apps it names. Run it from the repository
+root on the controller:
+
 ```sh
-# paste alone; it waits for the decrypted archive's path (from the manual steps below)
+# paste alone; it waits for the app's name
+read -r -p 'app: ' app
+```
+
+```sh
+python3 ansible/scripts/restore_all.py --only "$app"
+```
+
+It prints the object it chose, how its signature was checked and any newer archive it
+skipped, and asks for `yes` before it touches anything. The plaintext is deleted when the
+restore ends, whatever the outcome.
+
+### Running the playbook directly
+
+`playbooks/restore.yaml` applies whatever decrypted archive it is given and checks no
+signature, so an archive decrypted by hand is applied unverified. Use it directly only for
+an archive `restore_all.py` has already verified, such as the one a
+[fire drill](fire-drill.md) keeps. It needs the app, the archive path and the volumes:
+
+```sh
+# paste alone; it waits for the decrypted archive's path
 read -r -p 'archive: ' archive
 ```
 
@@ -48,24 +74,34 @@ Each archive holds exactly one app (one schedule = one app — see
 [Architecture in `backup.md`](backup.md#architecture)),
 so `restore_volumes` only ever needs to list that one app's own volumes.
 
+The private key never touches a homelab host: the archive is decrypted on the controller.
+If `storage` itself is lost, `restore_all.py` reads the same objects from R2, B2 or OCI,
+whichever of the app's `cloud_targets` has them, because `cloud_sync` copies them verbatim
+together with their signatures. `cloud_sync_targets` in `host_vars/storage.yaml` names each bucket;
+keep a note of the buckets and regions somewhere that survives losing `storage`.
+
 ### Manual steps first
 
-The private key never touches a homelab host:
+`restore_all.py` needs the secrets store, so it cannot fetch the `step-ca` archive a rebuilt
+`security` host needs before any secret is reachable. That archive is fetched, verified and
+decrypted by hand, and the check is the same one the helper makes:
 
-1. Pull the object from the `homelab-backups` bucket, normally from SeaweedFS
-   (filer UI, or an S3 client against `https://s3.store.{{ lan_domain }}`). If
-   `storage` itself is lost, pull the same object from R2, B2 or OCI, whichever
-   has it, through that provider's console or CLI: `cloud_sync` copies it
-   verbatim. `cloud_sync_targets` in `host_vars/storage.yaml` names each bucket;
-   keep a note of the buckets and regions somewhere that survives losing
-   `storage`.
-2. Decrypt it into a plain `.tar.gz` (`.tar` for an app with
-   `compression: none`):
+1. Pull the object and its `<object>.sig` from the `homelab-backups` bucket, normally from SeaweedFS
+   (filer UI, or an S3 client against `https://s3.store.{{ lan_domain }}`), or from R2, B2 or OCI
+   when `storage` is lost, through that provider's console or CLI.
+2. Verify the signature from the repository root, against the line for the host that wrote the archive:
 
    ```sh
-   # paste alone; it waits for the downloaded object's path
-   read -r -p 'encrypted archive: ' enc
+   # paste alone; it waits for the host that wrote the archive, then the paths of the object and its signature
+   read -r -p 'host: ' host; read -r -p 'encrypted archive: ' enc; read -r -p 'signature: ' sig
    ```
+
+   ```sh
+   # prints a line starting "Good" and exits 0 only for the pinned host's key; on any other output stop
+   ssh-keygen -Y verify -f ansible/roles/restore_discovery/files/allowed_signers -I "$host" -n homelab-backup -s "$sig" < "$enc"
+   ```
+
+3. Decrypt it into a plain `.tar.gz` (`.tar` for an app with `compression: none`):
 
    ```sh
    # gpg may ask for the passphrase; the plaintext goes to your home directory, mode 0600
@@ -73,12 +109,39 @@ The private key never touches a homelab host:
    (umask 077; gpg --output "$archive" --decrypt "$enc")
    ```
 
-3. Point `restore_archive_local_path` at that file, as above, and delete it once
-   the restore is confirmed:
+4. Point `restore_archive_local_path` at that file, as above, and delete it once the restore is
+   confirmed:
 
    ```sh
    shred -u "$archive"
    ```
+
+## Signature check
+
+Every archive is checked before gpg reads it
+([ADR 0079 (Backup archive authenticity)](../../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md)).
+Each backup host signs its archives ([`backup.md`](backup.md#archive-signing)), and the check
+is `ssh-keygen -Y verify` of the downloaded `.gpg` object and its `.sig` against the line for
+the app's host in
+[`allowed_signers`](../../../ansible/roles/restore_discovery/files/allowed_signers), in the namespace
+`homelab-backup`. The file is read from the checkout the restore runs from and never from
+the archive store, so a bucket cannot vouch for its own objects.
+
+- **Only a signed archive is a candidate.** A `.sig` is never an archive, and a newer archive with no
+  `.sig` beside it is skipped and named in the summary. A signature that arrives late therefore costs
+  a restore in that window the previous signed archive and nothing else.
+- **The newest candidate failing the check stops that app's restore.** The error names the object and
+  the reason, and no older archive is chosen in its place, from the same source or another. An archive
+  altered after it was signed, signed by another host's key (including one filed under this host's
+  prefix), signed by a key that is not pinned or signed for another namespace fails the same way.
+- **A host with no line in `allowed_signers` is refused**, as is a restore when the file is missing.
+  After the first deploy of a host, pin its key first ([`backup.md`](backup.md#pinning-a-hosts-key)).
+- **An archive written before signing** has no `.sig`. `--allow-unsigned OBJECT` lets that exact
+  object through, is repeatable and takes the full object name. The summary shows it as
+  `unsigned (named with --allow-unsigned)`, the audit log records it, and a name no app chose
+  stops the run before anything is restored. The override does not cover a newer archive it does not
+  name, and an archive that has a signature is still verified. Use it only until the retention window
+  has passed.
 
 ### What the playbook does
 
@@ -108,8 +171,8 @@ JSON-object `-e`:
 
 `ansible/scripts/restore_all.py` is a thin orchestrator over the per-app restore
 above, for losing `services`, `security` or `play` outright. It finds each app's
-latest backup, decrypts it and calls the same `restore.yaml` once per app, so the
-per-app gates still apply. A single-app restore should still use the playbook.
+latest signed backup, verifies and decrypts it and calls the same `restore.yaml` once per app,
+so the per-app gates still apply. `--only` narrows it to one app, which is the single-app restore.
 
 In scope is every app with a `backup:` key in `app_catalog.yaml`, the same test
 `backup_agent` uses. To keep a backed-up app out of batch runs, add it to
@@ -127,6 +190,8 @@ python3 ansible/scripts/restore_all.py --host security --skip step-ca   # one re
 | none | Every host's apps: the lost-everything case |
 | `--host` | That host's apps only. Use it after a rebuild, since a restore stops and overwrites live apps. Repeatable |
 | `--skip` | Leaves an app out, such as `step-ca` on a rebuilt `security`, restored by hand before `deploy.yaml` could run. Repeatable |
+| `--only` | Restores only the named apps: the [single-app restore](#running-a-restore). Repeatable |
+| `--allow-unsigned` | Lets one named archive with no signature through, for one written before signing ([signature check](#signature-check)). Repeatable |
 | `--yes` | Skips the batch confirmation |
 | `--check` | Read-only: lists each app's newest backup on every source with its age, and exits non-zero when an app has no source within `--max-age-hours` (30). Also warns, without failing, when an archive's modification time is over an hour from the instant its name stamps |
 
@@ -169,12 +234,14 @@ flowchart TD
    `cloud_targets` of its `backup_plan` entry, the same list
    `cloud_sync` fans out to, so a fallback only ever tries a bucket the
    app was actually relayed to. Whichever remote answers, it picks the
-   newest object by `BACKUP_FILENAME`'s embedded timestamp (not
-   directory-listing order or upload mtime), downloads it, and
-   `gpg --decrypt`s it.
+   newest signed object by `BACKUP_FILENAME`'s embedded timestamp (not
+   directory-listing order or upload mtime), downloads it and its `.sig`,
+   [verifies the signature](#signature-check) and only then `gpg --decrypt`s it. A source holding
+   no signed archive is passed over for the next one; a newest candidate that fails
+   verification stops that app.
 3. Prints one batch summary — app / host / source (`seaweedfs` or the
-   cloud target name) / object key / timestamp — for every app it
-   could discover, and lists anything it couldn't. Asks for a single
+   cloud target name) / object key / timestamp / how its signature was checked — for every app it
+   could discover, the archives it skipped for having no signature, and lists anything it couldn't. Asks for a single
    `yes` (skipped with `--yes`). Nothing destructive has happened yet
    at this point.
 4. Restores `step-ca` first via the real `restore.yaml`
@@ -192,7 +259,8 @@ flowchart TD
    rest; only step-ca's failure aborts everything.
 6. Appends one line per app to
    `ansible/files/restore/audit-log.jsonl` (git-ignored, same as
-   `ansible/files/secrets/`) — object key, timestamp, and outcome —
+   `ansible/files/secrets/`) — object key, timestamp, how its signature was checked, the archives
+   skipped for having none, and outcome —
    and deletes the decrypted plaintext from its own scratch directory
    once that app's `restore.yaml` call has finished, success or not.
    Whatever is still decrypted when the run ends early (a missing

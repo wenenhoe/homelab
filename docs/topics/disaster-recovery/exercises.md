@@ -55,7 +55,7 @@ exit status.
 
 **Cloud-source restore.** `restore_all.py` reads the on-site copy first and turns to a cloud
 target only when that is unreachable or empty, so this exercise takes the object from the
-cloud itself, as [`restore.md`](restore.md#manual-steps-first) describes for a lost storage host,
+cloud itself, as [`restore.md`](restore.md#running-a-restore) describes for a lost storage host,
 and restores it with the per-app playbook. Rotate the provider between exercises, and include the
 large app whose copy goes to the provider with a delete-after window
 ([`cloud-sync.md`](cloud-sync.md#oci-window)).
@@ -70,7 +70,7 @@ exercise:
 
 | Item | Proven by |
 | :--- | :--- |
-| Offline private key | Decrypting a real app archive ([`restore.md`](restore.md#manual-steps-first)) |
+| Offline private key | Decrypting a real app archive ([`restore.md`](restore.md#running-a-restore)) |
 | Break-glass read-only credential | Pulling and decrypting the latest secrets-store snapshot, as below |
 | Backup key, for the state copy | Decrypting the newest object under `state/` in the state copy bucket ([State copy](../infra/tofu/state-and-credentials.md#state-copy)) |
 | State encryption passphrase | The offline copy and the one in use have the same SHA-256, as below |

@@ -50,6 +50,10 @@
           - restore_discovery_test_happy.source == 'seaweedfs'
           - restore_discovery_test_happy.object_name == 'alpha-kms-2026-03-01T04-00-00.tar.gz.gpg'
           - restore_discovery_test_happy.decrypted_content == 'HAPPY-PATH-MARKER'
+          - restore_discovery_test_happy.signature == 'verified'
+          # A newer archive sits beside it with no signature: skipped and named,
+          # not chosen, and the signed one before it is used.
+          - restore_discovery_test_happy.skipped_unsigned == ['alpha-kms-2026-04-01T04-00-00.tar.gz.gpg']
         fail_msg: "Happy-path result: {{ restore_discovery_test_happy }}"
 
     - name: Read back the fallback-path result
@@ -71,11 +75,33 @@
           - restore_discovery_test_fallback.source == 'fallback_target'
           - restore_discovery_test_fallback.object_name == 'beta-lldap-2026-06-15T12-00-00.tar.gz.gpg'
           - restore_discovery_test_fallback.decrypted_content == 'NEWER-MARKER-should-be-picked'
+          - restore_discovery_test_fallback.signature == 'verified'
         fail_msg: >-
           Fallback-path result: {{ restore_discovery_test_fallback }} — expected the
           2026-06-15 object (newer), not the 2026-01-01 one, and expected
           fallback_target since [seaweedfs] in the fallback run's rclone.conf
           points at a closed port.
+
+    # alpha and beta each signed with their own key, and both lines are pinned.
+    # The newest object under beta-forged/ is signed by alpha's key, so a restore
+    # of beta's prefix refuses it, and does not fall back to the genuine older one.
+    - name: Read back the forged-prefix result
+      ansible.builtin.slurp:
+        path: /tmp/forged-result.json
+      register: restore_discovery_test_forged_raw
+
+    - name: Parse it
+      ansible.builtin.set_fact:
+        restore_discovery_test_forged: "{{ restore_discovery_test_forged_raw.content | b64decode | from_json }}"
+
+    - name: Assert another host's archive under beta's prefix was refused, naming the object, and nothing was kept
+      ansible.builtin.assert:
+        that:
+          - restore_discovery_test_forged.error is not none
+          - "'beta-forged-2026-05-01T00-00-00.tar.gz.gpg: the signature does not verify against the key pinned for beta' in restore_discovery_test_forged.error"
+          - "'no older archive was chosen' in restore_discovery_test_forged.error"
+          - restore_discovery_test_forged.scratch == []
+        fail_msg: "Forged-prefix result: {{ restore_discovery_test_forged }}"
 
     - name: Confirm discover_and_decrypt cleaned up the encrypted copies it downloaded
       ansible.builtin.stat:

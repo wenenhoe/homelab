@@ -114,7 +114,17 @@ class TestPickLatest:
 
 
 @pytest.mark.usefixtures("scratch_dir")
+def _signed(name: str) -> list[dict]:
+    """A listing of an archive and the `.sig` the signing unit uploads beside it."""
+    return [{"Name": name}, {"Name": name + ".sig"}]
+
+
 class TestDiscoverAndDecrypt:
+    @pytest.fixture(autouse=True)
+    def verified(self, monkeypatch):
+        """The signature check is covered by TestSignatureVerification, with real keys; here it passes."""
+        monkeypatch.setattr(restore_all, "verify_signature", create_autospec(restore_all.verify_signature, return_value=None))
+
     @pytest.fixture
     def good_copy_and_decrypt(self, monkeypatch):
         """Patches the copyto + gpg steps to both succeed, for tests
@@ -124,7 +134,7 @@ class TestDiscoverAndDecrypt:
 
     @pytest.mark.usefixtures("good_copy_and_decrypt")
     def test_uses_seaweedfs_when_it_has_a_matching_object(self):
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
         with patch.object(restore_all, "rclone_lsjson", return_value=objects, autospec=True):
             result = restore_all.discover_and_decrypt(_entry(), "the-bucket")
 
@@ -134,7 +144,7 @@ class TestDiscoverAndDecrypt:
     @pytest.mark.usefixtures("good_copy_and_decrypt")
     def test_falls_back_to_a_cloud_target_when_seaweedfs_is_unreachable(self):
         entry = _entry(cloud_targets=[{"name": "b2", "bucket": "backups-b2"}, {"name": "oci", "bucket": "backups-oci"}])
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
 
         def fake_lsjson(remote, bucket, prefix):
             if remote == "seaweedfs":
@@ -152,7 +162,7 @@ class TestDiscoverAndDecrypt:
     def test_falls_back_to_a_cloud_target_when_seaweedfs_is_reachable_but_empty(self):
         # A rebuilt storage host with a recreated bucket answers the
         # listing with exit 0 and no objects, not with an error.
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
 
         def fake_lsjson(remote, bucket, prefix):
             return [] if remote == "seaweedfs" else objects
@@ -185,7 +195,7 @@ class TestDiscoverAndDecrypt:
         # Security-relevant: every real backup_agent archive is
         # GPG-encrypted, so an unexpected non-.gpg name must not be
         # handed to gpg --decrypt as-is.
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz")
         with (
             patch.object(restore_all, "rclone_lsjson", return_value=objects, autospec=True),
             pytest.raises(restore_all.RestoreAllError, match=r"no \.gpg suffix"),
@@ -193,7 +203,7 @@ class TestDiscoverAndDecrypt:
             restore_all.discover_and_decrypt(_entry(), "the-bucket")
 
     def test_raises_when_rclone_copyto_fails(self):
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
         with (
             patch.object(restore_all, "rclone_lsjson", return_value=objects, autospec=True),
             patch.object(restore_all, "_run_rclone", return_value=_completed(1, "connection refused"), autospec=True),
@@ -202,7 +212,7 @@ class TestDiscoverAndDecrypt:
             restore_all.discover_and_decrypt(_entry(), "the-bucket")
 
     def test_raises_when_gpg_decrypt_fails(self):
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
         with (
             patch.object(restore_all, "rclone_lsjson", return_value=objects, autospec=True),
             patch.object(restore_all, "_run_rclone", return_value=_completed(), autospec=True),
@@ -212,7 +222,7 @@ class TestDiscoverAndDecrypt:
             restore_all.discover_and_decrypt(_entry(), "the-bucket")
 
     def test_a_failed_decrypt_leaves_neither_the_ciphertext_nor_the_partial_plaintext(self, scratch_dir):
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
 
         def fake_gpg(cmd, **_kwargs):
             Path(cmd[cmd.index("-o") + 1]).write_text("partial plaintext")
@@ -229,7 +239,7 @@ class TestDiscoverAndDecrypt:
         assert list(scratch_dir.iterdir()) == []
 
     def test_an_interrupted_decrypt_leaves_neither_the_ciphertext_nor_the_partial_plaintext(self, scratch_dir):
-        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"}]
+        objects = _signed("services-wastebin-2026-09-01T12-00-00.tar.gz.gpg")
 
         def fake_rclone(args, timeout):
             Path(args[-1]).write_text("ciphertext")
@@ -259,7 +269,7 @@ def run_with(monkeypatch):
     def _run_with(entries, discover_side_effect, restore_results):
         monkeypatch.setattr(restore_all, "load_manifest", create_autospec(restore_all.load_manifest, return_value=("the-bucket", entries)))
 
-        def fake_discover(entry, bucket):
+        def fake_discover(entry, bucket, allow_unsigned=frozenset()):
             outcome = discover_side_effect[entry.app]
             if isinstance(outcome, BaseException):
                 raise outcome
@@ -408,7 +418,7 @@ class TestMainRemovesDecryptedArchives:
         monkeypatch.setattr(
             restore_all,
             "discover_and_decrypt",
-            create_autospec(restore_all.discover_and_decrypt, side_effect=lambda entry, _bucket: results[entry.app]),
+            create_autospec(restore_all.discover_and_decrypt, side_effect=lambda entry, _bucket, _allow: results[entry.app]),
         )
         monkeypatch.setattr(
             restore_all,
@@ -697,3 +707,245 @@ class TestMainCheck:
         assert rc == 0
         selected, _bucket, window, _now = check.call_args.args
         assert ([e.app for e in selected], window) == (["step-ca", "lldap"], 12)
+
+
+_NEWER = "services-wastebin-2026-09-02T12-00-00.tar.gz.gpg"
+_OLDER = "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg"
+_ARCHIVE_BYTES = b"the encrypted bytes the host signed"
+
+
+class _Signers:
+    """Real Ed25519 keys for hosts, a pinned `allowed_signers` naming some of them, and `ssh-keygen -Y sign` for any."""
+
+    def __init__(self, directory: Path):
+        self.directory = directory
+        self.pinned: list[str] = []
+
+    def key(self, host: str, *, pin: bool = True) -> Path:
+        path = self.directory / f"id_{host}"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(path)], check=True, capture_output=True)
+        if pin:
+            self.pinned.append(f'{host} namespaces="homelab-backup" {(self.directory / f"id_{host}.pub").read_text().strip()}')
+            (self.directory / "allowed_signers").write_text("\n".join(self.pinned) + "\n")
+        return path
+
+    def sign(self, key: Path, content: bytes, namespace: str = restore_all.SIGNATURE_NAMESPACE) -> bytes:
+        archive = self.directory / "to-sign"
+        archive.write_bytes(content)
+        # ssh-keygen keeps an existing .sig and still exits 0, so a stale one would be returned as new.
+        (self.directory / "to-sign.sig").unlink(missing_ok=True)
+        subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(key), "-n", namespace, str(archive)], check=True, capture_output=True)
+        return (self.directory / "to-sign.sig").read_bytes()
+
+
+@pytest.fixture
+def signers(tmp_path_factory, monkeypatch):
+    directory = tmp_path_factory.mktemp("signers")
+    monkeypatch.setattr(restore_all, "ALLOWED_SIGNERS_PATH", directory / "allowed_signers")
+    return _Signers(directory)
+
+
+@pytest.fixture
+def store(scratch_dir, monkeypatch):
+    """A source holding the objects a test names, with gpg stubbed. Returns (put, downloaded, decrypted)."""
+    objects: dict[str, bytes] = {}
+    downloaded: list[str] = []
+    decrypted: list[str] = []
+    real_run = subprocess.run
+
+    def fake_rclone(args, timeout):
+        source = args[1]
+        name = source.rsplit("/", 1)[1]
+        downloaded.append(name)
+        Path(args[2]).write_bytes(objects[name])
+        return _completed()
+
+    def run(command, **kwargs):
+        if command[0] == "gpg":
+            decrypted.append(Path(command[-1]).name)
+            Path(command[command.index("-o") + 1]).write_text("plaintext")
+            return _completed()
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(restore_all, "rclone_lsjson", lambda remote, bucket, prefix: [{"Name": name} for name in objects] if remote == "seaweedfs" else [])
+    monkeypatch.setattr(restore_all, "_run_rclone", fake_rclone)
+    monkeypatch.setattr(restore_all.subprocess, "run", run)
+    return objects, downloaded, decrypted
+
+
+class TestSignatureVerification:
+    def test_an_archive_with_a_valid_signature_is_decrypted(self, signers, store):
+        objects, _, decrypted = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        objects[_NEWER + ".sig"] = signers.sign(signers.key("services"), _ARCHIVE_BYTES)
+
+        result = restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert (result.object_name, result.signature, decrypted) == (_NEWER, "verified", [_NEWER])
+
+    @pytest.mark.parametrize(
+        ("case", "reason"),
+        [
+            ("altered", "an archive changed after it was signed"),
+            ("other_host", "a signature by another host's pinned key"),
+            ("unlisted", "a signature by a key that is not in allowed_signers"),
+            ("namespace", "a signature made for another namespace"),
+        ],
+        ids=lambda value: value if "_" in value or " " not in value else None,
+    )
+    def test_a_newest_archive_that_fails_verification_stops_the_restore_and_the_older_one_is_not_used(self, signers, store, case, reason):
+        objects, downloaded, decrypted = store
+        own = signers.key("services")
+        other = signers.key("other")
+        stranger = signers.key("stranger", pin=False)
+        objects[_OLDER] = _ARCHIVE_BYTES
+        objects[_OLDER + ".sig"] = signers.sign(own, _ARCHIVE_BYTES)
+        objects[_NEWER] = _ARCHIVE_BYTES
+        signature = {
+            "altered": signers.sign(own, b"other bytes"),
+            "other_host": signers.sign(other, _ARCHIVE_BYTES),
+            "unlisted": signers.sign(stranger, _ARCHIVE_BYTES),
+            "namespace": signers.sign(own, _ARCHIVE_BYTES, namespace="another-namespace"),
+        }[case]
+        objects[_NEWER + ".sig"] = signature
+
+        with pytest.raises(restore_all.RestoreAllError, match=rf"{_NEWER}: the signature does not verify.*no older archive was chosen"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert (decrypted, _OLDER in downloaded, reason) == ([], False, reason)
+
+    def test_an_archive_with_no_signature_is_skipped_and_named_and_the_previous_signed_one_is_chosen(self, signers, store, capsys):
+        objects, _, _ = store
+        objects[_OLDER] = _ARCHIVE_BYTES
+        objects[_OLDER + ".sig"] = signers.sign(signers.key("services"), _ARCHIVE_BYTES)
+        objects[_NEWER] = _ARCHIVE_BYTES
+
+        result = restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert (result.object_name, result.skipped_unsigned) == (_OLDER, [_NEWER])
+        assert _NEWER in capsys.readouterr().out
+
+    def test_a_prefix_holding_only_unsigned_archives_names_them_and_restores_nothing(self, signers, store):
+        objects, _, decrypted = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        signers.key("services")
+
+        with pytest.raises(restore_all.RestoreAllError, match=rf"no signed archive.*{_NEWER}"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert decrypted == []
+
+    def test_a_host_with_no_pinned_key_is_refused(self, signers, store):
+        objects, _, decrypted = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        objects[_NEWER + ".sig"] = signers.sign(signers.key("services", pin=False), _ARCHIVE_BYTES)
+        restore_all.ALLOWED_SIGNERS_PATH.write_text("")
+
+        with pytest.raises(restore_all.RestoreAllError, match="does not verify against the key pinned for services"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert decrypted == []
+
+    def test_a_missing_allowed_signers_file_refuses_rather_than_trusting_the_archive(self, signers, store):
+        objects, _, decrypted = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        objects[_NEWER + ".sig"] = signers.sign(signers.key("services", pin=False), _ARCHIVE_BYTES)
+
+        with pytest.raises(restore_all.RestoreAllError, match="allowed_signers not found, so no signature can be verified"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert decrypted == []
+
+    def test_a_failed_verification_leaves_no_ciphertext_or_signature_behind(self, signers, store, scratch_dir):
+        objects, _, _ = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        objects[_NEWER + ".sig"] = signers.sign(signers.key("other"), _ARCHIVE_BYTES)
+        signers.key("services")
+
+        with pytest.raises(restore_all.RestoreAllError, match="does not verify"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert list(scratch_dir.iterdir()) == []
+
+    def test_the_signing_namespace_is_the_one_the_signing_unit_uses(self):
+        unit = (Path(restore_all.PROJECT_ROOT) / "ansible/roles/backup_agent/templates/sign-archives.sh.j2").read_text()
+        assert f"NAMESPACE={restore_all.SIGNATURE_NAMESPACE}\n" in unit
+
+    def test_allowed_signers_is_read_from_the_checkout_not_from_the_restore_scratch_area(self):
+        assert restore_all.ALLOWED_SIGNERS_PATH == restore_all.ANSIBLE_DIR / "roles/restore_discovery/files/allowed_signers"
+        assert restore_all.RESTORE_DIR not in restore_all.ALLOWED_SIGNERS_PATH.parents
+
+
+class TestUnsignedOverride:
+    def test_a_named_archive_is_let_through_unsigned_and_says_so(self, signers, store, capsys):
+        objects, _, decrypted = store
+        objects[_OLDER] = _ARCHIVE_BYTES
+        signers.key("services")
+
+        result = restore_all.discover_and_decrypt(_entry(), "the-bucket", frozenset({_OLDER}))
+
+        assert (result.object_name, result.signature, decrypted) == (_OLDER, "unsigned (named with --allow-unsigned)", [_OLDER])
+        assert f"{_OLDER} has no signature and is let through" in capsys.readouterr().out
+
+    def test_a_newer_archive_the_override_does_not_name_is_still_skipped(self, signers, store):
+        objects, _, decrypted = store
+        objects[_OLDER] = _ARCHIVE_BYTES
+        objects[_NEWER] = _ARCHIVE_BYTES
+        signers.key("services")
+
+        result = restore_all.discover_and_decrypt(_entry(), "the-bucket", frozenset({_OLDER}))
+
+        assert (result.object_name, result.skipped_unsigned, decrypted) == (_OLDER, [_NEWER], [_OLDER])
+
+    def test_a_named_archive_that_has_a_bad_signature_is_still_refused(self, signers, store):
+        objects, _, decrypted = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        objects[_NEWER + ".sig"] = signers.sign(signers.key("other"), _ARCHIVE_BYTES)
+        signers.key("services")
+
+        with pytest.raises(restore_all.RestoreAllError, match="does not verify"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket", frozenset({_NEWER}))
+
+        assert decrypted == []
+
+
+class TestPickSigned:
+    def test_a_signature_object_is_never_an_archive(self):
+        objects = [{"Name": "services-wastebin-2026-09-01T12-00-00.tar.gz.gpg.sig"}]
+        assert restore_all.pick_signed(objects, "services", "wastebin", "UTC") == (None, [])
+
+    def test_a_signature_whose_archive_is_not_listed_makes_nothing_a_candidate(self):
+        objects = [{"Name": _OLDER}, {"Name": _NEWER + ".sig"}]
+        assert restore_all.pick_signed(objects, "services", "wastebin", "UTC") == (None, [_OLDER])
+
+    def test_unsigned_archives_newer_than_the_chosen_one_are_listed_newest_first(self):
+        newest = "services-wastebin-2026-09-03T12-00-00.tar.gz.gpg"
+        objects = [{"Name": _OLDER}, {"Name": _OLDER + ".sig"}, {"Name": _NEWER}, {"Name": newest}]
+        chosen, skipped = restore_all.pick_signed(objects, "services", "wastebin", "UTC")
+        assert (chosen[0], skipped) == (_OLDER, [newest, _NEWER])
+
+
+@pytest.mark.usefixtures("batch_environment")
+class TestMainSingleApp:
+    def test_only_restores_the_named_app_and_logs_how_its_signature_was_checked(self, run_with, monkeypatch):
+        fleet = [_entry("step-ca", "security"), _entry("wastebin", "services")]
+        unsigned = _result("wastebin")
+        unsigned.signature = "unsigned (named with --allow-unsigned)"
+        monkeypatch.setattr(sys, "argv", ["restore_all.py", "--yes", "--only", "wastebin", "--allow-unsigned", unsigned.object_name])
+        rc, mock_restore, _ = run_with(fleet, {"wastebin": unsigned}, {"wastebin": True})
+
+        assert rc == 0
+        assert [call.args[0].entry.app for call in mock_restore.call_args_list] == ["wastebin"]
+        logged = restore_all.append_audit_log.call_args.args[0][0]
+        assert (logged["object"], logged["signature"], logged["skipped_unsigned"]) == (unsigned.object_name, unsigned.signature, [])
+
+    def test_an_override_naming_an_object_no_app_chose_restores_nothing(self, run_with, monkeypatch):
+        monkeypatch.setattr(sys, "argv", ["restore_all.py", "--yes", "--allow-unsigned", "services-wastebin-2020-01-01T00-00-00.tar.gz.gpg"])
+        rc, mock_restore, _ = run_with([_entry("wastebin")], {"wastebin": _result("wastebin")}, {"wastebin": True})
+
+        assert rc == 1
+        mock_restore.assert_not_called()
+
+    def test_an_unknown_app_is_an_error_before_anything_is_discovered(self):
+        with pytest.raises(SystemExit, match=r"unknown app.*nope"):
+            restore_all.select_entries([_entry("wastebin")], [], [], ["nope"])

@@ -143,7 +143,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `restore_discovery` | `default` | Manifest and `rclone.conf` content and order, the region line of a target that sets one, and the modes of the output directory and both files, from the production entries of `caddy`, `lldap` and `step-ca` and synthetic placeholder apps. |
 | | `app_collision` | One app name backed up on two managed hosts: the guard names the app and both hosts. |
 | | `nothing_discovered` | No app on any managed host has backup volumes: the guard fails before the manifest is built. |
-| | `discovery_and_restore` | `restore_all.py` picks the newest object and falls over to a cloud target, with real S3 and GPG. |
+| | `discovery_and_restore` | `restore_all.py` picks the newest signed object, skips a newer unsigned one, refuses an archive another host's key signed under a host's prefix, and falls over to a cloud target, with real S3, GPG and `ssh-keygen`. |
 
 ## Scenarios on the control node
 

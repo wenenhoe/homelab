@@ -17,33 +17,70 @@
 #
 # check_app's three possible outcomes matter, not just pass/fail:
 #   0 = fresh                                      -> counts toward the push
-#   1 = ran fine, nothing fresh yet (not an error)  -> suppresses the push, no alert
+#   1 = ran fine, nothing fresh yet, or an archive past
+#       backup_agent_unsigned_alert_minutes still has no .sig
+#       (not an error)                               -> suppresses the push, no alert
 #   2 = rclone/docker itself failed to run          -> suppresses the push, DOES alert
 # Collapsing 1 and 2 into the same "failure" would make this alert on
 # ordinary staleness constantly, defeating the point of leaving that to
 # Gatus's own missed-heartbeat alert instead.
 set -eu
 
+# list_objects S3_PATH RCLONE_ARGS...: lists one app's prefix with `rclone lsf`
+# in a throwaway container and sets list_out, list_rc and list_err. Reads
+# s3_env_file, which check_app owns.
+#
+# stdout and stderr captured separately, not merged with 2>&1: rclone
+# always emits at least one NOTICE line to stderr (its own "no config
+# file, using defaults" message) regardless of whether any file
+# matched --max-age, so a merged capture is never actually empty even
+# when the real file listing correctly found nothing - confirmed live
+# against a real rclone run, not assumed.
+#
+# --network: harmless in production (a bridge network still has
+# normal outbound internet access to the real public HTTPS endpoint)
+# but required for Molecule's own test target, a container-name-only
+# endpoint only resolvable via Docker's embedded DNS on the network
+# it's actually attached to. backup_agent_network_name is discovered
+# in tasks/main.yaml, not hardcoded - the network's actual runtime
+# name isn't simply "backup-agent-net" (see that task's own comment).
+#
+# The container only lists: it mounts nothing and reads its credentials
+# from the env file docker itself passes in, so it needs no capability,
+# no write access and no root.
+list_objects() {
+  list_path="$1"
+  shift
+  rclone_stderr=$(mktemp)
+  set +e
+  list_out=$(docker run --rm --network {{ backup_agent_network_name }} --env-file "${s3_env_file}" \
+    --cap-drop ALL --security-opt no-new-privileges:true --read-only --user 65534:65534 \
+    rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 lsf \
+    ":s3:{{ seaweedfs_s3_bucket }}/${list_path}/" "$@" 2>"${rclone_stderr}")
+  list_rc=$?
+  set -e
+  list_err=$(cat "${rclone_stderr}")
+  rm -f "${rclone_stderr}"
+}
+
+# unsigned_archives ALL OLD: the names in OLD, one per line, that have no
+# `<name>.sig` among the names in ALL. OLD is every archive older than the
+# signing grace period, so one whose signature is only late is not named.
+# Names come from the bucket, so they are only ever compared with -F and
+# printed, never run.
+unsigned_archives() {
+  printf '%s\n' "$2" | while IFS= read -r name; do
+    [ -n "${name}" ] || continue
+    printf '%s\n' "$1" | grep -qxF -- "${name}.sig" || printf '%s\n' "${name}"
+  done
+}
+
 check_app() {
   app_name="$1"
   s3_path="$2"
   max_age="$3"
+  unsigned_after="$4"
 
-  # stdout and stderr captured separately, not merged with 2>&1: rclone
-  # always emits at least one NOTICE line to stderr (its own "no config
-  # file, using defaults" message) regardless of whether any file
-  # matched --max-age, so a merged capture is never actually empty even
-  # when the real file listing correctly found nothing - confirmed live
-  # against a real rclone run, not assumed.
-  rclone_stderr=$(mktemp)
-  set +e
-  # --network: harmless in production (a bridge network still has
-  # normal outbound internet access to the real public HTTPS endpoint)
-  # but required for Molecule's own test target, a container-name-only
-  # endpoint only resolvable via Docker's embedded DNS on the network
-  # it's actually attached to. backup_agent_network_name is discovered
-  # in tasks/main.yaml, not hardcoded - the network's actual runtime
-  # name isn't simply "backup-agent-net" (see that task's own comment).
   # Credentials go in an env file, not docker run's own arguments — those
   # are visible to any local user via ps/proc, unlike an env file rclone
   # itself reads. rclone honors RCLONE_S3_* for the on-the-fly ":s3:" remote
@@ -59,40 +96,62 @@ RCLONE_S3_REGION=global
 RCLONE_S3_FORCE_PATH_STYLE=true
 S3ENV
 
-  # The container only lists: it mounts nothing and reads its credentials
-  # from the env file docker itself passes in, so it needs no capability,
-  # no write access and no root.
-  output=$(docker run --rm --network {{ backup_agent_network_name }} --env-file "${s3_env_file}" \
-    --cap-drop ALL --security-opt no-new-privileges:true --read-only --user 65534:65534 \
-    rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 lsf \
-    ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/" \
-    --max-age "${max_age}" \
-    --exclude "*.sig" \
-    --files-only 2>"${rclone_stderr}")
-  rc=$?
-  set -e
-  stderr_content=$(cat "${rclone_stderr}")
-  rm -f "${rclone_stderr}" "${s3_env_file}"
+  list_objects "${s3_path}" --max-age "${max_age}" --exclude "*.sig" --files-only
+  fresh_out="${list_out}"
+  fresh_rc="${list_rc}"
+  fresh_err="${list_err}"
 
-  if [ "${rc}" -ne 0 ]; then
-    echo "${app_name}: rclone failed (exit ${rc}): ${stderr_content}" >&2
+  # Archives past the signing grace period that have no signature. A signature
+  # is uploaded after its archive, so one may be younger than the archive it
+  # belongs to: the two listings are compared by name, and the first has no
+  # age filter so a late signature still counts.
+  unsigned=""
+  signed_rc=0
+  signed_err=""
+  if [ "${fresh_rc}" -eq 0 ]; then
+    list_objects "${s3_path}" --files-only
+    all_out="${list_out}"
+    signed_rc="${list_rc}"
+    signed_err="${list_err}"
+    if [ "${signed_rc}" -eq 0 ]; then
+      list_objects "${s3_path}" --min-age "${unsigned_after}" --exclude "*.sig" --files-only
+      signed_rc="${list_rc}"
+      signed_err="${list_err}"
+      if [ "${signed_rc}" -eq 0 ]; then
+        unsigned=$(unsigned_archives "${all_out}" "${list_out}")
+      fi
+    fi
+  fi
+  rm -f "${s3_env_file}"
+
+  if [ "${fresh_rc}" -ne 0 ]; then
+    echo "${app_name}: rclone failed (exit ${fresh_rc}): ${fresh_err}" >&2
+    return 2
+  fi
+  if [ "${signed_rc}" -ne 0 ]; then
+    echo "${app_name}: rclone failed (exit ${signed_rc}): ${signed_err}" >&2
     return 2
   fi
 
-  if [ -n "${output}" ]; then
+  status=0
+  if [ -n "${fresh_out}" ]; then
     echo "${app_name}: backup newer than ${max_age} found"
-    return 0
   else
     echo "${app_name}: no backup newer than ${max_age} found (not an error)"
-    return 1
+    status=1
   fi
+  if [ -n "${unsigned}" ]; then
+    echo "${app_name}: no signature beside an archive older than ${unsigned_after}, so the signing unit is not keeping up (not an error here; the missed heartbeat alerts): $(printf '%s' "${unsigned}" | tr '\n' ' ')"
+    status=1
+  fi
+  return "${status}"
 }
 
 overall_fresh=true
 had_infra_error=false
 
 {% for app in backup_agent_schedules %}
-if check_app "{{ app.app }}" "{{ inventory_hostname }}-{{ app.app }}" "{{ app.freshness_hours }}h"; then
+if check_app "{{ app.app }}" "{{ inventory_hostname }}-{{ app.app }}" "{{ app.freshness_hours }}h" "{{ backup_agent_unsigned_alert_minutes }}m"; then
   app_rc=0
 else
   app_rc=$?

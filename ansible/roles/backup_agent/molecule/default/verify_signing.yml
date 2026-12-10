@@ -201,3 +201,61 @@
         ssh-keygen -Y verify -f /root/allowed_signers -I {{ inventory_hostname }} -n homelab-backup \
         -s /root/sig-check/{{ backup_agent_verify_archive }}.sig; }
   changed_when: false
+
+# --- An archive left without a signature is noticed ------------------------
+# The grace period is `backup_agent_unsigned_alert_minutes`. It is brought down
+# to 1ms in the deployed script so an archive uploaded now is already past it,
+# as the freshness check's own stale case does above. The archive is uploaded
+# after the signing unit has run and the unit is not started again, so it stays
+# unsigned. Every archive that lands before the next signing timer fires is
+# unsigned too, which is why the assertion names this one and not a count.
+- name: Upload an archive the signing unit will not have seen
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-unsigned-upload
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: >-
+      --endpoint-url http://seaweedfs-test:8333 s3api put-object --bucket {{ molecule_test_bucket }}
+      --key backup-agent-instance-happy_app_nostop/backup-agent-instance-happy_app_nostop-2001-01-01T00-00-00.tar.gz.gpg
+    detach: false
+    cleanup: true
+  changed_when: false
+
+- name: Bring the grace period down to 1ms in the deployed script  # noqa: command-instead-of-module
+  ansible.builtin.command: sed -i 's/"60m"/"1ms"/' {{ compose_deploy_dir }}/backup-agent/check-freshness.sh
+  changed_when: true
+
+- name: Capture a timestamp right before the run
+  ansible.builtin.command: date -u +%s
+  register: backup_agent_verify_unsigned_marker
+  changed_when: false
+
+- name: Run the freshness check  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl start check-freshness.service
+  failed_when: false
+  changed_when: false
+
+- name: Read that run's journal  # noqa: command-instead-of-module
+  ansible.builtin.command: >-
+    journalctl -u check-freshness.service
+    --since "@{{ backup_agent_verify_unsigned_marker.stdout | trim }}"
+    --no-pager
+  register: backup_agent_verify_unsigned_journal
+  changed_when: false
+
+- name: Confirm the unsigned archive is named and the host's heartbeat is withheld
+  ansible.builtin.assert:
+    that:
+      - "'happy_app_nostop: no signature beside an archive older than 1ms' in backup_agent_verify_unsigned_journal.stdout"
+      - "'happy_app_nostop-2001-01-01T00-00-00.tar.gz.gpg' in backup_agent_verify_unsigned_journal.stdout"
+      - "'every app on this host is fresh, pushing' not in backup_agent_verify_unsigned_journal.stdout"
+    fail_msg: "Journal: {{ backup_agent_verify_unsigned_journal.stdout }}"

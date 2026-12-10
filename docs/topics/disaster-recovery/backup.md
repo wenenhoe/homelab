@@ -112,6 +112,9 @@ host wrote from an object someone else put under its prefix
   listed never is. The agent still prunes archives alone, and a failed listing ends
   that app's pass without deleting anything. A run that could not list, sign or upload fails
   the unit, and `telegram-notify-backup-signing` alerts.
+- The freshness check alerts on an archive left without a `.sig` past the grace period
+  ([the freshness check](../monitoring/gatus.md#the-backup-freshness-check)), which is one hour
+  by default (`backup_agent_unsigned_alert_minutes`).
 - A `.sig` is not an archive: the freshness check leaves `*.sig` out of what it counts,
   and a restore never picks one. A restore chooses only an archive with a `.sig` beside it and
   verifies the signature before it decrypts ([`restore.md`](restore.md#signature-check)).
@@ -124,7 +127,27 @@ deploy that first runs the role on a host, the role prints the line for that hos
 form `<host> namespaces="homelab-backup" ssh-ed25519 <key>`, in its
 `Show the allowed_signers line to pin` task. Add the line to
 [`allowed_signers`](../../../ansible/roles/restore_discovery/files/allowed_signers) through a
-pull request. Until it is there a restore of that host's archives refuses. A replaced or rebuilt host gets a new key and a new line.
+pull request. Until it is there a restore of that host's archives refuses.
+
+### Replacing a host's key
+
+A rebuilt or replaced host generates a new key the first time the role runs on it, so it has a new
+line to pin. Keep the old line and add `valid-before` to its options, set to the time the
+replacement took over in UTC, as `YYYYMMDDHHMMSSZ`. The options of one line are separated by a
+comma, in one field:
+
+```text
+services namespaces="homelab-backup",valid-before="20260901180000Z" ssh-ed25519 <old key>
+services namespaces="homelab-backup" ssh-ed25519 <new key>
+```
+
+A restore judges a key at the time the archive's name stamps
+([`restore.md`](restore.md#signature-check)), so an archive the old key signed before that time still
+verifies, and one stamped after it does not, so a retired key that leaks cannot vouch for a new
+archive. Set the time after the last archive the old host wrote. The new key has no lower bound, so
+it also verifies an older archive the new host signed after taking over the prefix. A key that is
+suspected exposed is replaced the same way, with the time set before the exposure; archives it
+signed since are unverified ([ADR 0079](../../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md)). A replaced or rebuilt host gets a new key and a new line.
 
 ## Storage host
 

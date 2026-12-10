@@ -117,6 +117,8 @@
 # possible. Wrapped in until/retries via docker_container_exec, which
 # returns .rc for the `until` to read, so a transient miss (upload/listing
 # propagation lag) gets retried instead of failing the whole run outright.
+# A `.sig` the signing timer has uploaded since is newer than the archive it
+# belongs to, so it is left out: the newest object is not always an archive.
 - name: List the current newest happy_app_nostop archive and download it, retrying to absorb any propagation lag
   community.docker.docker_container_exec:
     container: backup-agent-gpg-aws
@@ -125,7 +127,8 @@
       key=$(aws --endpoint-url http://seaweedfs-test:8333 s3api list-objects-v2
       --bucket {{ molecule_test_bucket }}
       --prefix backup-agent-instance-happy_app_nostop/
-      --query 'sort_by(Contents,&LastModified)[-1].Key' --output text) &&
+      --query 'Contents[].[LastModified,Key]' --output text
+      | grep -v '\.sig$' | sort | tail -n 1 | cut -f2) &&
       aws --endpoint-url http://seaweedfs-test:8333 s3 cp
       s3://{{ molecule_test_bucket }}/$key /scratch/archive.tar.gz
       "

@@ -92,13 +92,14 @@ decrypted by hand, and the check is the same one the helper makes:
 2. Verify the signature from the repository root, against the line for the host that wrote the archive:
 
    ```sh
-   # paste alone; it waits for the host that wrote the archive, then the paths of the object and its signature
-   read -r -p 'host: ' host; read -r -p 'encrypted archive: ' enc; read -r -p 'signature: ' sig
+   # paste alone; it waits for the host that wrote the archive, the instant in the object's name converted to UTC
+   # (YYYYMMDDHHMMSSZ, for example 20260901120000Z), then the paths of the object and its signature
+   read -r -p 'host: ' host; read -r -p 'archive time (UTC): ' stamp; read -r -p 'encrypted archive: ' enc; read -r -p 'signature: ' sig
    ```
 
    ```sh
    # prints a line starting "Good" and exits 0 only for the pinned host's key; on any other output stop
-   ssh-keygen -Y verify -f ansible/roles/restore_discovery/files/allowed_signers -I "$host" -n homelab-backup -s "$sig" < "$enc"
+   ssh-keygen -Y verify -f ansible/roles/restore_discovery/files/allowed_signers -I "$host" -n homelab-backup -O verify-time="$stamp" -s "$sig" < "$enc"
    ```
 
 3. Decrypt it into a plain `.tar.gz` (`.tar` for an app with `compression: none`):
@@ -124,7 +125,7 @@ Each backup host signs its archives ([`backup.md`](backup.md#archive-signing)), 
 is `ssh-keygen -Y verify` of the downloaded `.gpg` object and its `.sig` against the line for
 the app's host in
 [`allowed_signers`](../../../ansible/roles/restore_discovery/files/allowed_signers), in the namespace
-`homelab-backup`. The file is read from the checkout the restore runs from and never from
+`homelab-backup`, at the time the archive's name stamps (`-O verify-time`). The file is read from the checkout the restore runs from and never from
 the archive store, so a bucket cannot vouch for its own objects.
 
 - **Only a signed archive is a candidate.** A `.sig` is never an archive, and a newer archive with no
@@ -134,6 +135,10 @@ the archive store, so a bucket cannot vouch for its own objects.
   the reason, and no older archive is chosen in its place, from the same source or another. An archive
   altered after it was signed, signed by another host's key (including one filed under this host's
   prefix), signed by a key that is not pinned or signed for another namespace fails the same way.
+- **A retired key still verifies what it signed.** A replaced host's old line carries `valid-before`,
+  the replacement time ([`backup.md`](backup.md#replacing-a-hosts-key)), and the check is made at the
+  time in the archive's name, read in the host's own timezone. An archive stamped before that time
+  verifies against the old line, and one stamped after it fails with `key has expired`.
 - **A host with no line in `allowed_signers` is refused**, as is a restore when the file is missing.
   After the first deploy of a host, pin its key first ([`backup.md`](backup.md#pinning-a-hosts-key)).
 - **An archive written before signing** has no `.sig`. `--allow-unsigned OBJECT` lets that exact

@@ -27,6 +27,16 @@ done
 case "$*" in
   *":s3:b/h-infra/"*) echo boom >&2; exit 5 ;;
   *":s3:b/h-stale/"*) exit 0 ;;
+  # `unsigned` holds an archive past the grace period with no signature beside it,
+  # `late` one whose signature is young but present, `listfail` fails only the
+  # listing of everything.
+  *":s3:b/h-unsigned/"*) echo object.tar.gz ;;
+  *":s3:b/h-late/"*--min-age*) echo object.tar.gz ;;
+  *":s3:b/h-late/"*) printf 'object.tar.gz\nobject.tar.gz.sig\n' ;;
+  *":s3:b/h-listfail/"*--max-age*) echo object.tar.gz ;;
+  *":s3:b/h-listfail/"*) echo boom >&2; exit 7 ;;
+  *--min-age*) echo object.tar.gz ;;
+  *"--files-only") printf 'object.tar.gz\nobject.tar.gz.sig\n' ;;
   *) echo object.tar.gz ;;
 esac
 BODY
@@ -62,6 +72,7 @@ render_check() {
     "seaweedfs_s3_bucket": "b",
     "heartbeat_push_urls": {"backup-h": "http://gatus/ep"},
     "heartbeat_job_tokens": {"backup-h": "GATUSTOKEN"},
+    "backup_agent_unsigned_alert_minutes": 60,
     "backup_agent_schedules": ['"${schedules%,}"']
   }')" > "$SCRIPT"
   chmod +x "$SCRIPT"
@@ -117,9 +128,11 @@ header = "Authorization: Bearer GATUSTOKEN"'
 @test "the credentials go in a 0600 env file that is removed afterwards, and not in an argument" {
   render_check one stale infra
   run -1 "$SCRIPT"
-  # One env file per app, each read at mode 600 with the secret in it.
-  assert_equal "$(grep -c '^mode=600$' "$ENV_FILES")" 3
-  assert_equal "$(grep -c '^has-secret$' "$ENV_FILES")" 3
+  # The lists of one app share its env file, read at mode 600 with the secret in
+  # it each time. The failing app stops after its first list.
+  assert_equal "$(grep -c '^mode=600$' "$ENV_FILES")" 7
+  assert_equal "$(grep -c '^has-secret$' "$ENV_FILES")" 7
+  assert_equal "$(sort -u <(sed -n 's/^path=//p' "$ENV_FILES") | wc -l)" 3
   while read -r path; do
     [ ! -e "$path" ]
   done < <(sed -n 's/^path=//p' "$ENV_FILES")
@@ -132,15 +145,18 @@ header = "Authorization: Bearer GATUSTOKEN"'
   render_check one
   run "$SCRIPT"
   assert_success
-  run grep -e '--network net ' -e '--cap-drop ALL' -e '--security-opt no-new-privileges:true' -e ' lsf :s3:b/h-one/ --max-age 25h --exclude *.sig --files-only' "$CALLS"
-  assert_equal "${#lines[@]}" 1
+  # Three lists of the one app, each in its network with no capability.
+  run grep -c -e '--network net .*--cap-drop ALL --security-opt no-new-privileges:true' "$CALLS"
+  assert_output 3
+  run grep -cF -e ' lsf :s3:b/h-one/ --max-age 25h --exclude \*.sig --files-only' "$CALLS"
+  assert_output 1
 }
 
 @test "the list leaves out a .sig object, so a signature never counts as a backup" {
   render_check one
   run "$SCRIPT"
   assert_success
-  run grep -cF -e '--exclude \*.sig' "$CALLS"
+  run grep -cF -e '--max-age 25h --exclude \*.sig --files-only' "$CALLS"
   assert_output 1
 }
 
@@ -155,6 +171,7 @@ header = "Authorization: Bearer GATUSTOKEN"'
     "seaweedfs_s3_bucket": "b",
     "heartbeat_push_urls": {},
     "heartbeat_job_tokens": {},
+    "backup_agent_unsigned_alert_minutes": 60,
     "backup_agent_schedules": []
   }')"
   assert_output --partial "no attribute 'backup-h'"
@@ -163,4 +180,45 @@ header = "Authorization: Bearer GATUSTOKEN"'
 @test "a variable the template needs and the test leaves out fails the render" {
   run -1 render_template "$REPO_ROOT/$TEMPLATE" '{"inventory_hostname":"h"}'
   assert_output --partial "is undefined"
+}
+
+@test "an archive past the grace period with no signature suppresses the push without failing, and is named" {
+  render_check one unsigned
+  run "$SCRIPT"
+  assert_success
+  assert_output --partial "unsigned: no signature beside an archive older than 60m"
+  assert_output --partial "object.tar.gz"
+  assert_output --partial "not pushing"
+  assert_equal "$(calls_to curl)" ""
+}
+
+@test "the grace period is the one the role sets, passed to rclone as --min-age" {
+  render_check unsigned
+  run "$SCRIPT"
+  run grep -cF -e '--min-age 60m --exclude \*.sig --files-only' "$CALLS"
+  assert_output 1
+}
+
+@test "a signature that is young but present does not count as unsigned" {
+  render_check one late
+  run "$SCRIPT"
+  assert_success
+  refute_output --partial "no signature beside"
+  assert_output --partial "every app on this host is fresh, pushing"
+}
+
+@test "a listing for signatures that fails is an infrastructure failure, not a signed archive" {
+  render_check listfail
+  run -1 "$SCRIPT"
+  assert_output --partial "listfail: rclone failed (exit 7): boom"
+  assert_equal "$(calls_to curl)" ""
+}
+
+@test "a stale app and an unsigned one together still suppress the push" {
+  render_check stale unsigned
+  run "$SCRIPT"
+  assert_success
+  assert_output --partial "stale: no backup newer than 25h found"
+  assert_output --partial "unsigned: no signature beside"
+  assert_equal "$(calls_to curl)" ""
 }

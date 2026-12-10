@@ -1,0 +1,8 @@
+---
+# How long an archive may be without its `.sig` before the hourly freshness
+# check withholds the host's heartbeat. The signing timer fires every ten
+# minutes and a signature normally lands within twenty, so an hour is three
+# to four times a healthy host's lag; the check runs hourly, so a shorter
+# value would not alert sooner. A signing unit that fails alerts on its own
+# (OnFailure=), so this is the backstop for one that is not running.
+backup_agent_unsigned_alert_minutes: 60

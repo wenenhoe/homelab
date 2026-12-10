@@ -200,6 +200,35 @@
           its own cloud_targets. target_b listing:
           {{ cloud_sync_dest_b_listing.stdout }}
 
+    # --- A signature travels with its archive ---
+    # The host's .sig is the restore's proof of origin. The relay copies a whole
+    # prefix, so it must land wherever the archive does and nowhere else.
+    - name: Read each relayed signature back from the targets that hold its archive
+      community.docker.docker_container_exec:
+        container: cloud-sync-test-admin-cli
+        command: >-
+          aws --endpoint-url http://{{ cloud_sync_test_ip }}:8333
+          s3 cp s3://{{ item.bucket }}/{{ item.prefix }}/archive.tar.gz.gpg.sig -
+      register: cloud_sync_relayed_signatures
+      changed_when: false
+      loop:
+        - {bucket: "{{ molecule_dest_a_bucket }}", prefix: alpha-host-happy_app_default_targets}
+        - {bucket: "{{ molecule_dest_b_bucket }}", prefix: alpha-host-happy_app_default_targets}
+        - {bucket: "{{ molecule_dest_a_bucket }}", prefix: beta-host-happy_app_override_targets}
+      loop_control:
+        label: "{{ item.bucket }}/{{ item.prefix }}"
+
+    - name: Confirm each signature arrived byte for byte, and beta's did not reach target_b
+      ansible.builtin.assert:
+        that:
+          - cloud_sync_relayed_signatures.results[0].stdout == 'signature-of-alpha-host-happy_app_default_targets'
+          - cloud_sync_relayed_signatures.results[1].stdout == 'signature-of-alpha-host-happy_app_default_targets'
+          - cloud_sync_relayed_signatures.results[2].stdout == 'signature-of-beta-host-happy_app_override_targets'
+          - "'beta-host-happy_app_override_targets' not in cloud_sync_dest_b_listing.stdout"
+        fail_msg: >-
+          A signature did not reach a target with its archive, or differs from
+          the source's. Read back: {{ cloud_sync_relayed_signatures.results | map(attribute='stdout') | list }}
+
     # --- A changed source object must not replace what is already in the cloud ---
     # A compromised app host can re-upload an archive under the same key with
     # different content. The relay has to fail that job and leave the cloud

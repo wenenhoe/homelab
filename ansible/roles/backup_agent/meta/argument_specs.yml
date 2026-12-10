@@ -23,6 +23,12 @@ argument_specs:
         type: int
         required: true
         description: The hours added to an app's backup period before its newest archive counts as stale.
+      backup_agent_unsigned_alert_minutes:
+        type: int
+        required: false
+        description: >-
+          How long an archive may be without its `.sig` before the freshness check withholds the host's
+          heartbeat. Defaults to 60, three to four times the lag of a healthy signing timer.
       resolved_apps:
         type: list
         elements: dict

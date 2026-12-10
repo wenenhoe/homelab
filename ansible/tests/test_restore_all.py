@@ -721,11 +721,13 @@ class _Signers:
         self.directory = directory
         self.pinned: list[str] = []
 
-    def key(self, host: str, *, pin: bool = True) -> Path:
-        path = self.directory / f"id_{host}"
+    def key(self, host: str, *, pin: bool = True, valid_before: str | None = None, tag: str = "") -> Path:
+        """A new key for `host`. `valid_before` is the replacement time (YYYYMMDDHHMMSSZ) a retired key's line carries; `tag` tells a host's keys apart."""
+        path = self.directory / f"id_{host}{tag}"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(path)], check=True, capture_output=True)
         if pin:
-            self.pinned.append(f'{host} namespaces="homelab-backup" {(self.directory / f"id_{host}.pub").read_text().strip()}')
+            limit = f',valid-before="{valid_before}"' if valid_before else ""
+            self.pinned.append(f'{host} namespaces="homelab-backup"{limit} {(self.directory / f"id_{host}{tag}.pub").read_text().strip()}')
             (self.directory / "allowed_signers").write_text("\n".join(self.pinned) + "\n")
         return path
 
@@ -874,6 +876,56 @@ class TestSignatureVerification:
     def test_allowed_signers_is_read_from_the_checkout_not_from_the_restore_scratch_area(self):
         assert restore_all.ALLOWED_SIGNERS_PATH == restore_all.ANSIBLE_DIR / "roles/restore_discovery/files/allowed_signers"
         assert restore_all.RESTORE_DIR not in restore_all.ALLOWED_SIGNERS_PATH.parents
+
+
+class TestRotation:
+    """A replaced host has a new key and a new line, and its old line stays with `valid-before` set to the replacement time."""
+
+    _REPLACED = "20260901180000Z"  # between _OLDER (09-01 12:00) and _NEWER (09-02 12:00)
+
+    @pytest.fixture
+    def rotated(self, signers):
+        old = signers.key("services", valid_before=self._REPLACED, tag="-old")
+        new = signers.key("services", tag="-new")
+        return old, new
+
+    def test_an_archive_the_retired_key_signed_before_the_replacement_still_verifies(self, signers, store, rotated):
+        objects, _, decrypted = store
+        objects[_OLDER] = _ARCHIVE_BYTES
+        objects[_OLDER + ".sig"] = signers.sign(rotated[0], _ARCHIVE_BYTES)
+
+        result = restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert (result.object_name, result.signature, decrypted) == (_OLDER, "verified", [_OLDER])
+
+    def test_an_archive_the_retired_key_signs_after_the_replacement_is_refused(self, signers, store, rotated):
+        objects, _, decrypted = store
+        objects[_NEWER] = _ARCHIVE_BYTES
+        objects[_NEWER + ".sig"] = signers.sign(rotated[0], _ARCHIVE_BYTES)
+
+        with pytest.raises(restore_all.RestoreAllError, match=rf"{_NEWER}: the signature does not verify.*key has expired"):
+            restore_all.discover_and_decrypt(_entry(), "the-bucket")
+
+        assert decrypted == []
+
+    @pytest.mark.parametrize("archive", [_OLDER, _NEWER], ids=["stamped-before-the-replacement", "stamped-after-it"])
+    def test_the_new_key_verifies_an_archive_stamped_either_side_of_the_replacement(self, signers, store, rotated, archive):
+        objects, _, _ = store
+        objects[archive] = _ARCHIVE_BYTES
+        objects[archive + ".sig"] = signers.sign(rotated[1], _ARCHIVE_BYTES)
+
+        assert restore_all.discover_and_decrypt(_entry(), "the-bucket").object_name == archive
+
+    def test_the_time_checked_is_the_name_stamp_in_the_hosts_own_zone(self, signers, store):
+        # 20:00 in Singapore is 12:00 UTC: after a 11:00 UTC replacement, so the retired key must not verify it.
+        old = signers.key("services", valid_before="20260901110000Z", tag="-old")
+        objects, _, _ = store
+        name = "services-wastebin-2026-09-01T20-00-00.tar.gz.gpg"
+        objects[name] = _ARCHIVE_BYTES
+        objects[name + ".sig"] = signers.sign(old, _ARCHIVE_BYTES)
+
+        with pytest.raises(restore_all.RestoreAllError, match=r"does not verify.*key has expired"):
+            restore_all.discover_and_decrypt(_entry(timezone="Asia/Singapore"), "the-bucket")
 
 
 class TestUnsignedOverride:

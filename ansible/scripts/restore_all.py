@@ -75,7 +75,9 @@ candidate only when its `<name>.sig` is listed beside it; a newer archive with
 no `.sig` is skipped and named. The signature is checked with
 `ssh-keygen -Y verify` against the line for the archive's host in
 `ansible/roles/restore_discovery/files/allowed_signers` in this checkout, never
-a file fetched with the archives. The newest candidate failing the check stops
+a file fetched with the archives, at the time the archive's name stamps, so a
+replaced host's retired key (a line with `valid-before`) still verifies what it
+signed before the replacement. The newest candidate failing the check stops
 that app's restore: no older archive is chosen in its place. An archive written
 before signing was introduced carries no signature and is let through only when
 named, with --allow-unsigned OBJECT, which is printed and written to the audit
@@ -376,15 +378,33 @@ def pick_signed(
     return None, skipped
 
 
-def verify_signature(archive_path: Path, signature_path: Path, host: str) -> None:
+def verify_signature(archive_path: Path, signature_path: Path, host: str, signed_at: datetime) -> None:
     """Raises RestoreAllError unless the signature on the archive's bytes is by `host`'s pinned key.
 
     The principal is the host the manifest gives the app, so an archive another host signed and
-    filed under this host's prefix fails here.
+    filed under this host's prefix fails here. The key is judged at `signed_at`, the instant the
+    archive's name stamps, so the line of a replaced host's retired key, which carries
+    `valid-before` set to the replacement time, still verifies what it signed before that time and
+    nothing stamped after it.
     """
     if not ALLOWED_SIGNERS_PATH.is_file():
         raise RestoreAllError(f"{ALLOWED_SIGNERS_PATH} not found, so no signature can be verified")
-    command = ["ssh-keygen", "-Y", "verify", "-f", str(ALLOWED_SIGNERS_PATH), "-I", host, "-n", SIGNATURE_NAMESPACE, "-s", str(signature_path)]
+    verify_time = signed_at.astimezone(UTC).strftime("%Y%m%d%H%M%SZ")
+    command = [
+        "ssh-keygen",
+        "-Y",
+        "verify",
+        "-f",
+        str(ALLOWED_SIGNERS_PATH),
+        "-I",
+        host,
+        "-n",
+        SIGNATURE_NAMESPACE,
+        "-O",
+        f"verify-time={verify_time}",
+        "-s",
+        str(signature_path),
+    ]
     try:
         with archive_path.open("rb") as archive:
             result = subprocess.run(command, stdin=archive, capture_output=True, text=True, timeout=300, check=False)
@@ -393,7 +413,7 @@ def verify_signature(archive_path: Path, signature_path: Path, host: str) -> Non
     except subprocess.TimeoutExpired:
         raise RestoreAllError(f"ssh-keygen -Y verify of {archive_path.name} timed out") from None
     if result.returncode != 0:
-        reason = (result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}").splitlines()[-1]
+        reason = "; ".join((result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}").splitlines())
         raise RestoreAllError(
             f"{archive_path.name}: the signature does not verify against the key pinned for {host} ({reason}); "
             "nothing was decrypted and no older archive was chosen in its place"
@@ -465,7 +485,7 @@ def discover_and_decrypt(entry: AppManifestEntry, seaweedfs_bucket: str, allow_u
                 raise RestoreAllError(f"rclone copyto of the signature of {name} from {source} timed out or was interrupted")
             if sig_result.returncode != 0:
                 raise RestoreAllError(f"rclone copyto of the signature of {name} from {source} failed: {sig_result.stderr.strip()}")
-            verify_signature(encrypted_path, signature_path, entry.host)
+            verify_signature(encrypted_path, signature_path, entry.host, backup_timestamp)
 
         # --batch --yes, no --passphrase/--pinentry-mode: relies entirely on
         # gpg-agent already holding the unlocked private key (see this

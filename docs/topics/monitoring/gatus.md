@@ -183,13 +183,20 @@ not counted, so a signature never stands in for a missing archive ([`backup.md`]
 - **Thresholds follow the cron:** the `cron_period_hours` filter (`ansible/filter_plugins/`) gives the longest gap
   between two firings, plus `backup_freshness_buffer_hours` for duration and scheduling slack.
 - **One stale app suppresses the whole push;** which one is only visible in the unit's journal.
+- **An archive left unsigned counts as stale.** A second listing (`--min-age`, by default
+  `backup_agent_unsigned_alert_minutes`, 60) finds archives older than that with no `<name>.sig` in a
+  listing with no age filter, so a signature that is late but present does not count. The journal names
+  each such archive and the push is withheld, so the missed heartbeat alerts. The hour is three to four times the
+  lag of a healthy signing timer (every ten minutes), and the check runs hourly, so a shorter value would
+  not alert sooner. A signing unit that fails alerts on its own, so this catches one that is not running
+  ([`backup.md`](../disaster-recovery/backup.md#archive-signing)).
 
 "Nothing fresh yet" is not a failure, or ordinary staleness would alert constantly; the missed heartbeat covers it:
 
 | Outcome | Counts toward the push | Triggers `OnFailure=` |
 | :--- | :--- | :--- |
 | Fresh backup found | Yes | No |
-| Ran fine, nothing fresh yet | No | No — silent, the missed heartbeat catches persistent staleness |
+| Ran fine, nothing fresh yet, or an archive past the grace period has no `.sig` | No | No — silent, the missed heartbeat catches persistent staleness |
 | `rclone` or `docker` itself failed | No | Yes — an infrastructure problem, not a backup problem |
 
 ### The `cert-renewer@` liveness push

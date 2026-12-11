@@ -73,12 +73,17 @@ already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
 Checked on a bucket with versioning and a compliance default, with the pinned
 images:
 
-- A host's own identity downloaded the archive `backup_agent` had just uploaded,
+- A host's own identity downloaded an archive `backup_agent` had uploaded,
   byte for byte (its ETag was the MD5 of the bytes), signed that file, and
   uploaded the `.sig` beside it under its `Write` action. No second copy of the
   archive is kept on the host beyond the download. Signing the same bytes twice
   with one key gave the same file, so a `.sig` written again does not trip
   `rclone copy --immutable`.
+- The agent logs `Uploaded a copy of backup` with the object's name and
+  `storage=S3` for each object it sends to S3, and nothing else it logs carries
+  that text. The log is readable by root on the host and not writable from
+  outside it. A bucket with versioning lists a second upload under one name as an
+  older version of it (`-vYYYY-MM-DD-HHMMSS-mmm` added before the extension, with `--s3-versions`).
 - The agent container mounts the volumes it backs up, the public key and
   `conf.d` and nothing else ([`compose.yaml.j2`](../../../docker/backup-agent/compose.yaml.j2)),
   so a root-only key kept outside those is not visible in it.
@@ -102,9 +107,14 @@ images:
   generated on that host, readable by root only and never mounted into the agent
   container. It signs for the host's own archives only.
 - **A detached signature beside each archive.** A host-side unit signs each
-  archive with `ssh-keygen -Y sign -n homelab-backup` and uploads
+  archive the agent uploaded, and only those, with `ssh-keygen -Y sign -n homelab-backup` and uploads
   `<archive name>.sig` to the same prefix, through the host's own SeaweedFS
   identity. `cloud_sync` relays it with the archive.
+- **Sign only what the agent uploaded.** The unit signs an object only if the
+  agent's log records its upload to S3 and the bucket holds one version of it.
+  An object the log does not show is left unsigned and named, which the
+  freshness alert below reports. An object with more than one version is left
+  unsigned and fails the unit.
 - **Pinned public keys.** An `allowed_signers` file in the repository holds one
   line per host, with the host name as the principal. A new or replaced key is a
   reviewed diff. The restore reads the file from the checkout it runs from, never
@@ -167,6 +177,10 @@ images:
 - A restore that runs before a signature lands, or after one is removed, takes
   the previous signed archive and names what it skipped. Removing a `.sig` is
   therefore the same rollback as removing the archive, which is out of scope.
+- An archive the agent's log no longer holds (the log rotates, or the
+  container is replaced) is never signed, and the freshness alert reports it.
+  The unit runs every ten minutes, so this takes a backup volume of the log's
+  size in that time.
 - Archives made before this lands have no signature. The restore needs an
   explicit, logged override for them until the retention window has passed.
 - [`backup-threat-model.md`](../../topics/disaster-recovery/backup-threat-model.md),
@@ -183,6 +197,8 @@ images:
   reads it from the archive store.
 - A failed verification stops the restore. It never selects an older archive.
 - A signature is removed only after its archive is no longer listed.
+- The unit signs an object only if the agent's log records its upload and the
+  bucket holds one version of it.
 
 ## Non-goals
 
@@ -199,6 +215,10 @@ images:
   does not fall through to the previous one; `.sig` objects are never picked as
   the archive; a newer object with no `.sig` is skipped and named, and the
   previous signed archive is chosen.
+- A Molecule scenario puts an object into the bucket that the agent did not
+  upload and shows it is never signed and the unit still succeeds, then
+  overwrites an archive the agent did upload and shows the unit names it, does
+  not sign it and fails.
 - A Molecule scenario relays an archive and its `.sig` to a target and shows both
   there, and the agent container cannot read the signing key.
 - A Molecule scenario with two fake hosts: each signs, and the controller

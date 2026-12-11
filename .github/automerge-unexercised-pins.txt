@@ -1,0 +1,17 @@
+# Files that hold a pinned image digest and are read by no job that runs the image.
+#
+# A pull request that changes one is never merged without a person, since the
+# checks it passes would not have run the image it pins: the provenance and
+# licence checks read the pin, and nothing starts the container. Read by
+# renovate_merge.decide; tools/tests/renovate_merge/test_unexercised_pins.py
+# derives the list from the repository with the same scope functions the
+# pull request jobs use and fails when this file differs.
+#
+# Minecraft's restore and upgrade compose files are applied by hand.
+docker/minecraft/compose.restore.yaml
+docker/minecraft/compose.upgrade.yaml
+# Constants of tools that are unit-tested with the container mocked.
+tools/ci/provenance/verify.py
+tools/cloud_session/apt_proxy.py
+tools/openbao_utils/scripts/snapshot-pull.sh
+tools/openbao_utils/scripts/snapshot-push.sh

@@ -1,0 +1,59 @@
+name: Renovate automerge verdict
+
+# Reads each Renovate pull request that Renovate's rules labelled `automerge-candidate`
+# and writes what would be done to it to the job summary. It changes nothing on the pull request.
+# It runs for every base branch, as every pull request workflow does (ADR 0076); a pull request into another
+# branch than `maintenance` is reported as not a candidate.
+# See docs/topics/engineering/ci/renovate.md and
+# docs/decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md.
+on:  # yamllint disable-line rule:truthy
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+
+# Read-only: the verdict is a job summary. The Renovate app is a bypass actor of the ruleset, so this job never
+# holds its token, and no repository secret is read.
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: renovate-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verdict:
+    if: github.event.pull_request.user.login == 'wenenhoe-renovate[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      # The base commit, never the pull request's head: the code that decides is the code on `maintenance`,
+      # which the pull request cannot change.
+      - name: Checkout the base commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      # What the pull request says is written to files and read as data; it is never part of a command line.
+      - name: Fetch the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          RUN_DIR: ${{ runner.temp }}
+        run: |
+          gh pr view "$PR" --repo "$REPO" --json number,author,baseRefName,headRefName,labels,body > "$RUN_DIR/pr.json"
+          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$RUN_DIR/files.txt"
+          if jq -e '.headRefName | startswith("renovate/docker-digest-refreshes")' "$RUN_DIR/pr.json" > /dev/null; then
+            gh pr diff "$PR" --repo "$REPO" > "$RUN_DIR/diff.txt" || echo diff-unreadable > "$RUN_DIR/diff.txt"
+          fi
+
+      # Stdlib-only, so plain python3.
+      - name: Decide
+        env:
+          RUN_DIR: ${{ runner.temp }}
+        run: |
+          python3 -m renovate_merge.decide \
+            --pr "$RUN_DIR/pr.json" --files "$RUN_DIR/files.txt" --diff "$RUN_DIR/diff.txt" \
+            --unexercised ../.github/automerge-unexercised-pins.txt >> "$GITHUB_STEP_SUMMARY"
+        working-directory: tools

@@ -67,6 +67,8 @@ BARE_PYTHON = (
 
 # The doc_scripts modules a job runs on the runner's own python3, with no dependencies installed.
 BARE_DOC_SCRIPTS = ("check_mermaid.py",)
+# The renovate_merge modules the automerge workflow runs on the runner's own python3.
+RENOVATE_DECISION = ("__init__.py", "changelog.py", "flags.py", "digest.py", "analysis.py", "decide.py")
 PROGRESS_LOG = tuple(sorted(path.name for path in (TOOLS / "progress_log").glob("*.py")))
 
 
@@ -99,6 +101,7 @@ def _imports_outside(directory: Path, names: tuple[str, ...], own: set[str], pyt
     [
         pytest.param(TOOLS / "ci", BARE_PYTHON, {"ci"}, (3, 10), id="ci"),
         pytest.param(TOOLS / "doc_scripts", BARE_DOC_SCRIPTS, set(), (3, 10), id="doc_scripts"),
+        pytest.param(TOOLS / "renovate_merge", RENOVATE_DECISION, {"renovate_merge"}, (3, 10), id="renovate_merge"),
         pytest.param(TOOLS / "progress_log", PROGRESS_LOG, {"progress_log"}, (3, 10), id="progress_log"),
         pytest.param(
             TOOLS / "cloud_session",
@@ -141,6 +144,7 @@ class TestStdlibOnly:
             pytest.param("pr-checks.yml", "ci.shell_tests.fetch", id="shell_tests_fetch"),
             pytest.param("pr-checks.yml", "ci.shell_tests.pins", id="shell_tests_pins_pr"),
             pytest.param("check-shell-test-pins.yml", "ci.shell_tests.pins", id="shell_tests_pins_weekly"),
+            pytest.param("renovate-automerge.yml", "renovate_merge.decide", id="renovate_decide"),
         ],
     )
     def test_the_workflows_run_these_modules_with_plain_python3(self, workflow, module):

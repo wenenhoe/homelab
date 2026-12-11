@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from renovate_merge import changelog, digest, flags, gh
+from renovate_merge import analysis, changelog, digest, flags, gh
 
 FIELDS = "number,title,url,body,headRefName,headRefOid,baseRefName,isCrossRepository,author"
 BRANCH_PREFIX = "renovate/"
@@ -36,14 +36,10 @@ def is_renovate(item: dict) -> bool:
 
 def build(item: dict, diff: str = "") -> Pull:
     """The pull request as the summary shows it. `diff` is read only for a digest refresh, whose flags it adds to."""
-    body = item.get("body") or ""
-    text = changelog.notes(body)
-    changes = changelog.updates(body)
-    # Renovate's own warnings sit outside the release notes; every other pattern is read from the notes alone, since the table is links and badges.
-    found = flags.scan(text) + flags.own_warnings(body.replace(text, ""))
-    if digest.is_refresh(item["headRefName"]):
-        found += digest.tag_changes(diff)
-    return Pull(item["number"], item["title"], item["url"], item["headRefOid"], item["headRefName"], changes, text, found, flags.level(changes, found))
+    reading = analysis.read(item.get("body") or "", item["headRefName"], diff)
+    return Pull(
+        item["number"], item["title"], item["url"], item["headRefOid"], item["headRefName"], reading.updates, reading.notes, reading.flags, reading.level
+    )
 
 
 def _diff(repo: Path, item: dict, sleep: Callable[[float], None]) -> str:

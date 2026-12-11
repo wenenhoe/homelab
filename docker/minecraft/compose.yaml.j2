@@ -23,10 +23,22 @@ services:
       PRUNE_BACKUPS_DAYS: "0"
     restart: always
     # No listening port to probe, so this checks that the cron scheduler
-    # (crond, the container's foreground process here) is alive — it does
-    # NOT confirm the most recent backup actually succeeded.
+    # (crond, the container's foreground process here) is alive, and what a run
+    # leaves in the volume the host archives at 04:30: a tar no older than 26
+    # hours (a backup is due every 24), and one tar, not two. A run whose
+    # `save-on` fails stops before the prune, so the old tar stays and the next
+    # host archive holds both; two tars are allowed for 15 minutes after a
+    # backup, the time between the new tar and the prune. An empty volume is
+    # healthy: the host's own freshness check reports a backup that never came.
+    # `$$` is Compose's escape for a literal `$`.
     healthcheck:
-      test: [ "CMD", "pgrep", "crond" ]
+      test:
+        - CMD-SHELL
+        - |
+          pgrep crond > /dev/null || exit 1
+          [ -z "$$(find /backups -maxdepth 1 -name '*.tar.gz' -mmin +1560)" ] || exit 1
+          [ "$$(find /backups -maxdepth 1 -name '*.tar.gz' | wc -l)" -lt 2 ] \
+            || [ -n "$$(find /backups -maxdepth 1 -name '*.tar.gz' -mmin -15)" ] || exit 1
       interval: 30s
       timeout: 5s
       retries: 3

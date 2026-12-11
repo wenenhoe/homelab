@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime
 import http.server
 import ssl
+import sys
 import threading
 from unittest.mock import create_autospec, patch
 
@@ -469,6 +470,14 @@ class _Health(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class _QuietServer(http.server.HTTPServer):
+    """A client that rejects the certificate hangs up mid-request, which `socketserver` would print as a traceback; any other error still is."""
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exception(), ConnectionError | ssl.SSLError):
+            super().handle_error(request, client_address)
+
+
 @pytest.fixture
 def tls_server(tmp_path):
     """A loopback HTTPS server whose certificate is for SERVER_NAME only, signed by a throwaway CA."""
@@ -493,7 +502,7 @@ def tls_server(tmp_path):
     )
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_path)
-    server = http.server.HTTPServer(("127.0.0.1", 0), _Health)
+    server = _QuietServer(("127.0.0.1", 0), _Health)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

@@ -45,7 +45,8 @@ argument_specs:
       - >-
           Installs `seaweedfs-lifecycle-check` and `seaweedfs-free-space-check`, each a systemd unit on an hourly timer. A check
           that finds a problem exits nonzero, so its heartbeat is not pushed and Gatus alerts on the silence. The lifecycle check
-          fails when a version has been noncurrent for longer than `seaweedfs_bucket_noncurrent_max_age_hours`. The free-space
+          fails when a version has been noncurrent for longer than `seaweedfs_bucket_noncurrent_max_age_hours`, or a delete marker
+          with nothing behind it is older than `seaweedfs_bucket_lone_marker_max_age_hours`. The free-space
           check fails when the filesystem that holds `seaweedfs_bucket_data_path` has less than `seaweedfs_bucket_min_free_percent`
           free.
       - >-
@@ -87,6 +88,12 @@ argument_specs:
         type: int
         default: 48
         description: How long a version may stay noncurrent before the lifecycle check fails.
+      seaweedfs_bucket_lone_marker_max_age_hours:
+        type: int
+        default: 96
+        description: >-
+          The age, from the prune that wrote it, past which a delete marker that is the only entry of its key fails the
+          lifecycle check.
       seaweedfs_bucket_min_free_percent:
         type: int
         default: 20

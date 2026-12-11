@@ -28,6 +28,7 @@
         that:
           - (seaweedfs_bucket_signals_config.content | b64decode | from_json).bucket == seaweedfs_s3_bucket
           - (seaweedfs_bucket_signals_config.content | b64decode | from_json).max_noncurrent_age_hours == 48
+          - (seaweedfs_bucket_signals_config.content | b64decode | from_json).max_lone_marker_age_hours == 96
           - seaweedfs_bucket_signals_stat.results[0].stat.mode == '0700'
           - seaweedfs_bucket_signals_stat.results[1].stat.mode == '0600'
           - seaweedfs_bucket_signals_stat.results[2].stat.mode == '0755'

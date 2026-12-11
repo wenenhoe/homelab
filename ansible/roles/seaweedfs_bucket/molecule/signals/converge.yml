@@ -41,6 +41,7 @@
       vars:
         seaweedfs_bucket_data_path: /var
         seaweedfs_bucket_noncurrent_max_age_hours: 48
+        seaweedfs_bucket_lone_marker_max_age_hours: 96
         seaweedfs_bucket_min_free_percent: 1
       ansible.builtin.include_role:
         name: seaweedfs_bucket

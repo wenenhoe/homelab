@@ -47,3 +47,17 @@
   become: true
   roles:
     - host_hardening
+
+# Play 4 — Docker image pruning, managed_hosts only: network_infra has no Docker.
+# After patching and hardening, so a failure here cannot block either. Not in
+# deploy.yaml: a deploy runs on every merge and pulls an image only when the host
+# lacks it (ADR 0108), so pruning there would pull again what it just removed.
+# See docs/topics/deploy/docker-daemon.md.
+- name: Prune unused Docker images
+  hosts: managed_hosts
+  become: true
+  tasks:
+    - name: Prune the images no container uses
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: prune.yaml

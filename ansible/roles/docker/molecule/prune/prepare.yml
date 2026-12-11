@@ -1,0 +1,47 @@
+---
+# Two images on the host: one a stopped container uses, and one that only a
+# commit made and no container references. converge prunes, so only the second goes.
+- name: Reset coverage data
+  ansible.builtin.import_playbook: ../../../molecule_helpers/playbooks/prepare_dind_prebuilt.yml
+
+- name: Make a used and an unused image
+  hosts: all
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../../molecule_helpers/vars/images/alpine.yml"
+  tasks:
+    - name: Create the container that keeps the pinned image in use
+      community.docker.docker_container:
+        name: prune-keeper
+        image: "{{ molecule_helpers_alpine_image }}"
+        command: "true"
+        state: stopped
+        cap_drop: [ALL]
+        security_opts: [no-new-privileges:true]
+
+    - name: Create the container the unused image is committed from
+      community.docker.docker_container:
+        name: prune-source
+        image: "{{ molecule_helpers_alpine_image }}"
+        command: "true"
+        state: stopped
+        cap_drop: [ALL]
+        security_opts: [no-new-privileges:true]
+
+    - name: Commit it as an image of its own
+      ansible.builtin.command: docker commit prune-source prune-unused:test
+      changed_when: true
+
+    - name: Remove the container, so that nothing references the committed image
+      community.docker.docker_container:
+        name: prune-source
+        state: absent
+
+    - name: Read the images of the host
+      community.docker.docker_image_info:
+      register: docker_prune_before
+
+    - name: Confirm the committed image is on the host, so that what converge removes is something to see
+      ansible.builtin.assert:
+        that:
+          - docker_prune_before.images | selectattr('RepoTags', 'contains', 'prune-unused:test') | list | length == 1

@@ -30,3 +30,12 @@ argument_specs:
       docker_daemon_defaults:
         type: dict
         description: The keys merged into `/etc/docker/daemon.json`, which `dockerd` must accept.
+
+  prune:
+    short_description: Remove the images no container uses, and the build cache
+    description:
+      - >-
+        Run by `maintenance.yaml`. Takes no variables. Removes every image no container
+        references and the build cache, and leaves containers, networks and volumes alone.
+        The module has no check mode, so a check run removes nothing.
+    options: {}

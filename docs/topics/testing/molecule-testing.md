@@ -53,6 +53,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | `apt` | `default` | Package updates, with no systemd or privileged mode. |
 | `fwupd` | *(none)* | Needs real firmware and LVFS hardware. |
 | `docker` | `default` | Engine install; `no-new-privileges` and log rotation defaults reach a new container; a `daemon.json` key the role does not own survives. |
+| | `prune` | An image no container references is removed and one a stopped container uses stays; a second run removes nothing. Only a prune that reaches tagged images passes. |
 | `host_hardening` | `default` | Unattended security updates read back from the effective apt configuration. |
 | | `not_debian` | A host that is not Debian-based: the first guard fails before any area is included. |
 | `cd_agent` | `default` | Fixture jobs run for real as their own users: what ran, job isolation, successor chains, timers, installed tools and the `sshd` restriction. |

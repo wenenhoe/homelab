@@ -4,6 +4,7 @@ It keeps its state in the JSON file named by FAKE_GH_STATE: `prs` (each with the
 polls, each a list of `[name, bucket]`, of which `pr checks` returns the first and drops it while more remain), `required` (the check names the
 rules call returns), `logged_out`, `merge_error`, `created` (what `pr create` was given) and `calls`, every call made.
 `pr merge` refuses, as GitHub does, when `--match-head-commit` is not the pull request's head, and otherwise records the merge.
+`pr diff` prints the pull request's `diff`, or fails with its `diff_error`.
 `pr checks` prints JSON and exits 8 while anything is pending, as `gh` does.
 `api repos/{owner}/{repo}/pulls/N/files` prints the pull request's `files`, one path a line.
 """
@@ -54,6 +55,12 @@ def run(state: dict, args: list[str]) -> int:
         head = option(args, "--head") if "--head" in args else None
         listed = [pr["listed"] for pr in state["prs"] if pr["state"] == wanted and pr["listed"]["baseRefName"] == base]
         print(json.dumps([pr for pr in listed if head in (None, pr["headRefName"])]))
+    elif verb == ["pr", "diff"]:
+        pr = state["prs"][int(args[2]) - 1]
+        if pr.get("diff_error"):
+            print(pr["diff_error"], file=sys.stderr)
+            return 1
+        print(pr.get("diff", ""))
     elif verb == ["pr", "create"]:
         number = len(state["prs"]) + 1
         url = f"https://example.test/pull/{number}"

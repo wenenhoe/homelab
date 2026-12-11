@@ -12,7 +12,16 @@ BODIES = Path(__file__).parent / "bodies"
 
 def pull(number: int) -> Pull:
     body = (BODIES / f"pr-{number}.txt").read_text(encoding="utf-8")
-    return collect.build({"number": number, "title": f"pull {number}", "url": f"https://example.test/pull/{number}", "body": body, "headRefOid": "a" * 40})
+    return collect.build(
+        {
+            "number": number,
+            "title": f"pull {number}",
+            "url": f"https://example.test/pull/{number}",
+            "body": body,
+            "headRefName": f"renovate/pull-{number}",
+            "headRefOid": "a" * 40,
+        }
+    )
 
 
 def test_a_change_cell_that_is_a_link_and_a_package_with_a_source_link_are_read() -> None:

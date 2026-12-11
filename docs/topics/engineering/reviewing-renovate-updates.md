@@ -66,7 +66,9 @@ uv run python -m renovate_merge show 123 124 --full        # several, each packa
 
 ## The merge
 
-`merge` reads a `summary.json` and merges the pull requests named after it, in number order, or with none named every one at level `none`. A pull request at any other level is merged only when its number is given: naming it is the statement that its notes were read.
+`merge` reads a `summary.json` and merges the pull requests named after it, in number order with the digest-refresh group last, or with none named every one at level `none`. A pull request at any other level is merged only when its number is given: naming it is the statement that its notes were read.
+
+The digest-refresh group goes last because it edits the same line of an image as a version bump of that image. Merged after the bump, Renovate rebuilds the refresh on the bumped line and drops that image; merged before, the bump conflicts and is rebased by hand. A refresh is read from its diff as well as its description: a changed line that is not the same line with another `sha256:` digest, such as a tag put back by a hand-resolved rebase, marks it level `breaking` as `tag-change`, and so does a diff GitHub would not serve. Rebase a conflicted Renovate pull request with its rebase checkbox, which recomputes it from the new base, and never by hand.
 
 It first checks that `gh` is logged in and reads, once, the checks the rulesets require on the branch (or [the manifest](#checks-the-rulesets-do-not-serve), per pull request), and asks once for the whole list (`--yes` skips the question; with no terminal and no `--yes` it merges nothing). Then for each pull request it:
 

@@ -14,8 +14,9 @@ def summary_text(*pulls: dict, base: str = "maintenance") -> str:
     return json.dumps({"base": base, "generated": "x", "pulls": list(pulls)})
 
 
-def item(number: int, level: str = "none", sha: str | None = None) -> dict:
+def item(number: int, level: str = "none", sha: str | None = None, digest_refresh: bool = False) -> dict:
     return {
+        "digest_refresh": digest_refresh,
         "number": number,
         "title": f"title {number}",
         "url": f"https://example.test/pull/{number}",
@@ -78,6 +79,26 @@ class TestSelect:
     def test_a_number_not_in_the_summary_is_refused(self) -> None:
         with pytest.raises(MergeError, match=r"not in the summary: #9"):
             merging.select(summary_of(item(1)), [1, 9])
+
+
+class TestMergeOrder:
+    def test_a_digest_refresh_is_merged_after_the_others_whatever_its_number(self) -> None:
+        summary = summary_of(item(1, digest_refresh=True), item(2), item(3))
+
+        assert [pull.number for pull in merging.select(summary, [])] == [2, 3, 1]
+
+    def test_named_pull_requests_are_ordered_the_same_way(self) -> None:
+        summary = summary_of(item(1, digest_refresh=True), item(2), item(3, digest_refresh=True), item(4))
+
+        assert [pull.number for pull in merging.select(summary, [3, 1, 4, 2])] == [2, 4, 1, 3]
+
+    def test_a_summary_without_the_field_reads_every_pull_request_as_no_refresh(self) -> None:
+        text = summary_text(item(1))
+        record = json.loads(text)
+        for entry in record["pulls"]:
+            entry.pop("digest_refresh", None)
+
+        assert not any(pull.digest_refresh for pull in merging.load_summary(json.dumps(record)).pulls.values())
 
 
 class TestMerge:

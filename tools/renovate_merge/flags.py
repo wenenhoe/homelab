@@ -32,7 +32,9 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     ("default", re.compile(r"(?i:\bdefaults? (?:to|is now|are now|has changed|changed)\b|\bnow defaults?\b|\bchanged? (?:the )?default)")),
 )
-BREAKING_CATEGORIES = frozenset({"breaking", "warning"})
+# A digest refresh whose diff changes a tag is no refresh: a hand rebase that kept its side of a conflict puts back the tag a later bump replaced.
+TAG_CHANGE = "tag-change"
+BREAKING_CATEGORIES = frozenset({"breaking", "warning", TAG_CHANGE})
 # A changelog entry that opens like a commit of routine work (`fix: remove a stray key`, `refactor: remove a parameter`) says what the change did
 # inside the project, not what a user must do; the weaker words in it are left alone. The stronger categories are never skipped.
 ROUTINE_ENTRY_RE = re.compile(r"^\W*(?:\[`?[0-9a-f]{7,}`?\]\([^)]*\)\s*)?\W*(?:fix|refactor|chore|docs?|test|ci|build|perf|style)\b", re.IGNORECASE)

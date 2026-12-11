@@ -20,8 +20,9 @@ import yaml
 ANSIBLE_DIR = Path(__file__).resolve().parent.parent
 ROLES_DIR = ANSIBLE_DIR / "roles"
 ROLE_KEYWORDS = {"include_role", "import_role"}
-# Fixtures are data the tests feed to the code, not plays that run.
-SKIPPED_DIRS = {"fixtures", "__pycache__"}
+# Fixtures are data the tests feed to the code, not plays that run. `.ansible` is the gitignored Ansible home, where installed collections carry
+# their own test playbooks, some with tags (`!unsafe`) that `yaml.safe_load` cannot read.
+SKIPPED_DIRS = {"fixtures", "__pycache__", ".ansible"}
 
 
 def entry_point(tasks_from: str | None) -> str:
@@ -127,6 +128,17 @@ def test_a_call_at_an_entry_point_with_no_spec_is_named_with_its_caller():
 
 def test_a_role_with_no_spec_file_is_not_judged():
     assert calls_without_a_spec({("apt", "main"): ["playbooks/a.yaml"]}, {"apt": None}) == []
+
+
+def test_the_ansible_home_is_not_read_for_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    (tmp_path / "playbooks").mkdir()
+    (tmp_path / "playbooks/site.yaml").write_text("- hosts: all\n  roles: [alpha]\n")
+    collection = tmp_path / ".ansible/collections/ansible_collections/community/docker/tests"
+    collection.mkdir(parents=True)
+    (collection / "setup.yml").write_text("- hosts: all\n  vars:\n    foo: !unsafe 'x'\n")
+    monkeypatch.setattr("test_role_call_specs.ANSIBLE_DIR", tmp_path)
+
+    assert tree_calls() == {("alpha", "main"): ["playbooks/site.yaml"]}
 
 
 def test_every_entry_point_called_has_a_spec():

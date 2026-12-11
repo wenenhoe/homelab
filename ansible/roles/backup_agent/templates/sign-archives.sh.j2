@@ -12,6 +12,11 @@
 # bytes with one key gives the same file, so a repeated upload is harmless
 # to `rclone copy --immutable` on `storage`.
 #
+# Any step that fails marks the run failed, so the unit exits nonzero and
+# `telegram-notify-backup-signing` fires. `set -e` does not do that here: it is
+# ignored in a command run as a condition or on the left of `||`, and in a
+# function called there, so each step that can fail is checked on its own line.
+#
 # The listing alone is not proof the agent put an object there: whoever can
 # write to the prefix can add one, and a signature would vouch for it. The
 # agent logs "Uploaded a copy of backup" for each object it sends to S3, and only
@@ -24,7 +29,10 @@ KEY={{ backup_agent_signing_key_path }}
 NAMESPACE=homelab-backup
 RCLONE_IMAGE=rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
 
-work_dir=$(mktemp -d)
+# The work directory is on disk, not in /tmp: /tmp is a tmpfs on these hosts, so
+# an archive downloaded there takes its size from RAM, and a gigabyte or two with
+# no swap makes the kernel's out-of-memory killer end the largest process.
+work_dir=$(mktemp -d -p /var/tmp)
 s3_env_file=$(mktemp)
 chmod 600 "${s3_env_file}"
 trap 'rm -rf "${work_dir}" "${s3_env_file}"' EXIT
@@ -33,7 +41,9 @@ chown 65534:65534 "${work_dir}"
 chmod 0700 "${work_dir}"
 
 # Credentials go in an env file, not docker run's arguments, which any local
-# user can read through ps/proc.
+# user can read through ps/proc. rclone is told not to check the bucket: this
+# host's identity is scoped to its own prefix, so the check is refused and rclone
+# then tries `CreateBucket`, which fails every upload with AccessDenied.
 cat > "${s3_env_file}" <<S3ENV
 RCLONE_S3_ENDPOINT={{ seaweedfs_s3_proto }}://{{ seaweedfs_s3_endpoint }}
 RCLONE_S3_ACCESS_KEY_ID={{ seaweedfs_s3_access_key }}
@@ -41,6 +51,7 @@ RCLONE_S3_SECRET_ACCESS_KEY={{ seaweedfs_s3_secret_key }}
 RCLONE_S3_PROVIDER=Other
 RCLONE_S3_REGION=global
 RCLONE_S3_FORCE_PATH_STYLE=true
+RCLONE_S3_NO_CHECK_BUCKET=true
 S3ENV
 
 # rclone_s3 ARGS...: rclone in a throwaway container on the agent's network,
@@ -80,6 +91,23 @@ version_count() {
     END { print c + 0 }'
 }
 
+# sign_one S3_PATH NAME: download NAME, sign it and upload the signature. Each
+# step ends the function on its own failure, and the downloaded bytes are removed
+# whichever way it ends.
+sign_one() {
+  rm -f "${work_dir}/$2" "${work_dir}/$2.sig"
+  rc=0
+  rclone_s3 copyto ":s3:{{ seaweedfs_s3_bucket }}/$1/$2" "/work/$2" || rc=1
+  if [ "${rc}" = 0 ]; then
+    ssh-keygen -q -Y sign -f "${KEY}" -n "${NAMESPACE}" "${work_dir}/$2" || rc=1
+  fi
+  if [ "${rc}" = 0 ]; then
+    rclone_s3 copyto "/work/$2.sig" ":s3:{{ seaweedfs_s3_bucket }}/$1/$2.sig" || rc=1
+  fi
+  rm -f "${work_dir}/$2" "${work_dir}/$2.sig"
+  return "${rc}"
+}
+
 sign_app() {
   s3_path="$1"
   # A listing that fails ends this app: nothing is signed or deleted from a
@@ -96,7 +124,9 @@ sign_app() {
     return 0
   fi
 
-  printf '%s\n' "${listing}" | while IFS= read -r name; do
+  # The loops read their list from a here-document, so they run in this shell
+  # and a failure sets `failed` for the whole run.
+  while IFS= read -r name; do
     case "${name}" in
       '' | *.sig) continue ;;
     esac
@@ -109,24 +139,20 @@ sign_app() {
     fi
     if [ "$(version_count "${versions}" "${name}")" != 1 ]; then
       echo "${s3_path}: not signing ${name}, the bucket holds more than one version of it" >&2
-      # The loop runs in a subshell, so a flag file carries the failure out.
-      touch "${work_dir}/failed"
+      failed=true
       continue
     fi
     echo "${s3_path}: signing ${name}"
-    rm -f "${work_dir}/${name}" "${work_dir}/${name}.sig"
-    rclone_s3 copyto ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}" "/work/${name}"
-    ssh-keygen -q -Y sign -f "${KEY}" -n "${NAMESPACE}" "${work_dir}/${name}"
-    rclone_s3 copyto "/work/${name}.sig" ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}.sig"
-    rm -f "${work_dir}/${name}" "${work_dir}/${name}.sig"
-  done || failed=true
-
-  if [ -e "${work_dir}/failed" ]; then
-    failed=true
-  fi
+    if ! sign_one "${s3_path}" "${name}"; then
+      echo "${s3_path}: signing ${name} failed" >&2
+      failed=true
+    fi
+  done <<LISTING
+${listing}
+LISTING
 
   # A signature goes only after its archive is no longer listed.
-  printf '%s\n' "${listing}" | while IFS= read -r name; do
+  while IFS= read -r name; do
     case "${name}" in
       *.sig) ;;
       *) continue ;;
@@ -135,8 +161,13 @@ sign_app() {
       continue
     fi
     echo "${s3_path}: deleting ${name}, its archive is no longer listed"
-    rclone_s3 deletefile ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}"
-  done || failed=true
+    if ! rclone_s3 deletefile ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}"; then
+      echo "${s3_path}: deleting ${name} failed" >&2
+      failed=true
+    fi
+  done <<LISTING
+${listing}
+LISTING
 }
 
 {% for app in backup_agent_schedules %}

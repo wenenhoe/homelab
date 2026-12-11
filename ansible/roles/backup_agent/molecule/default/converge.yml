@@ -54,20 +54,23 @@
     telegram_topic_id_backups: ""
 
     # A real SeaweedFS instance (started below) stands in for the actual
-    # target, with a real -s3.config identity, so this exercises real
-    # upload/auth wiring, not just "the container is running". This
-    # scenario's credential is deliberately shared by every app on the
-    # host — real hosts get one path-scoped identity each
-    # (docker/seaweedfs/configs/s3-identity.json.j2), which is a
-    # property of that template, not of backup_agent itself; nothing
-    # here would catch a scoping regression there. See
-    # docs/topics/disaster-recovery/backup.md for that coverage instead.
+    # target, with the production identity file rendered from
+    # docker/seaweedfs/configs/s3-identity.json.j2, so this exercises real
+    # upload/auth wiring, not just "the container is running". The agent and
+    # the signing unit write with this host's identity (host_vars), which is
+    # scoped to the host's own prefix as production's is: it cannot make or
+    # check a bucket. The admin identity makes the bucket here and is what
+    # verify's own listings use. A scoping regression in the template itself
+    # is seaweedfs_bucket's identity_scoping scenario's to catch.
     molecule_test_bucket: molecule-test-backups
     seaweedfs_s3_bucket: "{{ molecule_test_bucket }}"
     seaweedfs_s3_endpoint: "seaweedfs-test:8333"
     seaweedfs_s3_proto: http
-    seaweedfs_s3_access_key: molecule-test-access-key
-    seaweedfs_s3_secret_key: molecule-test-secret-key
+    seaweedfs_admin_access_key: molecule-test-access-key
+    seaweedfs_admin_secret_key: molecule-test-secret-key
+    # The template renders this identity too; nothing here uses it.
+    seaweedfs_cloud_sync_reader_access_key: molecule-test-cloud-sync-reader-ak
+    seaweedfs_cloud_sync_reader_secret_key: molecule-test-cloud-sync-reader-sk
 
     # check-freshness.sh.j2 (included from backup_agent's own
     # tasks/main.yaml) needs this — see docs/topics/monitoring/gatus.md. Each app's
@@ -155,13 +158,29 @@
     # See molecule_helpers/tasks/start_seaweedfs_test_target.yaml for what
     # this does and why. Attached to backup_agent's own network at
     # creation time, not connected afterward — see above.
+    # The template reads the hosts that back up from backup_hosts, as
+    # group_vars/all does in production, and each host's keys from its
+    # hostvars. This host backs up because the plan resolved above is not empty.
+    - name: Work out which hosts back up, the way group_vars/all does for managed_hosts
+      ansible.builtin.set_fact:
+        backup_hosts: "{{ groups['all'] | backup_hosts(hostvars) }}"  # noqa: var-naming[no-role-prefix]
+
+    - name: Render the real production s3-identity.json.j2
+      ansible.builtin.set_fact:
+        backup_agent_rendered_identity_json: >-
+          {{ lookup('ansible.builtin.template', repo_root ~ '/docker/seaweedfs/configs/s3-identity.json.j2') }}
+      vars:
+        repo_root: "{{ (playbook_dir ~ '/../../../../../') | realpath }}"
+
     - name: Start a real SeaweedFS S3 target for this scenario
       ansible.builtin.include_role:
         name: molecule_helpers
         tasks_from: start_seaweedfs_test_target.yaml
       vars:
-        molecule_helpers_seaweedfs_access_key: "{{ seaweedfs_s3_access_key }}"
-        molecule_helpers_seaweedfs_secret_key: "{{ seaweedfs_s3_secret_key }}"
+        molecule_helpers_seaweedfs_identity_json: "{{ backup_agent_rendered_identity_json }}"
+        # Unused when identity_json is supplied, but the helper requires them.
+        molecule_helpers_seaweedfs_access_key: unused
+        molecule_helpers_seaweedfs_secret_key: unused
         molecule_helpers_seaweedfs_bucket: "{{ molecule_test_bucket }}"
         molecule_helpers_seaweedfs_network_name: "{{ backup_agent_network_name }}"
 
@@ -189,8 +208,8 @@
         entrypoint: ["sleep"]
         command: ["infinity"]
         env:
-          AWS_ACCESS_KEY_ID: "{{ seaweedfs_s3_access_key }}"
-          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_s3_secret_key }}"
+          AWS_ACCESS_KEY_ID: "{{ seaweedfs_admin_access_key }}"
+          AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_admin_secret_key }}"
           AWS_DEFAULT_REGION: us-east-1
         state: started
         detach: true

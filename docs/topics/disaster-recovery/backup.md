@@ -110,12 +110,18 @@ host wrote from an object someone else put under its prefix
   signs the bytes stored with `ssh-keygen -Y sign -n homelab-backup`, and uploads
   `<archive>.sig` to the same prefix. The signature therefore covers the encrypted
   `.gpg` object, which a restore verifies before it decrypts.
+- The download lands in a directory made under `/var/tmp`, on disk. `/tmp` is a tmpfs
+  on these hosts, so an archive downloaded there takes its size from RAM: Minecraft's
+  is about 1.8 GB on a 4 GB host with no swap, and the kernel's out-of-memory killer
+  ended the game server on every run. The unit's rclone is told not to check the bucket
+  (`RCLONE_S3_NO_CHECK_BUCKET`), because the host's identity is scoped to its prefix, the
+  check is refused and rclone then attempts `CreateBucket`, which fails every upload.
 - A `.sig` whose archive is no longer listed is deleted, and one whose archive is
   listed never is. The agent still prunes archives alone, and a failed listing ends
   that app's pass without deleting anything. An object the log does not show is skipped
   and named in the journal without failing the unit, because the freshness check
   reports it. An object with more than one version is never signed and fails the
-  unit. A run that could not list, sign or upload fails the unit, and `telegram-notify-backup-signing` alerts.
+  unit. A run that could not list, download, sign, upload or delete fails the unit, whichever archive it was on, and `telegram-notify-backup-signing` alerts.
 - The freshness check alerts on an archive left without a `.sig` past the grace period
   ([the freshness check](../monitoring/gatus.md#the-backup-freshness-check)), which is one hour
   by default (`backup_agent_unsigned_alert_minutes`).

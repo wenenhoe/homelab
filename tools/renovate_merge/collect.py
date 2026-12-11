@@ -40,7 +40,7 @@ def build(item: dict, diff: str = "") -> Pull:
     text = changelog.notes(body)
     changes = changelog.updates(body)
     # Renovate's own warnings sit outside the release notes; every other pattern is read from the notes alone, since the table is links and badges.
-    found = flags.scan(text) + [flag for flag in flags.scan(body.replace(text, "")) if flag.category == "warning"]
+    found = flags.scan(text) + flags.own_warnings(body.replace(text, ""))
     if digest.is_refresh(item["headRefName"]):
         found += digest.tag_changes(diff)
     return Pull(item["number"], item["title"], item["url"], item["headRefOid"], item["headRefName"], changes, text, found, flags.level(changes, found))

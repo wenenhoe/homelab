@@ -37,19 +37,20 @@ git config --local renovate-merge.allow-main true
 | Category | Matches | Strength |
 | :--- | :--- | :--- |
 | breaking | `BREAKING`, an incompatibility, a `feat!:` commit | stronger |
-| warning | a `⚠` anywhere in the description (Renovate's own marker), a GitHub `[!WARNING]` or `[!CAUTION]` alert in the notes | stronger |
-| security | a CVE or advisory identifier | stronger |
+| warning | a `⚠` anywhere in the description (Renovate's own marker), a GitHub `[!CAUTION]` alert in the notes, a `[!WARNING]` or `[!CAUTION]` block of Renovate's own | stronger |
+| alert | a GitHub `[!WARNING]` alert in the notes: what an author wants a user to read, such as a CVE in a part the default setup does not use | weaker, and read under any heading |
+| security | a CVE or advisory identifier | shown, not counted in the level |
 | removal, deprecation, migration, changed default | the words for each | weaker |
 
-The weaker words are not matched in an entry that opens like routine commit work (`fix:`, `refactor:`, `chore:`, or a changelog's `bugfix:`, `enhancement:` and `api-change:`) or under a heading of routine work (fixes, features, documentation, chores, build, tests, dependencies, `What's Changed`), since those describe the project's own tidying; `Changes` is read. `no longer` counts only before something a user relies on (`no longer required`, `supported`, `shipped`, `do this by default`), not before a failure (`no longer panics`, `no longer leaked`), `drop` only as `drop support`, and removing something `unused`, `obsolete`, `stale`, `redundant`, `temporary` or `stray` is tidying. A rename is not matched: in a changelog it is most often a file. A line the notes repeat is reported once. A `Removed` or `Deprecated` heading counts only when something other than `Nothing` or `None` is listed under it.
+The weaker words are not matched in an entry that opens like routine commit work (`fix:`, `refactor:`, `chore:`, or a changelog's `bugfix:`, `enhancement:` and `api-change:`) or under a heading of routine work (fixes, features, documentation, chores, build, tests, dependencies, `What's Changed`), since those describe the project's own tidying; `Changes` is read. `no longer` counts only before something a user relies on (`no longer required`, `supported`, `shipped`, `do this by default`), not before a failure (`no longer panics`, `no longer leaked`), `drop` only as `drop support`, and removing something `unused`, `obsolete`, `stale`, `redundant`, `temporary` or `stray` is tidying. A rename is not matched: in a changelog it is most often a file. A line the notes repeat is reported once. A CVE fixed in a release is a reason to merge it, so a `security` line is printed and does not move the level; a major version that fixes one is still `breaking`. A warning block of Renovate's own holds the pull request, with what it says on the flagged line, except `Some dependencies could not be looked up. Check the Dependency Dashboard`, which says some images were skipped this run and nothing about the ones in the pull request: it is printed as a `notice`. The exception names that sentence, so a Renovate warning not seen before still holds. A `Removed` or `Deprecated` heading counts only when something other than `Nothing` or `None` is listed under it.
 
 Each pull request gets a level:
 
 | Level | When |
 | :--- | :--- |
 | `breaking` | A major version, a stated breaking change or a warning. |
-| `notable` | Any weaker match, or a `0.x` minor bump. |
-| `none` | Nothing matched. This is the absence of a match, not evidence that nothing changes. |
+| `notable` | Any weaker match, an alert, or a `0.x` minor bump. |
+| `none` | Nothing matched, or only a security line or a Renovate notice. This is the absence of a match, not evidence that nothing changes. |
 
 `summary` prints one line per pull request to stdout, most severe first: its number, level, the packages with their old and new versions (the first three, then a count) and the categories matched, with the path of the full notes below. `--full` prints the whole Markdown report instead. Either way the Markdown and a JSON copy are written to `summary.md` and `summary.json` in `renovate-merge/` inside the git directory (`--out` changes it), so neither shows up as an untracked file; the JSON holds each pull request's release notes, which `show` reads. The Markdown is most severe first too. The release notes are upstream text that anyone who publishes a release can write. The Markdown says so at the top and quotes every note and every matched line in a code fence longer than any run of backticks inside it, so what is quoted cannot end the quote. A reader, a person or a session, takes it as data. A session that is to read the notes itself uses `--full` or `show`.
 

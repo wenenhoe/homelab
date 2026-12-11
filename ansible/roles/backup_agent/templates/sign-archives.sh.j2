@@ -1,6 +1,8 @@
 #!/bin/sh
-# Signs each archive this host uploaded and uploads `<archive>.sig` beside it,
-# and deletes the `.sig` of an archive that is no longer listed.
+# Signs each archive this host's agent uploaded and uploads `<archive>.sig`
+# beside it, and deletes the `.sig` of an archive that is no longer listed.
+# An object is signed only if the agent's log records its upload and the
+# object has a single version; anything else sits in the bucket unsigned.
 # docs/topics/disaster-recovery/backup.md (Archive signing) describes the design.
 #
 # Runs as root on the host because the signing key is root-only and must never
@@ -9,6 +11,13 @@
 # signature covers the encrypted object a restore fetches. Signing the same
 # bytes with one key gives the same file, so a repeated upload is harmless
 # to `rclone copy --immutable` on `storage`.
+#
+# The listing alone is not proof the agent put an object there: whoever can
+# write to the prefix can add one, and a signature would vouch for it. The
+# agent logs "Uploaded a copy of backup" for each object it sends to S3, and only
+# root on this host can read that log. A second upload under a name the agent
+# already used shows as an older version of that name, which the log cannot
+# distinguish from the first.
 set -eu
 
 KEY={{ backup_agent_signing_key_path }}
@@ -44,12 +53,45 @@ rclone_s3() {
 
 failed=false
 
+# The agent's own record of what it sent to S3. A log the agent no longer holds
+# (rotated out, container replaced) leaves its archives unsigned and the
+# freshness check reports them.
+if ! agent_log=$(docker logs backup-agent 2>&1); then
+  echo "reading the agent's log failed" >&2
+  exit 1
+fi
+uploaded=$(printf '%s\n' "${agent_log}" | grep -F 'Uploaded a copy of backup' | grep -F 'storage=S3' || true)
+
+# was_uploaded NAME: the agent logged storing NAME in S3.
+was_uploaded() {
+  printf '%s\n' "${uploaded}" | grep -qF "Uploaded a copy of backup \`/tmp/$1\` to bucket"
+}
+
+# version_count LISTING NAME: how many versions of NAME the listing shows. The
+# current one lists as NAME, each older one as NAME with `-vYYYY-MM-DD-HHMMSS-mmm`
+# added before its extension.
+version_count() {
+  printf '%s\n' "$1" | awk -v n="$2" '
+    {
+      line = $0
+      sub(/-v[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]/, "", line)
+      if (line == n) c++
+    }
+    END { print c + 0 }'
+}
+
 sign_app() {
   s3_path="$1"
   # A listing that fails ends this app: nothing is signed or deleted from a
   # list that may be short.
   if ! listing=$(rclone_s3 lsf ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/" --files-only); then
     echo "${s3_path}: listing failed" >&2
+    failed=true
+    return 0
+  fi
+
+  if ! versions=$(rclone_s3 lsf ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/" --files-only --s3-versions); then
+    echo "${s3_path}: version listing failed" >&2
     failed=true
     return 0
   fi
@@ -61,6 +103,16 @@ sign_app() {
     if printf '%s\n' "${listing}" | grep -qxF "${name}.sig"; then
       continue
     fi
+    if ! was_uploaded "${name}"; then
+      echo "${s3_path}: not signing ${name}, the agent's log has no upload of it"
+      continue
+    fi
+    if [ "$(version_count "${versions}" "${name}")" != 1 ]; then
+      echo "${s3_path}: not signing ${name}, the bucket holds more than one version of it" >&2
+      # The loop runs in a subshell, so a flag file carries the failure out.
+      touch "${work_dir}/failed"
+      continue
+    fi
     echo "${s3_path}: signing ${name}"
     rm -f "${work_dir}/${name}" "${work_dir}/${name}.sig"
     rclone_s3 copyto ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}" "/work/${name}"
@@ -68,6 +120,10 @@ sign_app() {
     rclone_s3 copyto "/work/${name}.sig" ":s3:{{ seaweedfs_s3_bucket }}/${s3_path}/${name}.sig"
     rm -f "${work_dir}/${name}" "${work_dir}/${name}.sig"
   done || failed=true
+
+  if [ -e "${work_dir}/failed" ]; then
+    failed=true
+  fi
 
   # A signature goes only after its archive is no longer listed.
   printf '%s\n' "${listing}" | while IFS= read -r name; do

@@ -259,3 +259,144 @@
       - "'happy_app_nostop-2001-01-01T00-00-00.tar.gz.gpg' in backup_agent_verify_unsigned_journal.stdout"
       - "'every app on this host is fresh, pushing' not in backup_agent_verify_unsigned_journal.stdout"
     fail_msg: "Journal: {{ backup_agent_verify_unsigned_journal.stdout }}"
+
+# --- The unit signs only what the agent uploaded -----------------------------
+# The 2001 object above was put straight into the bucket, so the agent's log has
+# no upload of it. It must stay unsigned, and that alone does not fail the unit:
+# the freshness check above is what reports it.
+- name: Capture a timestamp right before the unit runs again
+  ansible.builtin.command: date -u +%s
+  register: backup_agent_verify_planted_marker
+  changed_when: false
+
+- name: Run the signing unit with a planted object in the bucket  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl start sign-archives.service
+  changed_when: false
+
+- name: Read that run's journal  # noqa: command-instead-of-module
+  ansible.builtin.command: >-
+    journalctl -u sign-archives.service
+    --since "@{{ backup_agent_verify_planted_marker.stdout | trim }}" --no-pager
+  register: backup_agent_verify_planted_journal
+  changed_when: false
+
+- name: List the bucket after the unit saw a planted object
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-s3-listing-planted
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: "--endpoint-url http://seaweedfs-test:8333 s3 ls s3://{{ molecule_test_bucket }} --recursive"
+    detach: false
+    cleanup: true
+    output_logs: true
+  register: backup_agent_planted_listing
+  changed_when: false
+
+- name: Confirm the planted object was named and left unsigned
+  ansible.builtin.assert:
+    that:
+      - "'not signing backup-agent-instance-happy_app_nostop-2001-01-01T00-00-00.tar.gz.gpg, the agent' in backup_agent_verify_planted_journal.stdout"
+      - "'2001-01-01T00-00-00.tar.gz.gpg.sig' not in backup_agent_planted_listing.container.Output"
+      - "'2001-01-01T00-00-00.tar.gz.gpg' in backup_agent_planted_listing.container.Output"
+    fail_msg: "Journal: {{ backup_agent_verify_planted_journal.stdout }}"
+
+# An archive the agent did upload, overwritten with other bytes after its
+# signature is gone, has two versions. Which bytes a signature would vouch for
+# is then unknowable from the listing, so the unit signs neither and fails.
+- name: Remove one archive's signature
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-sig-remove
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: >-
+      --endpoint-url http://seaweedfs-test:8333 s3api delete-object --bucket {{ molecule_test_bucket }}
+      --key backup-agent-instance-happy_app_nostop/{{ backup_agent_verify_archive }}.sig
+    detach: false
+    cleanup: true
+  changed_when: false
+
+- name: Overwrite that archive with other bytes
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-overwrite
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: >-
+      --endpoint-url http://seaweedfs-test:8333 s3api put-object --bucket {{ molecule_test_bucket }}
+      --key backup-agent-instance-happy_app_nostop/{{ backup_agent_verify_archive }}
+    detach: false
+    cleanup: true
+  changed_when: false
+
+- name: Capture a timestamp right before the unit runs on the overwritten archive
+  ansible.builtin.command: date -u +%s
+  register: backup_agent_verify_overwrite_marker
+  changed_when: false
+
+- name: Run the signing unit with an overwritten archive in the bucket  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl start sign-archives.service
+  register: backup_agent_verify_overwrite_run
+  failed_when: false
+  changed_when: false
+
+- name: Read the run's journal  # noqa: command-instead-of-module
+  ansible.builtin.command: >-
+    journalctl -u sign-archives.service
+    --since "@{{ backup_agent_verify_overwrite_marker.stdout | trim }}" --no-pager
+  register: backup_agent_verify_overwrite_journal
+  changed_when: false
+
+- name: List the bucket after the unit saw an overwritten archive
+  community.docker.docker_container:
+    cap_drop:
+      - ALL
+    security_opts:
+      - no-new-privileges:true
+    name: backup-agent-s3-listing-overwritten
+    image: "{{ molecule_helpers_aws_cli_image }}"
+    networks:
+      - name: "{{ backup_agent_network_name }}"
+    env:
+      AWS_ACCESS_KEY_ID: "{{ seaweedfs_access_key }}"
+      AWS_SECRET_ACCESS_KEY: "{{ seaweedfs_secret_key }}"
+      AWS_DEFAULT_REGION: us-east-1
+    command: "--endpoint-url http://seaweedfs-test:8333 s3 ls s3://{{ molecule_test_bucket }} --recursive"
+    detach: false
+    cleanup: true
+    output_logs: true
+  register: backup_agent_overwritten_listing
+  changed_when: false
+
+- name: Confirm the unit failed, named the archive and did not sign it
+  ansible.builtin.assert:
+    that:
+      - backup_agent_verify_overwrite_run.rc != 0
+      - "('not signing ' ~ backup_agent_verify_archive ~ ', the bucket holds more than one version') in backup_agent_verify_overwrite_journal.stdout"
+      - "(backup_agent_verify_archive ~ '.sig') not in backup_agent_overwritten_listing.container.Output"
+    fail_msg: "rc {{ backup_agent_verify_overwrite_run.rc }}, journal: {{ backup_agent_verify_overwrite_journal.stdout }}"

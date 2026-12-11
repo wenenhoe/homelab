@@ -47,11 +47,25 @@ does not need.
   unsigned ([ADR 0107 (Pinned artifact provenance)](../0107-knowing-a-pinned-artifact-is-the-publishers/revision-000.md)):
   the `kms` workflow requests an attestation and GitHub holds none for the
   pinned digest, and `kms-gui` states nothing.
-- **What the server needs.** Its only third-party dependencies are `dnspython`
-  and `tzlocal`; the web interface adds Flask and gunicorn. Storing client
+- **What the server needs.** Its third-party dependencies are `dnspython` and
+  `tzlocal`, which brings `pytz-deprecation-shim` and `tzdata`, and the log's
+  request-time localisation imports `pytz`, which neither requirements file
+  lists: without it the server logs a warning and carries on. The web
+  interface adds Flask and gunicorn. Storing client
   requests in SQLite is an option that is off unless asked for, and the only
   consumer of that table is the interface. A client's activation lives on the
   client and the server keeps no record of it.
+- **How the server confines.** Built from `v1.0.1` and run as uid 10001 with
+  every capability dropped, `no-new-privileges` and a read-only root
+  filesystem, the server starts, answers upstream's client (its `Windows10`
+  mode, which covers Windows 11) with a valid V6 response, and answers it
+  again after each restart. It writes two scratch files to its temporary
+  directory and nothing else, so it needs a `tmpfs` on `/tmp` and no volume.
+  As PID 1 it ignores `SIGTERM`, so a stop waits out the timeout and ends in
+  a kill, which an init process (`init: true`) avoids. Each start picks a new
+  random HWID, which the client does not use to activate. A request shows in
+  the log at `INFO` with the machine name, client machine ID, application and
+  SKU, among the hex dumps of its bytes.
 - **How the repository builds its own images.** A `build-<name>-image.yml`
   workflow builds and attests the image, `ci.images.registry` derives its tag
   from the Dockerfile, the provenance registry lists it as attested, and a
@@ -65,13 +79,14 @@ does not need.
   Dockerfile pins that tag's full commit as well. The build fails if the tag
   resolves to another commit.
 - **Server only.** No web UI, no SQLite option, no volume. The image installs
-  `dnspython` and `tzlocal` at pinned versions and hashes, and starts the
+  the server's dependencies at pinned versions and hashes, and starts the
   server directly, since the upstream entrypoint expects to start as root.
 - **Built and attested by this repository.** A workflow in the pattern of the
   other image builds publishes `ghcr.io/wenenhoe/kms`, tagged with the py-kms
   version and attested, and compose pins it by digest.
 - **Confined as the other containers are.** It runs as a non-root user with
-  `cap_drop: ALL` and `no-new-privileges:true`, and publishes only `1688/tcp`.
+  `cap_drop: ALL`, `no-new-privileges:true`, a read-only root filesystem, a
+  `tmpfs` on `/tmp` and `init: true`, and publishes only `1688/tcp`.
 - **`kms-gui` is removed,** with the `kms_data` volume, its backup entry, its
   route and its Dashy tile. Reaching the server from the client networks is
   the gateway's policy, not the compose file's.
@@ -96,14 +111,7 @@ does not need.
   **Breaks if wrong:** the tag is wrong for the clients, and the pin moves to
   a later commit or the host is reconsidered.
   **Checked by:** a Windows 11 guest running `slmgr /ato` against the built
-  image on the lab network, after a run of upstream's own client against it in
-  the build harness.
-- **Claim:** the server runs as a non-root user with every capability dropped,
-  `no-new-privileges` and a read-only root filesystem, and restarts cleanly.
-  **Breaks if wrong:** the image needs a capability or a writable path, and
-  this record names it.
-  **Checked by:** the private `dockerd` harness, creating the container once
-  and starting it twice.
+  image on the lab network.
 
 ## Consequences
 

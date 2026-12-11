@@ -265,10 +265,10 @@ ENTRIES: tuple[Entry, ...] = (
     Signed(
         image="ghcr.io/renovatebot/renovate", identity="https://github.com/renovatebot/renovate/.github/workflows/build.yml@refs/heads/main", issuer=_ACTIONS
     ),
-    Unsigned(image="ghcr.io/shlinkio/shlink", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/getshlink/shlink", reason=_ATTESTATION_MANIFESTS_ONLY),
     # The verifier runs this image, so its own pin is verified by the digest it pins.
     Signed(image="ghcr.io/sigstore/cosign/cosign", identity="keyless@projectsigstore.iam.gserviceaccount.com", issuer="https://accounts.google.com"),
-    Unsigned(image="ghcr.io/shlinkio/shlink-web-client", reason=_ATTESTATION_MANIFESTS_ONLY),
+    Unsigned(image="ghcr.io/getshlink/shlink-web-client", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/tecnativa/docker-socket-proxy", reason=_ATTESTATION_MANIFESTS_ONLY),
     Unsigned(image="ghcr.io/tinyauthapp/tinyauth", reason=_ATTESTATION_MANIFESTS_ONLY),
 )

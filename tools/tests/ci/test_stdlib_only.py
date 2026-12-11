@@ -55,7 +55,6 @@ BARE_PYTHON = (
     "gates/__init__.py",
     "gates/compose_health.py",
     "gates/renovate_config.py",
-    "gates/renovate_window.py",
     "gates/matrix_gate.py",
     "scan/__init__.py",
     "scan/trivy_config.py",
@@ -128,7 +127,6 @@ class TestStdlibOnly:
         ("workflow", "module"),
         [
             pytest.param("_compose-boot-test.yml", "ci.gates.compose_health", id="compose_health"),
-            pytest.param("renovate.yml", "ci.gates.renovate_window", id="renovate_window"),
             pytest.param("renovate.yml", "ci.branches.realign", id="realign"),
             pytest.param("promotion-checklist.yml", "ci.promotion.checklist", id="promotion_checklist"),
             pytest.param("build-caddy-image.yml", "ci.images.registry", id="registry"),

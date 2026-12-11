@@ -234,14 +234,18 @@ nothing wrong, so a problem is the silence of `seaweedfs-lifecycle` or
 - **`seaweedfs-lifecycle-check`** fails when a version has been noncurrent for more than
   48 hours, counted from the delete marker or newer version that superseded it. The
   rule's day and the worker's daily run explain two days; the lock has ended by then
-  because no app keeps archives for less than the lock window. It means the worker has
-  stopped or the job is failing: check `docker logs seaweedfs-worker`.
+  because no app keeps archives for less than the lock window. It also fails when a
+  delete marker is the only entry left for its key and is more than 96 hours old: a prune
+  writes the marker, the key's last version goes a day later at the worker's next run
+  and the marker on the run after, so three days at the longest, with a day over. A
+  marker that stays means the job removes versions and not markers. Either way the worker
+  has stopped or the job is failing: check `docker logs seaweedfs-worker`.
 - **`seaweedfs-free-space-check`** fails when the filesystem holding the data volume has
   less than 20% free, the point at which Beszel's disk alert also fires. Clear space or
   grow the disk before the volume fills, since a full volume stops every backup.
 
-`seaweedfs_bucket_noncurrent_max_age_hours` and `seaweedfs_bucket_min_free_percent` set
-the two limits in the role's defaults.
+`seaweedfs_bucket_noncurrent_max_age_hours`, `seaweedfs_bucket_lone_marker_max_age_hours`
+and `seaweedfs_bucket_min_free_percent` set the limits in the role's defaults.
 
 ### Converting a bucket
 

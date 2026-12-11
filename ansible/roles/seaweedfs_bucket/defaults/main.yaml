@@ -3,6 +3,11 @@
 # daily run, so two days without removal means the worker stopped. The lock has
 # ended by then because no app keeps archives for less than the lock window.
 seaweedfs_bucket_noncurrent_max_age_hours: 48
+# A prune writes a delete marker, its archive's last version goes a day later at the
+# worker's next run and the marker on the run after: three days at the longest, with
+# a day over. The age is the marker's own, from the prune, since the listing does not
+# say when it was left alone.
+seaweedfs_bucket_lone_marker_max_age_hours: 96
 # Beszel's disk alert on storage fires at 80% used; this withholds the heartbeat
 # at the same point so a stopped worker and a filling disk reach the same topic.
 seaweedfs_bucket_min_free_percent: 20

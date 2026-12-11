@@ -131,7 +131,7 @@ Then run the preparation again:
 
 ## Running Molecule
 
-The dependencies are not installed by the hook. In each new session, from the repository root:
+The dependencies are not installed by the hook. In each new session, from the repository root, this installs `ssh-keygen` from `openssh-client` when the machine has none (the replay's `test_restore_all.py` signs archives with it), then the locked development dependencies and the Galaxy collections:
 
 ```bash
 (cd tools && python3 -m cloud_session.install)

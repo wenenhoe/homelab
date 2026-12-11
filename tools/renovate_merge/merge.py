@@ -38,6 +38,7 @@ class Reviewed:
     url: str
     head_sha: str
     level: str
+    digest_refresh: bool = False
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,10 @@ def load_summary(text: str, allow_main: bool = False) -> Summary:
     try:
         record = json.loads(text)
         base = record["base"]
-        pulls = {item["number"]: Reviewed(item["number"], item["title"], item["url"], item["head_sha"], item["level"]) for item in record["pulls"]}
+        pulls = {
+            item["number"]: Reviewed(item["number"], item["title"], item["url"], item["head_sha"], item["level"], item.get("digest_refresh", False) is True)
+            for item in record["pulls"]
+        }
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise MergeError(f"not a summary written by `renovate_merge summary`: {error!r}") from error
     if not isinstance(base, str) or not all(isinstance(number, int) for number in pulls):
@@ -77,14 +81,20 @@ def load_summary(text: str, allow_main: bool = False) -> Summary:
     return Summary(base, pulls)
 
 
+def merge_order(pull: Reviewed) -> tuple[bool, int]:
+    """A digest refresh after every other pull request, then by number: a refresh that goes in first leaves a version bump of the same image
+    conflicting, and a refresh that goes in last is rebuilt by Renovate on the bumped line, which drops that image."""
+    return pull.digest_refresh, pull.number
+
+
 def select(summary: Summary, numbers: Sequence[int]) -> list[Reviewed]:
-    """The pull requests named, which are merged whatever their level, or with none named every one at level `none`."""
+    """The pull requests named, which are merged whatever their level, or with none named every one at level `none`, in merge order."""
     if not numbers:
-        return [pull for _, pull in sorted(summary.pulls.items()) if pull.level == LEVEL_NONE]
+        return sorted((pull for pull in summary.pulls.values() if pull.level == LEVEL_NONE), key=merge_order)
     unknown = [number for number in numbers if number not in summary.pulls]
     if unknown:
         raise MergeError(f"not in the summary: {', '.join(f'#{number}' for number in unknown)}; run `summary` again")
-    return [summary.pulls[number] for number in sorted(set(numbers))]
+    return sorted((summary.pulls[number] for number in set(numbers)), key=merge_order)
 
 
 OPEN_LIST_LIMIT = 1000
@@ -198,7 +208,9 @@ def merge(
     display: Display = hidden,
     require: frozenset[str] = frozenset(),
 ) -> list[Outcome]:
-    """Merge `chosen` in number order once `confirm` agrees to the list. A pull request that cannot be merged is reported and the rest go on.
+    """Merge `chosen` in the order given (`select` puts digest refreshes last) once `confirm` agrees to the list.
+
+    A pull request that cannot be merged is reported and the rest go on.
 
     `dry_run` reads each from GitHub as it stands and merges nothing, waits for nothing and asks nothing. The checks to wait for are, in order of
     precedence: `require`, those the repository's manifest says this pull request needs, and the ones the rulesets require.

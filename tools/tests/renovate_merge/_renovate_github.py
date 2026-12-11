@@ -31,6 +31,8 @@ class FakeGitHub:
         state_name: str = "OPEN",
         checks: list[list[list[str]]] | None = None,
         files: list[str] | None = None,
+        diff: str = "",
+        diff_error: str = "",
     ) -> int:
         """Open a pull request in the fake and return its number. Its checks default to every required check passing."""
         state = self.state()
@@ -47,7 +49,9 @@ class FakeGitHub:
             "author": {"login": login, "is_bot": True},
         }
         passing = [[name, "pass"] for name in state["required"]]
-        state["prs"].append({"state": state_name, "listed": listed, "checks": checks or [passing], "files": files or []})
+        state["prs"].append(
+            {"state": state_name, "listed": listed, "checks": checks or [passing], "files": files or [], "diff": diff, "diff_error": diff_error}
+        )
         self.save(state)
         return number
 

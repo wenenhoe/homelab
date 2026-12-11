@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from renovate_merge.collect import Pull
+from renovate_merge.digest import is_refresh
 from renovate_merge.flags import LEVEL_ORDER
 
 DEFAULT_NOTES_CHARACTERS = 3000
@@ -87,6 +88,7 @@ def to_json(pulls: Sequence[Pull], base: str, now: datetime) -> str:
                 "url": pull.url,
                 "head_sha": pull.head_sha,
                 "level": pull.level,
+                "digest_refresh": is_refresh(pull.branch),
                 "updates": [{"name": u.name, "old": u.old, "new": u.new, "kind": u.kind} for u in pull.updates],
                 "flags": [{"category": f.category, "line": f.line} for f in pull.flags],
                 "notes": pull.notes,

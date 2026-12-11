@@ -93,10 +93,10 @@ def test_scan_reads_a_github_alert_and_a_cve_and_not_a_fix_that_says_no_longer()
     found = flags.scan(BENTOPDF_NOTES)
 
     assert [(flag.category, flag.line[:40]) for flag in found] == [
-        ("warning", "> \\[!WARNING]"),
+        ("alert", "> \\[!WARNING]"),
         ("security", "> Docker images now ship nginx 1.31.9, w"),
     ]
-    assert flags.level([], found) == flags.LEVEL_BREAKING
+    assert flags.level([], found) == flags.LEVEL_NOTABLE
 
 
 @pytest.mark.parametrize("heading", ["#### Fixes", "##### 🦋 Bug Fixes", "### Fixed", "## Bugfixes"])
@@ -227,3 +227,66 @@ def test_scan_reports_a_line_that_the_notes_repeat_once() -> None:
     line = "- **config:** remove deprecated hostRules.dnsCache option ([#47161](https://example.test/1))"
 
     assert [(flag.category, flag.line) for flag in flags.scan(f"{line}\n\n{line}")] == [(flag.category, flag.line) for flag in flags.scan(line)]
+
+
+def test_a_caution_alert_is_a_warning_and_holds_the_pull_request_back() -> None:
+    found = flags.scan("> \\[!CAUTION]\n> Upgrading from 2.x deletes the cache directory.")
+
+    assert [flag.category for flag in found] == ["warning"]
+    assert flags.level([], found) == flags.LEVEL_BREAKING
+
+
+def test_a_warning_alert_is_read_under_a_heading_of_routine_work_too() -> None:
+    assert [flag.category for flag in flags.scan("#### Features\n\n> \\[!WARNING]\n> Read this first")] == ["alert"]
+
+
+def test_a_security_line_is_shown_and_does_not_raise_the_level() -> None:
+    found = flags.scan("- Updated `cross-spawn` from `7.0.6` to `7.1.0` to address a security advisory.\n- Fixes CVE-2026-1234")
+
+    assert {flag.category for flag in found} == {"security"}
+    assert flags.level([], found) == flags.LEVEL_NONE
+
+
+def test_a_security_line_beside_a_removal_leaves_the_level_at_the_removals() -> None:
+    found = flags.scan("- Fixes CVE-2026-1234\n- Docker is no longer required")
+
+    assert flags.level([], found) == flags.LEVEL_NOTABLE
+
+
+def test_a_major_version_that_fixes_a_cve_is_still_breaking() -> None:
+    assert flags.level([Update("a", "1.0.0", "2.0.0", MAJOR)], flags.scan("Fixes CVE-2026-1234")) == flags.LEVEL_BREAKING
+
+
+LOOKUP_NOTICE = """> [!WARNING]
+> Some dependencies could not be looked up. Check the [Dependency Dashboard](../issues/555) for more information.
+
+---
+"""
+
+
+def test_the_notice_that_some_dependencies_could_not_be_looked_up_is_shown_and_does_not_hold_the_pull_request() -> None:
+    found = flags.own_warnings(LOOKUP_NOTICE)
+
+    assert [(flag.category, flag.line[:48]) for flag in found] == [("notice", "> [!WARNING] Some dependencies could not be look")]
+    assert flags.level([], found) == flags.LEVEL_NONE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("> [!WARNING]\n> Renovate could not rebase this branch.", id="another-warning-block"),
+        pytest.param("> [!CAUTION]\n> Some dependencies could not be looked up. Check the cache.", id="caution-that-borrows-the-words"),
+        pytest.param("⚠️ CODERABBIT_SHA256 (tools/coderabbit-review/Dockerfile) is NOT updated by this PR", id="the-repositorys-own-note"),
+    ],
+)
+def test_any_other_warning_of_renovates_holds_the_pull_request(text: str) -> None:
+    found = flags.own_warnings(text)
+
+    assert [flag.category for flag in found] == ["warning"]
+    assert flags.level([], found) == flags.LEVEL_BREAKING
+
+
+def test_a_warning_block_names_what_it_warns_of() -> None:
+    [flag] = flags.own_warnings("> [!WARNING]\n> Renovate could not rebase\n> this branch.\n\nafter")
+
+    assert flag.line == "> [!WARNING] Renovate could not rebase this branch."

@@ -28,9 +28,11 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"(?i:breaking[ -]change|backwards?[- ]incompatib|not backwards?[- ]compatible|incompatible change)|\bBREAKING\b|\b[a-z]+(?:\([^)\n]*\))?!:"
         ),
     ),
-    # `⚠` is Renovate's own mark. `[!WARNING]` and `[!CAUTION]` are GitHub's alert blocks, which Renovate escapes as `\[!WARNING]`; authors
-    # use them for what a user must know.
-    ("warning", re.compile(r"⚠|\\?\[!(?:WARNING|CAUTION)\]")),
+    # `⚠` is Renovate's own mark, and `[!CAUTION]` is GitHub's alert block for a risk, which Renovate escapes as `\[!CAUTION]`.
+    ("warning", re.compile(r"⚠|\\?\[!CAUTION\]")),
+    # `[!WARNING]` is the alert an author uses for what a user must know, which is a thing to read and not a break (a CVE in the image's web server
+    # that the default setup does not use). Renovate's own `[!WARNING]` is read by `own_warnings`, not here.
+    ("alert", re.compile(r"\\?\[!WARNING\]")),
     ("security", re.compile(r"(?i:\bCVE-\d{4}-\d+|\bGHSA-[0-9a-z]{4}|\bsecurity (?:fix|advisory|vulnerabilit))")),
     ("removal", re.compile(r"(?i:\bremov(?:e|ed|es|ing|al)\b|\bdrop(?:s|ped|ping)? support\b|" + NO_LONGER + ")")),
     ("deprecation", re.compile(r"(?i:deprecat)")),
@@ -46,6 +48,17 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 # A digest refresh whose diff changes a tag is no refresh: a hand rebase that kept its side of a conflict puts back the tag a later bump replaced.
 TAG_CHANGE = "tag-change"
 BREAKING_CATEGORIES = frozenset({"breaking", "warning", TAG_CHANGE})
+# Never skipped under a routine heading or entry: an author wrote the alert to be read wherever it stands.
+ALERT = "alert"
+UNSKIPPED_CATEGORIES = BREAKING_CATEGORIES | {ALERT}
+# Shown in the summary and left out of the level. A CVE fixed in a release is a reason to merge it, and the word only ever held a pull request back; what
+# may merge unattended is named by Renovate's rules, never by the notes. `notice` is a message of Renovate's own that says nothing about the update.
+SECURITY = "security"
+NOTICE = "notice"
+INFORMATIONAL = frozenset({SECURITY, NOTICE})
+# The Renovate messages that say nothing about whether the pull request is safe. Any other Renovate warning holds it.
+HARMLESS_NOTICES = (re.compile(r"Some dependencies could not be looked up\. Check the \[Dependency Dashboard\]"),)
+ALERT_START_RE = re.compile(r"^>\s*\\?\[!(?:WARNING|CAUTION)\]\s*(?P<rest>.*)$", re.IGNORECASE)
 # A changelog entry that opens like a commit of routine work (`fix: remove a stray key`, `refactor: remove a parameter`) says what the change did
 # inside the project, not what a user must do; the weaker words in it are left alone. The stronger categories are never skipped.
 ROUTINE_ENTRY_RE = re.compile(
@@ -103,7 +116,7 @@ def scan(text: str) -> list[Flag]:
             pending = None
         weak_skipped = in_routine or ROUTINE_ENTRY_RE.match(line) is not None
         for category, pattern in PATTERNS:
-            if not pattern.search(line) or (weak_skipped and category not in BREAKING_CATEGORIES):
+            if not pattern.search(line) or (weak_skipped and category not in UNSKIPPED_CATEGORIES):
                 continue
             if category == "removal" and INTERNAL_REMOVAL_RE.search(line):
                 continue
@@ -114,10 +127,39 @@ def scan(text: str) -> list[Flag]:
     return found
 
 
+def own_warnings(text: str) -> list[Flag]:
+    """Renovate's own warnings in the part of a description outside the release notes: a `⚠` line, and a `[!WARNING]` or `[!CAUTION]` block.
+
+    A block says what it warns of on the lines after the marker, so the flag carries them. One of `HARMLESS_NOTICES` is a notice; anything else holds the
+    pull request, since a warning nobody has seen is not one to ignore.
+    """
+    found: list[Flag] = []
+    lines = [" ".join(raw.split()) for raw in text.splitlines()]
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        alert = ALERT_START_RE.match(line)
+        if alert:
+            block = [alert.group("rest")] if alert.group("rest") else []
+            index += 1
+            while index < len(lines) and lines[index].startswith(">"):
+                block.append(lines[index].lstrip("> ").strip())
+                index += 1
+            said = " ".join(part for part in block if part)
+            kind = NOTICE if any(notice.search(said) for notice in HARMLESS_NOTICES) else "warning"
+            shown = f"> [!{'CAUTION' if 'CAUTION' in line.upper() else 'WARNING'}] {said}".strip()
+            found.append(Flag(kind, shown if len(shown) <= MAX_LINE else f"{shown[: MAX_LINE - 1]}…"))
+            continue
+        if "⚠" in line:
+            found.append(Flag("warning", line if len(line) <= MAX_LINE else f"{line[: MAX_LINE - 1]}…"))
+        index += 1
+    return found
+
+
 def level(changes: list[Update], flags: list[Flag]) -> str:
     """`breaking` for a major version or a stated breaking change or warning, `notable` for anything weaker, `none` when nothing matched."""
     if any(change.kind == MAJOR for change in changes) or any(flag.category in BREAKING_CATEGORIES for flag in flags):
         return LEVEL_BREAKING
-    if flags or any(change.kind == PRE_1_0_MINOR for change in changes):
+    if any(flag.category not in INFORMATIONAL for flag in flags) or any(change.kind == PRE_1_0_MINOR for change in changes):
         return LEVEL_NOTABLE
     return LEVEL_NONE

@@ -56,3 +56,20 @@ def test_collect_reads_a_pull_request_with_no_description(github: FakeGitHub, tm
     [pull] = collect.collect(tmp_path, "maintenance")
 
     assert (pull.updates, pull.notes, pull.flags, pull.level) == ([], "", [], flags.LEVEL_NONE)
+
+
+def test_a_digest_refresh_with_only_the_lookup_notice_is_at_level_none(github: FakeGitHub, tmp_path: Path) -> None:
+    notice = "> [!WARNING]\n> Some dependencies could not be looked up. Check the [Dependency Dashboard](../issues/555) for more information.\n\n---\n\n"
+    github.add_pull(description=notice + body("example/tool", "1a2b3c4", "5d6e7f8"))
+
+    [pull] = collect.collect(tmp_path, "maintenance")
+
+    assert (pull.level, [flag.category for flag in pull.flags]) == (flags.LEVEL_NONE, ["notice"])
+
+
+def test_a_description_with_another_warning_of_renovates_is_breaking(github: FakeGitHub, tmp_path: Path) -> None:
+    github.add_pull(description="> [!WARNING]\n> This PR has a merge conflict.\n\n" + body("example/tool", "1.4.2", "1.4.3"))
+
+    [pull] = collect.collect(tmp_path, "maintenance")
+
+    assert pull.level == flags.LEVEL_BREAKING

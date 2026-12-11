@@ -39,9 +39,9 @@ git config --local renovate-merge.allow-main true
 | breaking | `BREAKING`, an incompatibility, a `feat!:` commit | stronger |
 | warning | a `⚠` anywhere in the description (Renovate's own marker), a GitHub `[!WARNING]` or `[!CAUTION]` alert in the notes | stronger |
 | security | a CVE or advisory identifier | stronger |
-| removal, deprecation, migration or rename, changed default | the words for each | weaker |
+| removal, deprecation, migration, changed default | the words for each | weaker |
 
-The weaker words are not matched in an entry that opens like routine commit work (`fix:`, `refactor:`, `chore:`) or under a heading of fixes, since those describe the project's own tidying. A `Removed` or `Deprecated` heading counts only when something other than `Nothing` or `None` is listed under it.
+The weaker words are not matched in an entry that opens like routine commit work (`fix:`, `refactor:`, `chore:`, or a changelog's `bugfix:`, `enhancement:` and `api-change:`) or under a heading of routine work (fixes, features, documentation, chores, build, tests, dependencies, `What's Changed`), since those describe the project's own tidying; `Changes` is read. `no longer` counts only before something a user relies on (`no longer required`, `supported`, `shipped`, `do this by default`), not before a failure (`no longer panics`, `no longer leaked`), `drop` only as `drop support`, and removing something `unused`, `obsolete`, `stale`, `redundant`, `temporary` or `stray` is tidying. A rename is not matched: in a changelog it is most often a file. A line the notes repeat is reported once. A `Removed` or `Deprecated` heading counts only when something other than `Nothing` or `None` is listed under it.
 
 Each pull request gets a level:
 

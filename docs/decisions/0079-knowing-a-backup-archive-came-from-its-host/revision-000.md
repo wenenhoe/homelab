@@ -7,7 +7,7 @@ short: Backup archive authenticity
 solution: A detached signature per archive from a per-host key, checked at restore against public keys pinned in the repository
 summary: How a restore shows that the archive it is about to apply was written by the host it claims to be from, whoever else can write to the places archives are kept.
 topic: backup-recovery
-status: approved
+status: accepted
 ---
 
 # 0079. Knowing a backup archive came from its host
@@ -61,45 +61,34 @@ back up (the threat model's accepted residual risk), and deleting the newest
 genuine archives so that an older, genuine one is restored.
 
 OpenSSH signatures suit this because every backup host and the controller
-already have `ssh-keygen`. Checked with OpenSSH 9.6 on a throwaway key pair:
+already have `ssh-keygen`. A signature made with `ssh-keygen -Y sign -n
+homelab-backup` verifies only against an `allowed_signers` line for the same
+principal and namespace, and a listed key can carry `valid-before=`, which
+`-Overify-time=` applies to the time the archive's name carries. Four properties
+of the stack shape the design:
 
-- A signature made with `ssh-keygen -Y sign -n homelab-backup` verifies against
-  an `allowed_signers` line for the same principal and fails for another
-  principal's key, for the archive altered by one byte, for another namespace,
-  for a key that is not listed and for a missing signature file.
-- A listed key can carry `valid-before=`, and `-Overify-time=` makes a
-  retired key verify only for what it signed before its cutoff.
-
-Checked on a bucket with versioning and a compliance default, with the pinned
-images:
-
-- A host's own identity downloaded an archive `backup_agent` had uploaded,
-  byte for byte (its ETag was the MD5 of the bytes), signed that file, and
-  uploaded the `.sig` beside it under its `Write` action. No second copy of the
-  archive is kept on the host beyond the download. Signing the same bytes twice
-  with one key gave the same file, so a `.sig` written again does not trip
+- A host's own SeaweedFS identity can download its archive, byte for byte, and
+  upload the `.sig` beside it under its `Write` action. Signing the same bytes
+  twice with one key gives the same file, so a repeated upload does not trip
   `rclone copy --immutable`.
 - The agent logs `Uploaded a copy of backup` with the object's name and
-  `storage=S3` for each object it sends to S3, and nothing else it logs carries
-  that text. The log is readable by root on the host and not writable from
-  outside it. A bucket with versioning lists a second upload under one name as an
-  older version of it (`-vYYYY-MM-DD-HHMMSS-mmm` added before the extension, with `--s3-versions`).
+  `storage=S3` for each object it sends to S3. The log is readable by root on the
+  host and not writable from outside it. A versioned bucket lists a second upload
+  under one name as an older version of it (`-vYYYY-MM-DD-HHMMSS-mmm` added before
+  the extension, with `--s3-versions`).
 - The agent container mounts the volumes it backs up, the public key and
   `conf.d` and nothing else ([`compose.yaml.j2`](../../../docker/backup-agent/compose.yaml.j2)),
   so a root-only key kept outside those is not visible in it.
 - `cloud_sync` runs `rclone copy --immutable` on a whole prefix with no name
   filter ([`run.sh.j2`](../../../ansible/roles/cloud_sync/templates/run.sh.j2)),
-  so a `.sig` travels with its archive. R2 and B2 apply one lock and one
-  delete-after to every object in the bucket and OCI's rules are bucket-wide
-  ([`cloud-sync.md`](../../topics/disaster-recovery/cloud-sync.md)), and a
-  signature is uploaded after its archive, so each target keeps it at least as
-  long as the archive. OCI's `max_age` is read from the source object's
-  last-modified time, which is later for the `.sig`, so a signature can be
-  offered after its archive passed the ceiling and never the other way round.
-- `pick_latest` in `restore_all.py` takes any object named
-  `<host>-<app>-<timestamp>.` followed by anything, so a `.sig` would be chosen
-  as the newest object, and the hourly freshness check counts any object newer
-  than its age as a backup. Both have to exclude `.sig` objects.
+  so a `.sig` travels with its archive. R2, B2 and OCI apply bucket-wide
+  retention ([`cloud-sync.md`](../../topics/disaster-recovery/cloud-sync.md)),
+  and a signature is uploaded after its archive, so each target keeps it at
+  least as long as the archive.
+
+`pick_latest` in `restore_all.py` and the hourly freshness check treat any object
+named `<host>-<app>-<timestamp>.` followed by anything as an archive, so both
+have to exclude `.sig` objects.
 
 ## Decision
 
@@ -179,14 +168,11 @@ images:
   therefore the same rollback as removing the archive, which is out of scope.
 - An archive the agent's log no longer holds (the log rotates, or the
   container is replaced) is never signed, and the freshness alert reports it.
-  The unit runs every ten minutes, so this takes a backup volume of the log's
-  size in that time.
+  The unit runs every ten minutes and the agent's log keeps at most ten
+  megabytes, so this needs more log than that between an upload and the next
+  run.
 - Archives made before this lands have no signature. The restore needs an
   explicit, logged override for them until the retention window has passed.
-- [`backup-threat-model.md`](../../topics/disaster-recovery/backup-threat-model.md),
-  [`backup.md`](../../topics/disaster-recovery/backup.md) and
-  [`restore.md`](../../topics/disaster-recovery/restore.md) describe the signing
-  and the refusal when it lands.
 
 ## Invariants
 

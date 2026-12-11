@@ -105,10 +105,15 @@
 # `always`, with the label file above: only `up` turns a changed label into a
 # recreated service. `restarted` below keeps the old container, and so the old
 # content of a replaced mounted file.
+#
+# `remove_orphans` removes the containers of a service the compose file no longer
+# defines. Every service sets a fixed `container_name` that Caddy routes by, so a
+# renamed or dropped service would otherwise keep running beside its replacement.
 - name: Deploy with Docker Compose ({{ compose_app_item.name }})
   community.docker.docker_compose_v2:
     project_src: "{{ compose_deploy_dir }}/{{ compose_app_item.name }}"
     state: present
+    remove_orphans: true
   register: compose_app_deploy_up_result
   tags:
     - always

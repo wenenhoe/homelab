@@ -12,7 +12,7 @@ step_ca_cert:
   - [default, renewal_timing, issue_fails, probe_fails, not_running]
   - [signal_chown, renew_restarts_after, san_drift]
 compose:
-  - [seed_recovery, restart_after, scripts]
+  - [seed_recovery, restart_after, scripts, orphan_service]
   - [seed_records, reset, volumes, build]
   - [seed_reset_tags, mounted_files, cleanup, default, real_seaweedfs, real_step_ca, beszel_agent_rules]
 backup_agent:

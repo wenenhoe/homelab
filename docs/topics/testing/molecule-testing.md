@@ -74,6 +74,7 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `seed_reset_tags` | `reset_volume.yaml` leaves nothing owed; `--tags images` leaves a pending restart and `--tags infra` carries it out. |
 | | `restart_after` | The apps an app lists in `restart_after` are restarted after it is recreated or restarted onto seeded content, also on the run after one whose restart of them failed; a run that did neither restarts nothing. |
 | | `build` | The `build: true` deploy branch. |
+| | `orphan_service` | A service removed from a stack's compose file has its container removed by the next deploy, and the service that stays keeps running; a second run changes nothing. |
 | | `cleanup` | `cleanup_orphans.yaml` choosing orphans, honouring the exclusion list and stopping on an unreadable daemon; `cleanup.yaml` dry run, keep-content path and label-fallback teardown. |
 | | `reset` | A reset restores seeded config, discards runtime state, and refuses without confirmation; `volume_reset` refuses an app or volume the host does not declare; `volume_file_rm` removes only the named files with the stack stopped or left running and refuses each bad input without creating a volume. |
 | `compose_app` | `default` | Batch run of `compose/` across apps. |

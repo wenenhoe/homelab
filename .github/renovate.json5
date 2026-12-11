@@ -850,6 +850,28 @@
       groupName: "docker image digest refreshes (same tag, rebuilt)",
       groupSlug: "docker-digest-refreshes",
       automerge: false,
+      addLabels: ["automerge-candidate"],
+    },
+    // Renovate only labels. `renovate-automerge.yml` reads the label and the pull request, and Renovate's own
+    // automerge stays off (docs/decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md).
+    {
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["patch"],
+      addLabels: ["automerge-candidate"],
+    },
+    // A version change of a service whose upgrade is a step of its own is never a candidate; its digest refresh is.
+    {
+      matchDepNames: [
+        "openbao/openbao",
+        "rclone/rclone",
+        "smallstep/step-ca",
+        "smallstep/step-cli",
+        "ghcr.io/lldap/lldap",
+        "ghcr.io/henrygd/beszel/beszel",
+        "ghcr.io/henrygd/beszel/beszel-agent",
+      ],
+      matchUpdateTypes: ["patch", "minor", "major"],
+      addLabels: ["needs-manual-review"],
     },
 
     // caddy DOES carry a source label, but it points at

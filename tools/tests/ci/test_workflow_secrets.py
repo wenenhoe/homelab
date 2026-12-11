@@ -54,6 +54,7 @@ def test_what_counts_as_using_a_secret(text, found):
         pytest.param("check-shell-test-pins.yml", None, id="shell-test-pins"),
         pytest.param("pr-checks.yml", "shell-tests", id="shell-tests-job"),
         pytest.param("progress-log.yml", None, id="progress-log"),
+        pytest.param("renovate-automerge.yml", None, id="renovate-automerge"),
     ],
 )
 def test_it_is_handed_no_repository_secret(workflow, job):

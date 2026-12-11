@@ -45,8 +45,23 @@ Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (I
 - The docker-compose, dockerfile and ansible managers handle the digest themselves. Each custom regex manager for a docker image needs two things: a `currentDigest` group, `(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?`, and an `autoReplaceStringTemplate` that ends in `{{#if newDigest}}@{{{newDigest}}}{{/if}}`. Without the group Renovate reads no digest; without the template it writes none, or drops the one a bump should keep.
 - A manager's tag group must not match `@`: `[^"@]+`, not `[^"]+`, or the tag swallows the digest.
 - Renovate compiles patterns with RE2 when it is installed, so a pattern has no lookahead, lookbehind or backreference. Extra named groups are not passed to the template, so it spells out whatever precedes the image (`openbao_image: "`), and a file holding several variables needs one manager per variable.
-- Pin and digest-refresh pull requests are two groups, `docker image digest pins` and `docker image digest refreshes (same tag, rebuilt)`. Neither automerges.
+- Pin and digest-refresh pull requests are two groups, `docker image digest pins` and `docker image digest refreshes (same tag, rebuilt)`. Neither automerges through Renovate; the [automerge verdict](#automerge-verdict) reads the refreshes.
 - `tools/tests/ci/images/test_remote.py` runs every docker manager over the real tree and fails one that lacks the group or the template, or whose template would change anything but the pin.
+
+## Automerge verdict
+
+Renovate's own `automerge` is off. Package rules only label: a digest refresh and a patch bump of a docker image get `automerge-candidate`, and a version update of OpenBao, rclone, step-ca, step-cli, LLDAP or the Beszel hub and agent gets `needs-manual-review`. [ADR 0108](../../../decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md) sets which pull requests may merge without a person.
+
+`.github/workflows/renovate-automerge.yml` runs on each Renovate pull request, checks out the base commit, and runs `python3 -m renovate_merge.decide` on the pull request's description, changed files and, for a digest refresh, its diff. It writes to the job summary what it would do and changes nothing on the pull request. The verdict is `Would enable auto-merge` only when:
+
+- the author is `wenenhoe-renovate[bot]`, the base is `maintenance` and the label is Renovate's;
+- the description is at level `none` in the [scan](../reviewing-renovate-updates.md), and on a refresh no changed line of the diff changes a tag;
+- every update in the table is a digest change (a refresh) or a patch (any other pull request);
+- no changed file is on `.github/automerge-unexercised-pins.txt`, the files that hold a pin and that no job runs the image from.
+
+Any other reason for holding is listed in the summary. A diff that cannot be read holds a refresh.
+
+`tools/tests/renovate_merge/test_unexercised_pins.py` derives that list from the tree and fails when a file holding a pin is on neither the list nor the watch set of a job that runs it, so add a new file to the list or give a job a watch on it.
 
 ## Pre-commit hook pins
 

@@ -10,6 +10,10 @@ compose_source_dir: "{{ playbook_dir }}/files/docker"  # noqa: var-naming[no-rol
 # can decrypt what backup_agent produces with the matching private key.
 project_root: /tmp/backup-agent-molecule-key-root  # noqa: var-naming[no-role-prefix]
 server_timezone: "Etc/UTC"  # noqa: var-naming[no-role-prefix]
+# This host's own SeaweedFS identity, the pair s3-identity.json.j2 reads through
+# hostvars and scopes to `backup-agent-instance-*`. converge.yml renders it.
+seaweedfs_s3_access_key: molecule-test-agent-ak  # noqa: var-naming[no-role-prefix]
+seaweedfs_s3_secret_key: molecule-test-agent-sk  # noqa: var-naming[no-role-prefix]
 
 # happy_app_stop carries docker-volume-backup.stop-during-backup=
 # happy_app_stop on its own container and stop_during_backup: true

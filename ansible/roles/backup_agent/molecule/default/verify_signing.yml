@@ -400,3 +400,67 @@
       - "('not signing ' ~ backup_agent_verify_archive ~ ', the bucket holds more than one version') in backup_agent_verify_overwrite_journal.stdout"
       - "(backup_agent_verify_archive ~ '.sig') not in backup_agent_overwritten_listing.container.Output"
     fail_msg: "rc {{ backup_agent_verify_overwrite_run.rc }}, journal: {{ backup_agent_verify_overwrite_journal.stdout }}"
+
+# --- The work directory is not RAM -------------------------------------------
+# The unit downloads whole archives to its work directory, so on a tmpfs each
+# one takes that much of the host's memory.
+- name: Read the filesystem type the unit's work directory is made on
+  ansible.builtin.command: findmnt --noheadings --output FSTYPE --target /var/tmp
+  register: backup_agent_verify_workdir_fs
+  changed_when: false
+
+- name: Read the deployed script's work directory line
+  ansible.builtin.command: grep -n 'mktemp -d' {{ compose_deploy_dir }}/backup-agent/sign-archives.sh
+  register: backup_agent_verify_workdir_line
+  changed_when: false
+
+- name: Confirm the work directory is made under /var/tmp and that is not a tmpfs
+  ansible.builtin.assert:
+    that:
+      - "'mktemp -d -p /var/tmp' in backup_agent_verify_workdir_line.stdout"
+      - backup_agent_verify_workdir_fs.stdout | trim != 'tmpfs'
+    fail_msg: "{{ backup_agent_verify_workdir_line.stdout }} on {{ backup_agent_verify_workdir_fs.stdout }}"
+
+# --- A step that fails fails the unit ----------------------------------------
+# With its key out of reach `ssh-keygen` fails for the first archive the agent
+# uploaded that has no signature. The agent uploads one a minute, so the unit is
+# started until it meets one. The unit already fails here for the archive
+# overwritten above, so what shows the signing step is checked is the line that
+# names the failed archive, and the exit code beside it.
+- name: Run the signing unit with its key moved away
+  block:
+    - name: Move the signing key aside
+      ansible.builtin.command: mv /etc/backup-signing/id_ed25519 /etc/backup-signing/id_ed25519.aside
+      changed_when: true
+
+    - name: Start the unit until it has an archive to sign
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          for _ in $(seq 12); do
+            since=$(date -u +%s)
+            systemctl start sign-archives.service && rc=0 || rc=$?
+            out=$(journalctl -u sign-archives.service --since "@$since" --no-pager)
+            if grep -q 'signing .* failed' <<<"$out"; then
+              printf 'rc=%s\n%s\n' "$rc" "$out"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "no archive was left for the unit to sign"
+          exit 1
+      register: backup_agent_verify_nokey
+      changed_when: false
+
+    - name: Confirm the unit named the failure and exited nonzero
+      ansible.builtin.assert:
+        that:
+          - backup_agent_verify_nokey.stdout is search('rc=[1-9]')
+          - backup_agent_verify_nokey.stdout is search('signing \S+ failed')
+        fail_msg: "{{ backup_agent_verify_nokey.stdout }}"
+  always:
+    - name: Put the signing key back
+      ansible.builtin.command: mv /etc/backup-signing/id_ed25519.aside /etc/backup-signing/id_ed25519
+      args:
+        removes: /etc/backup-signing/id_ed25519.aside
+      changed_when: true

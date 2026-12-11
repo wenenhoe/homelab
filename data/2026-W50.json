@@ -1814,6 +1814,65 @@
    "bot": false,
    "group": "Project: backup-archive-signing",
    "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "ac2428d2b0171abaec99669c6e586319f02c455f",
+   "date": "2026-12-11T04:22:28+08:00",
+   "kind": "pr",
+   "pr": 1519,
+   "title": "alert on an unsigned archive, verify a retired key",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "efcf60528e00cadf0907bfa21ea6cd5de493af54",
+   "date": "2026-12-11T04:27:57+08:00",
+   "kind": "pr",
+   "pr": 1520,
+   "title": "pin each backup host's signing key",
+   "type": "test",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2d9eca6f95a717d0817e38438c3999fe26648f9d",
+   "date": "2026-12-11T12:17:30+08:00",
+   "kind": "pr",
+   "pr": 1521,
+   "title": "sign only what the agent uploaded",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "2f9a6f974fbea261b4e91f2c78fbee9d7e30a7ff",
+   "date": "2026-12-11T14:47:01+08:00",
+   "kind": "pr",
+   "pr": 1522,
+   "title": "accept ADR 0079 and close its project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: backup-archive-signing",
+   "events": [
+    [
+     "adr",
+     "ADR 0079 r000 \u00b7 knowing a backup archive came from its host",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "backup-archive-signing",
+     "closed"
+    ]
+   ]
   }
  ]
 }

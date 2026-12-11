@@ -1,6 +1,6 @@
 # Homelab progress log
 
-Generated from `main` up to `59a2fbc`. Weeks run Monday to Sunday (UTC+8). Past weeks are frozen once written; add your own notes under the marker in a week file and they survive regeneration.
+Generated from `main` up to `2f9a6f9`. Weeks run Monday to Sunday (UTC+8). Past weeks are frozen once written; add your own notes under the marker in a week file and they survive regeneration.
 
 _Counts are merged PRs (direct commits before the PR workflow). **Code** = changed code, config, tests or deployment · **Docs** = docs and decisions only · **Project-doc edits** = changed only project docs._
 
@@ -8,7 +8,7 @@ _Counts are merged PRs (direct commits before the PR workflow). **Code** = chang
 
 | Week | Code | Docs | Project-doc edits | Dep. updates | Projects closed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| [2026-W50](weeks/2026-W50.md) | 86 | 25 | 14 | 0 | 9 |
+| [2026-W50](weeks/2026-W50.md) | 89 | 26 | 14 | 0 | 10 |
 | [2026-W49](weeks/2026-W49.md) | 125 | 54 | 8 | 0 | 2 |
 | [2026-W48](weeks/2026-W48.md) | 73 | 57 | 10 | 0 | 1 |
 | [2026-W47](weeks/2026-W47.md) | 77 | 50 | 18 | 0 | 1 |

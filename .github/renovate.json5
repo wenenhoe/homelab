@@ -56,9 +56,12 @@
   // Cron syntax (recommended over the deprecated @breejs/later syntax,
   // e.g. the old "before 6am on monday"). Gates new branch/PR *creation*
   // only — see the cadence comment in .github/workflows/renovate.yml for
-  // how this interacts with the (now-daily) workflow run schedule.
+  // how this interacts with the (now-daily) workflow run schedule. Whole
+  // days, not hours: GitHub starts a scheduled run hours after its tick, by
+  // an amount that has grown past any window of a few hours, and a run that
+  // starts after a window closes opens nothing.
   // Minutes must be "*" — Renovate cron has no minute granularity.
-  schedule: ["* 0-5 * * 1,4"],
+  schedule: ["* * * * 1,4"],
 
   semanticCommits: "enabled",
   semanticCommitType: "chore",
@@ -103,7 +106,7 @@
   // `schedule` above does not override.
   lockFileMaintenance: {
     enabled: true,
-    schedule: ["* 0-5 * * 1,4"],
+    schedule: ["* * * * 1,4"],
   },
 
   // Tracks the renovate-version pin in .github/workflows/renovate.yml —

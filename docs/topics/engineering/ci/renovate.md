@@ -1,11 +1,11 @@
 # Renovate
 
-Self-hosted [Renovate](https://docs.renovatebot.com) opens the dependency update pull requests: image tags, GitHub Action pins, Python packages, pre-commit hooks and the pinned release downloads. It runs from [`renovate.yml`](../../../../.github/workflows/renovate.yml) and is configured by [`renovate.json5`](../../../../.github/renovate.json5). The window check that runs after it is in [CI scheduled jobs](scheduled-jobs.md#renovate-schedule-window). How the branches it targets are meant to change is [ADR 0076 (Branch separation)](../../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md).
+Self-hosted [Renovate](https://docs.renovatebot.com) opens the dependency update pull requests: image tags, GitHub Action pins, Python packages, pre-commit hooks and the pinned release downloads. It runs from [`renovate.yml`](../../../../.github/workflows/renovate.yml) and is configured by [`renovate.json5`](../../../../.github/renovate.json5). How the branches it targets are meant to change is [ADR 0076 (Branch separation)](../../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md).
 
 ## How it runs
 
 - The workflow runs daily at 17:37 UTC and on `workflow_dispatch`. Running daily rebases open branches and lets vulnerability alerts land the same day.
-- `renovate.json5`'s `schedule` separately limits when it may open **new** branches and pull requests: Monday and Thursday, 00:00 to 05:59 `Asia/Singapore`. Branch updates and vulnerability-alert pull requests are not held to it.
+- `renovate.json5`'s `schedule` separately limits when it may open **new** branches and pull requests: Monday and Thursday, all day in `Asia/Singapore`. The run starts hours after its cron tick, so a window of a few hours would be missed. Branch updates and vulnerability-alert pull requests are not held to it.
 - The job's own `GITHUB_TOKEN` is `contents: read`, enough to check the repository out. Renovate authenticates to GitHub as [its own GitHub App](#the-github-app), and the app's installation token is passed as a host rule for `api.github.com` so the custom datasources that read release metadata do not share GitHub's unauthenticated limit.
 - Renovate's branches and pull requests are based on `maintenance`, not `main` (`baseBranchPatterns`). `rebaseWhen: behind-base-branch` rebases one only when `maintenance` has moved, which keeps a branch from being rewritten for no reason.
 - The first step after checkout merges `main` into `maintenance` ([realignment](#realigning-maintenance)), so the run never starts from a branch that is behind production.
@@ -65,7 +65,7 @@ A new docker image tag, or a new version of the Caddy DNS module (a `go` datasou
 
 - **Docker Hub only.** Renovate gets a docker image's release time from Docker Hub and from no other registry. A `ghcr.io` tag has none, so the rule sets `minimumReleaseAgeBehaviour: "timestamp-optional"` and those bumps are not delayed. Under the default, `timestamp-required`, they would be held as pending and never open.
 - **Security fixes are not held.** `vulnerabilityAlerts` sets `minimumReleaseAge: null`, so a fix for a known CVE opens as soon as it is found.
-- **The delay adds to the schedule.** Pull requests open only in the [window](scheduled-jobs.md#renovate-schedule-window), so a tag released just after a run can wait up to three days plus the days to the next window.
+- **The delay adds to the schedule.** Pull requests open only on Monday and Thursday, so a tag released just after a run can wait up to three days plus the days to the next one.
 
 ## The GitHub App
 
@@ -146,10 +146,10 @@ Renovate stops every pull request while `renovate.json5` is invalid, and only th
 
 ## Checking a run
 
-- A run that opens nothing on a window day is usually the [window check](scheduled-jobs.md#renovate-schedule-window)'s job to explain; its failure names the time the run started.
+- A run on any day but Monday or Thursday (`Asia/Singapore`) updates open branches and opens no new pull request.
 - A `403` or `Resource not accessible by integration` in the log names the permission above that the app's token lacks. `Could not create token` or a `401` from the token step means the Client ID or key is wrong, or the app is not installed on this repository.
 - The Dependency Dashboard issue lists every update Renovate knows of, including those held back by the schedule or by approval.
-- To run it outside the window, dispatch the workflow. Pull request creation still waits for the window unless the update is a vulnerability alert.
+- To run it on another day, dispatch the workflow. Pull request creation still waits for Monday or Thursday unless the update is a vulnerability alert.
 
 ```bash
 gh workflow run renovate.yml

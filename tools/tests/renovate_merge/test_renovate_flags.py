@@ -17,7 +17,6 @@ from renovate_merge.flags import Flag
         pytest.param("Docker is no longer required", "removal", id="no-longer"),
         pytest.param("`--old` is deprecated", "deprecation", id="deprecated"),
         pytest.param("See the migration guide before upgrading", "migration", id="migration"),
-        pytest.param("`timeout` was renamed to `deadline`", "migration", id="renamed"),
         pytest.param("The timeout now defaults to 30 seconds", "default", id="now-defaults"),
         pytest.param("Changed the default for `retries`", "default", id="changed-default"),
     ],
@@ -159,3 +158,72 @@ def test_a_listing_heading_with_nothing_under_it_does_not_hide_what_follows() ->
     text = "### Removed\nNothing\n### Notes\nThe flag was removed"
 
     assert [(flag.category, flag.line) for flag in flags.scan(text)] == [("removal", "The flag was removed")]
+
+
+# Lines from the release notes of the pull requests merged into `maintenance` from 30 October to 11 December 2026, which the word search flagged
+# and nobody needed to read: the project tidying itself, a fix described by what no longer goes wrong, or a rename of a file in a file system.
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param(
+            "- filer: rename a directory that holds a hard link on SQL stores by [@a](https://example.test/a) in [#13001](https://example.test/1)",
+            id="rename-of-a-file",
+        ),
+        pytest.param(
+            "- `weighted_round_robin` no longer panics with fewer weights than upstreams, and no longer picks an unavailable upstream", id="no-longer-panics"
+        ),
+        pytest.param("- connections and sockets are no longer leaked when a protocol upgrade (e.g. WebSocket) fails during setup", id="no-longer-leaked"),
+        pytest.param("- HTTP/1.1 uploads that time out with a little body left no longer hang instead of sending the error response.", id="no-longer-hang"),
+        pytest.param("- headers you set yourself (like `Strict-Transport-Security`) are no longer lost when the upstream responds", id="no-longer-lost"),
+        pytest.param("- request-only `expression`s in `lb_retry_match` no longer retry successful responses (a regression since 2.11.3)", id="no-longer-retry"),
+        pytest.param("- Remove the stale C4 known-defect test demonstrators, whose quick-start defects are already fixed", id="remove-the-stale"),
+        pytest.param("- Remove unused known-defect test imports left after resolving several low-severity findings.", id="remove-unused"),
+        pytest.param("- Remove the nonexistent `deploy` Nox session from the Contributors Guide", id="remove-nonexistent"),
+        pytest.param("- remove obsolete JSON module declarations ([#47869](https://example.test/1)) ([2e4c5d4](https://example.test/c))", id="remove-obsolete"),
+        pytest.param("- show PR body truncation dropping the controls ([#47653](https://example.test/1))", id="dropping-the-controls"),
+        pytest.param(
+            "- helm: drop the 4.53 vector metrics render guard by [@a](https://example.test/a) in [#12672](https://example.test/1)", id="drop-the-guard"
+        ),
+        pytest.param(
+            "- api-change:`wickr`: Adds support for tagging networks, including operations to add, remove, and list resource tags", id="aws-api-change-remove"
+        ),
+        pytest.param("- api-change:`network-firewall`: Releasing Firewall Proxy API and deprecating Egress Proxy API.", id="aws-api-change-deprecating"),
+        pytest.param("- bugfix:TLS: Refresh the vendored CA bundle to remove expired root certificates and add roots that were missing.", id="aws-bugfix"),
+    ],
+)
+def test_scan_leaves_alone_the_lines_that_were_false_positives(line: str) -> None:
+    assert flags.scan(line) == []
+
+
+@pytest.mark.parametrize(
+    ("line", "category"),
+    [
+        pytest.param("##### Removal of the `docker` command-line tool [renovatebot/base-image#3187](https://example.test/1)", "removal", id="removal-heading"),
+        pytest.param("In Renovate 45, we have removed the `docker` CLI.", "removal", id="removed"),
+        pytest.param("When installing the `golang` tool, we no longer install the tooling for the Bazaar and Mercurial", "removal", id="no-longer-install"),
+        pytest.param("Renovate will no longer do this by default, and requires:", "removal", id="no-longer-do-this"),
+        pytest.param("- Dropped support for EoL Python 3.8, 3.9.", "removal", id="dropped-support"),
+        pytest.param("must remove the module from `kernel_modules_blocklist`; the role README describes how.", "removal", id="must-remove"),
+        pytest.param("The old `CallSpec2` alias remains available for now and will be removed in pytest 10 or 11.", "removal", id="will-be-removed"),
+        pytest.param("- **config:** remove deprecated hostRules.dnsCache option ([#47161](https://example.test/1))", "deprecation", id="remove-deprecated"),
+    ],
+)
+def test_scan_still_reads_the_lines_that_were_true_positives(line: str, category: str) -> None:
+    assert category in {flag.category for flag in flags.scan(line)}
+
+
+@pytest.mark.parametrize(
+    "heading", ["##### Miscellaneous Chores", "### What's Changed", "#### Features", "##### Documentation", "#### New", "##### Build System"]
+)
+def test_scan_leaves_the_weaker_words_alone_under_a_heading_of_routine_work(heading: str) -> None:
+    assert flags.scan(f"{heading}\n\n- Remove a tar backup that failed instead of keeping it\n- Docker is no longer required") == []
+
+
+def test_scan_leaves_a_heading_of_changes_to_be_read() -> None:
+    assert [flag.category for flag in flags.scan("#### Changes\n\n- Docker is no longer required")] == ["removal"]
+
+
+def test_scan_reports_a_line_that_the_notes_repeat_once() -> None:
+    line = "- **config:** remove deprecated hostRules.dnsCache option ([#47161](https://example.test/1))"
+
+    assert [(flag.category, flag.line) for flag in flags.scan(f"{line}\n\n{line}")] == [(flag.category, flag.line) for flag in flags.scan(line)]

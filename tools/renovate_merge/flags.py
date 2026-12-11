@@ -9,6 +9,17 @@ from renovate_merge.changelog import MAJOR, PRE_1_0_MINOR, Update
 
 MAX_LINE = 200
 
+# `no longer` says a feature went only when what follows is something a user relies on. Followed by a failure (`no longer panics`, `no longer leaked`)
+# it describes a fix, and a changelog is full of those.
+NO_LONGER = (
+    r"\bno longer (?:\w+ ){0,2}?(?:support\w*|requir\w*|availab\w*|install\w*|ship\w*|provid\w*|includ\w*|need\w*|default\b|accept\w*|allow\w*"
+    r"|work\b|do this|bundl\w*|enabled\b)"
+)
+# Removing something unused, stale or temporary tidies the project and asks nothing of a user.
+INTERNAL_REMOVAL_RE = re.compile(
+    r"(?i:\bremov\w+ (?:the |a |an |all |any )?(?:unused|obsolete|stale|nonexistent|redundant|dead|leftover|temporary|stray|duplicate)\b)"
+)
+
 # Case matters for BREAKING, which release notes shout, and not for the rest. A conventional-commit `feat!:` marks a breaking change by itself.
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -21,13 +32,13 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # use them for what a user must know.
     ("warning", re.compile(r"⚠|\\?\[!(?:WARNING|CAUTION)\]")),
     ("security", re.compile(r"(?i:\bCVE-\d{4}-\d+|\bGHSA-[0-9a-z]{4}|\bsecurity (?:fix|advisory|vulnerabilit))")),
-    ("removal", re.compile(r"(?i:\bremov(?:e|ed|es|ing|al)\b|\bdrop(?:s|ped|ping)? (?:support|the)\b|\bno longer\b)")),
+    ("removal", re.compile(r"(?i:\bremov(?:e|ed|es|ing|al)\b|\bdrop(?:s|ped|ping)? support\b|" + NO_LONGER + ")")),
     ("deprecation", re.compile(r"(?i:deprecat)")),
     (
         "migration",
         re.compile(
             r"(?i:\bmigration (?:guide|required|steps?)\b|\bmigrate (?:to|from)\b|\baction required\b"
-            r"|\bmanual(?:ly)? (?:step|update|intervention)|\brenam(?:e|ed|es)\b)"
+            r"|\bmanual(?:ly)? (?:step|update|intervention))"
         ),
     ),
     ("default", re.compile(r"(?i:\bdefaults? (?:to|is now|are now|has changed|changed)\b|\bnow defaults?\b|\bchanged? (?:the )?default)")),
@@ -37,11 +48,19 @@ TAG_CHANGE = "tag-change"
 BREAKING_CATEGORIES = frozenset({"breaking", "warning", TAG_CHANGE})
 # A changelog entry that opens like a commit of routine work (`fix: remove a stray key`, `refactor: remove a parameter`) says what the change did
 # inside the project, not what a user must do; the weaker words in it are left alone. The stronger categories are never skipped.
-ROUTINE_ENTRY_RE = re.compile(r"^\W*(?:\[`?[0-9a-f]{7,}`?\]\([^)]*\)\s*)?\W*(?:fix|refactor|chore|docs?|test|ci|build|perf|style)\b", re.IGNORECASE)
+ROUTINE_ENTRY_RE = re.compile(
+    r"^\W*(?:\[`?[0-9a-f]{7,}`?\]\([^)]*\)\s*)?\W*(?:fix|refactor|chore|docs?|test|ci|build|perf|style|bugfix|enhancement|api-change)\b", re.IGNORECASE
+)
 
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
-# A section of fixes says what stopped going wrong (`no longer render blank`), the opposite of what the weaker words look for.
-FIX_HEADING_RE = re.compile(r"^\W*(?:bug ?fix(?:es)?|fix(?:es|ed)?)\W*$", re.IGNORECASE)
+# A section of fixes, features, documentation or chores says what the project did or what stopped going wrong (`no longer render blank`, `remove
+# the unused flag`), the opposite of what the weaker words look for. `Changes` is not here: it is where a project says what a user must do.
+ROUTINE_HEADING_RE = re.compile(
+    r"^\W*(?:bug ?fix(?:es)?|fix(?:es|ed)?|features?|new|enhancements?|improvements?|documentation|docs?|(?:miscellaneous )?chores?|build(?: system)?|ci"
+    r"|continuous integration|(?:code )?refactor(?:ing|s)?|tests?|performance(?: improvements)?|dependenc(?:y|ies)|what.?s changed|other changes"
+    r"|maintenance)\W*$",
+    re.IGNORECASE,
+)
 # A `Removed` or `Deprecated` heading is a template some projects print in every release, with `Nothing` under it; it counts only when something is.
 LISTING_HEADINGS = {"removed": "removal", "removal": "removal", "removals": "removal", "deprecated": "deprecation", "deprecations": "deprecation"}
 LISTING_HEADING_RE = re.compile(r"^\W*(removed|removals?|deprecated|deprecations)\W*$", re.IGNORECASE)
@@ -63,7 +82,7 @@ def scan(text: str) -> list[Flag]:
     """Each line of `text` once per category it matches, cut to a readable length."""
     found: list[Flag] = []
     pending: Flag | None = None  # a `Removed` or `Deprecated` heading waiting to see whether anything is listed under it
-    in_fixes = False
+    in_routine = False
     for raw in text.splitlines():
         line = " ".join(raw.split())
         if not line:
@@ -71,7 +90,7 @@ def scan(text: str) -> list[Flag]:
         heading = HEADING_RE.match(line)
         if heading:
             pending = None
-            in_fixes = FIX_HEADING_RE.match(heading.group(1)) is not None
+            in_routine = ROUTINE_HEADING_RE.match(heading.group(1)) is not None
             listing = LISTING_HEADING_RE.match(heading.group(1))
             if listing:
                 pending = Flag(LISTING_HEADINGS[listing.group(1).lower()], line)
@@ -82,10 +101,16 @@ def scan(text: str) -> list[Flag]:
                 continue
             found.append(pending)
             pending = None
-        weak_skipped = in_fixes or ROUTINE_ENTRY_RE.match(line) is not None
+        weak_skipped = in_routine or ROUTINE_ENTRY_RE.match(line) is not None
         for category, pattern in PATTERNS:
-            if pattern.search(line) and not (weak_skipped and category not in BREAKING_CATEGORIES):
-                found.append(Flag(category, line if len(line) <= MAX_LINE else f"{line[: MAX_LINE - 1]}…"))
+            if not pattern.search(line) or (weak_skipped and category not in BREAKING_CATEGORIES):
+                continue
+            if category == "removal" and INTERNAL_REMOVAL_RE.search(line):
+                continue
+            flag = Flag(category, line if len(line) <= MAX_LINE else f"{line[: MAX_LINE - 1]}…")
+            # Renovate copies the notes of every release in a range, so one line often appears twice.
+            if flag not in found:
+                found.append(flag)
     return found
 
 

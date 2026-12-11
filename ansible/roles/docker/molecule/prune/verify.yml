@@ -1,0 +1,20 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: Read the images of the host
+      community.docker.docker_image_info:
+      register: docker_prune_after
+
+    - name: Read the container that keeps the pinned image in use
+      community.docker.docker_container_info:
+        name: prune-keeper
+      register: docker_prune_keeper
+
+    - name: Assert the unused image is gone and the one a stopped container uses stays
+      ansible.builtin.assert:
+        that:
+          - docker_prune_after.images | selectattr('RepoTags', 'contains', 'prune-unused:test') | list | length == 0
+          - docker_prune_after.images | selectattr('Id', 'equalto', docker_prune_keeper.container.Image) | list | length == 1
+        fail_msg: "the prune must remove an image no container uses and keep one a stopped container uses"

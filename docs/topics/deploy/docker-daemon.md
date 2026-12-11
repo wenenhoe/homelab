@@ -45,6 +45,16 @@ and `maintenance.yaml` upgrades every installed package, Docker included,
 so a host can skip minor versions between runs. Docker then cannot
 reattach to the running containers, and they must be stopped by hand.
 
+## Pruning images
+
+Each Renovate digest bump leaves the old image on the host. `maintenance.yaml` removes them in its last play, on `managed_hosts` only (`network_infra` has no Docker), with the `docker` role's `prune.yaml`. It removes every image no container references, stopped containers included, and the build cache. It leaves containers, networks and volumes alone: stale volumes are [`cleanup.md`](cleanup.md)'s.
+
+- **Why not in a deploy.** A deploy pulls an image only when the host lacks it ([ADR 0108](../../decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-000.md)), and one runs on every merge. Pruning there would remove what the next deploy pulls again.
+- **What a prune costs.** An image that is pruned and needed again is pulled by its digest at the next deploy that needs it, so that deploy needs the registry. A host that reboots or a stack that is only stopped keeps its images, since their containers still exist.
+- **`dangling: false`.** Without it the prune reaches only untagged images, which a digest-pinned deploy rarely leaves.
+- **No dry run.** `docker_prune` has no check mode, so `--check` skips the task and removes nothing.
+- **The report.** The play prints the space it freed, and prints nothing when there was nothing to remove.
+
 ## Verifying a host
 
 ```sh

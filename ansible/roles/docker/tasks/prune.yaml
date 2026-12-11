@@ -1,0 +1,29 @@
+---
+# Removes the images no container references, stopped ones included, and the
+# build cache, so the old image of each digest bump does not stay on the disk.
+# A container that exists keeps its image, so a host that reboots, or a stack
+# that is only stopped, starts what it had. An image a later deploy needs and the
+# host no longer has is pulled again by its digest (the compose pull policy is
+# `missing`). `dangling: false` is what makes the prune reach every unused image
+# and not only the untagged ones. Volumes, networks and containers are left
+# alone: `cleanup.yaml` owns stale volumes.
+#
+# The module has no check mode, so `--check` skips this and removes nothing.
+- name: Prune the images no container uses and the build cache
+  community.docker.docker_prune:
+    images: true
+    images_filters:
+      dangling: false
+    builder_cache: true
+  register: docker_prune_result
+
+# display_ok_hosts=no hides routine "ok" results, this one included; changed_when
+# routes it through the branch that's never hidden. It runs only when the prune
+# removed something, so a run with nothing to remove stays unchanged.
+- name: Report what was reclaimed
+  ansible.builtin.debug:
+    msg: >-
+      Freed {{ docker_prune_result.images_space_reclaimed | default(0) | filesizeformat }} of images and
+      {{ docker_prune_result.builder_cache_space_reclaimed | default(0) | filesizeformat }} of build cache.
+  changed_when: true
+  when: docker_prune_result is changed

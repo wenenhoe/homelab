@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  tasks:
+    - name: Prune the images no container uses
+      ansible.builtin.include_role:
+        name: docker
+        tasks_from: prune.yaml

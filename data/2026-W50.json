@@ -1873,6 +1873,192 @@
      "closed"
     ]
    ]
+  },
+  {
+   "cat": "built",
+   "sha": "de7323967d66812bb1fc53aee2cfb30d3a20780c",
+   "date": "2026-12-11T18:03:16+08:00",
+   "kind": "pr",
+   "pr": 1523,
+   "title": "repair the signing unit's upload and failure exit",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "865324416089e1090b186a693043be1c519d87e5",
+   "date": "2026-12-11T18:48:23+08:00",
+   "kind": "pr",
+   "pr": 1524,
+   "title": "record how the activation server confines",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "602520a63973b55e25522d6c1a8f2c47ef3978a9",
+   "date": "2026-12-11T20:08:14+08:00",
+   "kind": "pr",
+   "pr": 1525,
+   "title": "allow new pull requests all day on Monday and Thursday",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "3dfc88c2838a7157e9c2f2a5227775adbc48d777",
+   "date": "2026-12-11T20:11:25+08:00",
+   "kind": "pr",
+   "pr": 1526,
+   "title": "merge digest refreshes last and check their diff",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "877703e5622b2db0e6eb6f823acb129101c76429",
+   "date": "2026-12-11T20:42:16+08:00",
+   "kind": "pr",
+   "pr": 1527,
+   "title": "stop flagging routine changelog lines",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b4fe3598a524203b680f28612a5a744016e7779a",
+   "date": "2026-12-11T21:02:48+08:00",
+   "kind": "pr",
+   "pr": 1528,
+   "title": "read alerts, CVEs and Renovate notices by meaning",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a97210ed4f3f2e97fa267358ac40c25334f94b53",
+   "date": "2026-12-11T22:02:49+08:00",
+   "kind": "pr",
+   "pr": 1529,
+   "title": "flag a failed Minecraft backup and a stuck delete marker",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "22eeafdd0f823934b2b88e3aac2f3d8bf3f25f17",
+   "date": "2026-12-11T22:09:36+08:00",
+   "kind": "pr",
+   "pr": 1530,
+   "title": "ask how a backup object past retention is reported",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "05421ac44483218f45e279e69540661f9c009bf7",
+   "date": "2026-12-11T22:38:00+08:00",
+   "kind": "pr",
+   "pr": 1531,
+   "title": "add the report-only automerge verdict",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0108 r001 \u00b7 which images a deploy runs and where they come from",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "c55ab4d5bd4142c66c6a471d5bf51127aff4f53b",
+   "date": "2026-12-11T23:02:00+08:00",
+   "kind": "pr",
+   "pr": 1532,
+   "title": "pull images from the getshlink registry path",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d392beddcf9ab4aadc878f30c3c534863a31b675",
+   "date": "2026-12-11T23:49:55+08:00",
+   "kind": "pr",
+   "pr": 1533,
+   "title": "install ssh-keygen when a session has none",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "55057d1481088d9892bfa7758010459939a6a67e",
+   "date": "2026-12-12T00:14:36+08:00",
+   "kind": "pr",
+   "pr": 1534,
+   "title": "skip the Ansible home in the role call spec test",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6cd30771141a7604d31e190744207204b6c0e469",
+   "date": "2026-12-12T00:32:16+08:00",
+   "kind": "pr",
+   "pr": 1535,
+   "title": "silence the TLS server's expected hang-up",
+   "type": "test",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c4af9c13ffea5c60fc84181ca9f24f7723219d81",
+   "date": "2026-12-12T03:32:37+08:00",
+   "kind": "pr",
+   "pr": 1536,
+   "title": "remove containers of services a stack no longer defines",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "baba6fa315a29b8f183c775110cde6d5920c2d97",
+   "date": "2026-12-12T03:37:41+08:00",
+   "kind": "pr",
+   "pr": 1537,
+   "title": "prune unused images in maintenance",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
   }
  ]
 }

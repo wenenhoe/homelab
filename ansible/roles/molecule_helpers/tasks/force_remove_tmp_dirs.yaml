@@ -24,6 +24,18 @@
 #   or a process with FOWNER; /tmp is owned by uid 0 and so is the
 #   container's root, so the sticky bit does not apply to it. Under a
 #   sticky directory owned by another uid, FOWNER would be needed.
+# The container deletes as root over the whole of /tmp, so a path that is not
+# one plain name directly under it, such as `/tmp`, `/tmp/..` or a nested
+# path, is refused before any container runs.
+- name: Require each directory to be directly under /tmp
+  ansible.builtin.assert:
+    that:
+      - item is match('^/tmp/[^/]+$')
+      - item not in ['/tmp/.', '/tmp/..']
+    quiet: true
+    fail_msg: "{{ item }} is not a directory directly under /tmp"
+  loop: "{{ molecule_helpers_force_remove_dirs }}"
+
 - name: Force-remove the directories as root, inside a throwaway container
   ansible.builtin.command:
     argv:

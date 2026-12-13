@@ -15,11 +15,9 @@
   changed_when: '"Updates were found" in fwupd_refresh.stdout'
   # rc 2 is fwupdmgr's own EXIT_NOTHING_TO_DO ("Metadata is up to date"),
   # not a failure (confirmed against fu_cli_download_metadata in fwupd's
-  # own src/fu-cli.c). The previous condition here ("no internet" in
-  # stderr) matched no string fwupd actually emits anywhere in that source
-  # - the closest real message is "network is unreachable: %s" - so it
-  # never once caught the case it was named for, and every other nonzero
-  # rc (a real network or auth failure) was silently treated as success.
+  # own src/fu-cli.c). Every other nonzero rc, such as a network or auth
+  # failure, fails the task: fwupd emits no "no internet" string to match
+  # on (the closest real message is "network is unreachable: %s").
   failed_when: fwupd_refresh.rc not in [0, 2]
 
 - name: Check for available firmware upgrades
@@ -30,10 +28,9 @@
   # of them have an upgrade available - confirmed against
   # fu_cli_get_updates in src/fu-cli.c: the --json branch returns success
   # unconditionally right after printing, before the "nothing found" path
-  # that sets rc 2 in the plain-text mode this task used to assume it was
-  # in. rc 2 is still accepted here in case that ever changes; anything
-  # else is a real failure (daemon down, network error) that
-  # failed_when: false previously swallowed unconditionally.
+  # that sets rc 2 in the plain-text mode. rc 2 is still accepted here in
+  # case that ever changes; anything else is a real failure (daemon down,
+  # network error).
   failed_when: fwupd_updates.rc not in [0, 2]
 
 - name: Apply firmware updates if available
@@ -54,10 +51,9 @@
 - name: Check if a reboot is required to apply firmware
   # A device that supports reboot-triggered updates carries "Needs a
   # reboot after installation" in fwupdmgr get-devices permanently, as a
-  # capability flag, not as a live pending-reboot signal - so the previous
-  # match against fwupd_devices.stdout for "Requires restart" (a phrase
-  # this fwupd version doesn't emit at all) could never have fired either
-  # way. check-reboot-needed is the command fwupd itself provides for
+  # capability flag, not as a live pending-reboot signal - so matching
+  # fwupd_devices.stdout would never report a pending reboot.
+  # check-reboot-needed is the command fwupd itself provides for
   # this: rc 2 (EXIT_NOTHING_TO_DO) means no reboot is pending, rc 0 means
   # one is (confirmed against fu_cli_check_reboot_needed in src/fu-cli.c).
   # It still shares the same interactive completion path as `update` -

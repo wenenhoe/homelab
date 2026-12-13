@@ -37,7 +37,7 @@ tailnet.
 | `autoApprovers` | Approves `192.168.20.0/24` for a node carrying the tag. The router carries it |
 | `grants` | The [flows](#flows) below. The router and the Proxmox node are sources of nothing |
 | `tests` | Assert every grant and every refusal below. The console refuses a save that fails one |
-| `ssh`, Funnel | Absent: nothing uses Tailscale SSH or Funnel ([ADR 0097](../../decisions/0097-how-a-tailscale-node-is-configured/revision-000.md) leaves both out) |
+| `ssh`, Funnel | Absent: nothing uses Tailscale SSH or Funnel ([ADR 0097](../../decisions/0097-how-a-tailscale-node-is-configured/revision-001.md) leaves both out) |
 
 ## DNS
 

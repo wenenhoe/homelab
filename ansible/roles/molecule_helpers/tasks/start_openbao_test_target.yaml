@@ -51,11 +51,9 @@
 #     confirmed live, including multi-label subdomains like
 #     openbao.vault-backed.localtest.me). Deliberately not an
 #     /etc/hosts entry: that needs passwordless sudo on the control
-#     node, which isn't something this scenario should assume any given
-#     CI/dev environment has configured — confirmed the hard way, not
-#     hypothetically (an earlier version of this file used a
-#     .molecule.invalid domain plus an /etc/hosts write, which failed
-#     outright wherever sudo requires interactive authentication).
+#     node, and fails outright wherever sudo requires interactive
+#     authentication, which no CI or dev environment can be assumed
+#     to have configured.
 #   molecule_helpers_openbao_policy_hcl — policy body (string) applied
 #     to the AppRole role this creates
 #   molecule_helpers_openbao_approle_name
@@ -226,11 +224,10 @@
 # parent directory's own permissions, so the host user running Ansible
 # can't chmod files it doesn't own. Same mechanism already established
 # for cleanup (../vault_backed/cleanup.yml's own force-rm task), but
-# unlike cleanup this isn't best-effort: docker_container already fails
-# the task itself on a non-zero exit (confirmed in the module's own
-# container_start()), the same as this replaced command task did, so a
-# silent failure here still isn't possible — a confusing failure far
-# from its real cause would still surface as a task failure.
+# unlike cleanup this isn't best-effort: docker_container fails the task
+# itself on a non-zero exit (confirmed in the module's own
+# container_start()), so a failure here surfaces at this task and not as
+# a confusing failure far from its cause.
 - name: Make the leaf cert/key world-readable, as root inside a throwaway container (throwaway test key — no real security value)
   community.docker.docker_container:
     name: "{{ molecule_helpers_openbao_container_name }}-chmod-certs"
@@ -290,12 +287,8 @@
 # module's own source (module_utils/_module_container/module.py's
 # `present()`: an existing container is only stopped-and-recreated
 # when its config differs from these parameters, otherwise a stopped
-# one is just (re)started), so the previous three-step
-# inspect/decide/remove-stale dance this replaced is redundant with
-# what the module already does; the old inline comment's premise
-# (docker_container_info's `State` shape being unverified in this
-# repo) doesn't apply here since this task uses docker_container
-# directly, not docker_container_info. Same single-task shape
+# one is just (re)started), so no separate inspect or remove-stale step
+# is needed. Same single-task shape
 # start_seaweedfs_test_target.yaml's own throwaway target already
 # uses. 127.0.0.1 only, not 0.0.0.0 — see this file's header comment.
 - name: Run the real OpenBao image as a throwaway test target
@@ -525,13 +518,9 @@
 
     # docker_container_exec's own strip_empty_ends default (true) trims
     # the trailing newline `bao read`'s plain-text output otherwise has
-    # — the raw `docker exec` version this replaced didn't do this, so
-    # role_id's on-disk content loses a trailing "\n" it used to carry.
+    # — so role_id's on-disk content carries no trailing "\n".
     # ensure_secret.yaml reads this file as a plain string value, where
-    # a trailing newline was never meaningful, so this is confirmed
-    # against the module's own default, not assumed harmless — worth a
-    # live check anyway since this stage's own conversions haven't run
-    # against a real Molecule scenario yet (see the project doc).
+    # a trailing newline is not meaningful.
     - name: Read the AppRole's role_id
       community.docker.docker_container_exec:
         container: "{{ molecule_helpers_openbao_container_name }}"

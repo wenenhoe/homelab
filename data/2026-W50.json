@@ -2059,6 +2059,18 @@
    "bot": false,
    "group": "ansible/roles/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "d5b97580243432c2ba04f4aa2f52b7be7e9f0194",
+   "date": "2026-12-12T16:15:49+08:00",
+   "kind": "pr",
+   "pr": 1538,
+   "title": "weigh a forge as the cd agent's scheduler",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
   }
  ]
 }

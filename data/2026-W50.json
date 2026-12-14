@@ -2071,6 +2071,18 @@
    "bot": false,
    "group": "docs/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "e002ed3d0673987138294c3ac00edbff3554e8b1",
+   "date": "2026-12-13T23:03:23+08:00",
+   "kind": "pr",
+   "pr": 1539,
+   "title": "add what forgejo's docs say to the cd agent question",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
   }
  ]
 }

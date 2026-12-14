@@ -1,0 +1,41 @@
+{
+ "week": "2026-W51",
+ "units": [
+  {
+   "cat": "planned",
+   "sha": "5763c0c47554138ec27b36c92b6ce87c28ad4cb7",
+   "date": "2026-12-14T00:18:59+08:00",
+   "kind": "pr",
+   "pr": 1540,
+   "title": "record what a forgejo spike showed for the cd agent",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "ca8ad80e8740153c92c1295eaaf6d19fb625ee14",
+   "date": "2026-12-14T01:07:29+08:00",
+   "kind": "pr",
+   "pr": 1541,
+   "title": "correct stale records and comments, guard a cleanup helper",
+   "type": "docs",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "9bbe211f6c9300e5516be32c4384de722c0a7325",
+   "date": "2026-12-14T12:01:06+08:00",
+   "kind": "pr",
+   "pr": 1542,
+   "title": "keep secrets out of arguments, pin the state copy, update records",
+   "type": "fix",
+   "bot": false,
+   "group": "tofu/",
+   "events": []
+  }
+ ]
+}

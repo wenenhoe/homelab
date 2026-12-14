@@ -12,6 +12,7 @@ allowed_paths:
   - ansible/inventory/inventory.yaml
   - ansible/inventory/group_vars/operator_host.yaml
   - ansible/inventory/group_vars/all/main.yaml
+  - ansible/inventory/host_vars/tailscale.yaml
   - ansible/molecule-coverage/thresholds.yaml
   - docs/topics/infra/operator-host.md
   - docs/topics/infra/tailnet-policy.md
@@ -49,10 +50,64 @@ Update at the start and end of each PR that works a stage.
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
-### Stage 1 — tailnet policy
+### Stage 1 — runbook
 
-The policy already holds explicit grants ([`tailnet-policy.md`](../topics/infra/tailnet-policy.md#adding-a-grant-for-a-route) says how a route's grant is added). Add one grant to it: the laptop reaches VLAN 25 on `tcp:22`, and no other source has a grant for that route. Add `tests` that assert the laptop can reach VLAN 25 on 22 and cannot reach other ports, and that another tailnet node cannot reach it at all. Copy the current policy first, and use the admin console's preview before saving. The policy is hand-edited in the console now and coded later — see
-[ADR 0059 (Tailnet policy)](../decisions/0059-where-the-tailnet-policy-is-defined/revision-000.md).
+The order matters: the policy is saved before the route is advertised, and the route before anything is tried from the laptop. The maintainer does steps 1, 2, 4, 5 and 6 by hand, since each needs the console, a token or the node. Every address below is a lab subnet address; the tailnet's own addresses and the device names stay out of the repository, so the snippets name devices by role, as the policy's `hosts` section does ([`tailnet-policy.md`](../topics/infra/tailnet-policy.md#policy-sections)).
+
+**What is already in place.** The gateway's play declares VLAN 25 as the `management` zone, default-deny, and carries the one rule this stage needs: the Tailscale router to `192.168.25.2` on 22, from the `services` zone ([`tailscale router to the operator host 252 over SSH`](../topics/infra/tofu/opnsense-gateway.md#zone-policy)). So the scratch VM below takes VMID 252, the address that rule names, and no rule is built by hand. The router source-NATs what it forwards, so the VM sees the router's address and not the laptop's; the laptop's identity is checked in the tailnet policy alone, which is why step 1 comes first. Before step 4, confirm in the OPNsense GUI that the rule is present and enabled.
+
+1. **Save the policy.** Copy the current policy outside the repository, then add three entries and read the preview before saving ([`tailnet-policy.md`](../topics/infra/tailnet-policy.md#adding-a-grant-for-a-route) says why each is needed). The grant names the laptop alone, so the phone and tablet, which share the laptop's other grants, get none for this route:
+
+   ```json
+   "grants": [
+     { "src": ["laptop"], "dst": ["192.168.25.0/24"], "ip": ["tcp:22"] }
+   ],
+   "autoApprovers": {
+     "routes": { "192.168.25.0/24": ["tag:subnet-router"] }
+   }
+   ```
+
+2. **Add the tests in the same save.** A test takes one address, so each is written at `192.168.25.2`, the host the route exists for. The console refuses a save in which one fails. `laptop`, `phone`, `tablet`, `node` and `router` are the names the policy's `hosts` section gives the devices of its [Devices](../topics/infra/tailnet-policy.md#devices) table:
+
+   ```json
+   "tests": [
+     { "src": "laptop", "accept": ["192.168.25.2:22"],
+       "deny": ["192.168.25.2:80", "192.168.25.2:443", "192.168.25.2:3389", "192.168.25.2:8006"] },
+     { "src": "phone",  "deny": ["192.168.25.2:22", "192.168.25.2:443"] },
+     { "src": "tablet", "deny": ["192.168.25.2:22", "192.168.25.2:443"] },
+     { "src": "node",   "deny": ["192.168.25.2:22"] },
+     { "src": "router", "deny": ["192.168.25.2:22"] }
+   ]
+   ```
+
+   Keep the policy's existing tests. Once saved, check that one flow the edit leaves alone, such as the laptop's SSH to a VLAN 20 host, still works.
+
+3. **Advertise the route.** Add `192.168.25.0/24` to `tailscale_node_advertise_routes` in `ansible/inventory/host_vars/tailscale.yaml`, then run the play against the router ([`network-infra.md`](../topics/infra/network-infra.md#adding-a-route)). The `autoApprovers` entry approves it without the console.
+
+4. **Make the two keys.** On the laptop, one key for each token, with the token inserted for its own key and no other. The file written is a handle only that token can use. The PIN is typed at the prompt:
+
+   ```powershell
+   # laptop, PowerShell: paste alone; it waits for the token's PIN and a touch
+   $key = "$HOME\.ssh\operator_a"; ssh-keygen -t ed25519-sk -O verify-required -C operator-a -f $key
+   ```
+
+   Run it again for the second token with the first removed, setting `$key` to `operator_b` and `-C operator-b`. Both `.pub` files are public. The second token stays offline as the spare.
+
+5. **Build a scratch VM at VMID 252** from [`tofu/scratch/ubuntu`](../topics/infra/tofu/ubuntu-vms.md#scratch-ubuntu-vm) with both public keys as `ssh_public_keys`, which puts it at `192.168.25.2`. Once it is up, add `verify-required` at the start of each key's line in its `~/.ssh/authorized_keys`, so the host asks for the PIN and touch and not only the client.
+
+6. **Try it.**
+
+   | From | Try | Expect |
+   | :--- | :--- | :--- |
+   | The laptop, with token A | `ssh -i` its handle to `192.168.25.2` | A login after PIN and touch |
+   | The laptop, with token B | The same with its handle | A login after PIN and touch |
+   | The laptop, with neither token | The same | A refusal |
+   | A scratch VM at VMID 309 (`192.168.30.9`, the coding-agent VLAN) | A TCP connection to `192.168.25.2` on 22 | Refused or timed out |
+   | The phone or tablet | A connection to `192.168.25.2` on 22 | Refused or timed out |
+
+   Destroy both scratch VMs afterwards, since stage 2 builds the real VM 252 at the same address.
+
+When this stage is done, the same change describes the grant and the route in [`tailnet-policy.md`](../topics/infra/tailnet-policy.md) and [`network-infra.md`](../topics/infra/network-infra.md), which describe `main` and so wait until the policy is saved and the route is up.
 
 ### Stage 1 — required flows
 

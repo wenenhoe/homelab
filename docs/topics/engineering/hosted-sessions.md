@@ -4,7 +4,7 @@ A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) is a d
 
 ## Starting a task and handing it over
 
-The session's clone can be behind `main`, for one when a series lands after the session starts. [The rules for a coding agent](../../../AGENTS.md#rules-for-a-coding-agent) have a session fetch before it reads the task. The maintainer cannot reach the machine's files, so the session builds the `.series` file with [`deliver_series`](writing-a-series.md#running-it), outside the checkout, where it is not left as an untracked file, and attaches it to its reply.
+The session's clone can be behind `main`, for one when a series lands after the session starts. [The rules for a coding agent](../../../AGENTS.md#rules-for-a-coding-agent) have a session fetch before it reads the task. A session [installs the dependencies](#installing-the-dependencies) before its first check. The maintainer cannot reach the machine's files, so the session builds the `.series` file with [`deliver_series`](writing-a-series.md#running-it), outside the checkout, where it is not left as an untracked file, and attaches it to its reply.
 
 A session takes one task, and a series has one writer: stop one session before another changes what it was working on. What it reports as verified is kept apart from what it assumed, and CI is the authority.
 
@@ -129,13 +129,17 @@ Then run the preparation again:
 (cd tools && python3 -m cloud_session.prepare)
 ```
 
-## Running Molecule
+## Installing the dependencies
 
-The dependencies are not installed by the hook. In each new session, from the repository root, this installs `ssh-keygen` from `openssh-client` when the machine has none (the replay's `test_restore_all.py` signs archives with it), then the locked development dependencies and the Galaxy collections:
+The hook does not install them, and every task needs them: `pre-commit`, `pytest`, `ansible-lint` and [`deliver_series`](writing-a-series.md#running-it) all run from the locked environment, and `ansible-lint` also needs the collections. A task that only edits docs still ends in `pre-commit run --all-files` and a delivery. In each new session, once and before the first of those runs, from the repository root, this installs `ssh-keygen` from `openssh-client` when the machine has none (the replay's `test_restore_all.py` signs archives with it), then the locked development dependencies and the Galaxy collections:
 
 ```bash
 (cd tools && python3 -m cloud_session.install)
 ```
+
+The image has no Python 3.14, so `uv sync` downloads one. It tries `releases.astral.sh` first, which the environment's network list does not allow, logs a warning for the 403 and falls back to the same archive on `github.com`. The warning is not a failure, and the host is not added to the list.
+
+## Running Molecule
 
 Molecule is run through [`cloud_session.molecule`](../../../tools/cloud_session/molecule.py), which takes the arguments of `ansible/scripts/molecule-test-all.sh`. It runs the script on a copy of the working tree, with the uncommitted changes in it, that has [the edits for the kernel's missing IPv6](#where-it-differs-from-ci) of the roles named, and removes the copy afterwards. The checkout is not edited, so none of the edits can reach a commit. A role none of the edits is for runs in the checkout itself.
 

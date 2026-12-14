@@ -43,9 +43,9 @@ A hook is skipped only when the probe of what it needs finds that missing, and t
 | The GitHub API | The request `zizmor`'s `ref-confusion` audit makes, the branches of `actions/checkout`, is answered 200 | `zizmor` |
 | The Ansible collections | Each collection `ansible/requirements.yml` names, but not one pinned by a git URL, is in `ansible-galaxy collection list` | `ansible-lint`, which runs only in the push stage |
 
-In a [cloud session](hosted-sessions.md), once its hook has started `dockerd`, `gitleaks` and the three Docker hooks run. `zizmor` is skipped there, the request of its audit being refused with a 403. `ansible-lint` runs only after [the collections are installed](hosted-sessions.md#running-molecule). A run of a series of two commits took about four minutes with Docker and about three without it.
+In a [cloud session](hosted-sessions.md), once its hook has started `dockerd`, `gitleaks` and the three Docker hooks run. `zizmor` is skipped there, the request of its audit being refused with a 403. `ansible-lint` runs only after [the collections are installed](hosted-sessions.md#installing-the-dependencies). A run of a series of two commits took about four minutes with Docker and about three without it.
 
-A test fails when the pre-commit configuration holds a hook ending in `-docker` that is not listed, or a listed hook that the configuration does not have. The collections are present in a [cloud session](hosted-sessions.md) only once [installed](hosted-sessions.md#running-molecule).
+A test fails when the pre-commit configuration holds a hook ending in `-docker` that is not listed, or a listed hook that the configuration does not have. The collections are present in a [cloud session](hosted-sessions.md) only once [installed](hosted-sessions.md#installing-the-dependencies).
 
 ## The handover
 

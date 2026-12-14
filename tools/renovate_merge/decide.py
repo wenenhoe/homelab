@@ -92,8 +92,11 @@ def decide(proposal: Proposal, unexercised: frozenset[str]) -> Verdict:
         reasons.append(f"the release notes or description are at level `{reading.level}` ({categories})")
     reasons += _update_reasons(reading.updates, refresh)
     touched = sorted(set(proposal.files) & unexercised)
+    if refresh and touched:
+        touched = [path for path in digest.uncovered(proposal.diff, unexercised) if path in touched]
     if touched:
-        reasons.append(f"it changes a pin that no job runs: {', '.join(touched)}")
+        carried = ", to a reference no other changed file carries" if refresh else ""
+        reasons.append(f"it changes a pin that no job runs{carried}: {', '.join(touched)}")
     if not proposal.files:
         reasons.append("the list of changed files was not read")
     return Verdict(HELD if reasons else ENABLE, tuple(reasons))

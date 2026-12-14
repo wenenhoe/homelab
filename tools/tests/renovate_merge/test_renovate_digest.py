@@ -90,3 +90,26 @@ class TestCollect:
 )
 def test_only_the_refresh_group_branch_is_a_digest_refresh(branch: str, expected: bool) -> None:
     assert digest.is_refresh(branch) is expected
+
+
+class TestUncovered:
+    SCRIPT = "tools/s.sh"
+
+    def test_a_reference_another_file_carries_is_covered(self) -> None:
+        text = diff("docker/app/compose.yaml", f"image: x:1@{OLD}", f"image: x:1@{NEW}") + diff(self.SCRIPT, f"IMAGE=x:1@{OLD}", f"IMAGE=x:1@{NEW}")
+
+        assert digest.uncovered(text, frozenset({self.SCRIPT})) == []
+
+    def test_a_reference_no_other_file_carries_is_not(self) -> None:
+        text = diff("docker/app/compose.yaml", f"image: y:2@{OLD}", f"image: y:2@{NEW}") + diff(self.SCRIPT, f"IMAGE=x:1@{OLD}", f"IMAGE=x:1@{NEW}")
+
+        assert digest.uncovered(text, frozenset({self.SCRIPT})) == [self.SCRIPT]
+
+    def test_a_reference_only_another_unexercised_file_carries_is_not(self) -> None:
+        other = "tools/t.sh"
+        text = diff(other, f"IMAGE=x:1@{OLD}", f"IMAGE=x:1@{NEW}") + diff(self.SCRIPT, f"IMAGE=x:1@{OLD}", f"IMAGE=x:1@{NEW}")
+
+        assert digest.uncovered(text, frozenset({self.SCRIPT, other})) == [self.SCRIPT, other]
+
+    def test_a_file_that_gains_no_reference_is_not_covered(self) -> None:
+        assert digest.uncovered(diff(self.SCRIPT, "A=1", "A=2"), frozenset({self.SCRIPT})) == [self.SCRIPT]

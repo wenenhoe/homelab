@@ -1,6 +1,7 @@
 """The verdict on one Renovate pull request: it can hold a candidate back and never adds one."""
 
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -180,3 +181,38 @@ class TestCommandLine:
 
         assert decide.main(argv) == 2
         assert "cannot read the inputs" in capsys.readouterr().err
+
+
+class TestRefreshOfAPinNoJobRuns:
+    """A refresh moves a digest everywhere it is written, so a pin that no job runs is covered when a file a job reads carries the same reference."""
+
+    SCRIPT = "tools/openbao_utils/scripts/snapshot-push.sh"
+    REF = f"example/app:1.2@{NEW}"
+
+    def diff(self, *files: tuple[str, str]) -> str:
+        return "".join(f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n-{old}\n+{new}\n" for path, old, new in files)
+
+    def refresh_with(self, diff: str) -> Proposal:
+        return refresh(diff=diff, files=tuple(re.findall(r"^diff --git a/(\S+) ", diff, re.MULTILINE)))
+
+    def test_it_is_enabled_when_a_file_a_job_runs_carries_the_same_reference(self) -> None:
+        old = f"example/app:1.2@{OLD}"
+        diff = self.diff(("docker/app/compose.yaml", f"    image: {old}", f"    image: {self.REF}"), (self.SCRIPT, f"IMAGE={old}", f"IMAGE={self.REF}"))
+
+        assert decide.decide(self.refresh_with(diff), frozenset({self.SCRIPT})) == Verdict(ENABLE)
+
+    def test_it_is_held_when_only_the_unexercised_file_carries_the_reference(self) -> None:
+        old = f"example/app:1.2@{OLD}"
+        diff = self.diff(
+            ("docker/app/compose.yaml", f"    image: other/app:1@{OLD}", f"    image: other/app:1@{NEW}"), (self.SCRIPT, f"IMAGE={old}", f"IMAGE={self.REF}")
+        )
+
+        verdict = decide.decide(self.refresh_with(diff), frozenset({self.SCRIPT}))
+
+        assert verdict.action == HELD
+        assert any(f"no other changed file carries: {self.SCRIPT}" in item for item in verdict.reasons)
+
+    def test_it_is_held_when_the_unexercised_file_gains_no_reference(self) -> None:
+        diff = self.diff(("docker/app/compose.yaml", f"image: x:1@{OLD}", f"image: x:1@{NEW}"), (self.SCRIPT, "A=1", "A=2"))
+
+        assert decide.decide(self.refresh_with(diff), frozenset({self.SCRIPT})).action == HELD

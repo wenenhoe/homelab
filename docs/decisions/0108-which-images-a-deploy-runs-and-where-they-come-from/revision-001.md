@@ -90,7 +90,7 @@ can only stop a merge, never allow one.
   list and an actor on it can merge before the checks pass.
 - **A pull request that changes a pin no job runs is reviewed.** The workflow labels `needs-manual-review` a
   pull request whose diff touches a file on a committed list of the files that hold a pin and are read by no
-  job that runs the image, so the merge it would enable has no run behind it. A test fails when a file that
+  job that runs the image, so the merge it would enable has no run behind it. A digest refresh is exempt for a file whose new references a changed file a job does run carries too, since the pull request's checks then run that digest. A test fails when a file that
   holds a pin is on neither that list nor the watch set of a job that runs it.
 - **Everything else is reviewed.** A minor or major bump, a pre-release minor, a group that must move
   together or carries a check the notes ask for, and any pull request labelled `needs-manual-review` are

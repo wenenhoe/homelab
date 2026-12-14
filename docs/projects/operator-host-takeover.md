@@ -26,7 +26,7 @@ The VLAN 25 allowlist on the trusted-tier egress proxy, and moving the toolchain
 
 ## Decision
 
-Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `working`, so this project is `not-started` until the revision is `approved`. Its one open assumption, the laptop's FIDO2 key, is checked in Stage 1, and the proxy it relied on is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md). This project also carries out that record, `approved` and named in `also_implements:`: the trusted tier it builds has no consumer until this project's allowlist exists, so the record stays `approved` until this project closes, which accepts it. The project that closes last sets ADR 0058 `accepted`.
+Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `working`, so this project is `not-started` until the revision is `approved`. It has no open assumption, and the proxy it relied on is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md). This project also carries out that record, `approved` and named in `also_implements:`: the trusted tier it builds has no consumer until this project's allowlist exists, so the record stays `approved` until this project closes, which accepts it. The project that closes last sets ADR 0058 `accepted`.
 
 ## Execution plan
 
@@ -34,7 +34,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The VLAN 25 allowlist on the trusted-tier proxy, and the check of the laptop's FIDO2 key against a scratch VM that ADR 0058's assumption describes | Not started | A canary in VLAN 25 reaches every allowlisted destination and no other, the key logs in with PIN and touch, and ADR 0058 can be `approved` |
+| 1 | The VLAN 25 allowlist on the trusted-tier proxy | Not started | A canary in VLAN 25 reaches every allowlisted destination and no other |
 | 2 | Move the controller: toolchain, `main-domain`, a freshly issued AppRole secret, the Tofu credentials file, the shared SSH key. No credential moves before Stage 1 | Not started | A deploy in check mode, a `tofu plan`, and an `openbao_utils.shell` login all succeed from the operator host, and then `vault-bootstrap` is bound to the host's address and the lldap web route is limited to it |
 
 Stage status is `Not started`, `In progress`, or `Done`.

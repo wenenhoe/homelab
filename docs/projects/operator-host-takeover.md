@@ -26,7 +26,7 @@ The VLAN 25 allowlist on the trusted-tier egress proxy, and moving the toolchain
 
 ## Decision
 
-Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `working`, so this project is `not-started` until the revision is `approved`. It has no open assumption, and the proxy it relied on is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md). This project also carries out that record, `approved` and named in `also_implements:`: the trusted tier it builds has no consumer until this project's allowlist exists, so the record stays `approved` until this project closes, which accepts it. The project that closes last sets ADR 0058 `accepted`.
+Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `approved`, with no open assumption. The proxy it relied on is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md). This project also carries out that record, `approved` and named in `also_implements:`: the trusted tier it builds has no consumer until this project's allowlist exists, so the record stays `approved` until this project closes, which accepts it. The project that closes last sets ADR 0058 `accepted`.
 
 ## Execution plan
 

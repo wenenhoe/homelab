@@ -7,10 +7,7 @@ short: Operator work host
 solution: A small headless VM in VLAN 25, reachable over SSH only from the maintainer's laptop with a hardware-backed key, that becomes the controller
 summary: Where Ansible, Tofu, the tools utilities, and break-glass access run, on a host that holds the infrastructure credentials and handles no untrusted content.
 topic: deployment-platform
-status: working
-relies_on:
-  - adr: ADR-0116
-    reason: "Its outbound rule sends the host's Internet traffic through the trusted-tier proxy that ADR 0116 sets, under an allowlist of its own for this VLAN."
+status: approved
 ---
 
 # 0058. Where operator work runs
@@ -55,7 +52,7 @@ flowchart LR
 
 - **Access.** SSH only, from the maintainer's laptop, over a Tailscale route to VLAN 25. The laptop authenticates with a dedicated hardware-backed FIDO2 key (PIN and touch required) whose private half never leaves the token. The tailnet policy replaces its allow-all grant with explicit grants: the laptop reaches VLAN 25 on port 22, no other source has a grant for that route, existing access the maintainer needs is re-granted explicitly, and `tests` assert both. The coding-agent host has no path to it.
 - **Tokens.** Both of the maintainer's tokens have a key registered on the host, and one is kept offline as the spare. Losing both leaves recovery through the Proxmox node: the VM's console, or re-provisioning with a new key.
-- **Outbound.** Default-deny at OPNsense. Internal destinations are allowed by address and port; Internet destinations only through the trusted-tier proxy of [ADR 0116 (Egress for default-deny zones)](../0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), under an allowlist for this VLAN that is separate from the coding-agent VLAN's.
+- **Outbound.** Default-deny at OPNsense. Internal destinations are allowed by address and port; Internet destinations only through the trusted-tier proxy of [ADR 0116 (Egress for default-deny zones)](../0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), under an allowlist for this VLAN that is separate from the coding-agent VLAN's. The allowlist is built by [`operator-host-takeover.md`](../../projects/operator-host-takeover.md), before any credential moves onto the host.
 - **Contents.** The toolchain (`uv`, Ansible, OpenTofu, `bao`, git) and the credentials above. No desktop, browser, editor beyond a terminal one, or software that handles untrusted content. It clones the public repo anonymously and holds no push credential.
 - **Flow.** Changes reach it only as reviewed commits on `main`, pulled after the maintainer pushes them.
 - **Own configuration.** Applied to itself over a local connection, like the `controller` group today. It patches itself with unattended security updates.

@@ -22,7 +22,7 @@ def patch_bump(**changes: object) -> Proposal:
     return replace(
         Proposal(
             number=7,
-            author=decide.APP_LOGIN,
+            author="wenenhoe-renovate[bot]",
             base=decide.BASE,
             branch="renovate/tool-1.x",
             labels=frozenset({CANDIDATE}),
@@ -57,6 +57,11 @@ def refresh(**changes: object) -> Proposal:
 )
 def test_step_names_what_a_change_is(old: str, new: str, expected: str) -> None:
     assert decide.step(old, new) == expected
+
+
+@pytest.mark.parametrize("login", ["wenenhoe-renovate[bot]", "app/wenenhoe-renovate"])
+def test_the_app_is_known_by_the_name_the_api_and_the_gh_cli_give_it(login: str) -> None:
+    assert decide.decide(patch_bump(author=login), frozenset()) == Verdict(ENABLE)
 
 
 def test_a_patch_bump_with_clean_notes_is_enabled() -> None:

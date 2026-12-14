@@ -31,6 +31,8 @@ The CD agent absorbs deploy, maintenance, rotation, and freshness ([`cd-agent.md
 
 VMIDs 250 to 299, VLAN 25, are reserved and unused ([`vm-provisioning.md`](../../topics/infra/vm-provisioning.md)). The Tailscale subnet router advertises only VLAN 20 today ([`network-infra.md`](../../topics/infra/network-infra.md)), and routes for VLANs 25 and 40 are expected to be added under Tailscale ACLs. The tailnet's policy is the default allow-all grant, so every node reaches every advertised route. Tailscale denies by default once a policy lists specific grants, accepts a subnet CIDR as a destination, and rejects a policy save when a `tests` assertion fails. The controller AppRole is unbound by CIDR because the controller has had no fixed address ([`auth.md`](../../topics/security/openbao/auth.md)).
 
+The laptop's key to this host is a FIDO2 `ed25519-sk` key, one on each token, made with `ssh-keygen -t ed25519-sk -O verify-required` in the OpenSSH client Windows 11 ships (9.5p2). It is not resident: the file on the laptop is a handle only its token can use. A host whose `authorized_keys` line for the key begins `verify-required` accepts the login from either token.
+
 **Threat model.** The adversary is a compromised session on the maintainer's laptop, which is the workstation ([ADR 0056 (Workstation credentials)](../0056-credentials-held-by-the-maintainer-workstation/revision-000.md)), or a compromised agent host. The asset is the infrastructure credentials. The attack path is any network path to this host, or content merged into `main` that it later runs. The second path is the review gate in [ADR 0050 (Agent changes to production)](../0050-agent-authored-changes-reaching-production/revision-000.md). A third is a compromised dependency or tool on the host itself sending credentials out; the outbound allowlist below limits where, and cannot stop exfiltration through an allowed destination. A fourth is the laptop's own key to this host: a hardware-backed key cannot be copied or used silently by a compromised session, and cannot protect a session the maintainer opens from a compromised client.
 
 ## Decision
@@ -66,12 +68,6 @@ flowchart LR
 - **A separate workstation, so the laptop holds no key to this host.** The earlier design: a workstation VM with no path here. Costs a VM's memory on a node with limited headroom and a remote-access path to reach it, and the laptop would still be the only device that can open this host. Rejected for the hardware-backed key.
 - **The CD agent.** Zero inbound ports and pollers only; interactive operator access does not fit. Rejected.
 - **Wait for the CD agent.** Does not cover Tofu or break-glass, and is blocked on [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md). Rejected.
-
-## Assumptions
-
-- **Claim:** Windows 11's OpenSSH client on the laptop authenticates to this host with a FIDO2 `ed25519-sk` key that requires PIN and touch, with a key on each of the two tokens.
-  **Breaks if wrong:** the key falls back to a PIV or smartcard key, or SSH runs from WSL2 with USB passthrough, and the laptop-side setup changes.
-  **Checked by:** a throwaway spike: generate a key on each token and log in to a scratch VM from the laptop, using the client Windows ships and, if that fails, the current Win32-OpenSSH release.
 
 ## Consequences
 

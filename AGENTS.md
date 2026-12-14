@@ -81,6 +81,11 @@ access, see
   anything else, and if `HEAD` differs from its tip, `git reset --hard` to the
   tip, which is safe because nothing has been written yet. Never fetch, rebase or
   merge `origin/main` into it, or move off it. Such a branch delivers nothing.
+- **Install the dependencies in a new cloud session**, whatever the task:
+  `(cd tools && python3 -m cloud_session.install)`, once, before the first
+  `pre-commit`, `pytest`, Molecule or `deliver_series` run. The session's hook
+  does not do it, and every one of those runs needs it
+  ([`hosted-sessions.md`](docs/topics/engineering/hosted-sessions.md#installing-the-dependencies)).
 - **Never write to GitHub**: no push, branch, pull request, comment or other API
   write, by any tool. A change is handed to the maintainer as files, as
   [`writing-a-series.md`](docs/topics/engineering/writing-a-series.md) describes.

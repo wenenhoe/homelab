@@ -2,11 +2,23 @@
 id: PROJ-operator-host
 title: Operator Host
 type: project
-status: not-started
+status: building
 blocked: false
 summary: A headless VM in VLAN 25, reachable only from the maintainer's laptop, with its network rules, tailnet route and hardened baseline, ready to take the controller.
 decision: ADR-0058/0
-plan: draft
+allowed_paths:
+  - ansible/roles/operator_host/**
+  - ansible/playbooks/operator-host.yaml
+  - ansible/inventory/inventory.yaml
+  - ansible/inventory/group_vars/operator_host.yaml
+  - ansible/inventory/group_vars/all/main.yaml
+  - ansible/molecule-coverage/thresholds.yaml
+  - docs/topics/infra/operator-host.md
+  - docs/topics/infra/tailnet-policy.md
+  - docs/topics/infra/network-infra.md
+  - docs/topics/infra/vm-provisioning.md
+  - docs/topics/infra/host-hardening.md
+  - docs/topics/infra/tofu/opnsense-gateway.md
 also_implements:
   - ADR-0043/0
 super_project: controller-separation
@@ -20,9 +32,11 @@ Builds the small host that will run the controller away from the workstation: th
 
 VLAN 25 and its rules, the Tailscale route and ACL for it, the VM, and an `operator_host` role. Not in scope: the egress allowlist and moving the toolchain and credentials onto the host ([`operator-host-takeover.md`](operator-host-takeover.md)), setting up the laptop as the workstation ([`workstation-management.md`](workstation-management.md)), retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), and shrinking the credentials as the CD agent lands ([`cd-agent.md`](cd-agent.md), [`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)).
 
+Not in: `tools/`, `restore_all.py` and the playbooks, which the flows below were read from and this project does not edit.
+
 ## Decision
 
-Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `working`, so this project is `not-started` until the revision is `approved`. [`operator-host-takeover.md`](operator-host-takeover.md) names the same revision and carries it to `approved` and, as the last project to close, `accepted`.
+Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `approved`, with no open assumption. [`operator-host-takeover.md`](operator-host-takeover.md) names the same revision, and the last project to close sets it `accepted`.
 
 ## Execution plan
 
@@ -30,7 +44,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | VLAN 25 with default-deny rules built by hand, its tailnet grant, and the hardware-backed key | Not started | The laptop logs in to a scratch VM in the VLAN with a key on each token; the coding-agent VLAN and every other tailnet node cannot reach it |
+| 1 | VLAN 25 with default-deny rules built by hand, its tailnet grant, and the hardware-backed key | In progress | The laptop logs in to a scratch VM in the VLAN with a key on each token; the coding-agent VLAN and every other tailnet node cannot reach it |
 | 2 | VM 252 and the `operator_host` role, applied locally, including the hardening baseline's role | Not started | The role converges idempotently, SSH accepts only the dedicated hardware-backed keys, both tokens log in to the operator host, and a login with no token present fails |
 
 Stage status is `Not started`, `In progress`, or `Done`.
@@ -65,7 +79,7 @@ Internet, over 443: GitHub (`git pull`, the `bao` binary, provider releases), Py
 
 ## Agent handoff
 
-- **Allowed to change:** not scoped yet; `allowed_paths` is added, in its own change, before an agent implements a stage.
+- **Allowed to change:** `allowed_paths` in the frontmatter.
 - **Must not change:** other hosts' inventory entries, the `all.vars` SSH key, existing OpenBao policies.
 - **Relevant files and interfaces:** `ansible/inventory/inventory.yaml`, `docs/topics/infra/network-infra.md`.
 - **Required checks:** `pre-commit run --all-files`; the role's Molecule scenario.

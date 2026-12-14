@@ -19,7 +19,8 @@ from pathlib import Path
 from renovate_merge import analysis, changelog, digest
 from renovate_merge.flags import LEVEL_NONE
 
-APP_LOGIN = "wenenhoe-renovate[bot]"
+# The REST API names the app `wenenhoe-renovate[bot]`; `gh pr view --json author` names the same app `app/wenenhoe-renovate`.
+APP_LOGINS = frozenset({"wenenhoe-renovate[bot]", "app/wenenhoe-renovate"})
 BASE = "maintenance"
 CANDIDATE = "automerge-candidate"
 HOLD = "needs-manual-review"
@@ -73,8 +74,8 @@ def step(old: str, new: str) -> str:
 def decide(proposal: Proposal, unexercised: frozenset[str]) -> Verdict:
     """`not-a-candidate` unless the pull request is the Renovate app's, into `maintenance`, labelled a candidate by Renovate's rule. A candidate is held back
     for every reason below and enabled when none holds."""
-    if proposal.author != APP_LOGIN:
-        return Verdict(SKIP, (f"the author is {proposal.author}, not {APP_LOGIN}",))
+    if proposal.author not in APP_LOGINS:
+        return Verdict(SKIP, (f"the author is {proposal.author}, not the Renovate app",))
     if proposal.base != BASE:
         return Verdict(SKIP, (f"it targets {proposal.base}, not {BASE}",))
     if CANDIDATE not in proposal.labels:

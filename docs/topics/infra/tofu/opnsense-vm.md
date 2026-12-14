@@ -183,13 +183,14 @@ read -rsp 'opnsense_api_key: ' key; echo; read -rsp 'opnsense_api_secret: ' secr
 ```sh
 (umask 077; printf 'API_KEY=%q\nAPI_SECRET=%q\nLAN_IP=%q\n' "$key" "$secret" "$lan_ip" > ~/.opnsense-update.env)
 unset key secret
-bash tofu/scratch/opnsense/update_gateway.sh ~/.opnsense-update.env ~/opnsense-firstboot/gateway-cert.pem 26.1.11 ~/opnsense-update
+release=$(sed -n 's/^opnsense_gateway_release: "\(.*\)"$/\1/p' ansible/roles/opnsense_gateway/defaults/main.yaml)
+bash tofu/scratch/opnsense/update_gateway.sh ~/.opnsense-update.env ~/opnsense-firstboot/gateway-cert.pem "$release" ~/opnsense-update
 rm ~/.opnsense-update.env
 ```
 
 The key and secret are the credentials file's `opnsense_api_key` and `opnsense_api_secret`,
 and `gateway-cert.pem` is the file the first boot wrote. The gateway reboots, and the
-script fails unless it answers on 26.1.11 afterwards with the seeded key still accepted.
+script fails unless it answers on that release afterwards with the seeded key still accepted.
 Before the play has written its rules the operator host reaches only port 443, so the
 snapshot a run of the play is preceded by is taken on the node, with `qm snapshot`, and not
 with the snapshot token over the API.

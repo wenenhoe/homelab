@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copy Tofu's state to B2, GPG-encrypted, under a new key each run
-# (ADR 0103 - decisions/0103-where-tofus-state-is-held/revision-000.md).
+# (ADR 0103 - decisions/0103-where-tofus-state-is-held/revision-001.md).
 # Run it from anywhere on the host that runs Tofu after each apply.
 #
 # `tofu state pull` prints the state decrypted, so the plaintext exists only
@@ -8,7 +8,7 @@
 # backup key straight away, and the directory is removed on every exit.
 # The B2 key can write but not delete, so each run uses a new object name
 # and `rclone copy` is the only verb. rclone is the throwaway container
-# every other caller uses (`rclone/rclone:1.75`).
+# every other caller uses, at the same pinned release and digest.
 #
 # The two env files come from tools/cloud_credentials/create_state_keys.py.
 # The R2 one is sourced for the pull only and the B2 one for the rclone
@@ -85,7 +85,7 @@ echo "Pushing to b2:${bucket}/state/..."
 if ! docker run --rm \
   -v "${rclone_conf}:/config/rclone/rclone.conf:ro" \
   -v "${staging}:/data:ro" \
-  rclone/rclone:1.75 \
+  rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 \
   copy "/data/$(basename "$enc")" "b2:${bucket}/state/"; then
   echo "Push to b2 FAILED" >&2
   exit 1

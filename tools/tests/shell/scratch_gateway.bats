@@ -10,6 +10,8 @@ setup() {
   URL=https://mirror.example.net/releases/26.1/OPNsense-26.1.6-nano-amd64.img.bz2
   SUM=$(printf '0%.0s' $(seq 64))
   export NODE=root@pve PROXMOX_ENDPOINT=https://pve:8006/ PROXMOX_API_TOKEN='tofu@pve!t=token-secret' MIN_FREE_KB=1 GATE_TRIES=2 GATE_WAIT=0
+  mkdir -p "$TEST_ROOT/ansible/roles/opnsense_gateway/defaults"
+  printf 'opnsense_gateway_release: "26.1.11"\n' > "$TEST_ROOT/ansible/roles/opnsense_gateway/defaults/main.yaml"
   MOD="$TEST_ROOT/tofu/modules/proxmox_opnsense_vm"
   mkdir -p "$MOD/seed" "$MOD/first_boot"
   # The repo's own builder and first-boot script are tested on their own; here they record the call.

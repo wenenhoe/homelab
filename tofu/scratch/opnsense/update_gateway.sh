@@ -37,7 +37,9 @@ check() { # check NAME EXIT_STATUS
 note() { echo "  $*"; }
 
 name=$(openssl x509 -in "$cert" -noout -ext subjectAltName | grep -o 'DNS:[^, ]*' | head -n1 | cut -c5-)
-api() { curl -s --noproxy "*" --max-time "${API_TIMEOUT:-60}" --cacert "$cert" --resolve "$name:$port:$ip" -u "$API_KEY:$API_SECRET" "$@"; }
+# The credentials go to curl as a config file on a descriptor, not as an argument, which any local user can read in the process list.
+curl_auth() { local k=${API_KEY//\\/\\\\} s=${API_SECRET//\\/\\\\}; printf 'user = "%s:%s"\n' "${k//\"/\\\"}" "${s//\"/\\\"}"; }
+api() { curl -s --noproxy "*" --max-time "${API_TIMEOUT:-60}" --cacert "$cert" --resolve "$name:$port:$ip" -K <(curl_auth) "$@"; }
 get() { api "https://$name:$port/api/$1"; }
 post() { api -X POST -d '' "https://$name:$port/api/$1"; }
 

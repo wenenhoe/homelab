@@ -14,7 +14,7 @@ repository.
 
 ## Remote state
 
-[ADR 0103](../../../decisions/0103-where-tofus-state-is-held/revision-000.md) decides
+[ADR 0103](../../../decisions/0103-where-tofus-state-is-held/revision-001.md) decides
 where state lives. [`tofu/backend.tf`](../../../../tofu/backend.tf) declares the `s3`
 backend and holds no secret.
 

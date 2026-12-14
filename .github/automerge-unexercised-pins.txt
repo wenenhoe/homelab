@@ -15,3 +15,4 @@ tools/ci/provenance/verify.py
 tools/cloud_session/apt_proxy.py
 tools/openbao_utils/scripts/snapshot-pull.sh
 tools/openbao_utils/scripts/snapshot-push.sh
+tools/tofu_state/state-copy-push.sh

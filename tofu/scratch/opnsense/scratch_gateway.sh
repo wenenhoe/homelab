@@ -20,7 +20,7 @@
 #   a scratch gateway its WAN; `none` for an untagged WAN), SEED_VLANS (comma-separated VLAN tags the seed adds on the LAN device, for a zone
 #   the seed does not carry yet, such as 11,20,25,30,35,40,45,50,55,60; unset takes the seed's scratch list),
 #   TOFU (default tofu), SSH_CONTROL_PATH (socket of an ssh master connection opened
-#   by hand, for a node that takes a password), WANT_VERSION (default 26.1.11),
+#   by hand, for a node that takes a password), WANT_VERSION (default the role's opnsense_gateway_release),
 #   ALLOW_LATEST=1, LOCAL_PORT (default 8443), UPLOAD_IMAGE=1, PURGE_IMAGE=1, MIN_FREE_KB (free
 #   space required where OUT_DIR is with UPLOAD_IMAGE=1, default 8000000).
 set -euo pipefail
@@ -40,7 +40,12 @@ wan_bridge=${WAN_BRIDGE:-vmbr1}
 # can express, since it drops an empty value.
 wan_vlan=${WAN_VLAN_ID:-10}
 [ "$wan_vlan" != none ] || wan_vlan=
-want_version=${WANT_VERSION:-26.1.11}
+release=$(sed -n 's/^opnsense_gateway_release: "\(.*\)"$/\1/p' "$repo/ansible/roles/opnsense_gateway/defaults/main.yaml")
+[ -n "$release" ] || {
+  echo "no opnsense_gateway_release in the role's defaults" >&2
+  exit 1
+}
+want_version=${WANT_VERSION:-$release}
 local_port=${LOCAL_PORT:-8443}
 tofu=${TOFU:-tofu}
 # The seed gives the gateway this LAN address, and the node takes another on the same bridge. The seed admits the

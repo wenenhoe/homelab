@@ -74,7 +74,7 @@ radius than the other two rotation credentials
 ### Tofu state keys
 
 `create_state_keys.py` mints the two credentials of
-[Tofu's remote state](../../../decisions/0103-where-tofus-state-is-held/revision-000.md): an
+[Tofu's remote state](../../../decisions/0103-where-tofus-state-is-held/revision-001.md): an
 `opentofu-state` R2 token that reads, writes and deletes, and a write-only B2 key on
 `opentofu-state-b2`. Both expire quarterly and are verified over rclone. They go to
 files, not OpenBao, because Tofu has to be able to rebuild the host that runs OpenBao

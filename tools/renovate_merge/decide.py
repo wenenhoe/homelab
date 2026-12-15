@@ -1,7 +1,8 @@
-"""Would a Renovate pull request merge without a person, and if not, why not.
+"""Whether a Renovate pull request may merge without a person, and if not, why not.
 
 `python3 -m renovate_merge.decide --pr pr.json --files files.txt --diff diff.txt --unexercised LIST` reads what the workflow fetched about one pull request and
-prints a verdict as Markdown. It changes nothing on GitHub. Standard library only, since a workflow's own python3 runs it.
+prints a verdict as Markdown, and with `--verdict FILE` writes its action there. It changes nothing on GitHub: the workflow acts.
+Standard library only, since a workflow's own python3 runs it.
 
 Whether a class may merge unattended is Renovate's rule: it labels the pull request `automerge-candidate`. Everything here can only hold a pull request back.
 The release notes are an upstream's text, so no word in them adds a pull request to the class.
@@ -116,14 +117,13 @@ def _update_reasons(updates: list[changelog.Update], refresh: bool) -> list[str]
 
 def markdown(proposal: Proposal, verdict: Verdict) -> str:
     """The verdict as a job summary. What a pull request says is quoted as data and never interpreted."""
-    heading = {ENABLE: "Would enable auto-merge", HELD: "Would label `needs-manual-review`", SKIP: "Not a candidate"}[verdict.action]
+    heading = {ENABLE: "Enable auto-merge", HELD: "Label `needs-manual-review`", SKIP: "Not a candidate"}[verdict.action]
     lines = [f"## #{proposal.number}: {heading}", ""]
     lines += [f"- {reason}" for reason in verdict.reasons]
     if verdict.action == ENABLE:
         lines.append(
             "- the author, base and label are Renovate's, the notes carry no flag, every update is of the class, and no changed file is a pin that no job runs"
         )
-    lines += ["", "This run changes nothing on the pull request."]
     return "\n".join(lines) + "\n"
 
 
@@ -154,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--files", type=Path, required=True)
     parser.add_argument("--diff", type=Path)
     parser.add_argument("--unexercised", type=Path, required=True)
+    parser.add_argument("--verdict", type=Path, help="write the action, one of enable, hold or not-a-candidate, to this file")
     args = parser.parse_args(argv)
     try:
         proposal = load(args.pr, args.files, args.diff)
@@ -163,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     verdict = decide(proposal, unexercised)
     print(markdown(proposal, verdict), end="")
+    if args.verdict:
+        args.verdict.write_text(verdict.action + "\n", encoding="utf-8")
     return 0
 
 

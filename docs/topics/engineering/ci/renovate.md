@@ -52,14 +52,22 @@ Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (I
 
 Renovate's own `automerge` is off. Package rules only label: a digest refresh and a patch bump of a docker image get `automerge-candidate`, and a version update of OpenBao, rclone, step-ca, step-cli, LLDAP or the Beszel hub and agent gets `needs-manual-review`. [ADR 0108](../../../decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md) sets which pull requests may merge without a person.
 
-`.github/workflows/renovate-automerge.yml` runs on each Renovate pull request, checks out the base commit, and runs `python3 -m renovate_merge.decide` on the pull request's description, changed files and, for a digest refresh, its diff. It writes to the job summary what it would do and changes nothing on the pull request. The verdict is `Would enable auto-merge` only when:
+`.github/workflows/renovate-automerge.yml` runs on each Renovate pull request, checks out the base commit, and runs `python3 -m renovate_merge.decide` on the pull request's description, changed files and, for a digest refresh, its diff. The verdict is in the job summary, and the workflow acts on it with the run's own `GITHUB_TOKEN`, never the Renovate app's, since the app is a bypass actor of the ruleset:
 
-- the author is `wenenhoe-renovate[bot]`, the base is `maintenance` and the label is Renovate's;
+| Verdict | What the workflow does |
+| :--- | :--- |
+| enable | `gh pr merge --auto --merge` for the head commit it read; GitHub merges when the required checks pass |
+| hold | turns auto-merge off and adds `needs-manual-review` |
+| not a candidate | nothing |
+
+It enables only when:
+
+- the author is the Renovate app, the base is `maintenance` and the label is Renovate's;
 - the description is at level `none` in the [scan](../reviewing-renovate-updates.md), and on a refresh no changed line of the diff changes a tag;
 - every update in the table is a digest change (a refresh) or a patch (any other pull request);
 - no changed file is on `.github/automerge-unexercised-pins.txt`, the files that hold a pin and that no job runs the image from. A digest refresh may change such a file when every reference it gains there is also gained by a changed file that is not on the list, because a job then runs that digest.
 
-Any other reason for holding is listed in the summary. `renovate-automerge-trial.yml` is run by hand on one candidate to show that the job token may enable auto-merge on an app-authored pull request; it is removed once that is shown. A diff that cannot be read holds a refresh.
+Any other reason for holding is listed in the summary. A diff that cannot be read holds a refresh. A push to the branch starts the workflow again; auto-merge was enabled for the earlier commit, so GitHub does not merge the new one under that verdict.
 
 `tools/tests/renovate_merge/test_unexercised_pins.py` derives that list from the tree and fails when a file holding a pin is on neither the list nor the watch set of a job that runs it, so add a new file to the list or give a job a watch on it.
 

@@ -137,11 +137,9 @@ def test_a_refresh_that_carries_only_the_lookup_notice_is_still_enabled() -> Non
     assert decide.decide(refresh(body=notice + REFRESH_BODY), frozenset()).action == ENABLE
 
 
-def test_the_summary_says_it_changes_nothing() -> None:
-    text = decide.markdown(patch_bump(), Verdict(ENABLE))
-
-    assert text.startswith("## #7: Would enable auto-merge")
-    assert "This run changes nothing on the pull request." in text
+def test_the_summary_names_the_action() -> None:
+    assert decide.markdown(patch_bump(), Verdict(ENABLE)).startswith("## #7: Enable auto-merge")
+    assert decide.markdown(patch_bump(), Verdict(HELD, ("why",))).startswith("## #7: Label `needs-manual-review`\n\n- why")
 
 
 class TestCommandLine:
@@ -166,7 +164,21 @@ class TestCommandLine:
         argv = self.inputs(tmp_path, patch_bump(files=("tools/x.py",)))
 
         assert decide.main(argv) == 0
-        assert "Would label `needs-manual-review`" in capsys.readouterr().out
+        assert "Label `needs-manual-review`" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("proposal", "action"),
+        [
+            pytest.param(patch_bump(), ENABLE, id="enable"),
+            pytest.param(patch_bump(files=("tools/x.py",)), HELD, id="hold"),
+            pytest.param(patch_bump(labels=frozenset()), SKIP, id="skip"),
+        ],
+    )
+    def test_it_writes_the_action_for_the_workflow_to_read(self, tmp_path: Path, proposal: Proposal, action: str) -> None:
+        verdict = tmp_path / "verdict.txt"
+
+        assert decide.main([*self.inputs(tmp_path, proposal), "--verdict", str(verdict)]) == 0
+        assert verdict.read_text(encoding="utf-8") == action + "\n"
 
     def test_it_reads_a_missing_diff_file_of_a_refresh_as_unread(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         argv = self.inputs(tmp_path, refresh())

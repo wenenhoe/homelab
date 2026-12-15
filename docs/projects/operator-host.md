@@ -14,12 +14,15 @@ allowed_paths:
   - ansible/inventory/group_vars/all/main.yaml
   - ansible/inventory/host_vars/tailscale.yaml
   - ansible/molecule-coverage/thresholds.yaml
+  - ansible/tests/playbook_tiers.toml
   - docs/topics/infra/operator-host.md
   - docs/topics/infra/tailnet-policy.md
   - docs/topics/infra/network-infra.md
   - docs/topics/infra/vm-provisioning.md
   - docs/topics/infra/host-hardening.md
   - docs/topics/infra/tofu/opnsense-gateway.md
+  - docs/topics/deploy/ansible.md
+  - docs/topics/testing/molecule-testing.md
 also_implements:
   - ADR-0043/0
 super_project: controller-separation

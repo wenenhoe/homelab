@@ -22,6 +22,9 @@ tests = ["ansible/tests/test_bootstrap_security.py"]
 ["cd-agent.yaml"]
 tier = "roles-only"
 
+["operator-host.yaml"]
+tier = "roles-only"
+
 ["ci_boot_test.yaml"]
 tier = "gate"
 tests = [".github/workflows/_compose-boot-test.yml"]

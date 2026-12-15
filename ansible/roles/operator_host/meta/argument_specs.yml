@@ -1,0 +1,28 @@
+---
+argument_specs:
+  main:
+    short_description: Configure the operator host's SSH access and baseline
+    description:
+      - >-
+        Run on the operator host, against itself over a local connection, and refuses any other
+        machine. Allows SSH only as the one admin user, only with the listed hardware-backed
+        keys, and applies the host hardening baseline.
+      - >-
+        The role checks each input's shape with assertions, since a spec cannot look inside a
+        value. The inputs are in `docs/topics/infra/operator-host.md`.
+    options:
+      operator_host_address:
+        type: str
+        required: true
+        description: The host's own IPv4 address, which the role requires to be one of the machine's addresses.
+      operator_host_admin_user:
+        type: str
+        required: true
+        description: The one account allowed to log in over SSH.
+      operator_host_authorized_keys:
+        type: list
+        elements: str
+        required: true
+        description: >-
+          The public halves of the `sk-ssh-ed25519@openssh.com` keys, one for each token, at least
+          two. The role writes each with `verify-required`.

@@ -1,0 +1,61 @@
+---
+# Each case is the role run with one thing wrong; it must fail on the check that names that thing.
+# A bare `rescue:` could not tell the expected failure from an unrelated one (see
+# restore/molecule/validation_failure).
+- name: Converge
+  hosts: all
+  gather_facts: true
+  # A check that stopped working must not let the role change the control node.
+  check_mode: true
+  vars:
+    operator_host_valid:
+      operator_host_address: 192.168.25.2
+      operator_host_admin_user: opadmin
+      operator_host_authorized_keys:
+        - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a
+        - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAABHNzaDo= token-b
+    operator_host_cases:
+      - name: a single key
+        override:
+          operator_host_authorized_keys:
+            - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a
+        expect: at least two distinct keys
+      - name: the same key twice
+        override:
+          operator_host_authorized_keys:
+            - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a
+            - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-b
+        expect: at least two distinct keys
+      - name: a key that is not hardware-backed
+        override:
+          operator_host_authorized_keys:
+            - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a
+            - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg token-b
+        expect: must be an sk-ssh-ed25519@openssh.com public key
+      - name: a key carrying options of its own
+        override:
+          operator_host_authorized_keys:
+            - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a
+            - >-
+              command="/bin/true"
+              sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAABHNzaDo=
+        expect: must be an sk-ssh-ed25519@openssh.com public key
+      - name: root as the admin user
+        override: {operator_host_admin_user: root}
+        expect: a plain non-root user name
+      - name: an admin user name carrying a space
+        override: {operator_host_admin_user: "opadmin root"}
+        expect: a plain non-root user name
+      - name: a wildcard address
+        override: {operator_host_address: "*"}
+        expect: must be one literal IPv4 address
+      - name: the machine Ansible is running on
+        override: {}
+        expect: refuses a machine that does not hold 192.168.25.2
+  tasks:
+    - name: Run the role once per bad input, expecting each to be refused
+      ansible.builtin.include_tasks: tasks/case.yml
+      loop: "{{ operator_host_cases }}"
+      loop_control:
+        loop_var: operator_host_case
+        label: "{{ operator_host_case.name }}"

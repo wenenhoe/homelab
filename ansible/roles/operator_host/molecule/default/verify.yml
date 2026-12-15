@@ -1,0 +1,80 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    # --- The keys: root's, one line each, each requiring the PIN and a touch -----
+    - name: Stat the admin user's key file
+      ansible.builtin.stat:
+        path: /etc/ssh/operator-host-keys/opadmin
+      register: operator_host_verify_keys_stat
+
+    - name: Read it back
+      ansible.builtin.slurp:
+        src: /etc/ssh/operator-host-keys/opadmin
+      register: operator_host_verify_keys
+
+    - name: Confirm it is root's and not writable by anyone else, with both keys and no other line
+      ansible.builtin.assert:
+        that:
+          - operator_host_verify_keys_stat.stat.pw_name == 'root'
+          - operator_host_verify_keys_stat.stat.mode == '0644'
+          - operator_host_verify_lines | length == 2
+          - operator_host_verify_lines | select('match', operator_host_verify_pattern) | list | length == 2
+      vars:
+        operator_host_verify_lines: "{{ (operator_host_verify_keys.content | b64decode).splitlines() }}"
+        operator_host_verify_pattern: '^verify-required sk-ssh-ed25519@openssh\.com AAAA[A-Za-z0-9+/]+={0,2} token-[ab]$'
+
+    - name: Let ssh-keygen read both lines as hardware-backed keys
+      ansible.builtin.command: ssh-keygen -l -f /etc/ssh/operator-host-keys/opadmin
+      register: operator_host_verify_fingerprints
+      changed_when: false
+
+    - name: Confirm both are ED25519-SK keys
+      ansible.builtin.assert:
+        that:
+          - operator_host_verify_fingerprints.stdout_lines | length == 2
+          - operator_host_verify_fingerprints.stdout_lines | select('search', 'ED25519-SK') | list | length == 2
+
+    # --- sshd's effective configuration --------------------------------------------
+    - name: Evaluate sshd's effective configuration for the admin user
+      ansible.builtin.command: "/usr/sbin/sshd -T -C user=opadmin,addr=192.168.20.5,host=probe,laddr=192.168.25.2,lport=22"
+      register: operator_host_verify_sshd
+      changed_when: false
+
+    - name: Confirm only hardware-backed keys and only the admin user are accepted
+      ansible.builtin.assert:
+        that:
+          - "'allowusers opadmin' in operator_host_verify_sshd.stdout_lines"
+          - "'permitrootlogin no' in operator_host_verify_sshd.stdout_lines"
+          - "'authenticationmethods publickey' in operator_host_verify_sshd.stdout_lines"
+          - "'pubkeyacceptedalgorithms sk-ssh-ed25519@openssh.com' in operator_host_verify_sshd.stdout_lines"
+          - "'passwordauthentication no' in operator_host_verify_sshd.stdout_lines"
+          - "'kbdinteractiveauthentication no' in operator_host_verify_sshd.stdout_lines"
+          - "'authorizedkeysfile /etc/ssh/operator-host-keys/%u' in operator_host_verify_sshd.stdout_lines"
+          - "'allowagentforwarding no' in operator_host_verify_sshd.stdout_lines"
+          - "'allowtcpforwarding no' in operator_host_verify_sshd.stdout_lines"
+          - "'x11forwarding no' in operator_host_verify_sshd.stdout_lines"
+
+    # The reload handler ran against a real unit, so the daemon is up with the drop-in.
+    - name: Read the state of ssh.service
+      ansible.builtin.systemd:
+        name: ssh.service
+      register: operator_host_verify_unit
+
+    - name: Confirm the unit is not failed
+      ansible.builtin.assert:
+        that:
+          - operator_host_verify_unit.status.ActiveState in ['active', 'inactive']
+
+    # --- The baseline --------------------------------------------------------------
+    - name: Read the effective periodic apt configuration
+      ansible.builtin.command: apt-config dump APT::Periodic
+      register: operator_host_verify_apt
+      changed_when: false
+
+    - name: Confirm both periodic values are on
+      ansible.builtin.assert:
+        that:
+          - operator_host_verify_apt.stdout_lines | select('search', '^APT::Periodic::(Update-Package-Lists|Unattended-Upgrade) "1";$') | list | length == 2

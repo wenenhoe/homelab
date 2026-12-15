@@ -54,9 +54,13 @@ Update at the start and end of each PR that works a stage.
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
 | 1 | VLAN 25 with default-deny rules built by hand, its tailnet grant, and the hardware-backed key | Done | The laptop logs in to a scratch VM in the VLAN with a key on each token; the coding-agent VLAN and every other tailnet node cannot reach it |
-| 2 | VM 252 and the `operator_host` role, applied locally, including the hardening baseline's role | Not started | The role converges idempotently, SSH accepts only the dedicated hardware-backed keys, both tokens log in to the operator host, and a login with no token present fails |
+| 2 | VM 252 and the `operator_host` role, applied locally, including the hardening baseline's role | In progress | The role converges idempotently, SSH accepts only the dedicated hardware-backed keys, both tokens log in to the operator host, and a login with no token present fails |
 
 Stage status is `Not started`, `In progress`, or `Done`.
+
+### Stage 2 — what is left
+
+The role, its playbook, its inventory entry and its Molecule scenarios are written and described in [`operator-host.md`](../topics/infra/operator-host.md). What remains is the maintainer's, on the real machine, in this order: build the VM ([Building the VM](../topics/infra/operator-host.md#building-the-vm)), apply the role to it twice ([Applying the role](../topics/infra/operator-host.md#applying-the-role)), then run the [checks](../topics/infra/operator-host.md#verifying): both tokens log in and no token fails. The stage is done when the checks pass, and the change that marks it done also updates the reserved row of [`vm-provisioning.md`](../topics/infra/vm-provisioning.md#vmid--vlan--ip-scheme).
 
 ### Stage 1 — required flows
 
@@ -98,7 +102,6 @@ Internet, over 443: GitHub (`git pull`, the `bao` binary, provider releases), Py
 ## Open items
 
 - Tofu's flows come from the docs, not code, since no Tofu exists yet. The Proxmox provider may need SSH to the node for some resources; check when the Tofu skeleton lands.
-- Whether VM 252 is built by hand or from the Tofu Ubuntu module ([`tofu/ubuntu-vms.md`](../topics/infra/tofu/ubuntu-vms.md#modules)); the VM is small enough to build by hand.
 
 ## Closing checklist
 

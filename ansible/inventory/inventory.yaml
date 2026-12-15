@@ -86,6 +86,16 @@ all:
           ansible_host: 192.168.25.3
           ansible_user: cdadmin
 
+    # The operator host (docs/projects/operator-host.md, docs/topics/infra/operator-host.md): VM 252
+    # in VLAN 25. It configures itself over a local connection, run on it by
+    # playbooks/operator-host.yaml, which the role refuses anywhere else. In none of
+    # managed_hosts, app_hosts or patched_hosts, so no deploy or maintenance play ever targets it.
+    operator_host:
+      hosts:
+        operator-host:
+          ansible_connection: local
+          ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
     # The Ansible controller itself — declared explicitly (rather than
     # relying on Ansible's implicit, undeclared localhost) so it's a
     # stable, predictable inventory member --limit patterns can target by

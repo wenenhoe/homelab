@@ -1,5 +1,6 @@
 """python3 -m renovate_merge summary [--repo DIR] [--base BRANCH] [--out DIR] [--notes-characters N] [--full] [--allow-main]
 python3 -m renovate_merge show PR [PR ...] [SUMMARY.json] [--package NAME] [--flagged] [--full] [--no-pager]
+python3 -m renovate_merge ack [SUMMARY.json] PR [PR ...] [--clear | --list]
 python3 -m renovate_merge merge [SUMMARY.json] [PR ...] [--repo DIR] [--yes | --allow-main] [--require-check NAME ...] [--dry-run] [--keep-summary]
 python3 -m renovate_merge promote [--repo DIR] [--yes] [--dry-run]
 
@@ -9,8 +10,10 @@ to `git config renovate-merge.allow-main` (the clone's own config only, since a 
 `summary` reads Renovate's open pull requests into BRANCH (default `maintenance`), prints one line per pull request (`--full` prints
 their updates and release notes with the lines that look like breaking changes marked), and writes `summary.md` and `summary.json` to OUT
 (default: `renovate-merge/` in the git directory). `show` prints one pull request of a summary, its notes by package with the matched lines marked.
+`ack` marks pull requests whose notes you have read, so a `merge` with none named includes them; the mark holds only for the updates and notes
+it was made at, and `--clear` removes it. A pull request on which GitHub's auto-merge is enabled is left to it.
 `merge` merges the pull requests of a summary.json (default: the one `summary` writes): those named, or with none
-named every one at level `none`, each only
+named every one at level `none` or acknowledged, each only
 while its head is the commit the summary read and once the required checks have passed (those `--require-check` names, else those `.github/required-checks.yml`
 on `origin/BRANCH` says the pull request needs, else the rulesets').
 After a run that is not a dry run, it deletes the summary files when none of the summary's pull requests is still open.
@@ -36,10 +39,10 @@ from land_series.console import GREEN, RED, Console
 from land_series.live import LiveBlock
 from land_series.run import CommandError, checked
 
-from renovate_merge import promote, report, settings, view
-from renovate_merge.collect import collect
+from renovate_merge import ack, promote, report, settings, view
+from renovate_merge.collect import Pull, collect
 from renovate_merge.gh import GhError
-from renovate_merge.merge import PROTECTED_BRANCHES, MergeError, Outcome, Reviewed, Summary, load_summary, merge, select, still_open
+from renovate_merge.merge import PROTECTED_BRANCHES, MergeError, Outcome, Reviewed, Summary, left_to_auto_merge, load_summary, merge, select, still_open
 
 DEFAULT_BASE = "maintenance"
 OUT_DIRECTORY = "renovate-merge"
@@ -62,7 +65,7 @@ def ask(chosen: Sequence[Reviewed], base: str) -> bool:
     answer = base if base in PROTECTED_BRANCHES else "yes"
     print(f"Merge these into {base} once their required checks pass:")
     for pull in chosen:
-        print(f"  #{pull.number}  {pull.level:<8}  {pull.title}")
+        print(f"  #{pull.number}  {pull.level:<8}  {pull.title}{'  (acknowledged)' if pull.acknowledged else ''}")
     return input(f"Type '{answer}' to merge them: ").strip() == answer
 
 
@@ -84,16 +87,40 @@ def summarise(args: argparse.Namespace) -> int:
     pulls = collect(args.repo, args.base)
     out = args.out or default_out(args.repo)
     out.mkdir(parents=True, exist_ok=True)
-    text = report.markdown(pulls, args.base, now, args.notes_characters)
+    acknowledged = refresh_acknowledgements(out / ack.FILE, pulls)
+    text = report.markdown(pulls, args.base, now, args.notes_characters, acknowledged)
     (out / SUMMARY_MARKDOWN).write_text(text, encoding="utf-8")
-    (out / SUMMARY_JSON).write_text(report.to_json(pulls, args.base, now), encoding="utf-8")
+    written = report.to_json(pulls, args.base, now)
+    (out / SUMMARY_JSON).write_text(written, encoding="utf-8")
     if args.full:
         print(text)
     else:
-        records = json.loads(report.to_json(pulls, args.base, now))["pulls"]
+        records = json.loads(written)["pulls"]
+        for record in records:
+            record["acknowledged"] = record["number"] in acknowledged
         print("\n".join(view.overview(records, args.base, now, view.Painter(Console(sys.stdout).colour), str(out / SUMMARY_MARKDOWN))))
     say(f"renovate_merge: wrote {out / SUMMARY_MARKDOWN} and {out / SUMMARY_JSON}")
     return 0
+
+
+def refresh_acknowledgements(path: Path, pulls: Sequence[Pull]) -> set[int]:
+    """The pull requests whose acknowledgement still holds. The file drops those no longer open and those whose updates or notes changed, saying so."""
+    entries = ack.load(path)
+    fingerprints = {pull.number: report.fingerprint_of(pull) for pull in pulls}
+    for number in sorted(ack.expired(entries, fingerprints)):
+        say(f"renovate_merge: the acknowledgement of #{number} no longer applies: its updates or notes changed since you read them")
+    kept = {number: value for number, value in ack.keep_open(entries, fingerprints).items() if number not in ack.expired(entries, fingerprints)}
+    if kept != entries:
+        ack.save(path, kept)
+    return ack.current(kept, fingerprints)
+
+
+def read_records(path: Path) -> dict[int, dict]:
+    """The pull requests of a summary file by number."""
+    try:
+        return {item["number"]: item for item in json.loads(path.read_text(encoding="utf-8"))["pulls"]}
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"not a summary written by `renovate_merge summary`: {error!r}") from error
 
 
 def page(text: str, plain: bool) -> None:
@@ -114,10 +141,10 @@ def showing(args: argparse.Namespace) -> int:
     path, numbers = summary_and_pulls(args.arguments, args.repo)
     if not numbers:
         raise ValueError("name the pull requests to show, such as `show 1370`")
-    try:
-        records = {item["number"]: item for item in json.loads(path.read_text(encoding="utf-8"))["pulls"]}
-    except (KeyError, TypeError) as error:
-        raise ValueError(f"not a summary written by `renovate_merge summary`: {error!r}") from error
+    records = read_records(path)
+    covered = ack.current(ack.load(ack.path_for(path)), {number: item.get("fingerprint", "") for number, item in records.items()})
+    for number in covered:
+        records[number]["acknowledged"] = True
     unknown = [number for number in numbers if number not in records]
     if unknown:
         raise ValueError(
@@ -140,18 +167,29 @@ def outcomes_status(outcomes: Sequence[Outcome], out: Console | None = None) -> 
 
 
 def remove_finished_summary(path: Path, summary: Summary, repo: Path) -> None:
-    """Delete the summary files once none of its pull requests is open. A summary that cannot be shown finished is kept."""
+    """Delete the summary files, and the acknowledgements beside them, once none of its pull requests is open. A summary that cannot be shown finished is kept.
+
+    While some are still open, the acknowledgements of those that were merged or closed are dropped.
+    """
     try:
         waiting = still_open(repo, summary)
     except (GhError, json.JSONDecodeError, KeyError, TypeError) as error:
         say(f"renovate_merge: kept {path}: could not tell whether its pull requests are still open: {' '.join(str(error).split())}")
         return
+    acknowledgements = ack.path_for(path)
     if waiting:
+        try:
+            entries = ack.load(acknowledgements)
+            if ack.keep_open(entries, waiting) != entries:
+                ack.save(acknowledgements, ack.keep_open(entries, waiting))
+        except ack.AckError as error:
+            say(f"renovate_merge: {error}")
         say(f"renovate_merge: kept {path}: {', '.join(f'#{number}' for number in waiting)} still open")
         return
     path.unlink(missing_ok=True)
     if path.name == SUMMARY_JSON:
         path.with_name(SUMMARY_MARKDOWN).unlink(missing_ok=True)
+        acknowledgements.unlink(missing_ok=True)
     say(f"renovate_merge: removed {path}: none of its pull requests is open")
 
 
@@ -179,7 +217,10 @@ def merging(args: argparse.Namespace) -> int:
     if args.yes and summary.base in PROTECTED_BRANCHES:
         say(f"renovate_merge: --yes cannot be used for {summary.base}: a merge into it is confirmed by typing the branch name")
         return 1
-    chosen = select(summary, args.pulls)
+    entries = ack.load(ack.path_for(args.summary))
+    chosen = select(summary, args.pulls, entries)
+    if not args.pulls and (left := left_to_auto_merge(summary, entries)):
+        say(f"renovate_merge: left to auto-merge: {', '.join(f'#{number}' for number in left)}")
     confirm = (lambda _: True) if args.yes else (lambda pulls: ask(pulls, summary.base))
     console = Console(sys.stderr)
     try:
@@ -202,6 +243,42 @@ def merging(args: argparse.Namespace) -> int:
     if not args.dry_run and not args.keep_summary:
         remove_finished_summary(args.summary, summary, args.repo)
     return 0 if args.dry_run else status
+
+
+def acknowledging(args: argparse.Namespace) -> int:
+    """Mark pull requests of a summary as read, list the marks, or clear them. A mark holds for the fingerprint the summary recorded."""
+    path, numbers = summary_and_pulls(args.arguments, args.repo)
+    records = read_records(path)
+    file = ack.path_for(path)
+    entries = ack.load(file)
+    fingerprints = {number: item.get("fingerprint", "") for number, item in records.items()}
+    if args.list:
+        covered = ack.current(entries, fingerprints)
+        for number in sorted(entries):
+            title = records[number]["title"] if number in records else "(not in this summary)"
+            state = "acknowledged" if number in covered else "expired" if number in records else "not open"
+            print(f"#{number}  {state:<12}  {view.clean(title)}")
+        return 0
+    if not numbers:
+        raise ValueError("name the pull requests, such as `ack 1370`, or use --list")
+    unknown = [number for number in numbers if number not in records]
+    if unknown:
+        raise ValueError(
+            f"not in the summary: {', '.join(f'#{number}' for number in unknown)}; its pull requests: {', '.join(f'#{n}' for n in sorted(records))}"
+        )
+    for number in dict.fromkeys(numbers):
+        if args.clear:
+            entries.pop(number, None)
+            print(f"cleared #{number}")
+        elif not fingerprints[number]:
+            raise ValueError("this summary has no fingerprint for it (it was written by an older version); run `summary` again")
+        elif records[number]["level"] == "none":
+            print(f"#{number} is at level none: nothing to acknowledge")
+        else:
+            entries[number] = fingerprints[number]
+            print(f"acknowledged #{number} ({records[number]['level']}): {view.clean(records[number]['title'])}")
+    ack.save(file, entries)
+    return 0
 
 
 def promoting(args: argparse.Namespace) -> int:
@@ -246,6 +323,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     showing_parser.add_argument("--flagged", action="store_true", help="only the matched lines, each with the line before and after it")
     showing_parser.add_argument("--full", action="store_true", help="every package's notes in full, not cut")
     showing_parser.add_argument("--no-pager", dest="plain", action="store_true", help="print plainly: no pager and no colour")
+    acknowledging_parser = commands.add_parser("ack", help="mark pull requests whose notes you have read, so merge includes them")
+    acknowledging_parser.add_argument(
+        "arguments", nargs="*", metavar="[SUMMARY.json] PR", help="pull request numbers, after the summary.json when it is not the default"
+    )
+    acknowledging_parser.add_argument("--repo", type=Path, default=None, help="the checkout; default: the git root of the current directory")
+    mode = acknowledging_parser.add_mutually_exclusive_group()
+    mode.add_argument("--clear", action="store_true", help="remove the mark from these pull requests")
+    mode.add_argument("--list", action="store_true", help="list the marks and whether each still holds")
     merging_parser = commands.add_parser("merge", help="merge the pull requests of a summary")
     merging_parser.add_argument(
         "arguments",
@@ -275,11 +360,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     promoting_parser.add_argument("--yes", action="store_true", help="open it without asking")
     promoting_parser.add_argument("--dry-run", action="store_true", help="print the title and description and open nothing")
     args = parser.parse_args(argv)
-    commands_run = {"summary": summarise, "show": showing, "merge": merging, "promote": promoting}
+    commands_run = {"summary": summarise, "show": showing, "ack": acknowledging, "merge": merging, "promote": promoting}
     try:
         resolve(args)
         return commands_run[args.command](args)
-    except (view.ViewError, promote.PromoteError, MergeError, GhError, CommandError, subprocess.SubprocessError, OSError, ValueError) as error:
+    except (view.ViewError, ack.AckError, promote.PromoteError, MergeError, GhError, CommandError, subprocess.SubprocessError, OSError, ValueError) as error:
         print(f"renovate_merge: {error}", file=sys.stderr)
         return 1
 

@@ -23,6 +23,11 @@ allowed_paths:
   - docs/topics/infra/tofu/opnsense-gateway.md
   - docs/topics/deploy/ansible.md
   - docs/topics/testing/molecule-testing.md
+  - tofu/operator_host.tf
+  - tofu/variables.tf
+  - tofu/tests/root.tftest.hcl
+  - docs/topics/infra/tofu/ubuntu-vms.md
+  - docs/topics/infra/tofu/state-and-credentials.md
 also_implements:
   - ADR-0043/0
 super_project: controller-separation

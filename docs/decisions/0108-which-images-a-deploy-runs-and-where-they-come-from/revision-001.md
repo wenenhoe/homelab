@@ -7,7 +7,7 @@ short: Images a deploy runs
 solution: Every image reference carries its digest, a digest refresh or patch bump of a pinned image merges into maintenance unattended when the rule names its class and a check of its release notes finds nothing, the first digest and every larger change are reviewed, a deploy pulls an image only when it is absent from the host, and an image moves from Docker Hub to GHCR only for a gain shown for that image
 summary: How a deploy is made to run exactly the container images its commit names, so an image changes only in a pull request that says so, which of those pull requests may merge into maintenance without a person, and how the registry an image is pulled from is chosen.
 topic: deployment-platform
-status: working
+status: approved
 supersedes: 0
 former_ids: [ADR-0083, ADR-0085]
 ---
@@ -58,7 +58,7 @@ hold a pin, six are read by no job that runs the image: `docker/minecraft/compos
 its compose file, so a refresh of a consumer's pin of a self-built image is covered by the Dockerfile build
 and the provenance check, not by running the pinned digest.
 
-The repository setting that allows auto-merge is on. It applies to every pull request, and the rulesets still
+The repository setting that allows auto-merge is on, and a run's own `GITHUB_TOKEN` with `pull-requests: write` and `contents: write` enabled it on a pull request the Renovate app opened into `maintenance`, which GitHub then merged once the required checks passed. The `renovate_merge` scan gave the verdict the maintainer's own tool gives on real pull requests: it held a pull request labelled for review, one whose notes were flagged and one that changed a pin no job runs, and it enabled a clean patch bump. It applies to every pull request, and the rulesets still
 decide when one may merge: `main`'s refuses every update to anyone off its bypass list.
 
 **Threat model.** The adversary is a publisher, or someone who has taken over a publisher's account,
@@ -87,7 +87,7 @@ can only stop a merge, never allow one.
   [`renovate_merge`](../../topics/engineering/ci/renovate.md) scan, and, for a digest refresh, no line of
   the diff changes a tag. GitHub then merges it when the required checks pass. The workflow acts with the
   run's own `GITHUB_TOKEN` and never with the Renovate app's token, since the app is on the ruleset's bypass
-  list and an actor on it can merge before the checks pass.
+  list and an actor on it can merge before the checks pass. It enables auto-merge for the commit it read, so a later push is not merged under that verdict, and it turns auto-merge off on a pull request it holds.
 - **A pull request that changes a pin no job runs is reviewed.** The workflow labels `needs-manual-review` a
   pull request whose diff touches a file on a committed list of the files that hold a pin and are read by no
   job that runs the image, so the merge it would enable has no run behind it. A digest refresh is exempt for a file whose new references a changed file a job does run carries too, since the pull request's checks then run that digest. A test fails when a file that
@@ -145,19 +145,6 @@ can only stop a merge, never allow one.
   it has no way to stop a patch bump whose notes announce a break.
 - **Let the scan of the notes decide what merges.** The notes are the adversary's text, so a clean scan
   would be a way in.
-
-## Assumptions
-
-- **Claim:** a run's `GITHUB_TOKEN` with `pull-requests: write` and `contents: write` may enable
-  auto-merge on a pull request the Renovate app opened into `maintenance`.
-  **Breaks if wrong:** the workflow cannot enable it, and the classes stay manual until an identity that
-  is off the bypass list is given the right.
-  **Checked by:** one trial pull request.
-- **Claim:** the `renovate_merge` scan returns no flag for a body without release notes and one for each
-  body whose notes it would flag in `summary`.
-  **Breaks if wrong:** the workflow merges a pull request the maintainer's own tool would have held.
-  **Checked by:** the workflow's first runs, which label a pull request with what it would have done and
-  enable nothing, compared with `renovate_merge summary` on the same pull requests.
 
 ## Consequences
 

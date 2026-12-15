@@ -55,7 +55,7 @@ list_objects() {
   set +e
   list_out=$(docker run --rm --network {{ backup_agent_network_name }} --env-file "${s3_env_file}" \
     --cap-drop ALL --security-opt no-new-privileges:true --read-only --user 65534:65534 \
-    rclone/rclone:1.76@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 lsf \
+    rclone/rclone:1.76@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134 lsf \
     ":s3:{{ seaweedfs_s3_bucket }}/${list_path}/" "$@" 2>"${rclone_stderr}")
   list_rc=$?
   set -e

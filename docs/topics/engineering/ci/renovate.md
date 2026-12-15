@@ -9,6 +9,7 @@ Self-hosted [Renovate](https://docs.renovatebot.com) opens the dependency update
 - The job's own `GITHUB_TOKEN` is `contents: read`, enough to check the repository out. Renovate authenticates to GitHub as [its own GitHub App](#the-github-app), and the app's installation token is passed as a host rule for `api.github.com` so the custom datasources that read release metadata do not share GitHub's unauthenticated limit.
 - Renovate's branches and pull requests are based on `maintenance`, not `main` (`baseBranchPatterns`). `rebaseWhen: behind-base-branch` rebases one only when `maintenance` has moved, which keeps a branch from being rewritten for no reason.
 - The first step after checkout merges `main` into `maintenance` ([realignment](#realigning-maintenance)), so the run never starts from a branch that is behind production.
+- `renovate-after-promotion.yml` dispatches the workflow on `main` when a pull request from `maintenance` merges, so the realignment and the rebases follow the promotion at once. It holds `actions: write` and nothing else, and acts only for a merged pull request whose head is this repository's `maintenance`.
 - One run at a time: the `renovate` concurrency group queues a second run behind the first and never cancels it.
 
 ## Realigning maintenance

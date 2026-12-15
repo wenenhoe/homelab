@@ -36,6 +36,197 @@
    "bot": false,
    "group": "tofu/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "8ffa2714cd97b12ad4e4cb4de99a7268e037da68",
+   "date": "2026-12-14T21:33:13+08:00",
+   "kind": "pr",
+   "pr": 1553,
+   "title": "settle the laptop key for the operator host",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host-takeover",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "26928571a31c983affb044d6c303044882f38d5e",
+   "date": "2026-12-14T22:50:10+08:00",
+   "kind": "pr",
+   "pr": 1554,
+   "title": "start the operator host project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": [
+    [
+     "adr",
+     "ADR 0058 r000 \u00b7 where operator work runs",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "operator-host",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "2e516ded13a0be6c96e396c0d3b52296c46a0558",
+   "date": "2026-12-14T23:01:04+08:00",
+   "kind": "pr",
+   "pr": 1555,
+   "title": "install the dependencies in every cloud session",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "4d02dee2cc7c25c7da5ec2e4f40d19503046893f",
+   "date": "2026-12-14T23:21:35+08:00",
+   "kind": "pr",
+   "pr": 1556,
+   "title": "accept the app's name as gh prints it",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "dd0021e4fe2b447fc2cd8ce05c5320edf6e030f5",
+   "date": "2026-12-14T23:30:32+08:00",
+   "kind": "pr",
+   "pr": 1557,
+   "title": "add the operator host stage 1 runbook",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "97e4b5dce33635797065805dc4d293f9591e6936",
+   "date": "2026-12-15T09:35:35+08:00",
+   "kind": "pr",
+   "pr": 1558,
+   "title": "cover a refresh by the files that run it",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "676d26b85b2ab9d36b763dcf364def7e46a35eb4",
+   "date": "2026-12-15T10:07:45+08:00",
+   "kind": "pr",
+   "pr": 1559,
+   "title": "act on the automerge verdict",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0108 r001 \u00b7 which images a deploy runs and where they come from",
+     "working \u2192 approved"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "b088f2968ebbb4c061bf47247b01904e0e256a78",
+   "date": "2026-12-15T10:42:32+08:00",
+   "kind": "pr",
+   "pr": 1560,
+   "title": "promote 10 updates from maintenance",
+   "type": "chore",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "cf58953dc0f3cea0fae64bb055aeea1baf75ea0e",
+   "date": "2026-12-15T11:11:29+08:00",
+   "kind": "pr",
+   "pr": 1561,
+   "title": "run Renovate once a promotion merges",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "0c30fb48a0d41c7863e1e9a4e64348baf142b937",
+   "date": "2026-12-15T11:24:31+08:00",
+   "kind": "pr",
+   "pr": 1562,
+   "title": "leave auto-merge to GitHub and add ack",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "2c8cb92b1e6629de8375096b0e9f1fbbb34394cd",
+   "date": "2026-12-15T11:59:26+08:00",
+   "kind": "pr",
+   "pr": 1563,
+   "title": "add the operator host stage 1 commands",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7a4be0777818d62b00ae242969a9ef561e140f40",
+   "date": "2026-12-15T13:59:56+08:00",
+   "kind": "pr",
+   "pr": 1564,
+   "title": "close stage 1 of the operator host",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "9583efe2f175fe88c31f101f3267503b896885ce",
+   "date": "2026-12-15T14:22:30+08:00",
+   "kind": "pr",
+   "pr": 1565,
+   "title": "widen the operator host scope to the VM's Tofu root",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "724ecf2fbaaf246e0ffaedc7ca036fd1a07dea80",
+   "date": "2026-12-15T14:27:15+08:00",
+   "kind": "pr",
+   "pr": 1566,
+   "title": "add the operator host VM and its role",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": [
+    [
+     "component",
+     "role operator_host",
+     "added"
+    ]
+   ]
   }
  ]
 }

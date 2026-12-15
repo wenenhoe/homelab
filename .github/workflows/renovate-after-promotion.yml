@@ -1,0 +1,29 @@
+name: Renovate after promotion
+
+# Starts the Renovate workflow once a promotion pull request from `maintenance` has merged, so `maintenance` is realigned
+# with `main` and its pull requests are rebased without waiting for the daily run (docs/topics/engineering/ci/renovate.md).
+# It dispatches the workflow on `main` with no input, the same run the cron starts, and holds no other right.
+# The condition reads the head branch and the repository, never the base branch (ADR 0076: every pull request workflow
+# runs for each long-lived branch), and a pull request from a fork is never this repository's `maintenance`.
+on:  # yamllint disable-line rule:truthy
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    if: >-
+      github.event.pull_request.merged == true
+      && github.event.pull_request.head.ref == 'maintenance'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      # `renovate.yml` queues behind a run in progress (its concurrency group never cancels one).
+      - name: Run Renovate on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run renovate.yml --repo "$REPO" --ref main

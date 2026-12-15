@@ -33,6 +33,8 @@ class FakeGitHub:
         files: list[str] | None = None,
         diff: str = "",
         diff_error: str = "",
+        labels: list[str] | None = None,
+        auto_merge: bool = False,
     ) -> int:
         """Open a pull request in the fake and return its number. Its checks default to every required check passing."""
         state = self.state()
@@ -47,6 +49,8 @@ class FakeGitHub:
             "baseRefName": base,
             "isCrossRepository": fork,
             "author": {"login": login, "is_bot": True},
+            "labels": [{"name": name} for name in labels or []],
+            "autoMergeRequest": {"mergeMethod": "MERGE"} if auto_merge else None,
         }
         passing = [[name, "pass"] for name in state["required"]]
         state["prs"].append(

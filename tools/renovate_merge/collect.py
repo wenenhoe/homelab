@@ -10,7 +10,7 @@ from pathlib import Path
 
 from renovate_merge import analysis, changelog, digest, flags, gh
 
-FIELDS = "number,title,url,body,headRefName,headRefOid,baseRefName,isCrossRepository,author"
+FIELDS = "number,title,url,body,headRefName,headRefOid,baseRefName,isCrossRepository,author,labels,autoMergeRequest"
 BRANCH_PREFIX = "renovate/"
 LIST_LIMIT = "200"
 
@@ -26,6 +26,8 @@ class Pull:
     notes: str
     flags: list[flags.Flag]
     level: str
+    labels: tuple[str, ...] = ()
+    auto_merge: bool = False
 
 
 def is_renovate(item: dict) -> bool:
@@ -38,7 +40,17 @@ def build(item: dict, diff: str = "") -> Pull:
     """The pull request as the summary shows it. `diff` is read only for a digest refresh, whose flags it adds to."""
     reading = analysis.read(item.get("body") or "", item["headRefName"], diff)
     return Pull(
-        item["number"], item["title"], item["url"], item["headRefOid"], item["headRefName"], reading.updates, reading.notes, reading.flags, reading.level
+        item["number"],
+        item["title"],
+        item["url"],
+        item["headRefOid"],
+        item["headRefName"],
+        reading.updates,
+        reading.notes,
+        reading.flags,
+        reading.level,
+        tuple(label["name"] for label in item.get("labels") or []),
+        item.get("autoMergeRequest") is not None,
     )
 
 

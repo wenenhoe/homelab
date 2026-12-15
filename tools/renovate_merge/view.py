@@ -57,6 +57,13 @@ def _what(record: Mapping) -> str:
     return shown + (f" (+{len(updates) - MAX_UPDATES_SHOWN} more)" if len(updates) > MAX_UPDATES_SHOWN else "")
 
 
+def _tags(record: Mapping) -> list[str]:
+    """What the pull request is already subject to besides its level, as the summary recorded it."""
+    found = ["auto-merge"] if record.get("auto_merge") else []
+    found += ["held"] if "needs-manual-review" in record.get("labels", []) else []
+    return found + (["acknowledged"] if record.get("acknowledged") else [])
+
+
 def overview(records: Sequence[Mapping], base: str, now: datetime, paint: Painter, summary_path: str) -> list[str]:
     """One line per pull request, most severe first, then where the full notes are and how to read one."""
     order = (LEVEL_BREAKING, LEVEL_NOTABLE, LEVEL_NONE)
@@ -70,15 +77,20 @@ def overview(records: Sequence[Mapping], base: str, now: datetime, paint: Painte
         )
         for record in ordered
     ]
+    marks = [" ".join(_tags(record)) for record in ordered]
     widths = [max((len(row[column]) for row in rows), default=0) for column in range(3)]
     lines = [paint(f"{len(records)} Renovate pull requests into {base}", BOLD) + paint(f"  read {now:%Y-%m-%d %H:%M} UTC", DIM), ""]
-    for number, level, what, categories in rows:
-        cells = [paint(f"{number:<{widths[0]}}", BOLD), paint(f"{level:<{widths[1]}}", LEVEL_COLOUR[level]), f"{what:<{widths[2]}}", paint(categories, DIM)]
+    tag_width = max(map(len, marks), default=0)
+    for (number, level, what, categories), mark in zip(rows, marks, strict=True):
+        cells = [paint(f"{number:<{widths[0]}}", BOLD), paint(f"{level:<{widths[1]}}", LEVEL_COLOUR[level]), f"{what:<{widths[2]}}"]
+        cells += [paint(f"{mark:<{tag_width}}", BOLD)] if tag_width else []
+        cells.append(paint(categories, DIM))
         lines.append("  ".join(cells).rstrip())
     lines += [
         "",
         paint(f"Full notes: {summary_path}", DIM),
         paint("Read one with `renovate_merge show NUMBER` (add --flagged for the matched lines only). A level is a word search, not a verdict.", DIM),
+        paint("`renovate_merge ack NUMBER` marks one you have read, so `merge` includes it; auto-merge ones are left to GitHub.", DIM),
     ]
     return lines
 
@@ -140,7 +152,8 @@ def render(
         raise ViewError("this summary holds no release notes (it was written by an older version); run `summary` again")
     level = record["level"]
     where = f"{clean(record['url'])} · head {record['head_sha'][:7]}"
-    lines = [paint(f"#{record['number']}  {clean(record['title'])}", BOLD), f"{paint(level, LEVEL_COLOUR[level])}  {paint(where, DIM)}", ""]
+    tags = "".join(f"  {tag}" for tag in _tags(record))
+    lines = [paint(f"#{record['number']}  {clean(record['title'])}", BOLD), f"{paint(level, LEVEL_COLOUR[level])}{tags}  {paint(where, DIM)}", ""]
     kinds = [(_change(update), f"({update['kind']})") for update in record["updates"]]
     lines += [f"  {change}  {paint(kind, DIM)}" for change, kind in kinds] or ["  no version change in the table"]
     notes = clean(record["notes"])

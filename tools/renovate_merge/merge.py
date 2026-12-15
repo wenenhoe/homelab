@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from land_series.land import CHECKS_INTERVAL_SECONDS, CHECKS_MAX_POLLS, FAILING_BUCKETS, PASSING_BUCKETS, LandError, required_checks
 from land_series.live import Display, check_lines, hidden
 from land_series.run import CommandError, run
 
+from renovate_merge import ack, gh
 from renovate_merge import checks as manifest_checks
-from renovate_merge import gh
 from renovate_merge.flags import LEVEL_NONE
 
 PROTECTED_BRANCHES = frozenset({"main"})
@@ -39,6 +39,9 @@ class Reviewed:
     head_sha: str
     level: str
     digest_refresh: bool = False
+    fingerprint: str = ""
+    auto_merge: bool = False
+    acknowledged: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,7 +72,16 @@ def load_summary(text: str, allow_main: bool = False) -> Summary:
         record = json.loads(text)
         base = record["base"]
         pulls = {
-            item["number"]: Reviewed(item["number"], item["title"], item["url"], item["head_sha"], item["level"], item.get("digest_refresh", False) is True)
+            item["number"]: Reviewed(
+                item["number"],
+                item["title"],
+                item["url"],
+                item["head_sha"],
+                item["level"],
+                item.get("digest_refresh", False) is True,
+                item.get("fingerprint", "") if isinstance(item.get("fingerprint", ""), str) else "",
+                item.get("auto_merge", False) is True,
+            )
             for item in record["pulls"]
         }
     except (json.JSONDecodeError, KeyError, TypeError) as error:
@@ -87,14 +99,30 @@ def merge_order(pull: Reviewed) -> tuple[bool, int]:
     return pull.digest_refresh, pull.number
 
 
-def select(summary: Summary, numbers: Sequence[int]) -> list[Reviewed]:
-    """The pull requests named, which are merged whatever their level, or with none named every one at level `none`, in merge order."""
+def acknowledged_numbers(summary: Summary, entries: Mapping[int, str]) -> set[int]:
+    """The pull requests whose acknowledgement still covers the notes the summary holds."""
+    return ack.current(entries, {number: pull.fingerprint for number, pull in summary.pulls.items()})
+
+
+def select(summary: Summary, numbers: Sequence[int], entries: Mapping[int, str] | None = None) -> list[Reviewed]:
+    """The pull requests named, which are merged whatever their level, or with none named every one at level `none` or acknowledged, in merge order.
+
+    A pull request on which GitHub's auto-merge is enabled is left to it when none are named.
+    """
+    acked = acknowledged_numbers(summary, entries or {})
     if not numbers:
-        return sorted((pull for pull in summary.pulls.values() if pull.level == LEVEL_NONE), key=merge_order)
+        found = (replace(pull, acknowledged=pull.number in acked) for pull in summary.pulls.values() if (pull.level == LEVEL_NONE or pull.number in acked))
+        return sorted((pull for pull in found if not pull.auto_merge), key=merge_order)
     unknown = [number for number in numbers if number not in summary.pulls]
     if unknown:
         raise MergeError(f"not in the summary: {', '.join(f'#{number}' for number in unknown)}; run `summary` again")
-    return sorted((summary.pulls[number] for number in set(numbers)), key=merge_order)
+    return sorted((replace(summary.pulls[number], acknowledged=number in acked) for number in set(numbers)), key=merge_order)
+
+
+def left_to_auto_merge(summary: Summary, entries: Mapping[int, str] | None = None) -> list[int]:
+    """The pull requests `select` would have chosen with none named, were GitHub's auto-merge not enabled on them."""
+    acked = acknowledged_numbers(summary, entries or {})
+    return sorted(number for number, pull in summary.pulls.items() if pull.auto_merge and (pull.level == LEVEL_NONE or number in acked))
 
 
 OPEN_LIST_LIMIT = 1000
@@ -216,7 +244,7 @@ def merge(
     precedence: `require`, those the repository's manifest says this pull request needs, and the ones the rulesets require.
     """
     if not chosen:
-        raise MergeError("no pull request to merge: none is at level `none`; name the ones you have read")
+        raise MergeError("no pull request to merge: none is at level `none` or acknowledged and not left to auto-merge; name the ones you have read")
     fixed: frozenset[str] | None = require or None
     manifest = None
     try:

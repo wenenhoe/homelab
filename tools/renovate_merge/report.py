@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 
+from renovate_merge import ack
 from renovate_merge.collect import Pull
 from renovate_merge.digest import is_refresh
 from renovate_merge.flags import LEVEL_ORDER
 
 DEFAULT_NOTES_CHARACTERS = 3000
+HOLD_LABEL = "needs-manual-review"
 MAX_FLAGGED_LINES = 12
 BACKTICK_RUN_RE = re.compile(r"`+")
 # Each package of a grouped pull request starts with its name in bold on a line of its own, which `changelog.notes` writes from Renovate's `<summary>`.
@@ -37,8 +39,22 @@ def clip(notes: str, limit: int) -> tuple[str, bool]:
     return "\n\n".join(shown), any(len(block) > limit for block in blocks)
 
 
-def _section(pull: Pull, limit: int) -> str:
-    lines = [f"## #{pull.number} {cell(pull.title)}", "", f"{pull.url} · level `{pull.level}` · head `{pull.head_sha[:7]}`", ""]
+def fingerprint_of(pull: Pull) -> str:
+    """The fingerprint `ack` compares: the updates, release notes and matched lines the summary shows for the pull request."""
+    updates = [{"name": u.name, "old": u.old, "new": u.new} for u in pull.updates]
+    return ack.fingerprint(updates, pull.notes, [{"category": f.category, "line": f.line} for f in pull.flags])
+
+
+def tags(pull: Pull, acknowledged: Collection[int] = ()) -> list[str]:
+    """What the pull request is already subject to besides its level: GitHub's auto-merge, the hold label, the maintainer's acknowledgement."""
+    found = ["auto-merge"] if pull.auto_merge else []
+    found += ["held"] if HOLD_LABEL in pull.labels else []
+    return found + (["acknowledged"] if pull.number in acknowledged else [])
+
+
+def _section(pull: Pull, limit: int, acknowledged: Collection[int] = ()) -> str:
+    marks = "".join(f" · {tag}" for tag in tags(pull, acknowledged))
+    lines = [f"## #{pull.number} {cell(pull.title)}", "", f"{pull.url} · level `{pull.level}`{marks} · head `{pull.head_sha[:7]}`", ""]
     lines += [f"- {cell(update.name)}: `{update.old}` → `{update.new}` ({update.kind})" for update in pull.updates] or ["- no version change in the table"]
     if pull.flags:
         shown = pull.flags[:MAX_FLAGGED_LINES]
@@ -53,7 +69,7 @@ def _section(pull: Pull, limit: int) -> str:
     return "\n".join(lines)
 
 
-def markdown(pulls: Sequence[Pull], base: str, now: datetime, limit: int = DEFAULT_NOTES_CHARACTERS) -> str:
+def markdown(pulls: Sequence[Pull], base: str, now: datetime, limit: int = DEFAULT_NOTES_CHARACTERS, acknowledged: Collection[int] = ()) -> str:
     ordered = sorted(pulls, key=lambda pull: (LEVEL_ORDER.index(pull.level), pull.number))
     lines = [
         f"# Renovate pull requests into `{base}`",
@@ -72,7 +88,7 @@ def markdown(pulls: Sequence[Pull], base: str, now: datetime, limit: int = DEFAU
         categories = ", ".join(sorted({flag.category for flag in pull.flags})) or "—"
         lines.append(f"| [#{pull.number}]({pull.url}) | {cell(pull.title)} | {pull.level} | {categories} |")
     for pull in ordered:
-        lines += ["", _section(pull, limit)]
+        lines += ["", _section(pull, limit, acknowledged)]
     return "\n".join(lines) + "\n"
 
 
@@ -89,6 +105,9 @@ def to_json(pulls: Sequence[Pull], base: str, now: datetime) -> str:
                 "head_sha": pull.head_sha,
                 "level": pull.level,
                 "digest_refresh": is_refresh(pull.branch),
+                "labels": list(pull.labels),
+                "auto_merge": pull.auto_merge,
+                "fingerprint": fingerprint_of(pull),
                 "updates": [{"name": u.name, "old": u.old, "new": u.new, "kind": u.kind} for u in pull.updates],
                 "flags": [{"category": f.category, "line": f.line} for f in pull.flags],
                 "notes": pull.notes,

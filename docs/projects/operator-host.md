@@ -93,19 +93,132 @@ The order matters: the policy is saved before the route is advertised, and the r
 
    Run it again for the second token with the first removed, setting `$key` to `operator_b` and `-C operator-b`. Both `.pub` files are public. The second token stays offline as the spare.
 
-5. **Build a scratch VM at VMID 252** from [`tofu/scratch/ubuntu`](../topics/infra/tofu/ubuntu-vms.md#scratch-ubuntu-vm) with both public keys as `ssh_public_keys`, which puts it at `192.168.25.2`. Once it is up, add `verify-required` at the start of each key's line in its `~/.ssh/authorized_keys`, so the host asks for the PIN and touch and not only the client.
+5. **Build a scratch VM at VMID 252** from [`tofu/scratch/ubuntu`](../topics/infra/tofu/ubuntu-vms.md#scratch-ubuntu-vm) with both public keys, which puts it at `192.168.25.2` with the admin user `scratch`. The VM is built from the controller, which holds the [credentials file](../topics/infra/tofu/state-and-credentials.md#credentials-file). First print the two public keys on the laptop:
+
+   ```powershell
+   # laptop, PowerShell: paste alone; it prints the two public keys, one a line each
+   Get-Content "$HOME\.ssh\operator_a.pub", "$HOME\.ssh\operator_b.pub"
+   ```
+
+   Then on the controller, from the repository root. The values the later blocks use are set here and stay in the shell:
+
+   ```sh
+   # controller, repository root: paste alone; it waits for the internal zone and the two public keys
+   read -r -p 'internal zone: ' zone; read -r -p 'public key A: ' key_a; read -r -p 'public key B: ' key_b
+   ```
+
+   ```sh
+   # controller, same shell: paste once the prompts above are answered
+   umask 077
+   repo=$(git rev-parse --show-toplevel)
+   vmid=252
+   out="$HOME/scratch-vm-$vmid"
+   mkdir -p "$out"
+   export TF_DATA_DIR="$out/.terraform"
+   printf '%s\n' "vm_id = $vmid" "dns_domain = \"$zone\"" \
+     "ssh_public_keys = [\"$key_a\", \"$key_b\"]" > "$out/scratch.tfvars"
+   tofu -chdir="$repo/tofu/scratch/ubuntu" init -backend=false -input=false -lockfile=readonly
+   ```
+
+   ```sh
+   # controller, same shell: paste alone; it shows the plan and waits for "yes"
+   tofu -chdir="$repo/tofu/scratch/ubuntu" apply -state="$out/terraform.tfstate" \
+     -var-file="$HOME/.config/tofu/credentials.tfvars" -var-file="$out/scratch.tfvars"
+   ```
+
+   ```sh
+   # controller, same shell: paste after the apply finishes
+   tofu -chdir="$repo/tofu/scratch/ubuntu" output -state="$out/terraform.tfstate" ssh
+   ```
+
+   Log in once with token A, from the laptop. The first connection asks to trust the host key, then the token asks for the PIN and a touch. `IdentitiesOnly` keeps ssh from offering any other key:
+
+   ```powershell
+   # laptop, PowerShell: paste alone; it waits for the PIN and a touch, then opens a shell on the scratch VM
+   ssh -o IdentitiesOnly=yes -i "$HOME\.ssh\operator_a" scratch@192.168.25.2
+   ```
+
+   Inside that shell, make the host require the PIN and touch for both keys, and check that both lines carry it:
+
+   ```sh
+   # inside that shell: paste once its prompt is back
+   sed -i 's/^sk-ssh-ed25519@openssh.com /verify-required &/' ~/.ssh/authorized_keys
+   grep -c '^verify-required sk-ssh-ed25519@openssh.com ' ~/.ssh/authorized_keys
+   exit
+   ```
+
+   The count is `2`.
 
 6. **Try it.**
 
-   | From | Try | Expect |
-   | :--- | :--- | :--- |
-   | The laptop, with token A | `ssh -i` its handle to `192.168.25.2` | A login after PIN and touch |
-   | The laptop, with token B | The same with its handle | A login after PIN and touch |
-   | The laptop, with neither token | The same | A refusal |
-   | A scratch VM at VMID 309 (`192.168.30.9`, the coding-agent VLAN) | A TCP connection to `192.168.25.2` on 22 | Refused or timed out |
-   | The phone or tablet | A connection to `192.168.25.2` on 22 | Refused or timed out |
+   **Token A and token B.** Insert one token and run its line; each asks for the PIN and a touch and prints the VM's name and `scratch`. Repeat with the other token and `operator_b`:
 
-   Destroy both scratch VMs afterwards, since stage 2 builds the real VM 252 at the same address.
+   ```powershell
+   # laptop, PowerShell: paste alone, with token A inserted; it waits for the PIN and a touch
+   ssh -o IdentitiesOnly=yes -i "$HOME\.ssh\operator_a" scratch@192.168.25.2 'hostname; id -un'
+   ```
+
+   **Neither token.** Remove both and run the same line without a prompt to answer. It must fail, with exit code 255:
+
+   ```powershell
+   # laptop, PowerShell: paste alone, with no token inserted
+   ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME\.ssh\operator_a" scratch@192.168.25.2 'hostname'; "exit $LASTEXITCODE"
+   ```
+
+   **The coding-agent VLAN.** The gateway lets the controller reach `192.168.30.2` on 22 and no other VLAN 30 address, so the probe VM takes VMID 302, which must be free. It gets a throwaway key held in the same directory as its state:
+
+   ```sh
+   # controller, same shell: paste alone; it builds the probe VM's key and variables
+   vmid=302
+   out="$HOME/scratch-vm-$vmid"
+   mkdir -p "$out"
+   export TF_DATA_DIR="$out/.terraform"
+   ssh-keygen -q -t ed25519 -N '' -C probe -f "$out/probe"
+   printf '%s\n' "vm_id = $vmid" "dns_domain = \"$zone\"" \
+     "ssh_public_keys = [\"$(cat "$out/probe.pub")\"]" > "$out/scratch.tfvars"
+   tofu -chdir="$repo/tofu/scratch/ubuntu" init -backend=false -input=false -lockfile=readonly
+   ```
+
+   ```sh
+   # controller, same shell: paste alone; it shows the plan and waits for "yes"
+   tofu -chdir="$repo/tofu/scratch/ubuntu" apply -state="$out/terraform.tfstate" \
+     -var-file="$HOME/.config/tofu/credentials.tfvars" -var-file="$out/scratch.tfvars"
+   ```
+
+   Then, once the apply finishes, probe from inside the VLAN. The first line shows that the probe itself works by reaching the VM's own SSH port; the second must time out or be refused, with a non-zero exit code:
+
+   ```sh
+   # controller, same shell: paste after the apply finishes
+   ssh -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -i "$out/probe" scratch@192.168.30.2 \
+     'bash -c "</dev/tcp/127.0.0.1/22" && echo local-ok; timeout 5 bash -c "</dev/tcp/192.168.25.2/22"; echo "to-252 exit $?"'
+   ```
+
+   **The phone or tablet.** From either, open a TCP connection to `192.168.25.2` on 22 with any SSH client. It must be refused or time out.
+
+   **Tear down.** Destroy both VMs, since stage 2 builds the real VM 252 at the same address. Each destroy shows its plan and waits for "yes", so paste them one at a time:
+
+   ```sh
+   # controller, same shell: paste alone; it waits for "yes"
+   vmid=302
+   out="$HOME/scratch-vm-$vmid"
+   export TF_DATA_DIR="$out/.terraform"
+   tofu -chdir="$repo/tofu/scratch/ubuntu" destroy -state="$out/terraform.tfstate" \
+     -var-file="$HOME/.config/tofu/credentials.tfvars" -var-file="$out/scratch.tfvars"
+   ```
+
+   ```sh
+   # controller, same shell: paste alone; it waits for "yes"
+   vmid=252
+   out="$HOME/scratch-vm-$vmid"
+   export TF_DATA_DIR="$out/.terraform"
+   tofu -chdir="$repo/tofu/scratch/ubuntu" destroy -state="$out/terraform.tfstate" \
+     -var-file="$HOME/.config/tofu/credentials.tfvars" -var-file="$out/scratch.tfvars"
+   ```
+
+   ```sh
+   # controller, same shell: paste after both destroys finish; it removes the state, the variables and the probe key
+   rm -rf "$HOME/scratch-vm-252" "$HOME/scratch-vm-302"
+   ```
 
 When this stage is done, the same change describes the grant and the route in [`tailnet-policy.md`](../topics/infra/tailnet-policy.md) and [`network-infra.md`](../topics/infra/network-infra.md), which describe `main` and so wait until the policy is saved and the route is up.
 

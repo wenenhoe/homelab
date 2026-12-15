@@ -1,0 +1,46 @@
+name: Renovate automerge trial
+
+# Enables GitHub's auto-merge, with this run's own job token, on one Renovate pull request that Renovate's
+# rules labelled `automerge-candidate`. It settles whether that token may do so for a pull request the app
+# opened (docs/decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md, first
+# assumption). The pull request then merges when the required checks pass, so choose one that may.
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of an open Renovate pull request into maintenance that carries `automerge-candidate`
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: renovate-automerge-trial
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      # The number is typed by a person but still read as data: it is checked to be digits before any command uses it.
+      - name: Check the pull request is a candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$PR" in ''|*[!0-9]*) echo "not a pull request number" >&2; exit 1 ;; esac
+          gh pr view "$PR" --repo "$REPO" --json author,baseRefName,labels,state > "$RUNNER_TEMP/pr.json"
+          jq -e '.state == "OPEN" and .baseRefName == "maintenance" and .author.login == "app/wenenhoe-renovate"
+                 and (.labels | map(.name) | index("automerge-candidate") and (index("needs-manual-review") | not))' "$RUNNER_TEMP/pr.json" > /dev/null
+
+      # Merge commits, as on every long-lived branch (docs/topics/engineering/branching.md).
+      - name: Enable auto-merge with the job token
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          REPO: ${{ github.repository }}
+        run: gh pr merge "$PR" --repo "$REPO" --auto --merge

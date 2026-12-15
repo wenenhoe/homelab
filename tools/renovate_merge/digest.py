@@ -12,6 +12,7 @@ DIGEST_REFRESH_BRANCH = "renovate/docker-digest-refreshes"
 MAX_REPORTED = 12
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
 FILE_RE = re.compile(r"^diff --git a/(?P<path>\S+) b/")
+REF_RE = re.compile(r"[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}")
 
 
 def is_refresh(branch: str) -> bool:
@@ -44,3 +45,28 @@ def tag_changes(diff: str) -> list[Flag]:
             added[DIGEST_RE.sub("sha256:", raw[1:])] += 1
     close()
     return flags[: MAX_REPORTED + 1]
+
+
+def added_refs(diff: str) -> dict[str, set[str]]:
+    """The `name:tag@sha256:digest` references each file of `diff` gains, by path; a file that gains none maps to an empty set."""
+    found: dict[str, set[str]] = {}
+    path = ""
+    for raw in diff.splitlines():
+        started = FILE_RE.match(raw)
+        if started:
+            path = started.group("path")
+            found[path] = set()
+        elif raw.startswith("+") and not raw.startswith("+++") and path:
+            found[path].update(REF_RE.findall(raw[1:]))
+    return found
+
+
+def uncovered(diff: str, unexercised: frozenset[str]) -> list[str]:
+    """The changed files on `unexercised` whose new references no other changed file carries.
+
+    A job that runs the image on this pull request reads a file that pins the same reference, so the unexercised file adds no pin that nothing runs.
+    A file that gains no reference is uncovered: what it changes is not a digest the other files show.
+    """
+    refs = added_refs(diff)
+    covered: set[str] = set().union(*(found for path, found in refs.items() if path not in unexercised))
+    return sorted(path for path, found in refs.items() if path in unexercised and (not found or not found <= covered))

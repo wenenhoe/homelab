@@ -80,6 +80,20 @@ variable "ansible_ssh_public_keys" {
   type        = list(string)
 }
 
+variable "operator_host_ssh_public_keys" {
+  description = "Public keys installed for the operator host's admin user: the public halves of the two hardware-backed keys, one for each token. Empty declares no operator host."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = length(var.operator_host_ssh_public_keys) == 0 || (
+      length(distinct(var.operator_host_ssh_public_keys)) >= 2 &&
+      alltrue([for key in var.operator_host_ssh_public_keys : startswith(key, "sk-ssh-ed25519@openssh.com ")])
+    )
+    error_message = "operator_host_ssh_public_keys must be empty or hold at least two distinct sk-ssh-ed25519@openssh.com keys, one for each token."
+  }
+}
+
 variable "canary_ssh_public_keys" {
   description = "Public keys installed for each canary VM's user: the public half of the key the boundary-check runner connects with, which is not the key Ansible uses. Empty builds no canary."
   type        = list(string)

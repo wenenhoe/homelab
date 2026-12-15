@@ -237,3 +237,61 @@ run "keeps_the_canaries_out_of_the_inventory" {
     error_message = "a canary holds no Ansible role, so the inventory generator must not see it"
   }
 }
+
+run "declares_no_operator_host_without_keys" {
+  command = plan
+
+  assert {
+    condition     = length(module.operator_host) == 0
+    error_message = "an operator host nobody can log in to must not be declared"
+  }
+}
+
+run "declares_the_operator_host_on_its_vmid" {
+  command = plan
+
+  variables {
+    operator_host_ssh_public_keys = [
+      "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a",
+      "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAABHNzaDo= token-b",
+    ]
+  }
+
+  assert {
+    condition     = module.operator_host[0].vm_id == 252 && module.operator_host[0].ip_address == "192.168.25.2"
+    error_message = "the operator host must be VMID 252, at the address the gateway's rule admits the router to"
+  }
+
+  assert {
+    condition     = module.operator_host[0].hostname == "operator-host"
+    error_message = "the operator host must be named operator-host"
+  }
+
+  assert {
+    condition     = length(output.ansible_hosts) == 5 && !contains(keys(output.ansible_hosts), "operator-host")
+    error_message = "the operator host configures itself, so the inventory generator must not see it"
+  }
+}
+
+run "rejects_a_single_operator_host_key" {
+  command = plan
+
+  variables {
+    operator_host_ssh_public_keys = ["sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a"]
+  }
+
+  expect_failures = [var.operator_host_ssh_public_keys]
+}
+
+run "rejects_an_operator_host_key_that_is_not_hardware_backed" {
+  command = plan
+
+  variables {
+    operator_host_ssh_public_keys = [
+      "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItest software-key",
+    ]
+  }
+
+  expect_failures = [var.operator_host_ssh_public_keys]
+}

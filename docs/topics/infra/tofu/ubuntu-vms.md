@@ -3,7 +3,7 @@
 How Tofu builds the Ubuntu hosts: a cloud-init template made from a prepared
 image, a VM module that derives everything the
 [VMID scheme](../vm-provisioning.md#vmid--vlan--ip-scheme) fixes, and the scratch
-root for throwaway VMs. The root module declares the template and the five hosts
+root for throwaway VMs. The root module declares the template and the five hosts, and the [operator host](#operator-host-vm) when it has keys
 ([`tofu/main.tf`](../../../../tofu/main.tf)); sizes are in their module calls.
 
 ```mermaid
@@ -235,6 +235,18 @@ another zone is another volume and the template is replaced.
 | Size | 1 core, 1 GiB, 8 GiB disk |
 
 Zones without a canary yet: management, desktops, isolated, experimental and the DMZ need a row in the gateway's policy that admits the runner's host to the canary's address.
+
+## Operator host VM
+
+[`tofu/operator_host.tf`](../../../../tofu/operator_host.tf) declares the operator host in the root module, from the same module and template as the hosts. It is not in the `ansible_hosts` output, since the host configures itself, so no Ansible group or inventory entry follows from it.
+
+| Aspect | Behaviour |
+| :--- | :--- |
+| VMID and address | 252, at `192.168.25.2` in VLAN 25 |
+| Login | The admin user `opadmin`, with `operator_host_ssh_public_keys`: the public halves of the two hardware-backed keys, at least two distinct `sk-ssh-ed25519@openssh.com` keys or none |
+| With no key set | No VM is declared. Removing the keys from a host that exists plans its destruction |
+| Size | The module's defaults: 2 cores, 2 GiB, 32 GiB disk |
+| Guest agent | Off: nothing installs it, since Ansible does not manage the host |
 
 ## Scratch Ubuntu VM
 

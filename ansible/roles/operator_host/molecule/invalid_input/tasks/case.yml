@@ -1,0 +1,28 @@
+---
+- name: "Run the role with {{ operator_host_case.name }}"
+  vars:
+    operator_host_effective: "{{ operator_host_valid | combine(operator_host_case.override) }}"
+  block:
+    - name: Include operator_host role
+      ansible.builtin.include_role:
+        name: operator_host
+      vars:
+        operator_host_address: "{{ operator_host_effective.operator_host_address }}"
+        operator_host_admin_user: "{{ operator_host_effective.operator_host_admin_user }}"
+        operator_host_authorized_keys: "{{ operator_host_effective.operator_host_authorized_keys }}"
+
+    - name: Fail, since the role accepted it
+      ansible.builtin.fail:
+        msg: "ACCEPTED: the role ran to the end with {{ operator_host_case.name }}"
+  rescue:
+    - name: Confirm it was refused for the reason this case is about
+      ansible.builtin.assert:
+        that:
+          - operator_host_case.expect in operator_host_failure_text
+        fail_msg: >-
+          With {{ operator_host_case.name }} the role failed, but not on the check
+          for it. Wanted {{ operator_host_case.expect }}, got: {{ operator_host_failure_text }}
+      vars:
+        operator_host_failure_text: >-
+          {{ ansible_failed_result.msg | default('') }}
+          {{ ansible_failed_result.results | default([]) | map(attribute='msg', default='') | join(' ') }}

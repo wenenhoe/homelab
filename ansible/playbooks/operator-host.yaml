@@ -1,0 +1,12 @@
+---
+# Configures the operator host, by itself, over a local connection (docs/topics/infra/operator-host.md).
+# The role refuses any machine that does not hold the host's address, so it is not run from the
+# controller or the laptop.
+# Usage, on the operator host, from ansible/: ansible-playbook playbooks/operator-host.yaml -e @<keys file>
+- name: Configure the operator host
+  hosts: operator_host
+  become: true
+  tasks:
+    - name: Include operator_host role
+      ansible.builtin.include_role:
+        name: operator_host

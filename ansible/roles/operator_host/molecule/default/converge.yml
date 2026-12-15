@@ -1,0 +1,23 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    # The role requires the host to hold this address, so the test uses the container's own.
+    operator_host_address: "{{ ansible_facts['default_ipv4']['address'] }}"
+    operator_host_admin_user: opadmin
+    # Two well-formed hardware-backed public keys, made up for the test: sshd never checks them
+    # against a device, and ssh-keygen only reads them.
+    operator_host_authorized_keys:
+      - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAABHNzaDo= token-a
+      - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAABHNzaDo= token-b
+  tasks:
+    # The admin user is the host's own, created at its build; the role does not create it.
+    - name: Create the admin user, as the host's build does
+      ansible.builtin.user:
+        name: opadmin
+        shell: /bin/bash
+
+    - name: Include operator_host role
+      ansible.builtin.include_role:
+        name: operator_host

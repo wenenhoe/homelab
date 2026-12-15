@@ -238,7 +238,7 @@ Zones without a canary yet: management, desktops, isolated, experimental and the
 
 ## Operator host VM
 
-[`tofu/operator_host.tf`](../../../../tofu/operator_host.tf) declares the operator host in the root module, from the same module and template as the hosts. It is not in the `ansible_hosts` output, since the host configures itself, so no Ansible group or inventory entry follows from it.
+[`tofu/operator_host.tf`](../../../../tofu/operator_host.tf) declares the [operator host](../operator-host.md) in the root module, from the same module and template as the hosts. It is not in the `ansible_hosts` output, since the host configures itself, so no Ansible group or inventory entry follows from it.
 
 | Aspect | Behaviour |
 | :--- | :--- |

@@ -1,0 +1,98 @@
+---
+# The operator host's SSH access and baseline (ADR 0058, docs/topics/infra/operator-host.md).
+# Applied to the host by itself, over a local connection.
+
+# The address, user and keys are written into sshd's configuration and the key file, so only the
+# shapes below are accepted. A key has no options of its own: the role adds `verify-required`, and
+# any other option or a second line would widen what the key may do. Two keys at least, one for each
+# token, so a single lost token cannot lock the host out.
+- name: Check the address
+  ansible.builtin.assert:
+    that:
+      - operator_host_address is match('^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$')
+    quiet: true
+    fail_msg: "operator_host_address must be one literal IPv4 address."
+
+- name: Check the admin user
+  ansible.builtin.assert:
+    that:
+      - operator_host_admin_user is match('^[a-z_][a-z0-9_-]{0,31}$')
+      - operator_host_admin_user != 'root'
+    quiet: true
+    fail_msg: "operator_host_admin_user must be a plain non-root user name."
+
+- name: Check there is a key for each token
+  ansible.builtin.assert:
+    that:
+      - operator_host_authorized_keys | map('regex_replace', '^(\\S+ \\S+).*$', '\\1') | unique | length >= 2
+    quiet: true
+    fail_msg: "operator_host_authorized_keys must hold at least two distinct keys, one for each token."
+
+- name: Check each key is a hardware-backed key with no options
+  ansible.builtin.assert:
+    that:
+      - operator_host_authorized_keys | reject('match', '^sk-ssh-ed25519@openssh\.com AAAA[A-Za-z0-9+/]+={0,2}( [A-Za-z0-9@._-]+)?$') | list | length == 0
+    quiet: true
+    fail_msg: "every operator_host_authorized_keys entry must be an sk-ssh-ed25519@openssh.com public key with no options."
+
+# Applying the role to another machine would close its SSH to everything but these keys. The
+# address is the host's own, so a run anywhere else stops here.
+- name: Refuse any machine that does not hold the operator host's address
+  ansible.builtin.assert:
+    that:
+      - operator_host_address in ansible_facts['all_ipv4_addresses'] | default([])
+    quiet: true
+    fail_msg: "operator_host refuses a machine that does not hold {{ operator_host_address }}: it is applied by the operator host to itself."
+
+- name: Install sshd
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Apply the host hardening baseline
+  ansible.builtin.include_role:
+    name: host_hardening
+
+# The key file is root's and in a directory of its own, so the admin user cannot add a key of its
+# own to it, and the file under the user's home is no longer read at all.
+- name: Create the directory of the admin user's keys
+  ansible.builtin.file:
+    path: /etc/ssh/operator-host-keys
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Written before the drop-in that points sshd at it, so a run stopped between the two leaves the
+# old configuration in force.
+- name: Write the admin user's keys, each requiring the PIN and a touch
+  ansible.builtin.copy:
+    content: "{% for key in operator_host_authorized_keys %}verify-required {{ key }}\n{% endfor %}"
+    dest: "/etc/ssh/operator-host-keys/{{ operator_host_admin_user }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+# sshd -t exits with "Missing privilege separation directory" unless this
+# exists, and ssh.service creates it only while it is running.
+- name: Ensure sshd's privilege-separation directory exists so its config can be validated
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# 00-, so it is read before any other drop-in, and sshd keeps the first value it reads for a
+# keyword: a later file, such as cloud-init's 50-, cannot loosen it.
+- name: Restrict sshd to the hardware-backed keys
+  ansible.builtin.template:
+    src: sshd-operator-host.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-operator-host.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd

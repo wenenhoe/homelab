@@ -1,0 +1,13 @@
+# Managed by Ansible (roles/operator_host). Only the dedicated hardware-backed keys log in, and only
+# as the admin user; see docs/topics/infra/operator-host.md.
+AllowUsers {{ operator_host_admin_user }}
+PermitRootLogin no
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAcceptedAlgorithms sk-ssh-ed25519@openssh.com
+AuthorizedKeysFile /etc/ssh/operator-host-keys/%u
+AllowAgentForwarding no
+AllowTcpForwarding no
+X11Forwarding no

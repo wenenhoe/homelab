@@ -1,0 +1,6 @@
+---
+# The operator host's SSH access; fields in docs/topics/infra/operator-host.md.
+# operator_host_authorized_keys has no value here: the public keys of the two tokens are passed
+# with -e when the playbook is run.
+operator_host_address: 192.168.25.2
+operator_host_admin_user: opadmin

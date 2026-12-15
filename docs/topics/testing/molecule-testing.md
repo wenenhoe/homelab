@@ -58,6 +58,8 @@ One line per scenario. What exactly each one asserts is in its `verify.yml` and,
 | | `not_debian` | A host that is not Debian-based: the first guard fails before any area is included. |
 | `cd_agent` | `default` | Fixture jobs run for real as their own users: what ran, job isolation, successor chains, timers, installed tools and the `sshd` restriction. |
 | | `invalid_input` | The role hands its checks its own values: a bad address, admin user, job entry, job list and chain are each refused by the check that names it, and so is the controller's own machine, before the host is touched. The shapes themselves are tested in [`test_cd_agent_inputs.py`](../../../ansible/tests/test_cd_agent_inputs.py). |
+| `operator_host` | `default` | The admin user's key file and the effective `sshd` configuration: only that user, `publickey` alone, `sk-ssh-ed25519@openssh.com` as the one key type, and the baseline's unattended updates. |
+| | `invalid_input` | A single key, a repeated key, a key that is not hardware-backed or carries options, root or a bad user name, a wildcard address, and a machine that does not hold the host's address are each refused by the check that names them. |
 | `qemu_guest_agent` | `default` | Package install, and the shipped unit still has the udev-activated shape ([`qemu-guest-agent.md`](../infra/qemu-guest-agent.md)). |
 | `tailscale_node` | `default` | A logged-out node joins with a key and tag; the vendor apt source is replaced, forwarding is on and the key is left in no file. |
 | | `client_node` | A node that advertises nothing: the earlier forwarding drop-in is removed and only DNS and auto-update are set. |
@@ -158,6 +160,7 @@ A scenario whose result reads only the Docker daemon, the role's own variables o
 | `host_hardening/not_debian` | Yes | The guard is an `assert` over facts the converge sets itself, which a check run runs. |
 | `restore_discovery/{app_collision, nothing_discovered}` | Yes | Each guard is an `assert` over hosts the converge registers, which a check run runs. |
 | `cd_agent/invalid_input` | Yes | It is the machine the role must refuse. |
+| `operator_host/invalid_input` | Yes | It is the machine the role must refuse, since it does not hold the operator host's address. |
 | `caddy_cert_expiry/no_routed_apps` | Yes | Resolves its apps through the helper without creating the stacks directory. |
 | `bind9/invalid_host_records` | Yes | Every task is an `assert`, which a check run does run. |
 | `backup_agent/varying_cron` | Yes | Its tasks are `set_fact` and `assert`, which a check run does run. Its assertions on the freshness thresholds are in `converge.yml`, so it has no `verify.yml`, and it is not a refusal, so it keeps its idempotence step. |
@@ -181,7 +184,7 @@ These scenarios have no `idempotence` step:
 
 | Why | Scenarios |
 | :--- | :--- |
-| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `step_ca_cert/issue_fails`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}`, `seaweedfs_bucket/server_error` |
+| Every run is a refusal the scenario expects | `bind9/invalid_host_records`, `cd_agent/invalid_input`, `operator_host/invalid_input`, `tailscale_node/no_key`, `caddy_cert_expiry/no_routed_apps`, `secrets/{manual_missing, vault_manual_missing, vault_approle_missing, vault_approle_files_missing, cache_dir_env, delivered_root_cert}`, `{step_ca_client, step_ca_cert, lldap_bootstrap, openbao_cli, tinyauth_ca_trust}/not_running`, `step_ca_cert/issue_fails`, `tinyauth/missing_app`, `host_hardening/not_debian`, `restore_discovery/{app_collision, nothing_discovered}`, `seaweedfs_bucket/server_error` |
 | What it runs is meant to change something every time | `restore/{default, multi_volume, uncompressed_archive}`, `secrets/{rotate_secret, snapshot_restore}` |
 | It waits out a real certificate lifetime | `step_ca_cert/renewal_timing` |
 | Its check run reports a difference every time | `tailscale_node/drift` |

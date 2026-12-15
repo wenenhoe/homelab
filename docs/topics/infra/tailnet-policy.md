@@ -13,7 +13,9 @@ flowchart LR
     src -- "tcp 22, 443" --> hosts["VLAN 20 hosts<br/>not the gateway or the router"]
     src -- "tcp and udp 53" --> gw["Gateway address<br/>split-DNS lookups"]
     src -- "tcp 8006, 22" --> pve["Proxmox node"]
-    router["Subnet router<br/>tag:subnet-router"] -. "advertises 192.168.20.0/24,<br/>auto-approved" .-> hosts
+    laptop["Laptop alone"] -- "tcp 22" --> mgmt["VLAN 25<br/>the operator host"]
+    router["Subnet router<br/>tag:subnet-router"] -. "advertises 192.168.20.0/24<br/>and 192.168.25.0/24,<br/>auto-approved" .-> hosts
+    router -.-> mgmt
 ```
 
 ## Devices
@@ -34,7 +36,7 @@ tailnet.
 | :--- | :--- |
 | `hosts` | Names the laptop, phone, tablet, Proxmox node and router by their tailnet addresses, so a grant and a test read by role. Re-adding a device gives it a new address, which is then updated here |
 | `tagOwners` | Lets the maintainer apply `tag:subnet-router` |
-| `autoApprovers` | Approves `192.168.20.0/24` for a node carrying the tag. The router carries it |
+| `autoApprovers` | Approves `192.168.20.0/24` and `192.168.25.0/24` for a node carrying the tag. The router carries it |
 | `grants` | The [flows](#flows) below. The router and the Proxmox node are sources of nothing |
 | `tests` | Assert every grant and every refusal below. The console refuses a save that fails one |
 | `ssh`, Funnel | Absent: nothing uses Tailscale SSH or Funnel ([ADR 0097](../../decisions/0097-how-a-tailscale-node-is-configured/revision-001.md) leaves both out) |
@@ -52,12 +54,13 @@ still reach.
 
 ## Flows
 
-The laptop, phone and tablet are the only sources.
+The laptop, phone and tablet are the only sources, and the laptop alone for VLAN 25.
 
 | To | Port | Why |
 | :--- | :--- | :--- |
 | VLAN 20 hosts, not the gateway or the router | tcp 22 | SSH to the hosts away from home |
 | VLAN 20 hosts, not the gateway or the router | tcp 443 | The apps behind Caddy |
+| VLAN 25 | tcp 22 | SSH to the operator host. The laptop alone: the phone and tablet have no grant for the route ([ADR 0058 (Operator work host)](../../decisions/0058-where-operator-work-runs/revision-000.md)) |
 | The gateway's address | tcp and udp 53 | Split-DNS lookups |
 | The Proxmox node | tcp 8006 and 22 | Its web interface and a shell when the router VM is broken |
 
@@ -67,6 +70,8 @@ reaches the router's own address, since the host is managed from the operator ho
 through the gateway and not over the tailnet, and none reaches the gateway's
 management ports. A remote Minecraft player is not a flow: the only player is a VM
 behind the same gateway as `play`.
+
+The grant for VLAN 25 is the whole `/24` and the gateway narrows it: the only rule that admits the router, whose address the forwarded traffic carries, is to `192.168.25.2` on 22 ([`opnsense-gateway.md`](tofu/opnsense-gateway.md#zone-policy)).
 
 ## Changing the policy
 

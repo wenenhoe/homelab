@@ -38,7 +38,7 @@ key expiry ([the checks](../disaster-recovery/rebuild-tools.md#rebuild_checkhost
 | :--- | :--- |
 | OS | Ubuntu LTS (`resolute`) |
 | Tailscale | Installed by the `tailscale_node` role from Tailscale's apt repository ([node configuration](#tailscale-node-configuration)); `tailscaled.service` active |
-| Role | Subnet router: advertises `192.168.20.0/24`, and `PrimaryRoutes` in `tailscale status --self --json` holds it once the policy has approved it |
+| Role | Subnet router: advertises `192.168.20.0/24` and `192.168.25.0/24`, and `PrimaryRoutes` in `tailscale status --self --json` holds it once the policy has approved it |
 | Tag | `tag:subnet-router` (`Tags` of `Self` in `tailscale status --self --json`). The policy's `tagOwners` and `autoApprovers` entries are keyed on it, and a rebuilt node joins under it |
 | Host zone name | `tailscale.{{ host_domain }}`, a record the `bind9` role generates from the host's address |
 | LAN address | `192.168.20.2/24`, static from cloud-init, the address VMID 202 derives ([scheme](vm-provisioning.md#vmid--vlan--ip-scheme)); it needs no reservation on the gateway, and the gateway's flows name it, so a rebuilt VM keeps it. |

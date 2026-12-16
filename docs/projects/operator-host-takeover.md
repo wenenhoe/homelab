@@ -10,19 +10,17 @@ also_implements: [ADR-0116/0]
 plan: draft
 super_project: controller-separation
 depends_on:
-  - project: PROJ-operator-host
-    reason: the host, its rules and its role have to exist before the controller can move onto it
   - project: PROJ-coding-agent-egress
     reason: the VLAN 25 allowlist goes through the trusted-tier proxy that project builds
 ---
 
 # Operator Host Takeover
 
-Moves the controller off the workstation onto the host [`operator-host.md`](operator-host.md) builds, so the workstation can be stripped ([`vm-401-retirement.md`](vm-401-retirement.md)). Staged because the host's outbound traffic is restricted to an allowlist before it holds any credential, and each credential then moves as a step to prove.
+Moves the controller off the workstation onto the host [`operator-host.md`](../topics/infra/operator-host.md) describes, so the workstation can be stripped ([`vm-401-retirement.md`](vm-401-retirement.md)). Staged because the host's outbound traffic is restricted to an allowlist before it holds any credential, and each credential then moves as a step to prove.
 
 ## Scope
 
-The VLAN 25 allowlist on the trusted-tier egress proxy, and moving the toolchain and credentials onto the host: `main-domain`, a freshly issued AppRole secret, the Tofu credentials file and the state backend's two env files ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md), [`state-and-credentials.md`](../topics/infra/tofu/state-and-credentials.md)) and the shared SSH key. Not in scope: building the host ([`operator-host.md`](operator-host.md)), the proxies themselves ([`coding-agent-egress.md`](coding-agent-egress.md)), stripping and retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), and shrinking the credentials as the CD agent lands ([`cd-agent.md`](cd-agent.md), [`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)).
+The VLAN 25 allowlist on the trusted-tier egress proxy, and moving the toolchain and credentials onto the host: `main-domain`, a freshly issued AppRole secret, the Tofu credentials file and the state backend's two env files ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md), [`state-and-credentials.md`](../topics/infra/tofu/state-and-credentials.md)) and the shared SSH key. Not in scope: building the host ([`operator-host.md`](../topics/infra/operator-host.md)), the proxies themselves ([`coding-agent-egress.md`](coding-agent-egress.md)), stripping and retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), and shrinking the credentials as the CD agent lands ([`cd-agent.md`](cd-agent.md), [`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)).
 
 ## Decision
 
@@ -38,6 +36,22 @@ Update at the start and end of each PR that works a stage.
 | 2 | Move the controller: toolchain, `main-domain`, a freshly issued AppRole secret, the Tofu credentials file, the shared SSH key. No credential moves before Stage 1 | Not started | A deploy in check mode, a `tofu plan`, and an `openbao_utils.shell` login all succeed from the operator host, and then `vault-bootstrap` is bound to the host's address and the lldap web route is limited to it |
 
 Stage status is `Not started`, `In progress`, or `Done`.
+
+### Required flows
+
+Read from the playbooks, `tools/`, `restore_all.py`, and the docs. All are outbound from VLAN 25; the only inbound flow is SSH from the laptop's route.
+
+| Destination | Port | Used for |
+| :--- | :-: | :--- |
+| Managed hosts, `tailscale` (VM 202), and later the coding-agent host and CD agent | 22 | Ansible, restore, provisioning |
+| `security` | 8200 | OpenBao API (Ansible, `hvac`, `bao`) |
+| `security` | 22 | Reading step-ca's root cert; `init.py` and `unseal.py` over paramiko |
+| `storage` | 443, 8333 | S3 through Caddy for `restore_all.py`'s rclone |
+| Proxmox node | 8006 | Tofu |
+| OPNsense | HTTPS | The gateway's Ansible play, later |
+| Internal DNS | 53 | The `internal.` and `lan.` zones |
+
+Internet, over 443: GitHub (`git pull`, the `bao` binary, provider releases), PyPI, Ansible Galaxy, the OpenTofu registry, Ubuntu mirrors, Telegram, Cloudflare (API and R2), Backblaze B2, and Oracle Cloud (identity, object storage, and the Identity Domain URL).
 
 ## Acceptance criteria
 
@@ -61,6 +75,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Open items
 
+- Tofu's flows are read from the docs, not from a run. The Proxmox provider may need SSH to the node for some resources beyond port 8006: check when `tofu plan` first runs from the host.
 - The restore procedure on this host: import the backup GPG private key for the restore only, then remove it. It belongs in `docs/topics/infra/operator-host.md`.
 - The lldap route's allow-list is built once this host answers: until then the address it would name belongs to the workstation, and limiting the route to a host that is not yet in use would lock the directory's web interface out.
 - Binding the interim controller AppRole to this host's CIDR until the retirement project deletes it. Cheap, but only worth doing if the retirement is far off.

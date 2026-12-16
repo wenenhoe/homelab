@@ -32,7 +32,7 @@ The tailnet's policy is authored in the Tailscale admin console and has never be
 
 The `tailscale/tailscale` provider pinned in the root module, an OAuth-client credential for it in Tofu's credentials file, the policy body as a template in this repository with the maintainer's email and device IPs supplied at apply time, `tailscale_acl` for the policy and `tailscale_device_subnet_routes` with auto-approvers for route approval, and the guards that keep a bad apply from cutting off the host that runs it. The topic docs then say that Tofu owns the policy and how a grant is added.
 
-Not in scope: managing devices, auth keys or DNS through the provider (the subnet router's join key is [ADR 0097 (Tailscale node configuration)](../decisions/0097-how-a-tailscale-node-is-configured/revision-000.md)'s, and its tag and route entries are already in the policy and are carried over unchanged with the grants); the grants themselves, which the saved policy holds and [`operator-host.md`](operator-host.md) and [`coding-agent-network.md`](coding-agent-network.md) decide and which this project carries over unchanged; the state backend.
+Not in scope: managing devices, auth keys or DNS through the provider (the subnet router's join key is [ADR 0097 (Tailscale node configuration)](../decisions/0097-how-a-tailscale-node-is-configured/revision-000.md)'s, and its tag and route entries are already in the policy and are carried over unchanged with the grants); the grants themselves, which the saved policy holds and the [operator host](../topics/infra/operator-host.md) and [`coding-agent-network.md`](coding-agent-network.md) decide and which this project carries over unchanged; the state backend.
 
 ## Decision
 
@@ -76,7 +76,7 @@ The policy's own `tests` block is what catches a bad apply before it saves, and 
 
 - A bad apply can lock out the operator host, and a Tofu rollback does not undo it. The `tests` block and the console are the guards.
 - The credentials file gains a credential that can rewrite the tailnet's isolation boundary. The file stays `0600` in a `0700` directory, owned by the operator account.
-- The policy changes hands twice: from the console's explicit-grant policy to this project. A grant that [`operator-host.md`](operator-host.md) or [`coding-agent-network.md`](coding-agent-network.md) adds by hand before Stage 2 has to be in the live policy the template is checked against.
+- The policy changes hands twice: from the console's explicit-grant policy to this project. A grant that [`coding-agent-network.md`](coding-agent-network.md) adds by hand before Stage 2 has to be in the live policy the template is checked against.
 
 ## Open items
 

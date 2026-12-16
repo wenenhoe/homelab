@@ -96,7 +96,7 @@ A flow is known by its name in the first column, which other docs cite by a link
 | `tailscale-vlan30-ssh` | Tailscale subnet router (VLAN 20) | VLAN 30 host (as [`operator-vlan30-ssh`](#zone-policy)), VM 252 | 22 | The maintainer's route to those hosts from outside the lab, source-NATed to the router's address | ADR 0053, ADR 0058 |
 | `scratch-node` | The scratch gateway (`host_scratch_gateway`, `192.168.10.2`) | The node's WAN-side address | 22, 8006 | A scratch gateway updates through its WAN and shows, beside a control, that DMZ and coding are refused the node's management ports. Written only while `opnsense_gateway_scratch_wan` is true | [ADR 0120](../../../decisions/0120-where-a-scratch-gateway-on-the-node-gets-its-wan/revision-000.md) |
 | `internet-wan` | VLANs 10, 20, 40 and 55 (the experimental block with Internet) | WAN | Any, except direct DNS on 53 and 853, which only the app hosts may send, on 53, to the two challenge resolvers | Registries, package mirrors, Caddy's DNS challenge (its zone and record lookups through those resolvers, and the provider's API over HTTPS), cloud targets, Telegram, Tailscale | ADR 0089 baseline, with the exception of [ADR 0127](../../../decisions/0127-public-dns-lookups-for-certificate-challenges/revision-000.md). The destinations are not enumerated |
-| `management-wan` | VLAN 25 | WAN | Any, for now, except direct DNS as in [`internet-wan`](#zone-policy) | ADR 0058 wants only the proxy's allowlist here, and the proxy does not exist yet | ADR 0058, [`coding-agent-egress.md`](../../../projects/coding-agent-egress.md) |
+| `management-wan` | VLAN 25 | WAN | Any, for now, except direct DNS as in [`internet-wan`](#zone-policy) | ADR 0058 wants only the proxy's allowlist here, and the proxy does not exist yet | ADR 0058, [`egress-trusted-tier.md`](../../../projects/egress-trusted-tier.md) |
 
 ### Flows that are off
 
@@ -138,8 +138,10 @@ gateway: the play is applied to it, so a hand-built zone would be removed as dri
   coding-agent zone, with the [`operator-vlan30-ssh`](#zone-policy) and
   [`tailscale-vlan30-ssh`](#zone-policy) flows. It has no Internet rule and no DNS from the gateway:
   its way out is the proxy and resolver in VLAN 45, which the next bullet's project adds.
-- [`coding-agent-egress.md`](../../../projects/coding-agent-egress.md) adds VLAN 45, the egress
-  zone, and generates the two proxies' allowlists from one source in the repo.
+- [`egress-trusted-tier.md`](../../../projects/egress-trusted-tier.md) adds VLAN 45, the egress
+  zone, with the trusted tier's flows, and generates the proxies' allowlists from one source in the
+  repo. [`coding-agent-egress.md`](../../../projects/coding-agent-egress.md) adds the untrusted
+  tier's flows from VLANs 30 and 35.
 - VLAN 35, the DMZ, is in the play with its interface and the rules every zone gets; the rules for the host it will hold are still [`gatehouse.md`](../../../projects/gatehouse.md)'s to add.
 - VLAN 10, the `scratch` zone, leases a scratch gateway built on the node its WAN: an address and a route from Kea, the gateway's resolver, the Internet rule every zone with Internet has and one flow, [`scratch-node`](#zone-policy). Its reserved address is `host_scratch_gateway`, the one MAC of VMID 501's first NIC (`opnsense_gateway_scratch_gateway`). The zone is written only while `opnsense_gateway_scratch_wan` is true, which it is by default. A scratch gateway's seed holds a placeholder (VLAN 11) at `opt1`, so the scratch runs set the variable to false, and a spec cannot set it. The scratch seed's list is the production list with 11 in place of 10 ([`patch_config.py`](../../../../tofu/modules/proxmox_opnsense_vm/seed/patch_config.py)), which keeps every other zone on its interface.
 

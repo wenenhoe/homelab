@@ -29,7 +29,7 @@ Builds the one definition of a canary probe that three projects each promised: t
 
 ## Scope
 
-The flow list and its loader and rule checks, the probe module and runner, the canary VMs, the first flow entries for the existing zones, and the scheduled run with its heartbeat. It removes and renames nothing. Not in scope: the firewall rules and the flows each zone needs ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md#zone-policy), [`coding-agent-network.md`](coding-agent-network.md)), the egress proxy and the flow kind for requests through it ([`coding-agent-egress.md`](coding-agent-egress.md)), and reading `--check --diff` as drift (see Open items).
+The flow list and its loader and rule checks, the probe module and runner, the canary VMs, the first flow entries for the existing zones, and the scheduled run with its heartbeat. It removes and renames nothing. Not in scope: the firewall rules and the flows each zone needs ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md#zone-policy), [`coding-agent-network.md`](coding-agent-network.md)), the egress proxy and the flow kind for requests through it ([`egress-trusted-tier.md`](egress-trusted-tier.md), [`coding-agent-egress.md`](coding-agent-egress.md)), and reading `--check --diff` as drift (see Open items).
 
 ## Decision
 
@@ -56,7 +56,7 @@ The services canary is declared, the flow list holds the first flows, and namesp
 
 - [ ] One flow list in the repo is the only place the expected flows are written for checking, and its rules run as a pre-commit hook.
 - [ ] The runner, started from the host that runs the play, tries each flow from a canary in the source zone, and every deny has a control that passed in the same run.
-- [ ] The canary-probe criteria of the OPNsense gateway project (Stages 2 and 3, now closed), [`coding-agent-network.md`](coding-agent-network.md) (Stage 2), [`coding-agent-egress.md`](coding-agent-egress.md) (Stages 2 and 3) and [`operator-host-takeover.md`](operator-host-takeover.md) (Stage 1) are met by this runner.
+- [ ] The canary-probe criteria of the OPNsense gateway project (Stages 2 and 3, now closed), [`coding-agent-network.md`](coding-agent-network.md) (Stage 2), [`egress-trusted-tier.md`](egress-trusted-tier.md) (Stage 2), [`coding-agent-egress.md`](coding-agent-egress.md) (Stages 2 and 3) and [`operator-host-takeover.md`](operator-host-takeover.md) (Stage 1) are met by this runner.
 - [ ] A scheduled run pushes a heartbeat on a pass and alerts on a failure or a missed run.
 - [ ] The resulting behavior is described in `docs/topics/infra/network-boundary-checks.md`.
 

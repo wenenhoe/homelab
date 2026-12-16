@@ -31,7 +31,7 @@ sweep_terms:
 
 Builds the zone the coding-agent host lives behind, before the host exists: the VLAN, its default-deny rules and the laptop-only route. Staged because the zone in the gateway's play, and its application to the production gateway with the route, are separate reviewable changes.
 
-The egress proxy and the canary probes that check the whole boundary are [`coding-agent-egress.md`](coding-agent-egress.md), which starts once this zone exists. The host itself is [`coding-agent-host.md`](coding-agent-host.md); carrying these rules in the gateway's play is this project's first stage, which uses the gateway's role and scratch kit ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md)).
+The untrusted tier's egress proxy and the canary probes that check the whole boundary are [`coding-agent-egress.md`](coding-agent-egress.md), which starts once this zone exists and the egress zone it builds on is there ([`egress-trusted-tier.md`](egress-trusted-tier.md)). The host itself is [`coding-agent-host.md`](coding-agent-host.md); carrying these rules in the gateway's play is this project's first stage, which uses the gateway's role and scratch kit ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md)).
 
 ## Scope
 
@@ -41,7 +41,7 @@ Not in: `tofu/tests/proxmox_ubuntu_vm.tftest.hcl` and `tools/tests/scratch_run/t
 
 ## Decision
 
-Implements [ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md), and builds only while that revision is `approved`. The proxy the zone reaches the Internet through is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), built by [`coding-agent-egress.md`](coding-agent-egress.md), which names this revision in `also_implements:`; it closes last and accepts it.
+Implements [ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md), and builds only while that revision is `approved`. The proxy the zone reaches the Internet through is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), built, on its untrusted tier, by [`coding-agent-egress.md`](coding-agent-egress.md), which names this revision in `also_implements:`; it closes after this project and accepts it.
 
 ## Execution plan
 
@@ -49,7 +49,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Carry the zone in the gateway's play: VLAN 30 in the role's zones as `opt4`, which the seed already gives it, and the [`operator-vlan30-ssh`](../topics/infra/tofu/opnsense-gateway.md#zone-policy) and [`tailscale-vlan30-ssh`](../topics/infra/tofu/opnsense-gateway.md#zone-policy) flows of the zone policy. The `seed-vlans` run (the `vlan-30-seed` run under its earlier name) builds a gateway with the seed's own VLANs and stays as it is; the zone's steps go in a run of its own, as the DMZ's went in `dmz-probe`, and its canary and flows go in the flow list as the DMZ's did. The zone's outbound rule to the proxy and resolver in VLAN 45 is added with that zone by [`coding-agent-egress.md`](coding-agent-egress.md). The zone is written in the play and rehearsed on a scratch gateway, and is not built by hand on the live gateway | Done | `--check --diff` reports no change on a scratch gateway, the zone's flows in the flow list pass, and nothing else is denied that was allowed |
+| 1 | Carry the zone in the gateway's play: VLAN 30 in the role's zones as `opt4`, which the seed already gives it, and the [`operator-vlan30-ssh`](../topics/infra/tofu/opnsense-gateway.md#zone-policy) and [`tailscale-vlan30-ssh`](../topics/infra/tofu/opnsense-gateway.md#zone-policy) flows of the zone policy. The `seed-vlans` run (the `vlan-30-seed` run under its earlier name) builds a gateway with the seed's own VLANs and stays as it is; the zone's steps go in a run of its own, as the DMZ's went in `dmz-probe`, and its canary and flows go in the flow list as the DMZ's did. The zone's outbound rule to the proxy and resolver in VLAN 45 is added by [`coding-agent-egress.md`](coding-agent-egress.md), once [`egress-trusted-tier.md`](egress-trusted-tier.md) has added that zone. The zone is written in the play and rehearsed on a scratch gateway, and is not built by hand on the live gateway | Done | `--check --diff` reports no change on a scratch gateway, the zone's flows in the flow list pass, and nothing else is denied that was allowed |
 | 2 | Apply the zone to the production gateway and add the laptop-only Tailscale route. The production gateway is built from the seed and the play, so the interface is the seed's `opt4`. The route's grant is added as [`tailnet-policy.md`](../topics/infra/tailnet-policy.md#adding-a-grant-for-a-route) describes | Not started | `--check --diff` reports no change on the production gateway, the zone's flows pass from its canary, the interface, rules and route match the topic doc, and the laptop reaches SSH on a scratch VM in the VLAN away from home while another tailnet node cannot |
 
 Stage status is `Not started`, `In progress`, or `Done`.

@@ -28,7 +28,7 @@ differ in what the gateway lets them reach:
 | :--- | :--- | :--- | :--- | :--- |
 | 1XX | Templates | — (not networked) | — | Tofu's own cloud-init Ubuntu template lands here |
 | 200–249 | Production — Services | 20 | `192.168.20.0/24` | Primary target: the Ubuntu hosts and the gateway |
-| 250–299 | Production — Management (the `management` zone) | 25 | `192.168.25.0/24` | Reserved for the operator host (VMID 252) and the CD agent (253) |
+| 250–299 | Production — Management (the `management` zone) | 25 | `192.168.25.0/24` | The operator host (VMID 252, [`operator-host.md`](operator-host.md)); the CD agent (253) is reserved |
 | 300–349 | Coding agent | 30 | `192.168.30.0/24` | Reserved for the coding-agent host: default-deny in both directions, one way out through the egress proxy |
 | 350–399 | DMZ | 35 | `192.168.35.0/24` | Reserved for hosts that parse untrusted content and are reached over the tailnet, starting with the Gatehouse console |
 | 400–449 | Production — Desktops | 40 | `192.168.40.0/24` | **Out of scope**: GPU passthrough and manual OS installs, not cloud-init-able the same way |

@@ -64,7 +64,7 @@ The play carries the zone, its [`operator-vlan30-ssh`](../topics/infra/tofu/opns
 
 ### Stage 2 — tailnet route
 
-VM 202 advertises the VLAN's route, and the tailnet policy grants it to the laptop on `tcp:22` only, with `tests` asserting that no other node has it. This stage only adds its grant to the policy's explicit grants, as [`operator-host.md`](operator-host.md)'s Stage 1 does: copy the current policy first and use the console's preview before saving. Advertise or approve the route only after the saved policy grants it to the laptop alone.
+VM 202 advertises the VLAN's route, and the tailnet policy grants it to the laptop on `tcp:22` only, with `tests` asserting that no other node has it. This stage only adds its grant to the policy's explicit grants, as the operator host's grant did ([`tailnet-policy.md`](../topics/infra/tailnet-policy.md#adding-a-grant-for-a-route)): copy the current policy first and use the console's preview before saving. Advertise or approve the route only after the saved policy grants it to the laptop alone.
 
 ## Acceptance criteria
 

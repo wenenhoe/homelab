@@ -86,7 +86,7 @@ all:
           ansible_host: 192.168.25.3
           ansible_user: cdadmin
 
-    # The operator host (docs/projects/operator-host.md, docs/topics/infra/operator-host.md): VM 252
+    # The operator host (docs/topics/infra/operator-host.md): VM 252
     # in VLAN 25. It configures itself over a local connection, run on it by
     # playbooks/operator-host.yaml, which the role refuses anywhere else. In none of
     # managed_hosts, app_hosts or patched_hosts, so no deploy or maintenance play ever targets it.

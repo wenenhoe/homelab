@@ -26,7 +26,7 @@ The policy today is the default allow-all grant, held only in the
 Tailscale admin console ([`network-infra.md`](../../topics/infra/network-infra.md);
 recorded in ADR 0058's Context). No revision of it has ever been
 reviewed as code. ADR 0058's Stage 2
-([`operator-host.md`](../../projects/operator-host.md)) is about to
+(`operator-host.md` (removed; replaced by: [`operator-host.md`](../../topics/infra/operator-host.md))) is about to
 hand-edit it for the first time, replacing allow-all with explicit
 grants for VLAN 25.
 

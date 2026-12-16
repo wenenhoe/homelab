@@ -70,7 +70,7 @@ The services canary is declared, the flow list holds the first flows, and namesp
 ## Risks
 
 - The flow list is a third statement of intent beside the gateway play and the topic doc. Only the probes tie it to the play.
-- Stage 3 waits on the scratch gateway and Stage 4 on the host that runs the job; that host's project has not started ([`operator-host.md`](operator-host.md)).
+- Stage 3 waits on the scratch gateway and Stage 4 on the host that runs the job; that host is the [operator host](../topics/infra/operator-host.md), which the controller moves onto in [`operator-host-takeover.md`](operator-host-takeover.md).
 - A canary needs inbound SSH in each zone. A zone whose decision limits inbound flows, such as [ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md), may need a revision to admit it.
 - A canary per zone adds VMs to a node with limited headroom.
 

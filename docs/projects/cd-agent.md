@@ -11,9 +11,6 @@ also_implements:
   - ADR-0020/1
   - ADR-0022/1
 super_project: pull-based-cd
-depends_on:
-  - project: PROJ-operator-host
-    reason: Nothing can apply the role until VM 252 exists, because `sshd` accepts the operator host's address alone
 allowed_paths:
   - ansible/roles/cd_agent/**
   - ansible/filter_plugins/cd_agent_chain.py
@@ -168,7 +165,7 @@ is set `accepted` in the PR that closes the project.
 
 ### Stage 5 — The host
 
-VM 253 in VLAN 25, `192.168.25.3`, with the role applied and `sshd` accepted from the operator host alone. The `credential-expiry` heartbeat endpoint is declared with the host (see Open items). The role cannot be applied until [`operator-host.md`](operator-host.md) builds VM 252.
+VM 253 in VLAN 25, `192.168.25.3`, with the role applied and `sshd` accepted from the operator host alone. The `credential-expiry` heartbeat endpoint is declared with the host (see Open items).
 
 ### Stage 6 — Delivery and rotation
 
@@ -226,7 +223,6 @@ credentials change, on any suspected exposure, and every 90 days. The
 - The OpenBao snapshot push joins the jobs on this host once `cd-agent-snapshot` exists (Stage 2); it needs a native `rclone`, not Docker, which the role installs ([`cd-agent-host.md`](../topics/deploy/cd-agent-host.md)).
 - Each job's heartbeat uses ADR 0072's mechanism, which is built ([ADR 0072 (Job heartbeats)](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)). The `credential-expiry` job's endpoint is not declared, because one nothing pushes to alerts once its interval passes; add it with the host, as [`cd-agent-host.md`](../topics/deploy/cd-agent-host.md#heartbeats) lists. That edit touches `main.yaml`, the secret catalog and `cd_agent.yaml`, which this project's `allowed_paths` must then name.
 - The deploy, maintenance and credential-expiry jobs cannot log in to OpenBao yet; what is missing is delivering each job's credentials, which Stage 6 does. Applying the role before that is settled starts jobs that fail on every run.
-- The role cannot be applied until [`operator-host.md`](operator-host.md) builds VM 252, because `sshd` accepts `192.168.25.2` alone.
 - Whether `deploy.yaml`'s `localhost` plays run under the unit's sandbox, which makes the filesystem read-only outside the job's state directory, is not confirmed.
 - The OpenBao snapshot write keys are rotated by hand with `create_snapshot_write_keys.py --rotate`: the `rotation` job runs `rotate_leaf_keys.py`, which does not include them, and the expiry check only warns. Adding them is a small change to that script and `rotation.md`. The `cd-agent-rotation` policy already grants write on the whole leaf tier, and `snapshot-push.sh` reads the keys from OpenBao on every run, so a rotation needs no redeploy. Do it when the `rotation` job goes live, so its first run exercises it; this project's `allowed_paths`, if it gains any, must then name both files.
 - The shared SSH private key across every managed host (and possibly

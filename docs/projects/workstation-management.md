@@ -17,7 +17,7 @@ Makes the maintainer's laptop work as the workstation under [ADR 0056 (Workstati
 
 ## Scope
 
-The laptop's WSL2 instance under a memory cap running the repo's checks, the push credential, the credential audit as a repeatable script, and keeping desktop assistants with local tool access off the laptop. Not in scope: the hardware-backed key registered on the operator host ([`operator-host.md`](operator-host.md)), the controller's move ([`operator-host-takeover.md`](operator-host-takeover.md)), retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), the laptop's client entry for the coding-agent host ([`coding-agent-access-path.md`](coding-agent-access-path.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
+The laptop's WSL2 instance under a memory cap running the repo's checks, the push credential, the credential audit as a repeatable script, and keeping desktop assistants with local tool access off the laptop. Not in scope: the hardware-backed key registered on the operator host ([`operator-host.md`](../topics/infra/operator-host.md)), the controller's move ([`operator-host-takeover.md`](operator-host-takeover.md)), retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), the laptop's client entry for the coding-agent host ([`coding-agent-access-path.md`](coding-agent-access-path.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
 
 ## Decision
 

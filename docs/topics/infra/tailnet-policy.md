@@ -34,7 +34,7 @@ tailnet.
 
 | Section | Holds |
 | :--- | :--- |
-| `hosts` | Names the laptop, phone, tablet, Proxmox node and router by their tailnet addresses, so a grant and a test read by role. Re-adding a device gives it a new address, which is then updated here |
+| `hosts` | Names the laptop, phone, tablet, Proxmox node and router by their tailnet addresses, and the gateway, the router's LAN address, the operator host and VLAN 25 by their LAN addresses, so a grant and a test read by role. Re-adding a tailnet device gives it a new address, which is then updated here |
 | `tagOwners` | Lets the maintainer apply `tag:subnet-router` |
 | `autoApprovers` | Approves `192.168.20.0/24` and `192.168.25.0/24` for a node carrying the tag. The router carries it |
 | `grants` | The [flows](#flows) below. The router and the Proxmox node are sources of nothing |

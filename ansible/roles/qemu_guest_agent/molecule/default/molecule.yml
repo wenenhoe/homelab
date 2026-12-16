@@ -6,7 +6,7 @@ driver:
   name: docker
 platforms:
   - name: qemu-guest-agent-instance
-    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:754912f17802de9d99212b36d2e89b34676d1d1009cfc3d8462f1e8e063db829
+    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:8ec19573eb657dd5db4259be03d52bff0fcb99f7f3d7531d726541ce0f4fa5cb
     command: sleep infinity
     pre_build_image: true
 provisioner:

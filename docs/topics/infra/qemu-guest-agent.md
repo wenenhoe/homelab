@@ -7,7 +7,9 @@ issue a clean shutdown instead of a hard power-off.
 
 The `proxmox_ubuntu_vm` module enables the option for every VM it builds,
 except the canaries, which are in no Ansible group and so never get the
-package (`guest_agent = false`). The module does not wait for the agent, so an
+package (`guest_agent = false`). The operator host is in no managed group
+either, but keeps the option on: `playbooks/operator-host.yaml` runs this role
+on it. The module does not wait for the agent, so an
 apply succeeds on a VM that does not run it yet.
 
 Install the package before shutting down or restarting a VM from Proxmox:

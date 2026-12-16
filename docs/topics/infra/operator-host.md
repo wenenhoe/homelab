@@ -51,6 +51,8 @@ tofu -chdir=tofu apply -var-file="$HOME/.config/tofu/credentials.tfvars"
 - writes `/etc/ssh/sshd_config.d/00-operator-host.conf`: only `opadmin`, no root login, `publickey` alone, no passwords, `sk-ssh-ed25519@openssh.com` as the only accepted key type, the key file above as the only one read, and no agent, TCP or X11 forwarding. The key file is written first, and `sshd -t` checks the drop-in before it is installed;
 - applies the [hardening baseline](host-hardening.md), which gives it unattended security updates. Nothing reboots it for a kernel update: the maintainer does.
 
+The VM's agent option is on from its first boot, like every host's. The host is in no managed group, so the playbook runs the [`qemu_guest_agent`](qemu-guest-agent.md) role on it after this one, and Proxmox can then read its address and shut it down cleanly.
+
 | Input | Where | Notes |
 | :--- | :--- | :--- |
 | `operator_host_address` | `group_vars/operator_host.yaml` | One literal IPv4 address, the host's own |

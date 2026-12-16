@@ -1,7 +1,8 @@
 ---
 # Configures the operator host, by itself, over a local connection (docs/topics/infra/operator-host.md).
 # The role refuses any machine that does not hold the host's address, so it is not run from the
-# controller or the laptop.
+# controller or the laptop. The guest agent is installed after it, so a wrong machine is refused
+# before anything on it changes.
 # Usage, on the operator host, from ansible/: ansible-playbook playbooks/operator-host.yaml -e @<keys file>
 - name: Configure the operator host
   hosts: operator_host
@@ -10,3 +11,7 @@
     - name: Include operator_host role
       ansible.builtin.include_role:
         name: operator_host
+
+    - name: Include qemu_guest_agent install role
+      ansible.builtin.include_role:
+        name: qemu_guest_agent

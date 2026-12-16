@@ -246,7 +246,7 @@ Zones without a canary yet: management, desktops, isolated, experimental and the
 | Login | The admin user `opadmin`, with `operator_host_ssh_public_keys`: the public halves of the two hardware-backed keys, at least two distinct `sk-ssh-ed25519@openssh.com` keys or none |
 | With no key set | No VM is declared. Removing the keys from a host that exists plans its destruction |
 | Size | The module's defaults: 2 cores, 2 GiB, 32 GiB disk |
-| Guest agent | Off: nothing installs it, since Ansible does not manage the host |
+| Guest agent | On, as for every host. `playbooks/operator-host.yaml` installs the package, since the host is in no managed group |
 
 ## Scratch Ubuntu VM
 

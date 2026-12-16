@@ -33,7 +33,7 @@ Update at the start and end of each PR that works a stage.
 | :-: | :--- | :--- | :--- |
 | 1 | WSL2 under a memory cap, and the push credential on the laptop | In progress | A change is checked with `pre-commit`, `pytest`, and a Molecule scenario in WSL2, reviewed, and pushed from the laptop |
 | 2 | Audit as a repeatable script run on the laptop | Done | A script over the Windows profile and the WSL2 home lists credential-shaped paths and fails on any beyond the push credential, the coding-agent host key, and the operator-host key's handle file |
-| 3 | Keep desktop assistants with local tool access off the laptop | In progress | None is installed in Windows or in WSL2 |
+| 3 | Keep desktop assistants with local tool access off the laptop | Done | None is installed in Windows or in WSL2 |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
@@ -41,8 +41,8 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 - [ ] The repo's checks run in WSL2 under a memory cap, and a change can be reviewed and pushed from the laptop.
 - [ ] No readable infrastructure credential exists on the laptop, and the audit passes.
-- [ ] No desktop assistant with local tool access runs on the laptop, in Windows or in WSL2.
-- [ ] The laptop's required setup and the audit are described in a topic doc.
+- [x] No desktop assistant with local tool access runs on the laptop, in Windows or in WSL2.
+- [x] The laptop's required setup and the audit are described in a topic doc.
 
 ## Risks
 

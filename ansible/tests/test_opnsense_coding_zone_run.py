@@ -20,7 +20,7 @@ ADDED_ROW = {
     "port": "22",
 }
 # The runner reaches each other zone's canary through one more row, since the play admits it to none of them.
-CANARY_ZONES = ("management", "isolated", "experimental", "dmz")
+CANARY_ZONES = ("management", "isolated", "experimental", "dmz", "egress")
 ADDED_ROWS = [
     ADDED_ROW,
     *(

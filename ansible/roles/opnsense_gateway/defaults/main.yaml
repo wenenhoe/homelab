@@ -42,6 +42,7 @@ opnsense_gateway_zones:
   - { name: experimental, vlan: 55, interface: opt9, internet: true, dhcp: true, gateway_dns: true }
   - { name: dmz, vlan: 35, interface: opt5, internet: true, dhcp: false, gateway_dns: true }
   - { name: coding, vlan: 30, interface: opt4, internet: false, dhcp: false, gateway_dns: false }
+  - { name: egress, vlan: 45, interface: opt7, internet: true, dhcp: false, gateway_dns: true }
   - { name: scratch, vlan: 10, interface: opt1, internet: true, dhcp: true, gateway_dns: true, scratch_wan: true }
 
 # Whether the play writes the zone that serves a scratch gateway its WAN (ADR 0120). A scratch
@@ -84,6 +85,7 @@ opnsense_gateway_hosts:
   host_storage: 192.168.20.6
   host_operator_252: 192.168.25.2
   host_coding_agent: 192.168.30.2
+  host_egress_trusted: 192.168.45.2
   host_proxmox_node: 10.0.0.254
   host_scratch_gateway: 192.168.10.2
 
@@ -172,6 +174,25 @@ opnsense_gateway_flows:
     zones: [services]
     source: host_tailscale
     destination: host_coding_agent
+    protocol: TCP
+    port: "22"
+  - name: operator hosts to the trusted-tier proxy
+    zones: [desktops, management]
+    source: operator_hosts
+    destination: host_egress_trusted
+    protocol: TCP
+    port: "3128"
+  - name: CD agent to the trusted-tier proxy
+    zones: [management]
+    source: cd_agent_hosts
+    destination: host_egress_trusted
+    protocol: TCP
+    port: "3128"
+    enabled: false
+  - name: operator hosts to the trusted-tier proxy host over SSH
+    zones: [desktops, management]
+    source: operator_hosts
+    destination: host_egress_trusted
     protocol: TCP
     port: "22"
   - name: scratch gateway to the Proxmox node

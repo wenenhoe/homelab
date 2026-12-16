@@ -30,16 +30,31 @@ read -r -p 'public key A: ' key_a; read -r -p 'public key B: ' key_b
 printf 'operator_host_ssh_public_keys = ["%s", "%s"]\n' "$key_a" "$key_b" >> "$HOME/.config/tofu/credentials.tfvars"
 ```
 
+Tofu runs from the repository root with the state directory outside the checkout and the [backend environment](tofu/state-and-credentials.md#backend-environment) sourced, in the same shell as every command after it ([`vm-provisioning.md`](vm-provisioning.md#running)):
+
+```sh
+# controller, repository root: paste alone; it sets up the shell and initialises the backend
+umask 077
+export TF_DATA_DIR="$HOME/.cache/tofu/homelab"
+. ~/.config/tofu/state-backend.env
+tofu -chdir=tofu init
+```
+
 The plan declares one VM and changes nothing else:
 
 ```sh
-# controller, repository root: paste alone
+# controller, same shell: paste alone
 tofu -chdir=tofu plan -var-file="$HOME/.config/tofu/credentials.tfvars"
 ```
 
 ```sh
-# controller, repository root: paste alone; it shows the plan and waits for "yes"
+# controller, same shell: paste alone; it shows the plan and waits for "yes"
 tofu -chdir=tofu apply -var-file="$HOME/.config/tofu/credentials.tfvars"
+```
+
+```sh
+# controller, repository root: paste after the apply; it pushes the encrypted copy of the state
+tools/tofu_state/state-copy-push.sh
 ```
 
 ## The role

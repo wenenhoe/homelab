@@ -323,6 +323,123 @@
      "opened (not-started)"
     ]
    ]
+  },
+  {
+   "cat": "planned",
+   "sha": "a26734b4894896f59edd7ef7bd8592c2ebb4de57",
+   "date": "2026-12-16T16:16:09+08:00",
+   "kind": "pr",
+   "pr": 1574,
+   "title": "run CD jobs on a self-hosted forge",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent",
+   "events": [
+    [
+     "adr",
+     "ADR 0044 r000 \u00b7 prod automation trigger and execution",
+     "approved \u2192 working"
+    ],
+    [
+     "adr",
+     "ADR 0074 r000 \u00b7 following one automation job with another under a different identity",
+     "approved \u2192 working"
+    ],
+    [
+     "project",
+     "cd-agent-job-ssh-keys",
+     "building \u2192 de-risking"
+    ],
+    [
+     "project",
+     "cd-agent",
+     "building \u2192 de-risking"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "9f21d4add85f74bca961a92fa2b591f4c993360d",
+   "date": "2026-12-16T16:18:56+08:00",
+   "kind": "pr",
+   "pr": 1575,
+   "title": "drop the forge question once decided",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "6e7d3180ecd758e1da23e9fa42a681a978f290e3",
+   "date": "2026-12-16T16:49:54+08:00",
+   "kind": "pr",
+   "pr": 1576,
+   "title": "widen the workstation project's scope to its audit",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "32765b3f45007421e8ccdcdfa511cfbefd4631b2",
+   "date": "2026-12-16T16:53:06+08:00",
+   "kind": "pr",
+   "pr": 1577,
+   "title": "list credential-shaped paths on the laptop",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d7e8d80f220a02fb21174ced4babc2dc17f845df",
+   "date": "2026-12-16T16:55:33+08:00",
+   "kind": "pr",
+   "pr": 1578,
+   "title": "fail the audit on an assistant with tool access",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "1a5f9ac3a292e325743a0e8050df8805ba6b8bdf",
+   "date": "2026-12-16T18:24:26+08:00",
+   "kind": "pr",
+   "pr": 1579,
+   "title": "stop listing other projects' test keys",
+   "type": "fix",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "5ff0898e5ef438b6dff130b5cb2937a4e608d81d",
+   "date": "2026-12-16T22:46:07+08:00",
+   "kind": "pr",
+   "pr": 1580,
+   "title": "ask where the maintainer workstation runs",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "9417bc03122da13609a850e42b9d18d55047b799",
+   "date": "2026-12-17T00:54:55+08:00",
+   "kind": "pr",
+   "pr": 1581,
+   "title": "rethink workstation and agent host placement",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
   }
  ]
 }

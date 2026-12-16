@@ -9,6 +9,8 @@ decision: ADR-0056/0
 super_project: controller-separation
 allowed_paths:
   - docs/topics/engineering/workstation.md
+  - tools/workstation_audit/**
+  - tools/tests/workstation_audit/**
 ---
 
 # Maintainer Workstation

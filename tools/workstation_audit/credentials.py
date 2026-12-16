@@ -18,6 +18,18 @@ HANDLE_BYTES = 65536
 # Directories that hold installed packages and object stores, not what a person keeps. A walk of a profile is long enough without them.
 PRUNED_NAMES = frozenset({"node_modules", "site-packages", "__pycache__"})
 PRUNED_UNDER_GIT = frozenset({"objects", "lfs"})
+# Directories, from the root, that hold other projects' files: collections, hook environments and package caches ship test keys of their own.
+PRUNED_PREFIXES = (
+    (".ansible", "collections"),
+    (".cache", "pre-commit"),
+    (".cache", "uv"),
+    (".cache", "pip"),
+    (".cargo", "registry"),
+    (".npm",),
+    (".nvm",),
+    (".rustup",),
+    ("go", "pkg"),
+)
 
 EXACT_NAMES = {
     ".vault-token": "openbao-token",
@@ -48,8 +60,6 @@ SUFFIXES = {
     ".tfstate.backup": "tofu-state",
     ".p12": "key-store",
     ".pfx": "key-store",
-    ".jks": "key-store",
-    ".keystore": "key-store",
 }
 SSH_KEY_NAME = re.compile(r"id_(rsa|dsa|ecdsa|ed25519)(_sk)?")
 SNIFFED_SUFFIXES = frozenset({".pem", ".key", ".pk8", ".p8", ".ppk", ".asc", ".gpg", ".pgp"})
@@ -138,6 +148,14 @@ def classify(root: Path, relative: PurePosixPath) -> str | None:
     return None
 
 
+def _pruned(here: PurePosixPath, name: str) -> bool:
+    """Whether the directory `name` inside `here` (relative to the root) is not looked into."""
+    if name in PRUNED_NAMES or (here.name == ".git" and name in PRUNED_UNDER_GIT):
+        return True
+    path = tuple(part.casefold() for part in (*here.parts, name))
+    return any(path == prefix for prefix in PRUNED_PREFIXES)
+
+
 def scan_tree(root: Path) -> Scan:
     """Walk `root` without following links and collect what is credential-shaped. A directory that cannot be listed is reported, not skipped silently."""
     found: list[Found] = []
@@ -149,7 +167,7 @@ def scan_tree(root: Path) -> Scan:
 
     for directory, subdirectories, names in os.walk(root, onerror=on_error):
         here = PurePosixPath(*Path(directory).relative_to(root).parts)
-        subdirectories[:] = sorted(sub for sub in subdirectories if sub not in PRUNED_NAMES and not (here.name == ".git" and sub in PRUNED_UNDER_GIT))
+        subdirectories[:] = sorted(sub for sub in subdirectories if not _pruned(here, sub))
         for name in sorted(names):
             files += 1
             relative = here / name
@@ -159,8 +177,10 @@ def scan_tree(root: Path) -> Scan:
 
 
 def _read_string(blob: bytes, position: int) -> tuple[bytes, int]:
-    (length,) = struct.unpack_from(">I", blob, position)
     start = position + 4
+    if start > len(blob):
+        raise ValueError("a length runs past the end of the key")
+    (length,) = struct.unpack(">I", blob[position:start])
     if start + length > len(blob):
         raise ValueError("a string runs past the end of the key")
     return blob[start : start + length], start + length
@@ -183,7 +203,7 @@ def is_security_key_handle(data: bytes) -> bool:
             _, position = _read_string(blob, position)
         public_key, _ = _read_string(blob, position + 4)  # past the key count
         key_type, _ = _read_string(public_key, 0)
-    except ValueError, struct.error:
+    except ValueError:  # a single exception type: the laptop's Python may predate the unparenthesized form
         return False
     return key_type.startswith(b"sk-")
 

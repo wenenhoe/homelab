@@ -81,7 +81,7 @@ The exit status is 0 when nothing is beyond the three allowed and no assistant i
 | The file cache | `main-domain`, `openbao-controller-role-id`, `openbao-controller-secret-id` | `file-cache`, `openbao-approle` |
 | OpenBao tokens | `.vault-token`, `.bao-token`, `.openbao-token` | `openbao-token` |
 | Tofu and Proxmox | `*.tfvars`, `*.tfvars.json`, `state-backend.env`, `credentials.tfrc.json`, `*.tfstate` | `tofu-credential`, `tofu-state` |
-| Other stores | `.aws/credentials`, `.kube/config`, `rclone.conf`, `application_default_credentials.json`, `.p12`, `.pfx`, `.jks` and `.keystore` files | `cloud-credential`, `key-store` |
+| Other stores | `.aws/credentials`, `.kube/config`, `rclone.conf`, `application_default_credentials.json`, `.p12` and `.pfx` files | `cloud-credential`, `key-store` |
 | A stored push credential | `.git-credentials`, `.netrc`, a token in `gh/hosts.yml` | `git-credential`, `github-token` |
 
 A public key (`.pub`) is not a credential. The paths the laptop may hold are exactly these, and each must exist as a regular file, not a link:
@@ -92,12 +92,12 @@ A public key (`.pub`) is not a credential. The paths the laptop may hold are exa
 | The push credential | `--push-credential` | Named when the audit is run |
 | The coding-agent host key | `--coding-agent-key` | Named when the audit is run |
 
-A Windows path matches in any case, a WSL2 path does not. The audit does not look inside `node_modules`, `site-packages`, `__pycache__` or `.git/objects`. It reads names, places and the first bytes of a file, so it finds none of: an entry in Windows Credential Manager, a key loaded in an agent, a secret in an environment variable or an editor's settings, or a credential in a file with an ordinary name and content. A directory it cannot list is printed as a note and not counted as clean.
+A Windows path matches in any case, a WSL2 path does not. The audit does not look inside installed packages, Ansible collections, tool caches or git object stores, which carry other projects' test keys. It judges a file by its name, its place and the first bytes of its content. A directory it cannot list is printed as a note and not counted as clean.
 
 ### Assistants
 
 [`assistants.py`](../../../tools/workstation_audit/assistants.py) is the repo's list of what counts as a desktop assistant with local tool access, kept as data: each entry names a product and every trace the audit can match. A trace is an installed program (the registry's display name, or a Store package name) or a directory under the profile in Windows, and a Debian package, a command or a directory under the home in WSL2. A name pattern matches the whole name, in any case, so `Claude` does not match `Claudette Notes`. Any entry found fails the audit, whether the product is installed or has only left its directory behind.
 
-The list holds the desktop assistants (Claude Desktop, ChatGPT Desktop) and the editors and command-line agents that give a model the same reach: Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Goose. A product that gives a model file or tool access is added as an entry, with a test that finds it, in the change that decides it counts. Browsers, editors without an agent mode and the assistants built into Windows are not on it.
+The list holds the desktop assistants (Claude Desktop, ChatGPT Desktop) and the editors and command-line agents that give a model the same reach: Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Goose. A product that gives a model file or tool access is added as an entry, with a test that finds it, in the change that decides it counts.
 
-The audit reads the installed programs from the three `Uninstall` registry keys, which hold per-machine and per-user installs, and the Store packages with `Get-AppxPackage`. A command that fails stops the audit with status 2: a list that is short because its probe broke is never read as clean. A program installed as a portable folder with no registry entry is found only by its directory, so an entry names one where the product keeps it.
+The audit reads the installed programs from the three `Uninstall` registry keys, which hold per-machine and per-user installs, and the Store packages with `Get-AppxPackage`. A command that fails stops the audit with status 2: a list that is short because its probe broke is never read as clean. An entry also names the directory where its product keeps its files.

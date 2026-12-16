@@ -5,7 +5,7 @@ type: exploration
 status: open
 summary: "Whether the coding-agent host stays a VM in its own VLAN on the one Proxmox node or runs on demand on a cloud instance, and what that changes for its egress, management and access."
 topic: security-hardening
-related: [ADR-0045, ADR-0051, ADR-0053, ADR-0054, ADR-0055, ADR-0116]
+related: [ADR-0045, ADR-0050, ADR-0051, ADR-0053, ADR-0054, ADR-0055, ADR-0116]
 ---
 
 # Where should the coding-agent host run: on the node, or on a cloud instance?
@@ -49,6 +49,34 @@ runs, so the placement is decided before the stages that build it.
 - **Access.** The maintainer's laptop reaches the host over a route that only
   the laptop is granted. A cloud instance joins the tailnet as a node with a
   tag, and the grant is written against the tag.
+- **Access without a shell.** The maintainer reaches the host over SSH with
+  the key of ADR 0055. If Claude Code's remote control lets the maintainer
+  drive a session on the host from the web or desktop app, the host connects
+  outward and needs no inbound path and no such key. It would then hold a
+  Claude login or token that the agent can read, and anyone who controls that
+  account would control a session on the host. Whether remote control works
+  against a self-hosted host, what credential it leaves there, and how a
+  series leaves it (a cloud session sends a file to the user; a remote
+  control session may not) are not known.
+- **What leaves the host.** A series is the only thing that has to. ADR 0050
+  keeps a credential that can write to GitHub off the host, and
+  `deliver_series` runs only where `CLAUDE_CODE_REMOTE` is `true`, which
+  describes a machine that is thrown away. A host built for each session fits
+  that, and the same shape is asked of the workstation in
+  [`workstation-placement.md`](workstation-placement.md).
+- **The proxy beside the agent.** ADR 0053 keeps the allowlist on a VM the
+  agent cannot reach. A proxy on the same VM, run as another user, can be made
+  the agent's only way out with `nftables` rules that match the owning user,
+  since an environment variable the agent can unset is not enough. It holds
+  only until the agent becomes root or joins a group that is root in effect:
+  membership of the `docker` group is, and Molecule needs a container runtime,
+  which ADR 0051 leaves open, so rootless containers would be needed. Claude
+  Code's sandbox filters by domain through a proxy outside the sandbox and
+  can take its settings from a root-owned file the agent cannot edit, which
+  protects the commands it runs and not the Claude process itself. The path of
+  that file and its precedence are to be checked. What a bypass would leak from
+  a host that holds no credential and a public repository is the Claude token,
+  so a short-lived or narrowly scoped one would shrink the loss.
 - **The cloud allowance.** Oracle's documented Always Free Ampere allowance is
   pooled hours per month, not a cap on what runs at once: 3,000 OCPU-hours and
   18,000 GB-hours a month is 4 OCPU and 24 GB running all month, and 1,500 and
@@ -125,6 +153,13 @@ runs, so the placement is decided before the stages that build it.
 - **A cloud instance that is stopped between sessions.** Keeps the disk and
   avoids rebuilding, which ADR 0054 chose against, and costs the boot volume's
   share of the allowance.
+- **A host built for each session, on the node or in the cloud, reached by
+  remote control, with the proxy on the same VM as another user.** It drops the
+  access key and the second VM for the proxy. It rests on remote control working
+  there, on a Claude credential on an untrusted host, on the agent never
+  getting root, and on a cloud network that filters by address only, which is
+  why the proxy has to be in the instance. On the node it still takes the
+  memory this question started from.
 - **A small paid instance outside any free allowance.** Avoids the allowance and
   the Wazuh competition for it, at a monthly cost and the same Arm64 and
   credential questions if it is Arm.
@@ -138,6 +173,12 @@ the zone project's first stage can finish. What would change it: Claude Code's
 sandbox not working on Arm64, Ampere capacity often missing at session start,
 or the provider credential in the creating job turning out harder to hold than
 the node's room is worth.
+
+If remote control works, the access path of ADR 0055 shrinks to a login the
+maintainer already holds, and the proxy question becomes whether a same-VM
+proxy under a separate user is enough for a host with nothing to steal but its
+own token. That is a smaller claim than ADR 0053 makes, and it would need a
+revision of it.
 
 Capacity is now the larger risk than the allowance: a session costs cents when
 billed, but a destroyed instance may not come back. Two cheap trials settle it

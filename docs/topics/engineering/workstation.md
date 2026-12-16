@@ -55,3 +55,41 @@ The checks need no credential: CI runs the same ones on hosted runners with no s
 The laptop holds the GitHub push credential, the coding-agent host key and a hardware-backed key to the operator host, and no other infrastructure credential: no shared SSH key, no OpenBao credential, no Tofu credential, no backup GPG key and no cached `main-domain`. Anything that needs one runs on the operator host.
 
 Software that handles untrusted content with local tool access, such as a desktop assistant with file or tool access, does not run on the laptop, in Windows or in WSL2.
+
+## Auditing the laptop
+
+[`tools/workstation_audit`](../../../tools/workstation_audit) walks the Windows profile and the WSL2 home and lists every credential-shaped path. It is a script the maintainer runs, not a check that holds between runs: the laptop is not converged from the repo, so nothing enforces the rule until the next run. It uses only the standard library and runs in WSL2, which reaches the Windows profile through `/mnt/c`, with `cmd.exe` and `wslpath` finding where it is.
+
+The two files the laptop may hold besides the operator-host key handles are named by the person running it, because the repo does not fix where the push credential and the coding-agent host key live. Each is a path relative to the profile or the home. Run it from the clone in WSL2:
+
+```bash
+# WSL2: paste alone; it waits for the two paths, each relative to the Windows profile or the WSL2 home
+read -r -p 'push credential: ' push_credential; read -r -p 'coding-agent host key: ' agent_key
+```
+
+```bash
+# WSL2, same shell, from the repository root: paste once the prompts above are answered
+(cd tools && python3 -m workstation_audit --push-credential "$push_credential" --coding-agent-key "$agent_key")
+```
+
+The exit status is 0 when nothing is beyond the three allowed, 1 when something is, and 2 when the audit could not look: no Windows profile was found (`--windows-profile` names it), or a tree held no files. A tree with no files is never a pass.
+
+| Shape | Looked for | Kind |
+| :--- | :--- | :--- |
+| SSH private keys | `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` and their `_sk` forms; any file in a `.ssh` directory, or with a `.pem`, `.key`, `.ppk` or `.asc` suffix, that starts with a private key header; the shared key `proxmox_vm_servers` | `ssh-private-key`, `private-key`, `shared-ssh-key` |
+| The backup GPG key | a PGP private key block; `private-keys-v1.d/` and `secring.gpg` | `gpg-private-key` |
+| The file cache | `main-domain`, `openbao-controller-role-id`, `openbao-controller-secret-id` | `file-cache`, `openbao-approle` |
+| OpenBao tokens | `.vault-token`, `.bao-token`, `.openbao-token` | `openbao-token` |
+| Tofu and Proxmox | `*.tfvars`, `*.tfvars.json`, `state-backend.env`, `credentials.tfrc.json`, `*.tfstate` | `tofu-credential`, `tofu-state` |
+| Other stores | `.aws/credentials`, `.kube/config`, `rclone.conf`, `application_default_credentials.json`, `.p12`, `.pfx`, `.jks` and `.keystore` files | `cloud-credential`, `key-store` |
+| A stored push credential | `.git-credentials`, `.netrc`, a token in `gh/hosts.yml` | `git-credential`, `github-token` |
+
+A public key (`.pub`) is not a credential. The paths the laptop may hold are exactly these, and each must exist as a regular file, not a link:
+
+| Allowed | Path | Held as |
+| :--- | :--- | :--- |
+| The operator-host key handles | `.ssh/operator_a`, `.ssh/operator_b` | An OpenSSH file whose key type is `sk-…`: the handle of a hardware-backed key. A software key under one of these names fails |
+| The push credential | `--push-credential` | Named when the audit is run |
+| The coding-agent host key | `--coding-agent-key` | Named when the audit is run |
+
+A Windows path matches in any case, a WSL2 path does not. The audit does not look inside `node_modules`, `site-packages`, `__pycache__` or `.git/objects`. It reads names, places and the first bytes of a file, so it finds none of: an entry in Windows Credential Manager, a key loaded in an agent, a secret in an environment variable or an editor's settings, or a credential in a file with an ordinary name and content. A directory it cannot list is printed as a note and not counted as clean.

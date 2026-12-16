@@ -20,6 +20,7 @@ allowed_paths:
   - docs/topics/infra/network-infra.md
   - docs/topics/infra/vm-provisioning.md
   - docs/topics/infra/host-hardening.md
+  - docs/topics/infra/qemu-guest-agent.md
   - docs/topics/infra/tofu/opnsense-gateway.md
   - docs/topics/deploy/ansible.md
   - docs/topics/testing/molecule-testing.md

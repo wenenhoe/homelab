@@ -1,7 +1,8 @@
 import sys
 
 import pytest
-from workstation_audit.windows import CommandFailed, run_command, windows_profile
+from _software import HKCU, FakeSoftware
+from workstation_audit.windows import UNINSTALL_KEYS, CommandFailed, installed_packages, installed_programs, run_command, windows_profile
 
 
 class FakeWindows:
@@ -47,3 +48,24 @@ class TestRunCommand:
     def test_a_command_that_is_not_there_raises(self):
         with pytest.raises(CommandFailed, match="did not run"):
             run_command(["no-such-program-for-the-audit-test"])
+
+
+class TestInstalledSoftware:
+    def test_programs_are_read_from_every_registry_key_and_the_store(self):
+        software = FakeSoftware(programs={UNINSTALL_KEYS[0]: ["Git"], UNINSTALL_KEYS[1]: ["7-Zip"], HKCU: ["Claude"]}, store=["Microsoft.Paint"])
+        assert (installed_programs(software), [call[2] for call in software.asked if call[0] == "reg.exe"]) == (
+            ["Git", "7-Zip", "Claude", "Microsoft.Paint"],
+            list(UNINSTALL_KEYS),
+        )
+
+    def test_a_display_name_with_spaces_and_a_version_is_kept_whole(self):
+        assert installed_programs(FakeSoftware(programs=["Microsoft Visual Studio Code (User)"])) == ["Microsoft Visual Studio Code (User)"]
+
+    @pytest.mark.parametrize("failing", ["reg.exe", "powershell.exe"])
+    def test_a_source_that_fails_is_not_read_as_an_empty_one(self, failing):
+        with pytest.raises(CommandFailed, match=f"{failing} exited 1"):
+            installed_programs(FakeSoftware(programs=["Claude"], failing=[failing]))
+
+    def test_packages_are_the_names_dpkg_prints(self):
+        software = FakeSoftware(packages=["bash", "git"])
+        assert (installed_packages(software), software.asked) == (["bash", "git"], [["dpkg-query", "-W", "-f=${Package}\\n"]])

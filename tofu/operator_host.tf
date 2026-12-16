@@ -12,6 +12,4 @@ module "operator_host" {
   admin_username  = "opadmin"
   dns_domain      = var.dns_domain
   ssh_public_keys = var.operator_host_ssh_public_keys
-  # Nothing installs the agent: Ansible does not manage this host.
-  guest_agent = false
 }

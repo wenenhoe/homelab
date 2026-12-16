@@ -58,7 +58,7 @@ Software that handles untrusted content with local tool access, such as a deskto
 
 ## Auditing the laptop
 
-[`tools/workstation_audit`](../../../tools/workstation_audit) walks the Windows profile and the WSL2 home and lists every credential-shaped path. It is a script the maintainer runs, not a check that holds between runs: the laptop is not converged from the repo, so nothing enforces the rule until the next run. It uses only the standard library and runs in WSL2, which reaches the Windows profile through `/mnt/c`, with `cmd.exe` and `wslpath` finding where it is.
+[`tools/workstation_audit`](../../../tools/workstation_audit) walks the Windows profile and the WSL2 home and lists every credential-shaped path, then lists the desktop assistants with local tool access that are installed in Windows or in WSL2. It is a script the maintainer runs, not a check that holds between runs: the laptop is not converged from the repo, so nothing enforces the rule until the next run. It uses only the standard library and runs in WSL2, which reaches the Windows profile through `/mnt/c`, with `cmd.exe` and `wslpath` finding where it is and `reg.exe` and `powershell.exe` listing what is installed.
 
 The two files the laptop may hold besides the operator-host key handles are named by the person running it, because the repo does not fix where the push credential and the coding-agent host key live. Each is a path relative to the profile or the home. Run it from the clone in WSL2:
 
@@ -72,7 +72,7 @@ read -r -p 'push credential: ' push_credential; read -r -p 'coding-agent host ke
 (cd tools && python3 -m workstation_audit --push-credential "$push_credential" --coding-agent-key "$agent_key")
 ```
 
-The exit status is 0 when nothing is beyond the three allowed, 1 when something is, and 2 when the audit could not look: no Windows profile was found (`--windows-profile` names it), or a tree held no files. A tree with no files is never a pass.
+The exit status is 0 when nothing is beyond the three allowed and no assistant is found, 1 when something is, and 2 when the audit could not look: no Windows profile was found (`--windows-profile` names it), a tree held no files, or a list of installed software could not be read. A tree with no files, or a list that failed, is never a pass.
 
 | Shape | Looked for | Kind |
 | :--- | :--- | :--- |
@@ -93,3 +93,11 @@ A public key (`.pub`) is not a credential. The paths the laptop may hold are exa
 | The coding-agent host key | `--coding-agent-key` | Named when the audit is run |
 
 A Windows path matches in any case, a WSL2 path does not. The audit does not look inside `node_modules`, `site-packages`, `__pycache__` or `.git/objects`. It reads names, places and the first bytes of a file, so it finds none of: an entry in Windows Credential Manager, a key loaded in an agent, a secret in an environment variable or an editor's settings, or a credential in a file with an ordinary name and content. A directory it cannot list is printed as a note and not counted as clean.
+
+### Assistants
+
+[`assistants.py`](../../../tools/workstation_audit/assistants.py) is the repo's list of what counts as a desktop assistant with local tool access, kept as data: each entry names a product and every trace the audit can match. A trace is an installed program (the registry's display name, or a Store package name) or a directory under the profile in Windows, and a Debian package, a command or a directory under the home in WSL2. A name pattern matches the whole name, in any case, so `Claude` does not match `Claudette Notes`. Any entry found fails the audit, whether the product is installed or has only left its directory behind.
+
+The list holds the desktop assistants (Claude Desktop, ChatGPT Desktop) and the editors and command-line agents that give a model the same reach: Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Goose. A product that gives a model file or tool access is added as an entry, with a test that finds it, in the change that decides it counts. Browsers, editors without an agent mode and the assistants built into Windows are not on it.
+
+The audit reads the installed programs from the three `Uninstall` registry keys, which hold per-machine and per-user installs, and the Store packages with `Get-AppxPackage`. A command that fails stops the audit with status 2: a list that is short because its probe broke is never read as clean. A program installed as a portable folder with no registry entry is found only by its directory, so an entry names one where the product keeps it.

@@ -1,7 +1,8 @@
-"""Reaching Windows from WSL2: the command runner and the location of the Windows profile."""
+"""Asking Windows and this WSL2 distribution what they hold: the command runner, the Windows profile and the installed software."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -39,3 +40,29 @@ def windows_profile(run: Runner) -> Path:
     if not path.is_dir():
         raise CommandFailed(f"the Windows profile {value} is not a directory at {path}")
     return path
+
+
+UNINSTALL_KEYS = (
+    r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+    r"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+    r"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+)
+DISPLAY_NAME = re.compile(r"^\s+DisplayName\s+REG_SZ\s+(.+?)\s*$")
+STORE_PACKAGES = "Get-AppxPackage | ForEach-Object { $_.Name }"
+
+
+def installed_programs(run: Runner) -> list[str]:
+    """The display name of every installed Windows program, for the machine and for this user, and the name of every Store package.
+
+    Every source must answer: one that fails raises CommandFailed, so a list that is short because a probe broke is never read as clean.
+    """
+    names: list[str] = []
+    for key in UNINSTALL_KEYS:
+        names += [match.group(1) for line in run(["reg.exe", "query", key, "/s", "/v", "DisplayName"]).splitlines() if (match := DISPLAY_NAME.match(line))]
+    names += [line.strip() for line in run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", STORE_PACKAGES]).splitlines() if line.strip()]
+    return names
+
+
+def installed_packages(run: Runner) -> list[str]:
+    """The name of every Debian package installed in this WSL2 distribution."""
+    return [line.strip() for line in run(["dpkg-query", "-W", "-f=${Package}\\n"]).splitlines() if line.strip()]

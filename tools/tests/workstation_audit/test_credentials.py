@@ -42,6 +42,7 @@ def kind_of(tmp_path, relative, content):
         pytest.param(".aws/credentials", "x", "cloud-credential", id="aws-credentials"),
         pytest.param(".config/rclone/rclone.conf", "x", "cloud-credential", id="rclone-remotes"),
         pytest.param("certs/client.p12", "x", "key-store", id="pkcs12-store"),
+        pytest.param("certs/client.pfx", "x", "key-store", id="pfx-store"),
         pytest.param(".git-credentials", "https://u:t@github.com", "git-credential", id="stored-git-credential"),
         pytest.param(".config/gh/hosts.yml", "github.com:\n  oauth_token: gho_x\n", "github-token", id="gh-token-in-file"),
     ],
@@ -59,6 +60,7 @@ def test_a_credential_shaped_file_is_named_by_what_it_looks_like(tmp_path, relat
         pytest.param("certs/ca.pem", CERTIFICATE_PEM, id="certificate-without-a-key"),
         pytest.param("keys/backup-gpg-public-key.asc", PGP_PUBLIC, id="pgp-public-key"),
         pytest.param(".config/gh/hosts.yml", "github.com:\n  user: me\n", id="gh-hosts-without-a-token"),
+        pytest.param("AppData/Local/Microsoft/OneDrive/logs/general.keystore", "x", id="an-applications-own-keystore-is-not-an-infrastructure-credential"),
         pytest.param("notes/readme.md", PRIVATE_PEM, id="private-key-text-in-a-note-is-not-sniffed"),
     ],
 )
@@ -82,6 +84,24 @@ class TestScanTree:
         )
         scan = scan_tree(tmp_path)
         assert [item.path for item in scan.found] == ["repo/id_rsa"]
+
+    @pytest.mark.parametrize(
+        "relative",
+        [
+            pytest.param(".ansible/collections/ansible_collections/x/tests/key.pem", id="ansible-collection-fixture"),
+            pytest.param(".cache/pre-commit/repo1/testdata/id_ed25519", id="hook-environment-test-data"),
+            pytest.param(".CACHE/uv/archive/server.key", id="in-any-case"),
+            pytest.param(".npm/_cacache/id_rsa", id="npm-cache"),
+        ],
+    )
+    def test_it_does_not_look_inside_other_projects_files(self, tmp_path, relative):
+        write_tree(tmp_path, {relative: PRIVATE_PEM, "plain.txt": "x"})
+        assert scan_tree(tmp_path).found == ()
+
+    @pytest.mark.parametrize("relative", [".ansible/other/id_rsa", ".cache/tofu/id_rsa", ".ansible/collections-copy/id_rsa", "work/.cache/pre-commit/id_rsa"])
+    def test_a_directory_beside_a_pruned_one_is_still_looked_into(self, tmp_path, relative):
+        write_tree(tmp_path, {relative: "k"})
+        assert [item.path for item in scan_tree(tmp_path).found] == [relative]
 
     def test_it_still_reads_a_git_directory_outside_its_object_store(self, tmp_path):
         write_tree(tmp_path, {"repo/.git/hooks/id_rsa": "k"})

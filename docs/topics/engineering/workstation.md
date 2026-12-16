@@ -81,7 +81,7 @@ The exit status is 0 when nothing is beyond the three allowed and no assistant i
 | The file cache | `main-domain`, `openbao-controller-role-id`, `openbao-controller-secret-id` | `file-cache`, `openbao-approle` |
 | OpenBao tokens | `.vault-token`, `.bao-token`, `.openbao-token` | `openbao-token` |
 | Tofu and Proxmox | `*.tfvars`, `*.tfvars.json`, `state-backend.env`, `credentials.tfrc.json`, `*.tfstate` | `tofu-credential`, `tofu-state` |
-| Other stores | `.aws/credentials`, `.kube/config`, `rclone.conf`, `application_default_credentials.json`, `.p12`, `.pfx`, `.jks` and `.keystore` files | `cloud-credential`, `key-store` |
+| Other stores | `.aws/credentials`, `.kube/config`, `rclone.conf`, `application_default_credentials.json`, `.p12` and `.pfx` files | `cloud-credential`, `key-store` |
 | A stored push credential | `.git-credentials`, `.netrc`, a token in `gh/hosts.yml` | `git-credential`, `github-token` |
 
 A public key (`.pub`) is not a credential. The paths the laptop may hold are exactly these, and each must exist as a regular file, not a link:
@@ -92,7 +92,7 @@ A public key (`.pub`) is not a credential. The paths the laptop may hold are exa
 | The push credential | `--push-credential` | Named when the audit is run |
 | The coding-agent host key | `--coding-agent-key` | Named when the audit is run |
 
-A Windows path matches in any case, a WSL2 path does not. The audit does not look inside `node_modules`, `site-packages`, `__pycache__` or `.git/objects`. It judges a file by its name, its place and the first bytes of its content. A directory it cannot list is printed as a note and not counted as clean.
+A Windows path matches in any case, a WSL2 path does not. The audit does not look inside installed packages, Ansible collections, tool caches or git object stores, which carry other projects' test keys. It judges a file by its name, its place and the first bytes of its content. A directory it cannot list is printed as a note and not counted as clean.
 
 ### Assistants
 

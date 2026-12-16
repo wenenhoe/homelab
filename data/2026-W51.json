@@ -227,6 +227,102 @@
      "added"
     ]
    ]
+  },
+  {
+   "cat": "scope",
+   "sha": "930593a085156733f2a9275260a35f5ba6fb9c4b",
+   "date": "2026-12-16T10:36:43+08:00",
+   "kind": "pr",
+   "pr": 1567,
+   "title": "widen the operator host scope to the guest agent doc",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7c5c204c8421aec28d7d8f52d440e001051f3237",
+   "date": "2026-12-16T10:41:30+08:00",
+   "kind": "pr",
+   "pr": 1568,
+   "title": "install the guest agent on the operator host",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/ (playbooks, inventory)",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "1c41edd86f192b256bcd1a193b480bdac92ad7e4",
+   "date": "2026-12-16T11:37:18+08:00",
+   "kind": "pr",
+   "pr": 1569,
+   "title": "add the state backend steps to the VM's build",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "45930f6ad5e2e2abd273783517a75e5d04cca8bf",
+   "date": "2026-12-16T11:49:50+08:00",
+   "kind": "pr",
+   "pr": 1570,
+   "title": "close the operator host project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host",
+   "events": [
+    [
+     "project",
+     "operator-host",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "d8559c638d820736267d205f2af1ae035ced5b68",
+   "date": "2026-12-16T12:52:36+08:00",
+   "kind": "pr",
+   "pr": 1571,
+   "title": "name the LAN addresses the policy's hosts cover",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "12fb4f3e6430b133eb68e9aab24ccfb3c4806def",
+   "date": "2026-12-16T13:17:45+08:00",
+   "kind": "pr",
+   "pr": 1572,
+   "title": "widen the egress project scope to the gateway topic",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: coding-agent-egress",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "7b1a40d9c770d54e4e289301765688fb0274d38f",
+   "date": "2026-12-16T13:20:33+08:00",
+   "kind": "pr",
+   "pr": 1573,
+   "title": "split trusted-tier egress from the untrusted tier",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": [
+    [
+     "project",
+     "egress-trusted-tier",
+     "opened (not-started)"
+    ]
+   ]
   }
  ]
 }

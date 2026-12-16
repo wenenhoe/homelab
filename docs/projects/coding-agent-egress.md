@@ -14,6 +14,7 @@ allowed_paths:
   - docs/topics/infra/vm-provisioning.md
   - docs/topics/infra/network-boundary-checks.md
   - docs/topics/infra/scratch-gateway-runs.md
+  - docs/topics/infra/tofu/opnsense-gateway.md
   - docs/topics/infra/tofu/opnsense-scratch-gateway.md
   - docs/topics/infra/tofu/ubuntu-vms.md
   - tofu/*.tf

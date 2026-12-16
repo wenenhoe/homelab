@@ -1,4 +1,4 @@
-FROM caddy:2.11.9-builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 AS builder
+FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS builder
 # The module has no release tags, so it is pinned by pseudo-version; without one the build takes whatever its default branch holds that day.
 RUN xcaddy build --with github.com/caddy-dns/digitalocean@v0.0.0-20250606074528-04bde2867106
 

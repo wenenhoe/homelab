@@ -12,7 +12,9 @@
 - **No identity on the VM.** The instance is created with no service account, so nothing on it can reach the project.
 - **Zones.** `create` tries each machine type in each zone, in the order given, and moves on when a zone cannot serve the request (no capacity, a busy pool). A request the account may not make or that is malformed (`Forbidden`, `Unauthorized`, `BadRequest`) stops it at once, since another zone would answer the same.
 - **Ready.** `wait` runs the request's ready command over ssh until it exits 0. While the VM boots, paramiko meets a timeout, then a refused connection, then an authentication failure before the guest agent has installed the key, and a startup script may still be running. All of those, and a command that exits non-zero, mean not yet. Any other error is raised.
+- **User name.** The ssh user must not match a group already on the image. Ubuntu has `operator`, and the guest agent cannot create a user of that name, so every login fails.
 - **Host key.** The VM's host key is trusted on first use, as every ssh call in the repo is ([ADR 0104](../../decisions/0104-which-client-library-each-external-service-uses/revision-001.md)).
+- **Progress.** Each step logs to the `vm_lifecycle` logger: the sign-in, each zone tried, each wait attempt with its reason, and the delete. The live check prints it with the time. A caller that wants none adds no handler.
 - **Destroy.** `destroy` deletes the instance and treats one that is already gone as done. A delete that fails raises an error naming the VM and its zone, to be deleted by hand.
 
 ## Logging in to Google

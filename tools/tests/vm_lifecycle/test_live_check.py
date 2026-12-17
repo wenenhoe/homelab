@@ -54,3 +54,16 @@ def test_a_failure_to_build_is_reported_and_exits_one(provider: GoogleVmProvider
     assert check.main(ARGS) == 1
     assert "vm_lifecycle: no zone could create the VM" in capsys.readouterr().err
     provider.destroy.assert_not_called()
+
+
+def test_the_check_prints_the_progress_the_package_logs(provider: GoogleVmProvider, monkeypatch: pytest.MonkeyPatch) -> None:
+    import logging
+
+    package_log = logging.getLogger("vm_lifecycle")
+    monkeypatch.setattr(package_log, "handlers", [])
+    monkeypatch.setattr(package_log, "level", logging.NOTSET)
+
+    check.main(ARGS)
+
+    assert [type(handler) for handler in package_log.handlers] == [logging.StreamHandler]
+    assert package_log.level == logging.INFO

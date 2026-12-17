@@ -143,3 +143,22 @@ def test_wait_and_run_go_over_ssh_to_the_vm(client: compute_v1.InstancesClient, 
     assert waiting.call_args.args == ("203.0.113.5", "operator", KEY, "test -f /ready", 7, 2.0)
     running.assert_called_once_with("203.0.113.5", "operator", KEY, "uname -a")
     assert result == CommandResult(0, "out", "")
+
+
+def test_creating_and_deleting_report_each_step(client: compute_v1.InstancesClient, caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    client.insert.side_effect = [operation(gexc.ServiceUnavailable("ZONE_RESOURCE_POOL_EXHAUSTED")), operation()]
+
+    with caplog.at_level(logging.INFO, logger="vm_lifecycle"):
+        vm = provider(client).create(REQUEST)
+        provider(client).destroy(vm)
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "creating vm-1: e2-micro in zone-a",
+        "  e2-micro in zone-a: 503 ZONE_RESOURCE_POOL_EXHAUSTED",
+        "creating vm-1: e2-micro in zone-b",
+        "created vm-1 in zone-b at 203.0.113.5",
+        "deleting vm-1 in zone-b",
+        "deleted vm-1",
+    ]

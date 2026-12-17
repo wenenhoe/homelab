@@ -82,3 +82,52 @@ def test_wait_does_not_hide_an_error_that_is_not_a_boot_symptom(monkeypatch: pyt
 
     with pytest.raises(ValueError, match="bad argument"):
         ssh.wait_until_ready("203.0.113.5", "operator", key, "true", attempts=3, interval=0, sleep=lambda _seconds: None)
+
+
+def test_paramiko_transport_logging_is_silenced_while_waiting_and_restored_after(monkeypatch: pytest.MonkeyPatch, key: paramiko.RSAKey) -> None:
+    import logging
+
+    transport_log = logging.getLogger("paramiko.transport")
+    monkeypatch.setattr(transport_log, "level", logging.WARNING)
+    levels: list[int] = []
+
+    def fake_run(*_args: object) -> CommandResult:
+        levels.append(transport_log.level)
+        return CommandResult(0, "", "")
+
+    monkeypatch.setattr(ssh, "run", fake_run)
+
+    ssh.wait_until_ready("203.0.113.5", "operator", key, "true", attempts=1, interval=0)
+
+    assert levels == [logging.CRITICAL]
+    assert transport_log.level == logging.WARNING
+
+
+def test_paramiko_transport_logging_is_restored_when_the_wait_gives_up(monkeypatch: pytest.MonkeyPatch, key: paramiko.RSAKey) -> None:
+    import logging
+
+    transport_log = logging.getLogger("paramiko.transport")
+    monkeypatch.setattr(transport_log, "level", logging.WARNING)
+    monkeypatch.setattr(ssh, "run", create_autospec(ssh.run, side_effect=TimeoutError("timed out")))
+
+    with pytest.raises(VmError, match="not ready after 1 attempts"):
+        ssh.wait_until_ready("203.0.113.5", "operator", key, "true", attempts=1, interval=0)
+
+    assert transport_log.level == logging.WARNING
+
+
+def test_each_attempt_that_fails_is_reported_with_its_reason_and_the_ready_one_is_too(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, key: paramiko.RSAKey
+) -> None:
+    import logging
+
+    monkeypatch.setattr(ssh, "run", create_autospec(ssh.run, side_effect=[TimeoutError("timed out"), CommandResult(1, "", ""), CommandResult(0, "", "")]))
+
+    with caplog.at_level(logging.INFO, logger="vm_lifecycle"):
+        ssh.wait_until_ready("203.0.113.5", "operator", key, "test -f /ready", attempts=5, interval=0, sleep=lambda _seconds: None)
+
+    assert [record.getMessage() for record in caplog.records][:2] == [
+        "waiting for 203.0.113.5, attempt 1/5: TimeoutError: timed out",
+        "waiting for 203.0.113.5, attempt 2/5: `test -f /ready` exited 1",
+    ]
+    assert caplog.records[2].getMessage().startswith("203.0.113.5 is ready")

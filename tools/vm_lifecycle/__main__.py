@@ -6,6 +6,7 @@ uv run python -m vm_lifecycle --project PROJECT --service-account ACCOUNT [--com
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 import time
 
@@ -27,7 +28,8 @@ ZONES = [
     "us-east1-d",
 ]
 MACHINE_TYPES = ["e2-micro", "e2-small"]
-SSH_USER = "operator"
+# Not `operator`: Ubuntu has a group of that name, so the guest agent cannot create the user and every login fails.
+SSH_USER = "vmcheck"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--zones", nargs="+", default=ZONES)
     parser.add_argument("--machine-types", nargs="+", default=MACHINE_TYPES)
     args = parser.parse_args(argv)
+    progress = logging.StreamHandler()
+    progress.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
+    logging.getLogger("vm_lifecycle").addHandler(progress)
+    logging.getLogger("vm_lifecycle").setLevel(logging.INFO)
     try:
         with logged_in_user() as user:
             provider = GoogleVmProvider(args.project, impersonate(user, args.service_account), args.zones, args.machine_types)

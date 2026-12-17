@@ -32,6 +32,8 @@ The AppRole pair retires once the CD agent and its AppRoles run the jobs ([`cd-a
 - **The checks need no credential and no laptop.** CI runs `pre-commit` at both hook stages (which includes ansible-lint) and `pytest ansible/tests/ tools/tests/` on GitHub-hosted runners with no secrets and no file cache; the tests seed their own placeholder values, and only the deploy-ordering check seeds placeholder secrets, in CI only. `deliver_series` runs the checks in the agent's session before a series leaves it, the replay in `land_series` repeats those that need no Docker, and a cloud session runs Molecule ([`hosted-sessions.md`](../../topics/engineering/hosted-sessions.md#running-molecule)). Each layer merges to `main`, which is a deploy, so the replay is what keeps a layer that fails CI from leaving earlier ones live alone.
 - **Landing needs two credentials.** [`land_series`](../../topics/engineering/landing-a-series.md) pushes one branch for each layer and merges it with `gh pr merge --admin --merge`, so it uses the push credential and a GitHub API token for `gh`.
 - **Landing can leave the laptop.** [ADR 0114 (Remote series landing)](../0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md) lands a series from a console on its own VM, reached from a laptop, phone or tablet with no shell, merging with a GitHub App user token that lives for one series. It keeps `land_series` as the break-glass path.
+- **A device-flow token does everything landing needs.** A spike with a GitHub App user token from device flow, on a scratch repository, fetched and pushed a branch over HTTPS, opened a pull request and merged it pinned to its head. The token expires after eight hours, and the spike's own token was left to expire.
+- **The laptop holds neither credential.** It holds no push credential and no `gh` token, and its routine work runs without them.
 - **A hardware-backed key signs only where its token is attached.** Windows' `ssh.exe` signs from a terminal and stalls when a WSL2 process starts it with piped input or output, which git does. The operator-host key is used from a terminal, so it stays on the laptop whatever else moves.
 - **A guest is not protected from its host.** A VM on the laptop keeps Windows from reading its files by default, but its disk is a file on the host. WSL2 holds no credential and is no security boundary from Windows, so it follows the same rules as the laptop.
 - **The node has little room.** Gatehouse adds a VM, so a standing workstation VM on the node would be a second new host beside it.
@@ -76,6 +78,7 @@ The credentials move to the operator host, not into thin air, and retire there a
 - **An Ubuntu VM on the laptop.** Keeps Windows out of the guest's files by default and takes the token by USB passthrough, but the host still sees the disk image and the keystrokes, it fixes a share of a 16 GB laptop's memory and adds a hypervisor and a second system to patch. A modest gain over WSL2, not a boundary.
 - **A small headless VM on the node, reached over SSH.** Takes the credentials off the laptop, but holds a software push key usable by anything on it, replays untrusted patches beside it, and is one more always-on host on a node with little headroom.
 - **Gatehouse with no break-glass host.** Landing, including a fix to Gatehouse itself or to a failed deploy, would depend on one VM on the node.
+- **A deploy key generated on the break-glass host for the run.** It can push branches but cannot open or merge a pull request, so the merges are made by hand, and GitHub gives it no expiry, so it has to be removed at teardown. The device-flow token does all three and expires by itself.
 - **A standing break-glass key kept on the laptop.** Puts back the credential this revision removes.
 - **Identity tiers on the workstation** (driving, maintainer, operator accounts). Two extra identities to maintain, and an account boundary on a shared kernel is weaker than a machine boundary.
 - **Wait for the CD agent to absorb the controller.** It absorbs deploys, maintenance, rotation, and freshness, not Tofu or break-glass access, and it is blocked on [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md).
@@ -83,9 +86,6 @@ The credentials move to the operator host, not into thin air, and retire there a
 
 ## Assumptions
 
-- **Claim:** a device-flow user token can do an HTTPS `git push` to this repository.
-  **Breaks if wrong:** the break-glass host has no key-free way to push, and falls back to a deploy key generated on the host and added for the run. That key can push branches but cannot open or merge a pull request, so the merges are made by hand, and it must be removed at teardown because GitHub gives it no expiry.
-  **Checked by:** a spike with the Gatehouse App on a scratch repository; ADR 0114 tested only the merge.
 - **Claim:** Gatehouse reaches `approved` and is built, with a profile for the private security repository that names its own checks and its own stop list, and a decision on one instance with a profile for each or an instance for each.
   **Breaks if wrong:** that repository keeps landing from a machine that holds a push credential, and the second invariant fails for it.
   **Checked by:** a revision of ADR 0114 that adds the profile.
@@ -95,9 +95,6 @@ The credentials move to the operator host, not into thin air, and retire there a
 - **Claim:** a provider credential can be minted for a run and used from the laptop without being stored there.
   **Breaks if wrong:** the laptop would hold a standing infrastructure credential, which the first invariant forbids, and the host would have to be created from somewhere else.
   **Checked by:** reading how the provider issues short-lived credentials, then building the host with one.
-- **Claim:** no routine task other than landing needs a standing GitHub credential on the laptop, such as requesting a review of a pull request, which runs under the maintainer's own `gh` login.
-  **Breaks if wrong:** the laptop keeps a login, and its scope has to be cut to that task.
-  **Checked by:** listing what the maintainer runs from the laptop that calls GitHub.
 
 ## Consequences
 

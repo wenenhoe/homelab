@@ -244,6 +244,10 @@ nothing wrong, so a problem is the silence of `seaweedfs-lifecycle` or
   less than 20% free, the point at which Beszel's disk alert also fires. Clear space or
   grow the disk before the volume fills, since a full volume stops every backup.
 
+Nothing checks the `vacuum` job. It reclaims space inside the volume files, and it stops with
+the worker, which the lifecycle check catches. A vacuum job that fails while the worker runs
+shows up only as the free-space check's silence, once the volume is below 20% free.
+
 `seaweedfs_bucket_noncurrent_max_age_hours`, `seaweedfs_bucket_lone_marker_max_age_hours`
 and `seaweedfs_bucket_min_free_percent` set the limits in the role's defaults.
 

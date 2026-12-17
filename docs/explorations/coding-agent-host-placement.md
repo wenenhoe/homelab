@@ -62,8 +62,8 @@ runs, so the placement is decided before the stages that build it.
   keeps a credential that can write to GitHub off the host, and
   `deliver_series` runs only where `CLAUDE_CODE_REMOTE` is `true`, which
   describes a machine that is thrown away. A host built for each session fits
-  that, and the same shape is asked of the workstation in
-  [`workstation-placement.md`](workstation-placement.md).
+  that, and [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md)
+  uses the same shape for the host that lands a change when Gatehouse is down.
 - **The proxy beside the agent.** ADR 0053 keeps the allowlist on a VM the
   agent cannot reach. A proxy on the same VM, run as another user, can be made
   the agent's only way out with `nftables` rules that match the owning user,

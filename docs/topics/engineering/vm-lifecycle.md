@@ -1,6 +1,6 @@
 # VM lifecycle
 
-`tools/vm_lifecycle/` creates a cloud VM, waits until it answers over ssh, runs a command on it and destroys it. It is built for the break-glass host of [ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), and it holds nothing of that: it names no repository, no `land_series` and no credential for any service but the cloud it builds in, so another host that needs a throwaway VM calls it the same way. The choice of the Google libraries is in [ADR 0104 (Python client libraries)](../../decisions/0104-which-client-library-each-external-service-uses/revision-001.md).
+`tools/vm_lifecycle/` creates a cloud VM, waits until it answers over ssh, runs a command on it and destroys it. It is built for the break-glass host of [ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), and it holds nothing of that: it names no repository, no `land_series` and no credential for any service but the cloud it builds in, so another host that needs a throwaway VM calls it the same way. [`landing-from-a-vm.md`](landing-from-a-vm.md) is the first caller. The choice of the Google libraries is in [ADR 0104 (Python client libraries)](../../decisions/0104-which-client-library-each-external-service-uses/revision-001.md).
 
 ## The seam
 

@@ -11,8 +11,8 @@ super_project: controller-separation
 depends_on:
   - project: PROJ-operator-host-takeover
     reason: VM 401's copies are removed only after the controller runs from the operator host
-  - project: PROJ-workstation-management
-    reason: landing a change has to work without VM 401, through Gatehouse and the break-glass host, before the VM is retired
+  - project: PROJ-gatehouse
+    reason: landing a change has to work without VM 401, through Gatehouse, before VM 401's push credential is revoked and the VM is retired
 ---
 
 # VM 401 Retirement
@@ -21,11 +21,11 @@ Makes the clean cut that [ADR 0056 (Workstation credentials)](../decisions/0056-
 
 ## Scope
 
-Retiring VM 401's copies of the controller credentials and its push credential, and decommissioning the VM. Not in scope: the operator host ([`operator-host.md`](../topics/infra/operator-host.md), [`operator-host-takeover.md`](operator-host-takeover.md)), landing through Gatehouse and the laptop's credentials ([`workstation-management.md`](workstation-management.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
+Retiring VM 401's copies of the controller credentials and its push credential, and decommissioning the VM. Not in scope: the operator host ([`operator-host.md`](../topics/infra/operator-host.md), [`operator-host-takeover.md`](operator-host-takeover.md)), Gatehouse ([`gatehouse.md`](gatehouse.md)) and the break-glass host ([`workstation-management.md`](workstation-management.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
 
 ## Decision
 
-Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `working`. [`workstation-management.md`](workstation-management.md) names the same revision and closes first, so this project is the last to name it and accepts it when it closes.
+Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `working`. [`workstation-management.md`](workstation-management.md) names the same revision, and whichever of the two closes last accepts it.
 
 ## Execution plan
 
@@ -46,11 +46,11 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Risks
 
-- VM 401 is the only place some tooling or state may still live; retire it only after the operator host, Gatehouse and the break-glass host have done every operation it did.
+- VM 401 is the only place some tooling or state may still live; retire it only after the operator host and Gatehouse have done every operation it did.
 
 ## Open items
 
-- Sizing reviewed against ADR 0037 revision 5: kept apart from `workstation-management.md`, which it depends on. The workstation work is independent, and the retirement follows `operator-host-takeover.md`.
+- Sizing reviewed against ADR 0037 revision 5: kept apart from `workstation-management.md`. The workstation work is independent, and the retirement follows `operator-host-takeover.md` and `gatehouse.md`.
 
 ## Closing checklist
 

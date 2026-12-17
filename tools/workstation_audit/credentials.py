@@ -208,11 +208,13 @@ def is_security_key_handle(data: bytes) -> bool:
     return key_type.startswith(b"sk-")
 
 
-def allowances(push_credentials: tuple[str, ...], coding_agent_keys: tuple[str, ...]) -> tuple[Allowance, ...]:
-    """The three things the laptop may hold. The push credential and the coding-agent host key are named by the one who runs the audit."""
+def allowances(coding_agent_keys: tuple[str, ...]) -> tuple[Allowance, ...]:
+    """The two kinds of key the laptop may hold. The coding-agent host key is named by the one who runs the audit.
+
+    A push credential or a GitHub token is not among them: a series lands from a host built for the run (docs/topics/engineering/landing-from-a-vm.md).
+    """
     return (
         *OPERATOR_HOST_KEY_HANDLES,
-        *(Allowance("push credential", path) for path in push_credentials),
         *(Allowance("coding-agent host key", path) for path in coding_agent_keys),
     )
 

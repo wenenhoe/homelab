@@ -1,12 +1,12 @@
 """The audit of the maintainer's laptop, run from WSL2.
 
     python3 -m workstation_audit [--windows-profile DIR] [--wsl-home DIR]
-                                 [--push-credential PATH]... [--coding-agent-key PATH]...
+                                 [--coding-agent-key PATH]...
 
 Run from `tools/` in the clone. It walks the Windows profile and the WSL2 home and lists every credential-shaped path. The laptop may hold
-the operator-host key handles (`.ssh/operator_a`, `.ssh/operator_b`, each a hardware-backed key's handle), the push credential and the
-coding-agent host key; the last two are named with `--push-credential` and `--coding-agent-key`, each a path relative to the profile or the
-home (repeatable). Anything else listed fails the audit. It then lists the desktop assistants with local tool access that
+the operator-host key handles (`.ssh/operator_a`, `.ssh/operator_b`, each a hardware-backed key's handle) and the coding-agent host key,
+which is named with `--coding-agent-key`, a path relative to the profile or the home (repeatable). Anything else listed fails the audit, a stored
+push credential or a GitHub token included. It then lists the desktop assistants with local tool access that
 `workstation_audit.assistants` records, in Windows and in WSL2, and any found fails the audit.
 Exit status: 0 nothing beyond those and no assistant, 1 something beyond them or an assistant, 2 the audit could not look (no Windows
 profile, a tree with no files, or a list of installed software that could not be read).
@@ -32,9 +32,6 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--windows-profile", type=Path, help="the Windows user profile as a path in WSL2; found from %%USERPROFILE%% when not given")
     parser.add_argument("--wsl-home", type=Path, default=Path.home(), help="the WSL2 home directory (default: this user's)")
     parser.add_argument(
-        "--push-credential", action="append", default=[], metavar="PATH", help="the push credential's file, relative to the profile or the home"
-    )
-    parser.add_argument(
         "--coding-agent-key", action="append", default=[], metavar="PATH", help="the coding-agent host key's file, relative to the profile or the home"
     )
     return parser.parse_args(argv)
@@ -59,7 +56,7 @@ def main(argv: Sequence[str] | None = None, run: Runner = run_command, environ: 
     except CommandFailed as error:
         print(f"cannot find the Windows profile ({error}); run this in WSL2, or give --windows-profile", file=sys.stderr)
         return COULD_NOT_LOOK
-    permitted = allowances(tuple(args.push_credential), tuple(args.coding_agent_key))
+    permitted = allowances(tuple(args.coding_agent_key))
     report: list[str] = []
     failures = 0
     empty: list[Path] = []

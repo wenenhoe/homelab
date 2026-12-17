@@ -30,7 +30,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The break-glass host: a script that builds a host off the node, runs `land_series` with a token the maintainer approves for the run, and destroys the host | Not started | A series lands on a scratch repository from a host built by the script while Gatehouse is unreachable, the host holds no credential at rest, it is destroyed afterwards, the audit fails on a push credential or a `gh` login on the laptop, and [`workstation.md`](../topics/engineering/workstation.md) describes the laptop as holding two keys and the break-glass host |
+| 1 | The break-glass host: a script that creates a VM in Google Cloud with credentials that exist only in a temporary directory for the run, runs `land_series` with a token the maintainer approves for the run, and destroys the host | Not started | A series lands on a scratch repository from a host built by the script while Gatehouse is unreachable, the host holds no credential at rest, it is destroyed afterwards, the audit fails on a push credential or a `gh` login on the laptop, and [`workstation.md`](../topics/engineering/workstation.md) describes the laptop as holding two keys and the break-glass host |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 

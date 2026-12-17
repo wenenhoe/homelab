@@ -1,6 +1,6 @@
 # Maintainer Workstation
 
-The maintainer's laptop is the workstation: a WSL2 instance on Windows where the repo's checks run before a change is reviewed and pushed. What the laptop may hold, and what it may not, is decided in [ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md). The laptop is not provisioned or converged from this repository, so this page records what it needs and how to check that it works. The Python environment and the git hooks are set up as on the controller ([`controller-setup.md`](../deploy/controller-setup.md)), and only what differs is here.
+The maintainer's laptop is the workstation: a WSL2 instance on Windows where the repo's checks run before a change is reviewed. A change lands from a VM built for the run ([`landing-from-a-vm.md`](landing-from-a-vm.md)), not from the laptop. What the laptop may hold, and what it may not, is decided in [ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md). The laptop is not provisioned or converged from this repository, so this page records what it needs and how to check that it works. The Python environment and the git hooks are set up as on the controller ([`controller-setup.md`](../deploy/controller-setup.md)), and only what differs is here.
 
 ## What it needs
 
@@ -52,7 +52,7 @@ The checks need no credential: CI runs the same ones on hosted runners with no s
 
 ## What it must not hold
 
-The laptop holds the GitHub push credential, the coding-agent host key and a hardware-backed key to the operator host, and no other infrastructure credential: no shared SSH key, no OpenBao credential, no Tofu credential, no backup GPG key and no cached `main-domain`. Anything that needs one runs on the operator host.
+The laptop holds the coding-agent host key and a hardware-backed key to the operator host. It holds no GitHub push credential and no `gh` login, and no other infrastructure credential: no shared SSH key, no OpenBao credential, no Tofu credential, no backup GPG key and no cached `main-domain`. Anything that needs one runs on the operator host.
 
 Software that handles untrusted content with local tool access, such as a desktop assistant with file or tool access, does not run on the laptop, in Windows or in WSL2.
 
@@ -60,19 +60,14 @@ Software that handles untrusted content with local tool access, such as a deskto
 
 [`tools/workstation_audit`](../../../tools/workstation_audit) walks the Windows profile and the WSL2 home and lists every credential-shaped path, then lists the desktop assistants with local tool access that are installed in Windows or in WSL2. It is a script the maintainer runs, not a check that holds between runs: the laptop is not converged from the repo, so nothing enforces the rule until the next run. It uses only the standard library and runs in WSL2, which reaches the Windows profile through `/mnt/c`, with `cmd.exe` and `wslpath` finding where it is and `reg.exe` and `powershell.exe` listing what is installed.
 
-The two files the laptop may hold besides the operator-host key handles are named by the person running it, because the repo does not fix where the push credential and the coding-agent host key live. Each is a path relative to the profile or the home. Run it from the clone in WSL2:
+The one file the laptop may hold besides the operator-host key handles is named by the person running it, because the repo does not fix where the coding-agent host key lives. It is a path relative to the profile or the home. Run it from the clone in WSL2:
 
 ```bash
-# WSL2: paste alone; it waits for the two paths, each relative to the Windows profile or the WSL2 home
-read -r -p 'push credential: ' push_credential; read -r -p 'coding-agent host key: ' agent_key
+# WSL2, from the repository root: paste alone; it waits for the path, then runs the audit
+read -r -p 'coding-agent host key: ' agent_key && (cd tools && python3 -m workstation_audit --coding-agent-key "$agent_key"); unset agent_key
 ```
 
-```bash
-# WSL2, same shell, from the repository root: paste once the prompts above are answered
-(cd tools && python3 -m workstation_audit --push-credential "$push_credential" --coding-agent-key "$agent_key")
-```
-
-The exit status is 0 when nothing is beyond the three allowed and no assistant is found, 1 when something is, and 2 when the audit could not look: no Windows profile was found (`--windows-profile` names it), a tree held no files, or a list of installed software could not be read. A tree with no files, or a list that failed, is never a pass.
+The exit status is 0 when nothing is beyond the allowed keys and no assistant is found, 1 when something is, and 2 when the audit could not look: no Windows profile was found (`--windows-profile` names it), a tree held no files, or a list of installed software could not be read. A tree with no files, or a list that failed, is never a pass.
 
 | Shape | Looked for | Kind |
 | :--- | :--- | :--- |
@@ -82,14 +77,13 @@ The exit status is 0 when nothing is beyond the three allowed and no assistant i
 | OpenBao tokens | `.vault-token`, `.bao-token`, `.openbao-token` | `openbao-token` |
 | Tofu and Proxmox | `*.tfvars`, `*.tfvars.json`, `state-backend.env`, `credentials.tfrc.json`, `*.tfstate` | `tofu-credential`, `tofu-state` |
 | Other stores | `.aws/credentials`, `.kube/config`, `rclone.conf`, `application_default_credentials.json`, `.p12` and `.pfx` files | `cloud-credential`, `key-store` |
-| A stored push credential | `.git-credentials`, `.netrc`, a token in `gh/hosts.yml` | `git-credential`, `github-token` |
+| A stored push credential or `gh` login | `.git-credentials`, `.netrc`, a token in `gh/hosts.yml` | `git-credential`, `github-token` |
 
-A public key (`.pub`) is not a credential. The paths the laptop may hold are exactly these, and each must exist as a regular file, not a link:
+A public key (`.pub`) is not a credential. The paths the laptop may hold are exactly these, and there is no allowance for a push credential or a `gh` token: naming one is a usage error, and each must exist as a regular file, not a link:
 
 | Allowed | Path | Held as |
 | :--- | :--- | :--- |
 | The operator-host key handles | `.ssh/operator_a`, `.ssh/operator_b` | An OpenSSH file whose key type is `sk-…`: the handle of a hardware-backed key. A software key under one of these names fails |
-| The push credential | `--push-credential` | Named when the audit is run |
 | The coding-agent host key | `--coding-agent-key` | Named when the audit is run |
 
 A Windows path matches in any case, a WSL2 path does not. The audit does not look inside installed packages, Ansible collections, tool caches or git object stores, which carry other projects' test keys. It judges a file by its name, its place and the first bytes of its content. A directory it cannot list is printed as a note and not counted as clean.

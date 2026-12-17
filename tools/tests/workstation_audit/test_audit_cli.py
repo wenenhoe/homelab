@@ -46,17 +46,37 @@ def test_a_credential_beyond_the_allowed_ones_fails_the_audit_and_is_named(lapto
     assert (f"FAIL  {relative}" in out, "audit failed" in out) == (True, True)
 
 
-def test_the_three_allowed_credentials_pass_and_are_listed(laptop, capsys):
+def test_the_two_allowed_keys_pass_and_are_listed(laptop, capsys):
     profile, home = laptop
     write_tree(profile, {".ssh/operator_a": _keys.SECURITY_KEY, ".ssh/operator_b": _keys.SECURITY_KEY})
-    write_tree(home, {".ssh/coding_agent": _keys.SOFTWARE_KEY, ".git-credentials": "https://u:t@github.com"})
-    assert audit(laptop, "--push-credential", ".git-credentials", "--coding-agent-key", ".ssh/coding_agent") == OK
+    write_tree(home, {".ssh/coding_agent": _keys.SOFTWARE_KEY})
+    assert audit(laptop, "--coding-agent-key", ".ssh/coding_agent") == OK
     out = capsys.readouterr().out
-    assert [label for label in ("operator-host key handle", "push credential", "coding-agent host key") if f"allowed as the {label}" in out] == [
+    assert [label for label in ("operator-host key handle", "coding-agent host key") if f"allowed as the {label}" in out] == [
         "operator-host key handle",
-        "push credential",
         "coding-agent host key",
     ]
+
+
+@pytest.mark.parametrize(
+    ("relative", "content"),
+    [
+        pytest.param(".git-credentials", "https://user:token@github.com", id="git-credentials"),
+        pytest.param(".netrc", "machine github.com login x password y", id="netrc"),
+        pytest.param(".config/gh/hosts.yml", "github.com:\n    oauth_token: ghu_example\n", id="gh-login"),
+    ],
+)
+def test_a_stored_push_credential_or_gh_login_fails_the_audit(laptop, capsys, relative, content):
+    write_tree(laptop[1], {relative: content})
+    assert audit(laptop) == FOUND
+    assert f"FAIL  {relative}" in capsys.readouterr().out
+
+
+def test_a_push_credential_cannot_be_allowed_by_naming_it(laptop):
+    write_tree(laptop[1], {".git-credentials": "https://u:t@github.com"})
+    with pytest.raises(SystemExit) as stopped:
+        audit(laptop, "--push-credential", ".git-credentials")
+    assert stopped.value.code == 2
 
 
 def test_the_same_files_fail_when_the_two_named_ones_are_not_named(laptop, capsys):

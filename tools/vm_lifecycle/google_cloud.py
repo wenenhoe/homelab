@@ -14,6 +14,18 @@ from vm_lifecycle import ssh
 from vm_lifecycle.provider import CommandResult, Vm, VmError, VmRequest
 
 LOG = logging.getLogger(__name__)
+DEFAULT_ZONES = (
+    "us-west1-a",
+    "us-west1-b",
+    "us-west1-c",
+    "us-central1-a",
+    "us-central1-b",
+    "us-central1-c",
+    "us-central1-f",
+    "us-east1-b",
+    "us-east1-c",
+    "us-east1-d",
+)
 IMAGE = "projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64"
 OPERATION_TIMEOUT = 300
 # A request the zone cannot serve (no capacity, a busy pool) is tried in the next zone; one the account may not make, or that is malformed, is not.
@@ -85,8 +97,8 @@ class GoogleVmProvider:
     def wait(self, vm: Vm, attempts: int = 60, interval: float = 10.0) -> None:
         ssh.wait_until_ready(vm.host, vm.user, vm.key, vm.ready_command, attempts, interval, sleep=time.sleep)
 
-    def run(self, vm: Vm, command: str) -> CommandResult:
-        return ssh.run(vm.host, vm.user, vm.key, command)
+    def run(self, vm: Vm, command: str, stdin: bytes | None = None) -> CommandResult:
+        return ssh.run(vm.host, vm.user, vm.key, command, stdin=stdin)
 
     def destroy(self, vm: Vm) -> None:
         LOG.info("deleting %s in %s", vm.name, vm.zone)

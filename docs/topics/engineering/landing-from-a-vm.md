@@ -1,0 +1,47 @@
+# Landing from a VM
+
+`tools/land_from_vm` lands a series from a VM built for the run, so the maintainer's laptop holds no GitHub push credential and no `gh` login ([ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md)). It is the path while [Gatehouse](../../projects/gatehouse.md) is not built, and the path when it is down. It builds the VM with [`vm-lifecycle.md`](vm-lifecycle.md) and runs [`land_series`](landing-a-series.md) on it.
+
+## What it needs
+
+- The Google project, a service account in it limited to Compute that the maintainer's account may impersonate, and `gcloud` on the laptop for the sign-in ([`vm-lifecycle.md`](vm-lifecycle.md#logging-in-to-google)).
+- The GitHub App that Gatehouse uses, `gatehouse-app`, installed on this repository with device flow enabled. Its client id is not a secret. The App never holds a standing token: each run asks for one.
+- `git` on the laptop with `user.name` and `user.email` set. The VM's replay commits as that identity.
+- The `.series` files to land.
+
+## What it does
+
+1. Signs in to Google with `gcloud` into a temporary directory and impersonates the service account.
+2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git`, `curl`, `python3` and Ubuntu's `gh`.
+3. Clones the repository onto the VM and installs the `uv` release that the `cd_agent` role pins, checking its sha256, then runs `uv sync --locked`.
+4. Uploads each series file over ssh, on stdin.
+5. Runs `land_from_vm.on_host` on the VM, on the laptop's terminal. It prints a code and an address, the maintainer approves the code in a browser, and GitHub issues a user token that expires after eight hours. `land_series --land` then runs with the token in its environment, and asks what it always asks: the stop list once, then each merge.
+6. Deletes the VM and the temporary Google directory, however the run ended.
+
+The token lives in the memory of the VM's processes. `gh` reads it from `GH_TOKEN` and git asks `gh` for it through an environment-set credential helper, so no file on the VM holds it. The refresh token GitHub sends with it is never read. Revoking a user token needs the App's client secret, which the laptop does not hold, so the token ends by expiring or by the maintainer revoking the App's authorization in GitHub's settings. The VM it ran on is gone within the hour.
+
+The laptop holds a Google sign-in for the length of the run and the SSH key for the VM in memory, and neither is written to a file.
+
+## Running it
+
+The three values are the project, the service account and the App's client id. The series files are the ones the session handed over:
+
+```bash
+# controller: paste alone; it waits for the three values and the series file, signs in to Google in a browser, builds the VM, then asks you to approve a code in a browser
+read -r -p 'project: ' PROJECT && read -r -p 'service account: ' ACCOUNT && read -r -p 'GitHub App client id: ' CLIENT_ID && read -r -p 'series file: ' SERIES && (cd tools && uv run python -m land_from_vm --project "$PROJECT" --service-account "$ACCOUNT" --client-id "$CLIENT_ID" "$SERIES"); unset PROJECT ACCOUNT CLIENT_ID SERIES
+```
+
+It prints each step with the time. It exits with `land_series`'s status, or 1 when it could not build the VM, reach it or store a file on it.
+
+## The machine
+
+The VM is an `e2-micro`, which the free tier covers in `us-west1`, `us-central1` and `us-east1`, with a 30 GB standard disk, and an `e2-small` when no zone has an `e2-micro`. An `e2-small` is billed, at a few cents an hour. Each machine type is tried in each zone of those three regions, in order, and `--machine-types` replaces the list. A run lasts as long as the replay and the checks the layers wait on.
+
+The first boot gives the VM memory beyond its 1 GB: a 4 GB swap file on the disk, and compressed swap in RAM from Ubuntu's `zram-config`, which the kernel uses first. Whether that is enough for the replay of a long series is not measured: the standard disk is slow, and a machine this small runs the checks slowly. A run that does not finish, or a layer that runs out of memory, is a reason to pass a larger machine type, such as `--machine-types e2-standard-2`, which is billed.
+
+The VM has no Docker, so the replay reports the checks that need it as not run, as a hosted session does, and the pull request's required checks cover them before each merge.
+
+## What is not covered
+
+- The private security repository. It takes an mbox file with `git am`, not a series, and its path is Gatehouse's profile for it ([ADR 0114 (Remote series landing)](../../decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md)).
+- The terminal's size is taken when the session starts, and a resize is not followed.

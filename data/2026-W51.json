@@ -440,6 +440,215 @@
    "bot": false,
    "group": "docs/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "6a6c9b2ec0e9d46f5cd13a6de2688fbcdb926b3f",
+   "date": "2026-12-17T08:57:07+08:00",
+   "kind": "pr",
+   "pr": 1592,
+   "title": "take the push credential off the laptop",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": [
+    [
+     "adr",
+     "ADR 0056 r000 \u00b7 credentials held by the maintainer workstation",
+     "approved \u2192 working"
+    ],
+    [
+     "project",
+     "workstation-management",
+     "building \u2192 not-started"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "bdd295053efe954b679938e5e32ea45b48c32165",
+   "date": "2026-12-17T09:00:15+08:00",
+   "kind": "pr",
+   "pr": 1593,
+   "title": "end the workstation placement question",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "b02a11f72afda865a401afc9bc5fce349349e2e7",
+   "date": "2026-12-17T09:24:34+08:00",
+   "kind": "pr",
+   "pr": 1594,
+   "title": "move the Gatehouse wait to VM 401 retirement",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: vm-401-retirement",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "4fccd338a5e4ea1d33f697dafafbfa8145edf0fb",
+   "date": "2026-12-17T10:17:40+08:00",
+   "kind": "pr",
+   "pr": 1595,
+   "title": "correct the seaweedfs record and decision references",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "f58e2387c5a572492f87a067f528699e2b6ebafa",
+   "date": "2026-12-17T10:24:38+08:00",
+   "kind": "pr",
+   "pr": 1596,
+   "title": "settle the break-glass push and private repo profile",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "5406ca2e63d120c4fe38c742356c71b5a5553b6c",
+   "date": "2026-12-17T15:57:08+08:00",
+   "kind": "pr",
+   "pr": 1597,
+   "title": "refresh host placement facts and trials",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "e8eb2b159a0d5a32afa4f11c3ed7b7962acdd312",
+   "date": "2026-12-17T20:58:47+08:00",
+   "kind": "pr",
+   "pr": 1598,
+   "title": "approve the workstation credentials decision",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": [
+    [
+     "adr",
+     "ADR 0056 r000 \u00b7 credentials held by the maintainer workstation",
+     "working \u2192 approved"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "f6cb8c9df35edb870659d90249e6a331f25b2742",
+   "date": "2026-12-17T21:02:17+08:00",
+   "kind": "pr",
+   "pr": 1599,
+   "title": "add Google Compute to the client libraries",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0104 r001 \u00b7 which client library each external service uses",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "f80c53d1f1cc74901b0c714a1b47b4d53700169d",
+   "date": "2026-12-17T21:05:27+08:00",
+   "kind": "pr",
+   "pr": 1600,
+   "title": "split the break-glass stage into a package and a command",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "f4984e1b434f1f713844a97e224f9b6604ffd3a6",
+   "date": "2026-12-17T23:21:39+08:00",
+   "kind": "pr",
+   "pr": 1601,
+   "title": "start building the maintainer workstation",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": [
+    [
+     "project",
+     "workstation-management",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "db86f23d5d2cb9a4e0884e5bd6422bf877cf69c9",
+   "date": "2026-12-17T23:30:50+08:00",
+   "kind": "pr",
+   "pr": 1602,
+   "title": "create, reach and destroy a cloud VM for one run",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7fae0107270916b3dd1343db55b4ebe1e6a5cb2e",
+   "date": "2026-12-18T00:09:07+08:00",
+   "kind": "pr",
+   "pr": 1603,
+   "title": "log in as a user the guest agent can create",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "673408554ed322dadf4d5970bf825079138d3b8a",
+   "date": "2026-12-18T00:33:16+08:00",
+   "kind": "pr",
+   "pr": 1604,
+   "title": "mark the VM package stage done",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "bc0de4a4f54146f6c11d0f91633f4a646c3e1174",
+   "date": "2026-12-18T01:25:23+08:00",
+   "kind": "pr",
+   "pr": 1605,
+   "title": "widen the workstation scope to the landing command",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "5212aad828b586fcb708dcefc98dbd3f6f96b1a7",
+   "date": "2026-12-18T01:28:32+08:00",
+   "kind": "pr",
+   "pr": 1606,
+   "title": "land a series from a VM built for the run",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
   }
  ]
 }

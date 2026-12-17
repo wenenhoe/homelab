@@ -14,7 +14,8 @@
 - **Ready.** `wait` runs the request's ready command over ssh until it exits 0. While the VM boots, paramiko meets a timeout, then a refused connection, then an authentication failure before the guest agent has installed the key, and a startup script may still be running. All of those, and a command that exits non-zero, mean not yet. Any other error is raised.
 - **User name.** The ssh user must not match a group already on the image. Ubuntu has `operator`, and the guest agent cannot create a user of that name, so every login fails.
 - **Host key.** The VM's host key is trusted on first use, as every ssh call in the repo is ([ADR 0104](../../decisions/0104-which-client-library-each-external-service-uses/revision-001.md)).
-- **Progress.** Each step logs to the `vm_lifecycle` logger: the sign-in, each zone tried, each wait attempt with its reason, and the delete. The live check prints it with the time. A caller that wants none adds no handler.
+- **Input and a terminal.** `run` takes the bytes to write to the command's stdin, so a file or a value reaches the VM in no argument. `ssh.interactive` runs a command on a terminal of the VM with the caller's keyboard and screen, for a command that prompts, and returns its exit status. A resize of the local terminal is not followed.
+- **Progress.** Each step logs to the `vm_lifecycle` logger: the sign-in, each zone tried, each wait attempt with its reason, and the delete. `progress.show_progress` prints the loggers it is given with the time, and the live check calls it. A caller that wants none adds no handler.
 - **Destroy.** `destroy` deletes the instance and treats one that is already gone as done. A delete that fails raises an error naming the VM and its zone, to be deleted by hand.
 
 ## Logging in to Google

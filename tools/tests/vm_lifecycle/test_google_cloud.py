@@ -141,8 +141,12 @@ def test_wait_and_run_go_over_ssh_to_the_vm(client: compute_v1.InstancesClient, 
 
     waiting.assert_called_once()
     assert waiting.call_args.args == ("203.0.113.5", "operator", KEY, "test -f /ready", 7, 2.0)
-    running.assert_called_once_with("203.0.113.5", "operator", KEY, "uname -a")
+    running.assert_called_once_with("203.0.113.5", "operator", KEY, "uname -a", stdin=None)
     assert result == CommandResult(0, "out", "")
+
+    provider(client).run(vm, "cat > file", stdin=b"data")
+
+    assert running.call_args.kwargs == {"stdin": b"data"}
 
 
 def test_creating_and_deleting_report_each_step(client: compute_v1.InstancesClient, caplog: pytest.LogCaptureFixture) -> None:

@@ -60,9 +60,9 @@ This table shows which credentials the workstation holds and which it does not, 
 
 **Landing.** Every change to this repository is reviewed and landed through Gatehouse, from any device, as ADR 0114 decides. The merge credential is the one-series token it mints, and no host holds a push credential between series. The private security repository lands the same way once Gatehouse has a profile for it, which is ADR 0114's to define.
 
-**Until then.** The laptop keeps the push credential and the WSL2 checkout that run the checks and land changes, under the same audit, and removes them in the step that follows landing a change through Gatehouse. Nothing here asks the laptop to hold more than it does now.
+**Until then.** VM 401 keeps landing changes with the push credential it holds, and revokes it in its retirement once a change has landed through Gatehouse. The laptop holds neither the push credential nor a `gh` token at any point.
 
-**When Gatehouse is down.** A host is built for the run from a script, runs off the node so a node failure does not stop it, and runs `land_series`. It holds no credential at rest: the maintainer approves a device-flow token for the run, and the host is destroyed after.
+**When Gatehouse is down.** A host is built for the run from a script, in the cloud so a node failure does not stop it, and runs `land_series`. The maintainer starts the script from the laptop with a provider credential minted for the run, which the laptop does not store, and approves a device-flow token for the run. The host holds no credential at rest and is destroyed after.
 
 **The checks** run where they already do: the agent's session, the replay and CI. Once landing runs through Gatehouse, the laptop is not required to hold a checkout of the repo, and WSL2 is not part of the design.
 
@@ -72,7 +72,7 @@ The credentials move to the operator host, not into thin air, and retire there a
 
 ## Alternatives considered
 
-- **WSL2 on the laptop holding the push credential and the `gh` token.** Cheapest, and what the laptop does until Gatehouse lands changes. The credentials sit on the machine used daily with files shared with Windows, and a hardware-backed push key needs the token forwarded into WSL2.
+- **WSL2 on the laptop holding the push credential and the `gh` token.** Cheapest. The credentials sit on the machine used daily with files shared with Windows, and a hardware-backed push key needs the token forwarded into WSL2.
 - **An Ubuntu VM on the laptop.** Keeps Windows out of the guest's files by default and takes the token by USB passthrough, but the host still sees the disk image and the keystrokes, it fixes a share of a 16 GB laptop's memory and adds a hypervisor and a second system to patch. A modest gain over WSL2, not a boundary.
 - **A small headless VM on the node, reached over SSH.** Takes the credentials off the laptop, but holds a software push key usable by anything on it, replays untrusted patches beside it, and is one more always-on host on a node with little headroom.
 - **Gatehouse with no break-glass host.** Landing, including a fix to Gatehouse itself or to a failed deploy, would depend on one VM on the node.
@@ -89,9 +89,12 @@ The credentials move to the operator host, not into thin air, and retire there a
 - **Claim:** Gatehouse reaches `approved` and is built, with a profile for the private security repository that names its own checks and its own stop list, and a decision on one instance with a profile for each or an instance for each.
   **Breaks if wrong:** that repository keeps landing from a machine that holds a push credential, and the second invariant fails for it.
   **Checked by:** a revision of ADR 0114 that adds the profile.
-- **Claim:** a break-glass host can be built from a script off the node, and can reach GitHub, while the node is down.
+- **Claim:** a break-glass host can be built from a script in the cloud, and can reach GitHub, while the node is down.
   **Breaks if wrong:** a node failure stops landing.
   **Checked by:** building one and running `land_series` from it.
+- **Claim:** a provider credential can be minted for a run and used from the laptop without being stored there.
+  **Breaks if wrong:** the laptop would hold a standing infrastructure credential, which the first invariant forbids, and the host would have to be created from somewhere else.
+  **Checked by:** reading how the provider issues short-lived credentials, then building the host with one.
 - **Claim:** no routine task other than landing needs a standing GitHub credential on the laptop, such as requesting a review of a pull request, which runs under the maintainer's own `gh` login.
   **Breaks if wrong:** the laptop keeps a login, and its scope has to be cut to that task.
   **Checked by:** listing what the maintainer runs from the laptop that calls GitHub.
@@ -120,7 +123,7 @@ The credentials move to the operator host, not into thin air, and retire there a
 
 ## Validation
 
-A scripted audit run on the laptop, over the Windows profile and the WSL2 home, lists credential-shaped paths (SSH keys, the file cache, Tofu and Proxmox tokens, OpenBao tokens, the backup GPG private key) and fails on any beyond the coding-agent host key and the operator-host key's handle file, which is useless without the token. Until landing runs through Gatehouse it also allows the push credential, and once it does it fails on a `gh` login too.
+A scripted audit run on the laptop, over the Windows profile and the WSL2 home, lists credential-shaped paths (SSH keys, the file cache, Tofu and Proxmox tokens, OpenBao tokens, the backup GPG private key) and fails on any beyond the coding-agent host key and the operator-host key's handle file, which is useless without the token. It also fails on a push credential or a `gh` login.
 
 ## Reconsideration triggers
 

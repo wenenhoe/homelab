@@ -33,6 +33,7 @@ The AppRole pair retires once the CD agent and its AppRoles run the jobs ([`cd-a
 - **Landing needs two credentials.** [`land_series`](../../topics/engineering/landing-a-series.md) pushes one branch for each layer and merges it with `gh pr merge --admin --merge`, so it uses the push credential and a GitHub API token for `gh`.
 - **Landing can leave the laptop.** [ADR 0114 (Remote series landing)](../0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md) lands a series from a console on its own VM, reached from a laptop, phone or tablet with no shell, merging with a GitHub App user token that lives for one series. It keeps `land_series` as the break-glass path.
 - **A device-flow token does everything landing needs.** A spike with a GitHub App user token from device flow, on a scratch repository, fetched and pushed a branch over HTTPS, opened a pull request and merged it pinned to its head. The token expires after eight hours, and the spike's own token was left to expire.
+- **A break-glass host can be created from the laptop with credentials that live only for the run.** A spike on Google Cloud logged in to `gcloud` into a temporary configuration directory, impersonated a service account that can only manage Compute, created an e2-micro VM with no service account attached, and reached it over ssh 301 seconds after the create call, with its package setup on 1 GB of memory included. The VM fetched from GitHub over HTTPS, was deleted, and the temporary directory was removed. One zone had no e2-micro capacity on the first try (`ZONE_RESOURCE_POOL_EXHAUSTED`), so the script tries the free-tier regions' zones in turn and falls back to e2-small.
 - **The laptop holds neither credential.** It holds no push credential and no `gh` token, and its routine work runs without them.
 - **A hardware-backed key signs only where its token is attached.** Windows' `ssh.exe` signs from a terminal and stalls when a WSL2 process starts it with piped input or output, which git does. The operator-host key is used from a terminal, so it stays on the laptop whatever else moves.
 - **A guest is not protected from its host.** A VM on the laptop keeps Windows from reading its files by default, but its disk is a file on the host. WSL2 holds no credential and is no security boundary from Windows, so it follows the same rules as the laptop.
@@ -64,7 +65,7 @@ This table shows which credentials the workstation holds and which it does not, 
 
 **Until then.** VM 401 keeps landing changes with the push credential it holds, and revokes it in its retirement once a change has landed through Gatehouse. The laptop holds neither the push credential nor a `gh` token at any point.
 
-**When Gatehouse is down.** A host is built for the run from a script, in the cloud so a node failure does not stop it, and runs `land_series`. The maintainer starts the script from the laptop with a provider credential minted for the run, which the laptop does not store, and approves a device-flow token for the run. The host holds no credential at rest and is destroyed after.
+**When Gatehouse is down.** A script run from the laptop creates a VM on Google Cloud, in a project of its own, so a node failure does not stop it. The script logs in to `gcloud` into a temporary configuration directory, impersonates a service account limited to Compute, creates the VM with no service account attached, tries the zones of the free-tier regions in turn, and falls back from e2-micro to e2-small when none has capacity. `land_series` runs on the VM under a device-flow token the maintainer approves for the run. The VM holds no credential at rest, and the script deletes it and the temporary directory at the end.
 
 **The checks** run where they already do: the agent's session, the replay and CI. Once landing runs through Gatehouse, the laptop is not required to hold a checkout of the repo, and WSL2 is not part of the design.
 
@@ -79,23 +80,18 @@ The credentials move to the operator host, not into thin air, and retire there a
 - **A small headless VM on the node, reached over SSH.** Takes the credentials off the laptop, but holds a software push key usable by anything on it, replays untrusted patches beside it, and is one more always-on host on a node with little headroom.
 - **Gatehouse with no break-glass host.** Landing, including a fix to Gatehouse itself or to a failed deploy, would depend on one VM on the node.
 - **A deploy key generated on the break-glass host for the run.** It can push branches but cannot open or merge a pull request, so the merges are made by hand, and GitHub gives it no expiry, so it has to be removed at teardown. The device-flow token does all three and expires by itself.
+- **An Oracle Cloud instance.** The free Ampere shape has had reported capacity shortages in several regions, and a break-glass host has to start when it is needed.
+- **Creating the host from the operator host.** It runs on the node, so a node failure takes it down with the host it would create.
 - **A standing break-glass key kept on the laptop.** Puts back the credential this revision removes.
 - **Identity tiers on the workstation** (driving, maintainer, operator accounts). Two extra identities to maintain, and an account boundary on a shared kernel is weaker than a machine boundary.
 - **Wait for the CD agent to absorb the controller.** It absorbs deploys, maintenance, rotation, and freshness, not Tofu or break-glass access, and it is blocked on [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md).
 - **Move operator work onto the CD agent.** Its provisioning is deliberately decoupled from the deploy loop, and running Tofu there would give it authority over the VMs that include itself.
 
-## Assumptions
-
-- **Claim:** a break-glass host can be built from a script in the cloud, and can reach GitHub, while the node is down.
-  **Breaks if wrong:** a node failure stops landing.
-  **Checked by:** building one and running `land_series` from it.
-- **Claim:** a provider credential can be minted for a run and used from the laptop without being stored there.
-  **Breaks if wrong:** the laptop would hold a standing infrastructure credential, which the first invariant forbids, and the host would have to be created from somewhere else.
-  **Checked by:** reading how the provider issues short-lived credentials, then building the host with one.
-
 ## Consequences
 
 - Deploys, Tofu applies, and break-glass work happen over SSH on the operator host, not on the workstation.
+- The project holds a service account that can manage Compute and nothing else, and the maintainer's Google account is the identity behind each run. The laptop keeps no `gcloud` credential between runs, but a login in a browser session is a credential while it lasts, which is accepted.
+- A zone may have no capacity when the host is needed. The fallback across zones and machine types makes that unlikely, and a run that finds none waits and tries again.
 - Landing concentrates in one host. Its availability decides whether a change lands without the break-glass host, and what a compromise of it reaches is ADR 0114's.
 - A compromised laptop session can still use the operator-host key when the maintainer authenticates with it: the hardware token stops the key being copied or used silently, but not what a compromised client sees or changes in a session the maintainer opens. This residual risk is accepted.
 - A compromised laptop session can still approve a series in Gatehouse if it holds the signed-in browser. The fresh login for each series is the gate for that, and it is ADR 0114's.
@@ -114,6 +110,7 @@ The credentials move to the operator host, not into thin air, and retire there a
 - How the controller authenticates once its AppRole is retired ([ADR 0047 (First-credential bootstrap)](../0047-first-credential-bootstrap-for-automated-processes/revision-000.md)).
 - Where Tofu's credentials live ([ADR 0048 (Tofu credentials)](../0048-where-tofu-credentials-live/revision-000.md)).
 - Gatehouse's network, sign-in and token, which are ADR 0114's, and where the coding-agent host runs.
+- How provisioning authenticates to the off-site cloud account, which [ADR 0073 (Off-site cloud auth)](../0073-how-provisioning-authenticates-to-the-off-site-cloud/revision-000.md) decides and the break-glass service account does not.
 
 ## Validation
 
@@ -124,3 +121,4 @@ A scripted audit run on the laptop, over the Windows profile and the WSL2 home, 
 - Routine work keeps needing an infrastructure credential the workstation no longer holds.
 - The residual risk of a compromised laptop session is judged unacceptable, and a separate workstation machine is reconsidered.
 - Gatehouse does not reach `approved`, or a break-glass host cannot be had without a credential kept at rest.
+- No zone and machine type the script tries has capacity when the host is needed.

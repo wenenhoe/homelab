@@ -17,7 +17,7 @@ depends_on:
 
 # VM 401 Retirement
 
-Makes the clean cut that [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md) describes: after this, VM 401 no longer exists and holds nothing that authenticates to infrastructure or writes to the repository. The plan is a draft until that revision is approved. Staged because revoking the credentials and destroying the VM are separate changes, and the destruction follows proof that nothing still needs the VM.
+Makes the clean cut that [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md) describes: after this, VM 401 no longer exists and holds nothing that authenticates to infrastructure or writes to the repository. The plan is a draft until it is confirmed against that revision, now approved. Staged because revoking the credentials and destroying the VM are separate changes, and the destruction follows proof that nothing still needs the VM.
 
 ## Scope
 
@@ -25,7 +25,7 @@ Retiring VM 401's copies of the controller credentials and its push credential, 
 
 ## Decision
 
-Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `working`. [`workstation-management.md`](workstation-management.md) names the same revision, and whichever of the two closes last accepts it.
+Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `approved`. [`workstation-management.md`](workstation-management.md) names the same revision, and whichever of the two closes last accepts it.
 
 ## Execution plan
 

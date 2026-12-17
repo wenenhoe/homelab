@@ -59,7 +59,7 @@ that one secret, not a reason to fork the whole taxonomy today.
 
 `group_vars/all/main.yaml` is treated as a pseudo-host, `all` —
 Ansible's own reserved group name for exactly this file — under the
-same `secret/data/hosts/*` prefix 0022 already grants:
+same `secret/data/hosts/*` prefix 0020 already grants:
 
 ```
 secret/data/hosts/<host>/<key>            # host_vars/<host>.yaml secrets

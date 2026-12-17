@@ -133,8 +133,8 @@ def scan_of(tmp_path, files):
 
 
 class TestJudge:
-    def permitted(self, push=(), agent=()):
-        return allowances(tuple(push), tuple(agent))
+    def permitted(self, agent=()):
+        return allowances(tuple(agent))
 
     def test_a_security_key_handle_under_an_operator_host_name_is_allowed(self, tmp_path):
         verdict = judge(scan_of(tmp_path, {".ssh/operator_a": _keys.SECURITY_KEY, ".ssh/operator_b": _keys.SECURITY_KEY}), self.permitted(), False)
@@ -154,13 +154,18 @@ class TestJudge:
         verdict = judge(scan_tree(tmp_path), self.permitted(), False)
         assert [item.path for item in verdict.violations] == [".ssh/operator_a"]
 
-    def test_the_push_credential_and_the_coding_agent_key_are_allowed_only_when_named(self, tmp_path):
+    def test_the_coding_agent_key_is_allowed_only_when_named_and_a_push_credential_never(self, tmp_path):
         scan = scan_of(tmp_path, {".git-credentials": "https://u:t@github.com", ".ssh/id_ed25519": _keys.SOFTWARE_KEY})
-        named = judge(scan, self.permitted(push=[".git-credentials"], agent=[".ssh/id_ed25519"]), False)
+        named = judge(scan, self.permitted(agent=[".ssh/id_ed25519"]), False)
         unnamed = judge(scan, self.permitted(), False)
-        assert ([(item.path, label) for item, label in named.allowed], named.violations, unnamed.allowed, [item.path for item in unnamed.violations]) == (
-            [(".git-credentials", "push credential"), (".ssh/id_ed25519", "coding-agent host key")],
-            (),
+        assert (
+            [(item.path, label) for item, label in named.allowed],
+            [item.path for item in named.violations],
+            unnamed.allowed,
+            [item.path for item in unnamed.violations],
+        ) == (
+            [(".ssh/id_ed25519", "coding-agent host key")],
+            [".git-credentials"],
             (),
             [".git-credentials", ".ssh/id_ed25519"],
         )

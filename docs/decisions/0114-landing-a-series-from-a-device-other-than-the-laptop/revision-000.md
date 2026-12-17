@@ -94,6 +94,10 @@ This diagram shows the design as this revision decided it, not what runs now.
   **Breaks if wrong:** the console pushes without them, and what they would catch fails in the required checks instead.
   **Checked by:** running the push stage in that sandbox unit.
 
+- **Claim:** Gatehouse can land the private security repository, which is on a free plan with no rulesets or required checks and takes a change as one mbox file applied with `git am`. A profile names the checks to wait on and the stop list for that repository, and either one instance serves both repositories with its own App installation on each, or each repository gets an instance.
+  **Breaks if wrong:** that repository keeps landing from a machine that holds a push credential, which [ADR 0056 (Workstation credentials)](../0056-credentials-held-by-the-maintainer-workstation/revision-000.md) relies on Gatehouse to remove.
+  **Checked by:** a profile run against a scratch repository of the same shape, and the choice between one instance and two.
+
 - **Claim:** Pocket ID signs in with an NFC key from the phone's browser.
   **Breaks if wrong:** the phone cannot land a series, and a series is landed from the laptop.
   **Checked by:** a login from the phone with the maintainer's NFC key on a throwaway instance.

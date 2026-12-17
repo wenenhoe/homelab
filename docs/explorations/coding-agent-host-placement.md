@@ -24,6 +24,12 @@ runs, so the placement is decided before the stages that build it.
   carries VLAN 30 in the gateway's play. Applying the zone to the production
   gateway, the host, its role, its egress path, its lifecycle and its access path
   have not started.
+- **Why it is asked now.** The maintainer's coding-agent work runs in the
+  provider's cloud sessions today, so nothing is waiting on a host. An own host
+  is the answer to a later case: sessions that are metered, limited or withdrawn,
+  so that the work has to run on hardware or an instance the lab pays for. The
+  question is therefore how to be ready for that case at the least cost, and the
+  stages that build the host can wait for it.
 - **An own host is not the only place.**
   [ADR 0122](../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-000.md)
   lets the provider's cloud sessions do this work too, and keeps an own host as
@@ -62,8 +68,8 @@ runs, so the placement is decided before the stages that build it.
   keeps a credential that can write to GitHub off the host, and
   `deliver_series` runs only where `CLAUDE_CODE_REMOTE` is `true`, which
   describes a machine that is thrown away. A host built for each session fits
-  that, and the same shape is asked of the workstation in
-  [`workstation-placement.md`](workstation-placement.md).
+  that, and [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md)
+  uses the same shape for the host that lands a change when Gatehouse is down.
 - **The proxy beside the agent.** ADR 0053 keeps the allowlist on a VM the
   agent cannot reach. A proxy on the same VM, run as another user, can be made
   the agent's only way out with `nftables` rules that match the owning user,
@@ -81,17 +87,18 @@ runs, so the placement is decided before the stages that build it.
   pooled hours per month, not a cap on what runs at once: 3,000 OCPU-hours and
   18,000 GB-hours a month is 4 OCPU and 24 GB running all month, and 1,500 and
   9,000 is 2 OCPU and 12 GB. It was cut from the first to the second on 15 June
-  2026, and instances over the new limit were later reported disabled. Oracle's
-  own pages do not agree on what a paid account gets. The
-  [Always Free resources page](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm)
-  in one version says "all tenancies" get the first 3,000 and 18,000, and the
-  pay-as-you-go price page still says the first 3,000 OCPU-hours and 18,000
-  GB-hours of the A1 shape are free, while the current Always Free listing and
-  third-party summaries give 1,500 and 9,000. The account here is pay-as-you-go,
-  and Oracle support is reported to have said that such accounts keep the larger
-  allowance. That is not published policy. What the account's usage page shows
-  for its monthly free quantity still has to be read before anything relies on
-  it.
+  2026, and instances over the new limit were later reported disabled. The
+  [Always Free resources page](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm),
+  read again, now says "All tenancies get the first 1,500 OCPU hours and 9,000
+  GB hours per month" for the A1 shape, equal to 2 OCPUs and 12 GB, and that
+  Oracle "will only charge you for resource usage above the Always Free limits"
+  after an upgrade. It does not say whether a pay-as-you-go account keeps the
+  earlier, larger quantity, and the pay-as-you-go price page, which in an
+  earlier reading still gave 3,000 and 18,000, was not read again. The account
+  here is pay-as-you-go, and Oracle support is reported to have said that such
+  accounts keep the larger allowance. That is not published policy. What the
+  account's usage page shows for its monthly free quantity still has to be read
+  before anything relies on it.
 - **What a billed hour costs.** Oracle's compute price list gives Ampere A1 at
   $0.01 per OCPU-hour and $0.0015 per GB-hour. A host of 2 OCPU and 8 GB is
   then $0.032 an hour, so a session of a few hours costs cents and 100 hours in
@@ -134,7 +141,13 @@ runs, so the placement is decided before the stages that build it.
   looked at, and Ampere availability can only be tested by trying to create the
   instance there. A host that is stopped and restarted may have the same
   problem, and stopped instances over the new limit were reported unable to
-  start.
+  start. Oracle's own pages say the same in milder words: the
+  [shapes page](https://docs.oracle.com/iaas/Content/Compute/References/computeshapes.htm)
+  says "Capacity might be limited for A1 shapes", and the Always Free page
+  describes "out of host capacity" as a temporary lack of Always Free shapes in
+  the home region, to be met by another availability domain, waiting, or
+  upgrading to a paid account, "which gives you access to more types of Compute
+  resources". Whether a paid account sees capacity more often is not stated.
 - **Not examined here.** Moving other hosts off the node, such as the apps of
   `services` that could sit in a DMZ. That is a separate question with its own
   options.
@@ -166,6 +179,13 @@ runs, so the placement is decided before the stages that build it.
 
 ## Leaning
 
+Nothing is chosen. The trials below are the next step, and they need an Oracle
+account and an instance, which only the maintainer can create; the results are
+recorded here as facts, whichever way they come out, and a measured state of a
+live host that shows a gap is placed by
+[the classification](../topics/security/policy/data-classification.md#placing-information).
+If they pass, the leaning is:
+
 An instance created for each session, if Arm64 and capacity are shown to work, since
 the host already runs on demand and the node has no room for it. The stages that
 build the host, its egress, its lifecycle and its access path wait on this, and
@@ -186,3 +206,11 @@ before any stage is built: create the instance and run the sandbox's dependency
 check on it, and repeat the creation at several times of day. If creation fails
 often, the stopped instance and the small paid instance are the options to
 reopen.
+
+The same instance can answer the three claims the options above rest on, and
+none of them needs more than the instance: whether remote control works on it,
+what credential it leaves there and how a series leaves; whether `nftables`
+rules that match the owning user make a proxy under another user the only way
+out, and whether they hold once the agent's account is in a group that is root
+in effect; and where Claude Code reads a root-owned settings file from and
+which settings it takes over the agent's own.

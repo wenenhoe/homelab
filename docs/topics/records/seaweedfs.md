@@ -11,6 +11,7 @@ The on-site S3 store that every host's backups go to, running single-node on `st
 ## Data
 
 - The `homelab-backups` bucket: encrypted backup archives of every backed-up app. The archives are GPG-encrypted before upload ([`backup.md`](../disaster-recovery/backup.md#encryption)).
+- The bucket is versioned and carries Object Lock in compliance mode, with a default retention of `backup_defaults.retention_days`. A prune adds a delete marker and leaves the archive as a noncurrent version, and one bucket-wide lifecycle rule removes a version a day after it became noncurrent. The volume therefore holds every archive for about the retention window plus two days, whatever the apps prune, and no identity, the admin's included, can delete a locked version before its lock ends. Sizing the disk or the rebuild copy counts those versions ([`backup.md`](../disaster-recovery/backup.md#bucket-creation)).
 - `s3-identity.json` holds the S3 secret keys and is mode `0600`.
 
 ## Exposure
@@ -39,6 +40,6 @@ Recovery tier 1. It has no `backup` entry: it is the backup target, and its arch
 
 ## Lifecycle
 
-- Upgrade: bump the pinned image in the compose template and deploy. Unknown: whether a version bump needs the bucket checked afterwards; the filer and S3 share one data directory.
+- Upgrade: bump the pinned image in the compose template and deploy. The bucket's lock, versioning and lifecycle behaviour is confirmed live against the pinned image only, and the Molecule scenarios of `seaweedfs_bucket` run against the same digest, so a bump passes them first. Afterwards read the bucket's lock configuration again ([`backup.md`](../disaster-recovery/backup.md#converting-a-bucket) shows the read) and watch that `seaweedfs-lifecycle` still pushes. Unknown: whether the filer and S3 sharing one data directory needs anything more at a bump.
 - Removal: destroys the on-site copy of every backup. Do it only through the [storage rebuild](../disaster-recovery/rebuild-storage.md).
-- Waits on nothing at start; everything that backs up waits on it.
+- Needs the `caddy-proxy` network at start, which Caddy's stack creates: on a rebuilt `storage`, deploy `caddy` before `seaweedfs`, as `compose_apps` lists them, or `docker compose up` fails. Everything that backs up waits on it.

@@ -5,14 +5,14 @@ type: project
 status: not-started
 plan: draft
 blocked: false
-summary: Build the break-glass host that lands a series when Gatehouse is down, so the maintainer's laptop holds no push credential or `gh` token.
+summary: Build the break-glass host that lands a series from a VM created for the run, so the maintainer's laptop holds no push credential or `gh` token.
 decision: ADR-0056/0
 super_project: controller-separation
 ---
 
 # Maintainer Workstation
 
-Builds what [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md) leaves to build for the maintainer's laptop: the host that lands a series when Gatehouse is down, so nothing has to keep a push credential or a `gh` token on the laptop for that case. The laptop already holds neither. The plan is a draft until that revision is approved. Retiring VM 401 is [`vm-401-retirement.md`](vm-401-retirement.md).
+Builds what [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md) leaves to build for the maintainer's laptop: the host that lands a series from a VM created for the run, so nothing has to keep a push credential or a `gh` token on the laptop for that case. The laptop already holds neither. The plan is a draft until it is confirmed against that revision, now approved. Retiring VM 401 is [`vm-401-retirement.md`](vm-401-retirement.md).
 
 What is already built stays described in [`workstation.md`](../topics/engineering/workstation.md): the WSL2 setup under a memory cap, the credential audit script, and the rule that no desktop assistant with local tool access runs on the laptop. The stage below changes those only where the decision does.
 
@@ -22,7 +22,7 @@ The break-glass host and the audit and topic doc that follow it. Not in scope: G
 
 ## Decision
 
-Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `working`. [`vm-401-retirement.md`](vm-401-retirement.md) also names the revision, and whichever of the two closes last accepts it.
+Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `approved`. [`vm-401-retirement.md`](vm-401-retirement.md) also names the revision, and whichever of the two closes last accepts it.
 
 ## Execution plan
 
@@ -30,13 +30,13 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The break-glass host: a script that builds a host off the node, runs `land_series` with a token the maintainer approves for the run, and destroys the host | Not started | A series lands on a scratch repository from a host built by the script while Gatehouse is unreachable, the host holds no credential at rest, it is destroyed afterwards, the audit fails on a push credential or a `gh` login on the laptop, and [`workstation.md`](../topics/engineering/workstation.md) describes the laptop as holding two keys and the break-glass host |
+| 1 | The break-glass host: a script that creates a VM in Google Cloud with credentials that exist only in a temporary directory for the run, runs `land_series` with a token the maintainer approves for the run, and destroys the host | Not started | A series lands on a scratch repository from a host built by the script, the host holds no credential at rest, it is destroyed afterwards, the audit fails on a push credential or a `gh` login on the laptop, and [`workstation.md`](../topics/engineering/workstation.md) describes the laptop as holding two keys and the break-glass host |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Acceptance criteria
 
-- [ ] A series lands from a host built for the run while Gatehouse is down, and the host is destroyed after.
+- [ ] A series lands from a host built for the run, and the host is destroyed after.
 - [ ] No readable infrastructure credential exists on the laptop, and the audit passes.
 - [x] No desktop assistant with local tool access runs on the laptop, in Windows or in WSL2.
 - [ ] The laptop's required setup and the audit are described in a topic doc.

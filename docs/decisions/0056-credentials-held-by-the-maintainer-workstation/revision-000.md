@@ -12,7 +12,7 @@ relies_on:
   - adr: ADR-0058
     reason: "It assumes the controller moves off VM 401 to the operator host, which is the move ADR 0058 decides."
   - adr: ADR-0114
-    reason: "It assumes a console that reviews, replays and merges a series from any device with a merge credential that lives for one series, which is what ADR 0114 decides."
+    reason: "It assumes a console that reviews, replays and merges a series from any device with a merge credential that lives for one series, and that has a profile for the private security repository, which is what ADR 0114 decides. Without the profile that repository keeps landing from a machine that holds a push credential."
 ---
 
 # 0056. Credentials held by the maintainer workstation
@@ -86,9 +86,6 @@ The credentials move to the operator host, not into thin air, and retire there a
 
 ## Assumptions
 
-- **Claim:** Gatehouse reaches `approved` and is built, with a profile for the private security repository that names its own checks and its own stop list, and a decision on one instance with a profile for each or an instance for each.
-  **Breaks if wrong:** that repository keeps landing from a machine that holds a push credential, and the second invariant fails for it.
-  **Checked by:** a revision of ADR 0114 that adds the profile.
 - **Claim:** a break-glass host can be built from a script in the cloud, and can reach GitHub, while the node is down.
   **Breaks if wrong:** a node failure stops landing.
   **Checked by:** building one and running `land_series` from it.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Sequence
 
@@ -12,6 +13,7 @@ from google.cloud import compute_v1
 from vm_lifecycle import ssh
 from vm_lifecycle.provider import CommandResult, Vm, VmError, VmRequest
 
+LOG = logging.getLogger(__name__)
 IMAGE = "projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64"
 OPERATION_TIMEOUT = 300
 # A request the zone cannot serve (no capacity, a busy pool) is tried in the next zone; one the account may not make, or that is malformed, is not.
@@ -64,6 +66,7 @@ class GoogleVmProvider:
         failures: list[str] = []
         for machine_type in self.machine_types:
             for zone in self.zones:
+                LOG.info("creating %s: %s in %s", request.name, machine_type, zone)
                 try:
                     self.client.insert(project=self.project, zone=zone, instance_resource=self._instance(request, zone, machine_type)).result(
                         timeout=OPERATION_TIMEOUT
@@ -72,8 +75,10 @@ class GoogleVmProvider:
                     raise VmError(f"{machine_type} in {zone}: {error}") from error
                 except gexc.GoogleAPICallError as error:
                     failures.append(f"{machine_type} in {zone}: {str(error).splitlines()[0][:160]}")
+                    LOG.info("  %s", failures[-1])
                     continue
                 instance = self.client.get(project=self.project, zone=zone, instance=request.name)
+                LOG.info("created %s in %s at %s", request.name, zone, instance.network_interfaces[0].access_configs[0].nat_i_p)
                 return Vm(request.name, instance.network_interfaces[0].access_configs[0].nat_i_p, request.user, request.key, zone, request.ready_command)
         raise VmError("no zone could create the VM:\n" + "\n".join(failures))
 
@@ -84,9 +89,11 @@ class GoogleVmProvider:
         return ssh.run(vm.host, vm.user, vm.key, command)
 
     def destroy(self, vm: Vm) -> None:
+        LOG.info("deleting %s in %s", vm.name, vm.zone)
         try:
             self.client.delete(project=self.project, zone=vm.zone, instance=vm.name).result(timeout=OPERATION_TIMEOUT)
         except gexc.NotFound:
             return
         except gexc.GoogleAPICallError as error:
             raise VmError(f"{vm.name} was not deleted ({error}); delete it in {vm.zone} by hand") from error
+        LOG.info("deleted %s", vm.name)

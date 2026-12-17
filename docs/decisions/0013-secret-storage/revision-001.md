@@ -27,8 +27,7 @@ made that untenable as the repo grew:
   across more hosts and apps.
 - Centralized rotation and audit weren't achievable within a flat file
   cache in practice, not just in principle —
-  [0109](../0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md)/
-  [0109](../0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md) show
+  [0109](../0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md) shows
   this directly: credential expiry needed a mix of native provider
   expiry and self-tracked cache-file timestamps, checked by a systemd
   user timer on `controller` — a workaround for the lack of any real
@@ -50,8 +49,9 @@ not just to avoid committing it in plaintext.
 Adopt OpenBao — a standing, network-reachable secrets store — instead
 of any git-committed encrypted-file approach or a continued file
 cache. See ADRs
-[0111](../0111-recovering-the-secrets-store-from-total-loss/revision-000.md) through
-[0026](../0026-detecting-reads-of-high-value-secrets/revision-000.md) for the
+[0018](../0018-unsealing-the-secrets-store-after-restart/revision-000.md) through
+[0026](../0026-detecting-reads-of-high-value-secrets/revision-000.md) and
+[0111](../0111-recovering-the-secrets-store-from-total-loss/revision-000.md) for the
 implementation this decision was built from, in sequence.
 
 ## Consequences

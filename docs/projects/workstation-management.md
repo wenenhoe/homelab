@@ -7,6 +7,8 @@ plan: draft
 blocked: false
 summary: Build the break-glass host that lands a series from a VM created for the run, so the maintainer's laptop holds no push credential or `gh` token.
 decision: ADR-0056/0
+also_implements:
+  - ADR-0104/1
 super_project: controller-separation
 ---
 
@@ -26,17 +28,19 @@ Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-he
 
 ## Execution plan
 
-Update at the start and end of each PR that works a stage.
+Update at the start and end of each PR that works a stage. Stage 1 builds on the Google libraries that [ADR 0104 revision 1 (Python client libraries)](../decisions/0104-which-client-library-each-external-service-uses/revision-001.md) names, and closing this project sets that revision `accepted`.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The break-glass host: a script that creates a VM in Google Cloud with credentials that exist only in a temporary directory for the run, runs `land_series` with a token the maintainer approves for the run, and destroys the host | Not started | A series lands on a scratch repository from a host built by the script, the host holds no credential at rest, it is destroyed afterwards, the audit fails on a push credential or a `gh` login on the laptop, and [`workstation.md`](../topics/engineering/workstation.md) describes the laptop as holding two keys and the break-glass host |
+| 1 | A VM package on the Google SDK: create, wait until reachable, run a command over ssh and destroy a VM in Google Cloud, with the login left to `gcloud` in a temporary configuration directory, behind a seam that names no repository and no break-glass logic | Not started | Unit tests with `spec=` mocks cover each call, a run against the spike project creates a VM, runs a command over ssh, deletes it and leaves no file holding a token or a key outside the deleted configuration directory, and the package is described in a topic doc |
+| 2 | The break-glass command: it uses the VM package to create a VM, runs `land_series` there with a token the maintainer approves for the run, and destroys the VM | Not started | A series lands on a scratch repository from a VM the command built, the VM holds no credential at rest, it is destroyed afterwards, the audit fails on a push credential or a `gh` login on the laptop, and [`workstation.md`](../topics/engineering/workstation.md) describes the laptop as holding two keys and the break-glass host |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Acceptance criteria
 
 - [ ] A series lands from a host built for the run, and the host is destroyed after.
+- [ ] The VM package is reusable: nothing in it names the break-glass command, `land_series` or a repository.
 - [ ] No readable infrastructure credential exists on the laptop, and the audit passes.
 - [x] No desktop assistant with local tool access runs on the laptop, in Windows or in WSL2.
 - [ ] The laptop's required setup and the audit are described in a topic doc.

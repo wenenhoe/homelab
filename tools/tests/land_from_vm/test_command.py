@@ -52,7 +52,8 @@ def provider(monkeypatch: pytest.MonkeyPatch) -> GoogleVmProvider:
 def test_the_vm_is_set_up_the_series_uploaded_and_landed_on_its_terminal_and_the_vm_destroyed(provider: GoogleVmProvider, series: Path) -> None:
     assert command.main(arguments(series)) == 0
 
-    setup, upload = provider.run.call_args_list
+    timing, setup, upload = provider.run.call_args_list
+    assert timing.args == (VM, steps.TIMING_COMMAND)
     assert setup.args == (VM, steps.checkout_command(command.REPO_URL))
     assert setup.kwargs == {"stdin": steps.CHECKOUT_SCRIPT.encode()}
     assert upload.args == (VM, steps.upload_command("0001-layer.series"))
@@ -80,18 +81,18 @@ def test_what_the_landing_exits_with_is_what_the_command_exits_with(provider: Go
 def test_a_checkout_that_fails_stops_before_the_upload_and_still_destroys_the_vm(
     provider: GoogleVmProvider, series: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    provider.run.return_value = CommandResult(1, "", "uv sync failed")
+    provider.run.side_effect = [CommandResult(0, "", ""), CommandResult(1, "", "uv sync failed")]
 
     assert command.main(arguments(series)) == 1
 
     assert "the checkout failed on the VM (1): uv sync failed" in capsys.readouterr().err
-    provider.run.assert_called_once()
+    assert provider.run.call_count == 2
     command.ssh.interactive.assert_not_called()
     provider.destroy.assert_called_once_with(VM)
 
 
 def test_an_upload_that_fails_stops_before_landing(provider: GoogleVmProvider, series: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    provider.run.side_effect = [CommandResult(0, "", ""), CommandResult(1, "", "disk full")]
+    provider.run.side_effect = [CommandResult(0, "", ""), CommandResult(0, "", ""), CommandResult(1, "", "disk full")]
 
     assert command.main(arguments(series)) == 1
 
@@ -162,3 +163,49 @@ def test_a_long_failure_shows_the_end_of_what_the_vm_printed(provider: GoogleVmP
 
     message = capsys.readouterr().err
     assert message.strip().endswith("x" * 600 + "the cause is here")
+
+
+def test_series_files_that_landed_are_deleted_after_the_vm_is_destroyed(provider: GoogleVmProvider, series: Path) -> None:
+    provider.destroy.side_effect = lambda _vm: pytest.fail("destroyed") if not series.exists() else None
+
+    assert command.main(arguments(series)) == 0
+
+    assert not series.exists()
+
+
+def test_series_files_are_kept_with_keep(provider: GoogleVmProvider, series: Path) -> None:
+    assert command.main([*arguments(series), "--keep"]) == 0
+
+    assert series.read_bytes() == b"0001a layer\n"
+
+
+def test_series_files_are_kept_when_the_landing_did_not_succeed(provider: GoogleVmProvider, series: Path) -> None:
+    command.ssh.interactive.return_value = 1
+
+    assert command.main(arguments(series)) == 1
+
+    assert series.exists()
+
+
+def test_a_series_file_that_cannot_be_deleted_is_named_and_the_run_still_succeeds(
+    provider: GoogleVmProvider, series: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(Path, "unlink", create_autospec(Path.unlink, side_effect=PermissionError(13, "Permission denied")))
+
+    assert command.main(arguments(series)) == 0
+
+    assert "0001-layer.series landed but was not deleted: Permission denied" in capsys.readouterr().err
+
+
+def test_the_first_boot_timing_is_shown_and_a_machine_without_it_does_not_stop_the_run(
+    provider: GoogleVmProvider, series: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    provider.run.side_effect = [CommandResult(0, "started 40.0\nswap 41.5\napt-install 300.0\n", ""), CommandResult(0, "", ""), CommandResult(0, "", "")]
+
+    with caplog.at_level("INFO", logger="land_from_vm"):
+        assert command.main([*arguments(series), "--keep"]) == 0
+
+    assert "first boot, apt-install: 300s since boot (+258s)" in caplog.text
+
+    provider.run.side_effect = [CommandResult(1, "", "no file"), CommandResult(0, "", ""), CommandResult(0, "", "")]
+    assert command.main(arguments(series)) == 0

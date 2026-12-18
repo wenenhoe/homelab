@@ -6,7 +6,7 @@ from land_from_vm import steps
 def test_the_ready_command_tests_the_file_the_startup_script_creates() -> None:
     assert f"test -f {steps.READY_FILE}" == steps.READY_COMMAND
     assert f"touch {steps.READY_FILE}" in steps.STARTUP_SCRIPT
-    assert "gh" in steps.STARTUP_SCRIPT.split("install -y -qq")[1].split()
+    assert "gh" not in steps.STARTUP_SCRIPT.split("install -y -qq")[1].split()
 
 
 def test_the_checkout_script_has_its_placeholders_filled_and_its_shell_variables_kept() -> None:
@@ -42,7 +42,7 @@ def test_the_first_boot_sets_up_swap_before_it_installs_anything_and_before_the_
 
     assert "fallocate -l 4G /swapfile" in lines
     assert lines.index("swapon --priority 1 /swapfile") < lines.index("apt-get update -qq")
-    assert lines.index("apt-get install -y -qq git curl ca-certificates gh") < lines.index(f"touch {steps.READY_FILE}")
+    assert lines.index("apt-get install -y -qq git curl ca-certificates") < lines.index(f"touch {steps.READY_FILE}")
 
 
 def test_the_swap_file_is_readable_by_root_only() -> None:
@@ -59,3 +59,11 @@ def test_the_vm_installs_no_compiler_and_no_docker_and_only_the_land_environment
 
 def test_the_land_command_runs_in_the_land_environment() -> None:
     assert " uv run --only-group land python -m land_from_vm.on_host " in steps.land_command("Iv1.abc", "Ada", "a@example.org")
+
+
+def test_gh_is_installed_from_the_pinned_release_after_its_checksum_is_checked() -> None:
+    lines = steps.CHECKOUT_SCRIPT.splitlines()
+    check = f'echo "{steps.GH_SHA256}  $gh_tar" | sha256sum -c'
+
+    assert lines.index(check) < next(i for i, line in enumerate(lines) if line.startswith('tar -xzf "$gh_tar"'))
+    assert f"releases/download/v{steps.GH_VERSION}/gh_{steps.GH_VERSION}_linux_amd64.tar.gz" in steps.CHECKOUT_SCRIPT

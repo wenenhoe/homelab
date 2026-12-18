@@ -12,8 +12,8 @@
 ## What it does
 
 1. Signs in to Google with `gcloud` into a temporary directory and impersonates the service account.
-2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git`, `curl` and Ubuntu's `gh`, and no compiler.
-3. Clones the repository onto the VM and installs the `uv` release that the `cd_agent` role pins, checking its sha256, then runs `uv sync --locked --only-group land`, which installs `pyyaml` and `requests` and what they need, all as wheels. `uv` fetches the Python the repository asks for.
+2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git` and `curl`, and no compiler.
+3. Clones the repository onto the VM and installs the `uv` release that the `cd_agent` role pins, checking its sha256, and the `gh` release pinned in `steps.py` the same way (Ubuntu's package is too old for `gh pr checks --json`), then runs `uv sync --locked --only-group land`, which installs `pyyaml` and `requests` and what they need, all as wheels. `uv` fetches the Python the repository asks for.
 4. Uploads each series file over ssh, on stdin.
 5. Runs `land_from_vm.on_host` on the VM, on the laptop's terminal. It prints a code and an address, the maintainer approves the code in a browser, and GitHub issues a user token that expires after eight hours. `land_series --ci-only --land` then runs with the token in its environment, and asks what it always asks: the stop list once, then each merge.
 6. Deletes the VM and the temporary Google directory, however the run ended.

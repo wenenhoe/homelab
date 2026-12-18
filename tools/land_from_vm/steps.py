@@ -17,7 +17,7 @@ MACHINE_TYPES = ("e2-micro", "e2-small")
 SWAP_FILE_GB = 4
 DISK_GB = 30
 
-# Runs as root at first boot. `gh` is Ubuntu's own package, so no third-party key or repository is trusted. The VM runs no check and no
+# Runs as root at first boot. The VM runs no check and no
 # compiler: the replay is `--ci-only` and the environment is the `land` dependency group, whose packages ship wheels. `uv` fetches its own Python.
 # Memory: a file of swap on the disk, for the replay's peak on a machine with one gigabyte.
 STARTUP_SCRIPT = f"""#!/bin/bash
@@ -29,9 +29,14 @@ mkswap -q /swapfile
 swapon --priority 1 /swapfile
 sysctl -q vm.swappiness=100
 apt-get update -qq
-apt-get install -y -qq git curl ca-certificates gh
+apt-get install -y -qq git curl ca-certificates
 touch {READY_FILE}
 """
+
+# The `gh` release the landing needs: Ubuntu's own package is too old for `gh pr checks --json`. The checksum is from the release's
+# `gh_<version>_checksums.txt`, which the publisher serves beside the tarball.
+GH_VERSION = "2.108.0"
+GH_SHA256 = "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
 
 # Reads the `uv` release and its checksum from the checkout's `cd_agent` defaults, the pin the operator host installs from as well.
 CHECKOUT_SCRIPT = f"""set -eu
@@ -46,6 +51,10 @@ curl -fsSL -o "$dir/uv.tar.gz" "https://github.com/astral-sh/uv/releases/downloa
 echo "${{sha256}}  $dir/uv.tar.gz" | sha256sum -c
 mkdir -p "$HOME/.local/bin"
 tar -xzf "$dir/uv.tar.gz" --strip-components=1 -C "$HOME/.local/bin"
+gh_tar="$dir/gh.tar.gz"
+curl -fsSL -o "$gh_tar" "https://github.com/cli/cli/releases/download/v{GH_VERSION}/gh_{GH_VERSION}_linux_amd64.tar.gz"
+echo "{GH_SHA256}  $gh_tar" | sha256sum -c
+tar -xzf "$gh_tar" --strip-components=2 -C "$HOME/.local/bin" "gh_{GH_VERSION}_linux_amd64/bin/gh"
 rm -rf "$dir"
 export PATH="$HOME/.local/bin:$PATH"
 uv sync --locked --only-group land

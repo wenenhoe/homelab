@@ -21,11 +21,11 @@ Makes the clean cut that [ADR 0056 (Workstation credentials)](../decisions/0056-
 
 ## Scope
 
-Retiring VM 401's copies of the controller credentials and its push credential, and decommissioning the VM. Not in scope: the operator host ([`operator-host.md`](../topics/infra/operator-host.md), [`operator-host-takeover.md`](operator-host-takeover.md)), Gatehouse ([`gatehouse.md`](gatehouse.md)) and the break-glass host ([`workstation-management.md`](workstation-management.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
+Retiring VM 401's copies of the controller credentials and its push credential, and decommissioning the VM. Not in scope: the operator host ([`operator-host.md`](../topics/infra/operator-host.md), [`operator-host-takeover.md`](operator-host-takeover.md)), Gatehouse ([`gatehouse.md`](gatehouse.md)) and landing from a VM ([`landing-from-a-vm.md`](../topics/engineering/landing-from-a-vm.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
 
 ## Decision
 
-Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `approved`. [`workstation-management.md`](workstation-management.md) names the same revision, and whichever of the two closes last accepts it.
+Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `approved`. Landing from a VM, the other half of the revision, is built and described in [`landing-from-a-vm.md`](../topics/engineering/landing-from-a-vm.md), so closing this project accepts the revision.
 
 ## Execution plan
 
@@ -50,7 +50,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Open items
 
-- Sizing reviewed against ADR 0037 revision 5: kept apart from `workstation-management.md`. The workstation work is independent, and the retirement follows `operator-host-takeover.md` and `gatehouse.md`.
+- Sizing reviewed against ADR 0037 revision 5: kept apart from the work that built landing from a VM. That work was independent, and the retirement follows `operator-host-takeover.md` and `gatehouse.md`.
 
 ## Closing checklist
 

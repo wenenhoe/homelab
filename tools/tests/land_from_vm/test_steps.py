@@ -49,3 +49,9 @@ def test_the_swap_file_is_readable_by_root_only() -> None:
     lines = steps.STARTUP_SCRIPT.splitlines()
 
     assert lines.index("chmod 600 /swapfile") < lines.index("mkswap -q /swapfile")
+
+
+def test_the_first_boot_installs_a_compiler_for_the_dependencies_that_are_built_on_install() -> None:
+    install = next(line for line in steps.STARTUP_SCRIPT.splitlines() if "gh" in line.split() and line.startswith("apt-get install"))
+
+    assert "build-essential" in install.split()

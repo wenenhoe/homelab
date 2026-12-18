@@ -12,7 +12,7 @@
 ## What it does
 
 1. Signs in to Google with `gcloud` into a temporary directory and impersonates the service account.
-2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git`, `curl`, `python3` and Ubuntu's `gh`.
+2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git`, `curl`, `python3`, Ubuntu's `gh` and a C compiler, which the locked dependencies without a wheel for this Python need.
 3. Clones the repository onto the VM and installs the `uv` release that the `cd_agent` role pins, checking its sha256, then runs `uv sync --locked`.
 4. Uploads each series file over ssh, on stdin.
 5. Runs `land_from_vm.on_host` on the VM, on the laptop's terminal. It prints a code and an address, the maintainer approves the code in a browser, and GitHub issues a user token that expires after eight hours. `land_series --land` then runs with the token in its environment, and asks what it always asks: the stop list once, then each merge.

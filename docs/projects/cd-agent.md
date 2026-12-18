@@ -215,7 +215,7 @@ credentials change, on any suspected exposure, and every 90 days. The
 
 ## Open items
 
-- The assumptions of ADR 0044 are settled in the decision, not here: `needs` after a failed job, restricting `uses:`, the registry over TLS, the schedule floor and mirror latency, and the VM's size and backup. This is a draft plan until it is `approved`, and the stages are read again then.
+- The assumptions of ADR 0044 are settled in the decision, not here: restricting `uses:`, the registry over TLS, the schedule floor and mirror latency, and the VM's size and backup. This is a draft plan until it is `approved`, and the stages are read again then.
 - `allowed_paths` still names the files of the agent built so far (`ansible/roles/cd_agent/**`, `tools/cd_agent/**` and the rest). The paths of the forge's role and playbook are set when building starts.
 - The `cd_agent` role, its runner and the topic docs that describe them are built and on `main`, and no host runs them. What happens to them once the forge's role replaces them is decided in Stage 1.
 - Token lifetime is a project decision ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)).

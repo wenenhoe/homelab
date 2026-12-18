@@ -4,7 +4,7 @@ revision: 0
 type: adr
 title: Agent-authored changes reaching production
 short: Agent changes to production
-solution: The coding-agent host holds no push credential; the maintainer fetches from it and pushes from the workstation
+solution: The coding-agent host holds no push credential; the maintainer reviews what it fetched and lands the change from a host built for the run
 summary: How changes written by an untrusted coding agent reach main without any credential in the agent's environment being able to alter what the CD agent deploys.
 topic: deployment-platform
 status: approved
@@ -33,10 +33,11 @@ This diagram shows how a change leaves the coding-agent host as this revision de
 ```mermaid
 flowchart LR
     H["Coding-agent host<br/>holds no credential that can write to the GitHub remote"] -->|"fetched over SSH as an additional git remote"| W["Maintainer workstation<br/>reads the diff before it is checked out anywhere that executes it"]
-    W -->|"push: push credentials exist only here"| O["origin, GitHub"]
+    W -->|"lands the change"| L["Host built for the run<br/>holds a token for that run only"]
+    L -->|"push and merge"| O["origin, GitHub"]
 ```
 
-The maintainer's workstation adds the host's repository as an additional git remote over SSH, fetches, reviews the diff, and pushes to origin. Push credentials exist only on the workstation.
+The maintainer's workstation adds the host's repository as an additional git remote over SSH, fetches, reviews the diff, and lands the change from a host built for the run ([ADR 0056 (Workstation credentials)](../0056-credentials-held-by-the-maintainer-workstation/revision-000.md)), which holds a token for that run only. No standing push credential exists on the workstation or on the host.
 
 Fetched content is read as a diff before it is checked out anywhere that executes it (git hooks, pre-commit, Ansible, Molecule, editor tasks).
 
@@ -55,6 +56,7 @@ Fetched content is read as a diff before it is checked out anywhere that execute
 ## Invariants
 
 - No credential on the coding-agent host can write to the GitHub remote.
+- No standing credential that can write to the GitHub remote exists on the workstation.
 - Nothing fetched from the host executes on the workstation before its diff is read.
 
 ## Non-goals

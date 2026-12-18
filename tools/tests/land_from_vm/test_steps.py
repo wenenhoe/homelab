@@ -42,7 +42,7 @@ def test_the_first_boot_sets_up_swap_before_it_installs_anything_and_before_the_
 
     assert "fallocate -l 4G /swapfile" in lines
     assert lines.index("swapon --priority 1 /swapfile") < lines.index("apt-get update -qq")
-    assert lines.index('apt-get install -y -qq zram-config || echo "no zram: swap is the file alone"') < lines.index(f"touch {steps.READY_FILE}")
+    assert lines.index("apt-get install -y -qq git curl ca-certificates gh") < lines.index(f"touch {steps.READY_FILE}")
 
 
 def test_the_swap_file_is_readable_by_root_only() -> None:
@@ -51,7 +51,11 @@ def test_the_swap_file_is_readable_by_root_only() -> None:
     assert lines.index("chmod 600 /swapfile") < lines.index("mkswap -q /swapfile")
 
 
-def test_the_first_boot_installs_a_compiler_for_the_dependencies_that_are_built_on_install() -> None:
-    install = next(line for line in steps.STARTUP_SCRIPT.splitlines() if "gh" in line.split() and line.startswith("apt-get install"))
+def test_the_vm_installs_no_compiler_and_no_docker_and_only_the_land_environment() -> None:
+    assert "build-essential" not in steps.STARTUP_SCRIPT
+    assert "docker" not in steps.STARTUP_SCRIPT
+    assert "uv sync --locked --only-group land" in steps.CHECKOUT_SCRIPT.splitlines()
 
-    assert "build-essential" in install.split()
+
+def test_the_land_command_runs_in_the_land_environment() -> None:
+    assert " uv run --only-group land python -m land_from_vm.on_host " in steps.land_command("Iv1.abc", "Ada", "a@example.org")

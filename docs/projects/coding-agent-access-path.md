@@ -19,7 +19,7 @@ How the maintainer drives the agent and gets its work into `main`. Staged becaus
 
 ## Scope
 
-The laptop's SSH client entry for the host, the maintainer's key on the host, the git remote and review workflow, and the checks that the host holds no git credential and the laptop's configuration matches the decision. Not in scope: the host ([`coding-agent-host.md`](coding-agent-host.md)), firewall rules and the tailnet route ([`coding-agent-network.md`](coding-agent-network.md)), and the rest of the laptop's setup ([`workstation-management.md`](workstation-management.md)).
+The laptop's SSH client entry for the host, the maintainer's key on the host, the git remote and review workflow, and the checks that the host holds no git credential and the laptop's configuration matches the decision. Not in scope: the host ([`coding-agent-host.md`](coding-agent-host.md)), firewall rules and the tailnet route ([`coding-agent-network.md`](coding-agent-network.md)), and the rest of the laptop's setup ([`workstation.md`](../topics/engineering/workstation.md)).
 
 ## Decision
 

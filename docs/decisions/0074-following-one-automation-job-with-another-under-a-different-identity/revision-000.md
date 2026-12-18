@@ -7,7 +7,7 @@ short: Job chaining
 solution: A job may name successor jobs that the forge starts with `needs` when it ends, each on its own runner and user with its own checkout, and carrying no data
 summary: How the end of one CD agent job starts a second job that needs credentials the first must not hold.
 topic: deployment-platform
-status: working
+status: approved
 ---
 
 # 0074. Following one automation job with another under a different identity
@@ -45,7 +45,7 @@ flowchart LR
 
 - **Chaining.** A job may name successor jobs with `needs` and `if: ${{ always() }}`, since `needs` alone skips a successor whose predecessor failed. When it ends, with any result, the forge starts each of them. A successor is a job under ADR 0044: its own runner and unprivileged user with credentials readable only by that user, and its own clean checkout of the mirror's commit. It never runs the predecessor's tree. A job has a schedule, a predecessor, or both.
 - **No data crosses.** The successor learns only that the predecessor ended. No output, environment, file or credential passes. It derives what it needs from OpenBao, the repository and the hosts, which is why every successor must be idempotent.
-- **Defined in the workflow.** The chain's edges are `needs` in the workflow the mirror holds. A successor's label names a runner the operator registered, so a commit cannot start a job under an identity that has no runner. A check on the workflow rejects a cycle and a successor that names no job.
+- **Defined in the workflow.** The chain's edges are `needs` in the workflow the mirror holds. A successor's label names a runner the operator registered, so a commit cannot start a job under an identity that has no runner. A check on the workflow rejects a cycle, a successor that names no job, and a successor that has `needs` but neither `if: ${{ always() }}` nor `if: ${{ failure() }}`, since `needs` alone would skip it after a failure.
 - **First use.** The rotation job's successor is `redeploy-storage`, which runs `deploy.yaml --limit storage,localhost` without `--on-change`. It has its own runner, user, SSH key and `secret_id`, a second valid `secret_id` for the `cd-agent-deploy` AppRole, so [ADR 0020 revision 1 (Automation identity scope)](../0020-automation-identity-and-access-scope/revision-001.md)'s four AppRoles are unchanged.
 
 ## Alternatives considered
@@ -76,13 +76,13 @@ flowchart LR
 
 - Steps within one job.
 - Passing data between jobs.
-- A job that waits for several predecessors, or follows one only after a particular result.
+- A job that waits for several predecessors.
 - Chains across hosts.
 - Retrying a successor.
 
 ## Validation
 
-- The check on the workflow that rejects a cycle and an unknown successor is unit-tested.
+- The check on the workflow that rejects a cycle, an unknown successor and a successor with no `always()` or `failure()` is unit-tested.
 - A run on a scratch forge asserts that the successor runs as its own user after a success and after a failure, and inherits no environment.
 
 ## Reconsideration triggers

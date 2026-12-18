@@ -10,6 +10,9 @@ import shlex
 SSH_USER = "lander"
 READY_FILE = "/var/lib/land-from-vm-ready"
 READY_COMMAND = f"test -f {READY_FILE}"
+# One line per first-boot phase: its name and the seconds since the machine booted, so the run can show where the boot spends its time.
+TIMING_FILE = "/var/lib/land-from-vm-timing"
+TIMING_COMMAND = f"cat {TIMING_FILE}"
 SERIES_DIR = "series"
 CHECKOUT = "homelab"
 # The free-tier e2-micro first, then the next size up, as ADR 0056 decides. The VM gets swap at first boot.
@@ -23,13 +26,18 @@ DISK_GB = 30
 STARTUP_SCRIPT = f"""#!/bin/bash
 set -eu
 export DEBIAN_FRONTEND=noninteractive
+mark() {{ echo "$1 $(cut -d' ' -f1 /proc/uptime)" >> {TIMING_FILE}; }}
+mark started
 fallocate -l {SWAP_FILE_GB}G /swapfile
 chmod 600 /swapfile
 mkswap -q /swapfile
 swapon --priority 1 /swapfile
 sysctl -q vm.swappiness=100
+mark swap
 apt-get update -qq
+mark apt-update
 apt-get install -y -qq git curl ca-certificates
+mark apt-install
 touch {READY_FILE}
 """
 
@@ -59,6 +67,22 @@ rm -rf "$dir"
 export PATH="$HOME/.local/bin:$PATH"
 uv sync --locked --only-group land
 """
+
+
+def timing_lines(output: str) -> list[str]:
+    """The first-boot phases as `phase: seconds since boot (+seconds in the phase)`, from the timing file's text; a line that is not a phase is dropped."""
+    lines, previous = [], 0.0
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) != 2:
+            continue
+        try:
+            at = float(parts[1])
+        except ValueError:
+            continue
+        lines.append(f"{parts[0]}: {at:.0f}s since boot (+{at - previous:.0f}s)")
+        previous = at
+    return lines
 
 
 def checkout_command(repo_url: str) -> str:

@@ -67,3 +67,17 @@ def test_gh_is_installed_from_the_pinned_release_after_its_checksum_is_checked()
 
     assert lines.index(check) < next(i for i, line in enumerate(lines) if line.startswith('tar -xzf "$gh_tar"'))
     assert f"releases/download/v{steps.GH_VERSION}/gh_{steps.GH_VERSION}_linux_amd64.tar.gz" in steps.CHECKOUT_SCRIPT
+
+
+def test_every_first_boot_phase_is_marked_before_the_vm_counts_as_ready() -> None:
+    lines = steps.STARTUP_SCRIPT.splitlines()
+
+    for phase in ("started", "swap", "apt-update", "apt-install"):
+        assert lines.index(f"mark {phase}") < lines.index(f"touch {steps.READY_FILE}")
+    assert steps.TIMING_FILE in steps.TIMING_COMMAND
+
+
+def test_timing_lines_give_each_phase_its_own_seconds_and_drop_what_is_not_a_phase() -> None:
+    output = "started 40.2\nswap 41.0\nnot a phase line\napt-update x\napt-install 300.4\n"
+
+    assert steps.timing_lines(output) == ["started: 40s since boot (+40s)", "swap: 41s since boot (+1s)", "apt-install: 300s since boot (+259s)"]

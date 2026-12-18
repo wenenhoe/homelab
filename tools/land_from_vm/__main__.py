@@ -4,7 +4,7 @@
 
 It builds a VM in Google Cloud, installs the repository's checkout and pinned `uv` on it, uploads the series files, and runs `land_series`
 on the VM's terminal under a GitHub App token the maintainer approves in a browser for the run. The VM and the temporary Google login are
-deleted when it ends, however it ends.
+deleted when it ends, however it ends. When every series has landed, the local series files are deleted too; `--keep` leaves them.
 """
 
 from __future__ import annotations
@@ -53,12 +53,22 @@ def read_series(paths: list[Path]) -> dict[str, bytes]:
     return files
 
 
+def delete_series(paths: list[Path]) -> None:
+    """Delete the series files that landed, as `land_series` deletes its own copies; one that cannot be deleted is named and left."""
+    for path in paths:
+        try:
+            path.unlink()
+        except OSError as error:
+            print(f"land_from_vm: {path} landed but was not deleted: {error.strerror}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("series", nargs="+", type=Path, help="the series files to land, in order")
     parser.add_argument("--project", required=True)
     parser.add_argument("--service-account", required=True, help="the service account to impersonate, limited to Compute")
     parser.add_argument("--client-id", required=True, help="the GitHub App's client id; the App is installed on the repository")
+    parser.add_argument("--keep", action="store_true", help="leave the series files on this machine after they landed")
     parser.add_argument("--repo-url", default=REPO_URL)
     parser.add_argument("--zones", nargs="+", default=list(DEFAULT_ZONES))
     parser.add_argument("--machine-types", nargs="+", default=list(steps.MACHINE_TYPES))
@@ -74,6 +84,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"land-from-vm-{int(time.time())}", steps.SSH_USER, ssh.generate_key(), startup_script=steps.STARTUP_SCRIPT, ready_command=steps.READY_COMMAND
             )
             with built_vm(provider, request) as vm:
+                timing = provider.run(vm, steps.TIMING_COMMAND)
+                for line in steps.timing_lines(timing.stdout) if timing.status == 0 else []:
+                    log.info("first boot, %s", line)
                 log.info("cloning the repository and installing its environment on the VM")
                 setup = provider.run(vm, steps.checkout_command(args.repo_url), stdin=steps.CHECKOUT_SCRIPT.encode())
                 if setup.status != 0:
@@ -84,7 +97,10 @@ def main(argv: list[str] | None = None) -> int:
                     if stored.status != 0:
                         raise VmError(f"{file_name} was not stored on the VM: {stored.stderr}")
                 log.info("landing on the VM's terminal")
-                return ssh.interactive(vm.host, vm.user, vm.key, steps.land_command(args.client_id, name, email))
+                status = ssh.interactive(vm.host, vm.user, vm.key, steps.land_command(args.client_id, name, email))
+            if status == 0 and not args.keep:
+                delete_series(args.series)
+            return status
     except VmError as error:
         print(f"land_from_vm: {error}", file=sys.stderr)
         return 1

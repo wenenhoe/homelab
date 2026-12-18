@@ -867,6 +867,10 @@ dev = [
     { name = "pytest" },
     { name = "pytest-xdist" },
 ]
+land = [
+    { name = "pyyaml" },
+    { name = "requests" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -893,6 +897,10 @@ dev = [
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
+]
+land = [
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "requests", specifier = ">=2.32" },
 ]
 
 [[package]]

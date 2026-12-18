@@ -12,15 +12,14 @@ READY_FILE = "/var/lib/land-from-vm-ready"
 READY_COMMAND = f"test -f {READY_FILE}"
 SERIES_DIR = "series"
 CHECKOUT = "homelab"
-# The free-tier e2-micro first, then the next size up, as ADR 0056 decides. The VM gets swap at first boot for the replay's peak.
+# The free-tier e2-micro first, then the next size up, as ADR 0056 decides. The VM gets swap at first boot.
 MACHINE_TYPES = ("e2-micro", "e2-small")
 SWAP_FILE_GB = 4
 DISK_GB = 30
 
-# Runs as root at first boot. `gh` is Ubuntu's own package, so no third-party key or repository is trusted. `build-essential` is for the
-# locked dependencies that ship no wheel for this Python and are built on install (`crc32c`, through `oci`).
-# Memory: a file of swap on the disk, behind compressed swap in RAM (zram) that is used first. The zram package is a convenience, so a
-# VM without it still comes up with the file.
+# Runs as root at first boot. `gh` is Ubuntu's own package, so no third-party key or repository is trusted. The VM runs no check and no
+# compiler: the replay is `--ci-only` and the environment is the `land` dependency group, whose packages ship wheels. `uv` fetches its own Python.
+# Memory: a file of swap on the disk, for the replay's peak on a machine with one gigabyte.
 STARTUP_SCRIPT = f"""#!/bin/bash
 set -eu
 export DEBIAN_FRONTEND=noninteractive
@@ -30,8 +29,7 @@ mkswap -q /swapfile
 swapon --priority 1 /swapfile
 sysctl -q vm.swappiness=100
 apt-get update -qq
-apt-get install -y -qq git curl ca-certificates python3 gh build-essential
-apt-get install -y -qq zram-config || echo "no zram: swap is the file alone"
+apt-get install -y -qq git curl ca-certificates gh
 touch {READY_FILE}
 """
 
@@ -50,12 +48,12 @@ mkdir -p "$HOME/.local/bin"
 tar -xzf "$dir/uv.tar.gz" --strip-components=1 -C "$HOME/.local/bin"
 rm -rf "$dir"
 export PATH="$HOME/.local/bin:$PATH"
-uv sync --locked
+uv sync --locked --only-group land
 """
 
 
 def checkout_command(repo_url: str) -> str:
-    """The command that clones the repository and installs its environment; the script itself goes in on stdin."""
+    """The command that clones the repository and installs the `land` environment; the script itself goes in on stdin."""
     return f"REPO_URL={shlex.quote(repo_url)} bash -s"
 
 
@@ -69,5 +67,5 @@ def land_command(client_id: str, committer_name: str, committer_email: str) -> s
     environment = f"GIT_COMMITTER_NAME={shlex.quote(committer_name)} GIT_COMMITTER_EMAIL={shlex.quote(committer_email)}"
     return (
         f'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/{CHECKOUT}/tools" && '
-        f'{environment} uv run python -m land_from_vm.on_host --client-id {shlex.quote(client_id)} --dir "$HOME/{SERIES_DIR}"'
+        f'{environment} uv run --only-group land python -m land_from_vm.on_host --client-id {shlex.quote(client_id)} --dir "$HOME/{SERIES_DIR}"'
     )

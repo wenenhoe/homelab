@@ -12,10 +12,10 @@
 ## What it does
 
 1. Signs in to Google with `gcloud` into a temporary directory and impersonates the service account.
-2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git`, `curl`, `python3`, Ubuntu's `gh` and a C compiler, which the locked dependencies without a wheel for this Python need.
-3. Clones the repository onto the VM and installs the `uv` release that the `cd_agent` role pins, checking its sha256, then runs `uv sync --locked`.
+2. Creates a VM with no service account attached and a key generated for the run. The first boot installs `git`, `curl` and Ubuntu's `gh`, and no compiler.
+3. Clones the repository onto the VM and installs the `uv` release that the `cd_agent` role pins, checking its sha256, then runs `uv sync --locked --only-group land`, which installs `pyyaml` and `requests` and what they need, all as wheels. `uv` fetches the Python the repository asks for.
 4. Uploads each series file over ssh, on stdin.
-5. Runs `land_from_vm.on_host` on the VM, on the laptop's terminal. It prints a code and an address, the maintainer approves the code in a browser, and GitHub issues a user token that expires after eight hours. `land_series --land` then runs with the token in its environment, and asks what it always asks: the stop list once, then each merge.
+5. Runs `land_from_vm.on_host` on the VM, on the laptop's terminal. It prints a code and an address, the maintainer approves the code in a browser, and GitHub issues a user token that expires after eight hours. `land_series --ci-only --land` then runs with the token in its environment, and asks what it always asks: the stop list once, then each merge.
 6. Deletes the VM and the temporary Google directory, however the run ended.
 
 The token lives in the memory of the VM's processes. `gh` reads it from `GH_TOKEN` and git asks `gh` for it through an environment-set credential helper, so no file on the VM holds it. The refresh token GitHub sends with it is never read. Revoking a user token needs the App's client secret, which the laptop does not hold, so the token ends by expiring or by the maintainer revoking the App's authorization in GitHub's settings. The VM it ran on is gone within the hour.
@@ -37,9 +37,11 @@ It prints each step with the time. It exits with `land_series`'s status, or 1 wh
 
 The VM is an `e2-micro`, which the free tier covers in `us-west1`, `us-central1` and `us-east1`, with a 30 GB standard disk, and an `e2-small` when no zone has an `e2-micro`. An `e2-small` is billed, at a few cents an hour. Each machine type is tried in each zone of those three regions, in order, and `--machine-types` replaces the list. A run lasts as long as the replay and the checks the layers wait on.
 
-The first boot gives the VM memory beyond its 1 GB: a 4 GB swap file on the disk, and compressed swap in RAM from Ubuntu's `zram-config`, which the kernel uses first. Whether that is enough for the replay of a long series is not measured: the standard disk is slow, and a machine this small runs the checks slowly. A run that does not finish, or a layer that runs out of memory, is a reason to pass a larger machine type, such as `--machine-types e2-standard-2`, which is billed.
+The first boot gives the VM memory beyond its 1 GB: a 4 GB swap file on the disk. The machine is slow, so it runs as little as it can.
 
-The VM has no Docker, so the replay reports the checks that need it as not run, as a hosted session does, and the pull request's required checks cover them before each merge.
+The VM runs no check but the project scope check, and no Docker. The replay is [`land_series --ci-only`](landing-a-series.md#replay): it applies each patch, runs the project scope check, asks the stop list once, and runs no pre-commit hook, no unit test and no pre-push hook. Installing the hooks' environments took about twenty minutes on this machine and one of them needs Docker. The pull request's required checks in CI gate each merge instead.
+
+What that gives up: a layer that fails CI stops the run with the earlier layers already merged, and each merge is a deploy. `deliver_series` has already replayed the series in full before it leaves the agent's session, so a failure here is a difference between that replay and CI.
 
 ## What is not covered
 

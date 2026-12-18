@@ -46,7 +46,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"land_from_vm: {error}", file=sys.stderr)
             return 1
     print("Approved. Landing the series.\n", flush=True)
-    return subprocess.run([sys.executable, "-m", "land_series", "--dir", str(args.dir), "--land"], env=landing_environment(token), check=False).returncode
+    return subprocess.run(
+        [sys.executable, "-m", "land_series", "--ci-only", "--dir", str(args.dir), "--land"], env=landing_environment(token), check=False
+    ).returncode
 
 
 if __name__ == "__main__":

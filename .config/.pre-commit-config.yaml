@@ -51,7 +51,7 @@ repos:
         additional_dependencies:
           - ansible==15.1.0
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4 # v0.17.7
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # v0.17.8
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -74,16 +74,16 @@ repos:
         files: (docker-)?compose(\..+)?\.ya?ml(\.j2)?$
         args: [--fix, --config, .config/.dclintrc]
   - repo: https://github.com/hadolint/hadolint
-    rev: 362774a60f0f9bec4aabb7c6c367a7c40630ee00 # v2.16.1
+    rev: 705243a7125060530cad1a88f8b04c39934a8345 # v2.17.0
     hooks:
       - id: hadolint-docker
-        entry: ghcr.io/hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d hadolint
+        entry: ghcr.io/hadolint/hadolint:v2.17.0@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569 hadolint
         # No .config/ entry: accepted-risk findings here are per-file and
         # justified inline (`# hadolint ignore=DLxxxx # reason`) next to
         # the line they apply to, not a repo-wide ignore list — see
         # docker/caddy/Dockerfile and docker/molecule-dind/Dockerfile.
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: a6564f5d57444e123433a5c9af733e3975c77229 # v0.11.0.1-1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # v0.12.0.1
     hooks:
       # No files: override (unlike dclint-docker/hadolint-docker above):
       # the default `types: [shell]` already selects every .sh script and
@@ -128,12 +128,12 @@ repos:
           already is.
         entry: bash -c 'cd tools && python3 -m doc_scripts.generate_doc_indexes' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         pass_filenames: false
         always_run: true
         stages: [pre-commit, post-checkout, post-merge, post-rewrite]
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: d4df4cec471ce155946474590d7b95920f623ccb # v0.24.2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # v0.25.0
     hooks:
       - id: markdownlint-cli2
         args: [--config, .config/.markdownlint.yaml]
@@ -147,7 +147,7 @@ repos:
           describe — see tools/doc_scripts/check_doc_drift.py.
         entry: bash -c 'cd tools && python3 -m doc_scripts.check_doc_drift' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4, jinja2==3.1.6, markdown-it-py==4.3.0]
+        additional_dependencies: [pyyaml==6.0.5, jinja2==3.1.6, markdown-it-py==4.4.0]
         pass_filenames: false
         always_run: true
       - id: check-secret-catalog
@@ -158,7 +158,7 @@ repos:
           tools/ci/gates/secret_catalog_rules.py. Needs only PyYAML.
         entry: bash -c 'cd tools && python3 -m ci.gates.secret_catalog_rules' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         files: ^(ansible/inventory/group_vars/all/secret_catalog\.yaml|tools/(utils/secret_catalog|ci/gates/secret_catalog_rules)\.py)$
         pass_filenames: false
       - id: check-app-catalog
@@ -172,7 +172,7 @@ repos:
           see tools/ci/gates/app_catalog_rules.py. Needs only PyYAML.
         entry: bash -c 'cd tools && python3 -m ci.gates.app_catalog_rules' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         files: "^(ansible/inventory/(inventory\\.yaml|group_vars/all/(app_catalog|main|secret_catalog)\\.yaml\
           |host_vars/[^/]+\\.yaml)|tools/(utils/(app_catalog|unique_key_yaml)|ci/gates/app_catalog_rules)\\.py)$"
         pass_filenames: false
@@ -186,7 +186,7 @@ repos:
           tools/ci/gates/compose_hardening_rules.py. Needs only PyYAML.
         entry: bash -c 'cd tools && python3 -m ci.gates.compose_hardening_rules' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         files: "^(docker/.+/compose[^/]*\\.ya?ml(\\.j2)?|ansible/roles/[^/]+/templates/(.+/)?compose[^/]*\\.j2\
           |tools/(utils/unique_key_yaml|ci/gates/compose_hardening_rules)\\.py)$"
         pass_filenames: false
@@ -201,7 +201,7 @@ repos:
           Needs only PyYAML.
         entry: bash -c 'cd tools && python3 -m ci.gates.docker_container_rules' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         files: "^(ansible/playbooks/.+\\.ya?ml\
           |ansible/roles/(?!molecule_helpers/)[^/]+/(tasks|handlers)/.+\\.ya?ml\
           |tools/(utils/unique_key_yaml|ci/gates/docker_container_rules)\\.py)$"
@@ -216,7 +216,7 @@ repos:
           see tools/network_checks/rules.py. Needs only PyYAML.
         entry: bash -c 'cd tools && python3 -m network_checks.rules' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         files: "^tools/(network_checks/(flows\\.yaml|flow_list\\.py|rules\\.py)|utils/unique_key_yaml\\.py)$"
         pass_filenames: false
       - id: check-playbook-tiers
@@ -297,7 +297,7 @@ repos:
           link - see tools/doc_scripts/check_retired_numbers.py. Needs no history.
         entry: bash -c 'cd tools && python3 -m doc_scripts.check_retired_numbers' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         pass_filenames: false
         always_run: true
       - id: check-command-blocks
@@ -322,7 +322,7 @@ repos:
           trailer that excuses an editorial fix is written after the hook runs.
         entry: bash -c 'cd tools && python3 -m doc_scripts.check_doc_change --staged' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         pass_filenames: false
         always_run: true
       - id: check-doc-change-push
@@ -336,6 +336,6 @@ repos:
           the clone has no default branch or shares no history with it.
         entry: bash -c 'cd tools && python3 -m doc_scripts.check_doc_change --push' --
         language: python
-        additional_dependencies: [pyyaml==6.0.4]
+        additional_dependencies: [pyyaml==6.0.5]
         pass_filenames: false
         always_run: true

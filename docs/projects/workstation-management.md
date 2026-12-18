@@ -22,6 +22,9 @@ allowed_paths:
   - tools/tests/land_from_vm/**
   - docs/topics/engineering/landing-from-a-vm.md
   - tools/tests/workstation_audit/**
+  - tools/land_series/**
+  - tools/tests/land_series/**
+  - docs/topics/engineering/landing-a-series.md
 ---
 
 # Maintainer Workstation

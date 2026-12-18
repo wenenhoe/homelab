@@ -24,7 +24,7 @@ A leaf rotation creates a new key, verifies it, and revokes the old one at once 
 
 Leaves rotate independently. A run can rotate and revoke some leaves and then fail on another, so a failed run leaves `storage` stale just as a successful one does, and a run that rotated nothing leaves it correct. A deploy renders from the store's current values and is idempotent, so running one when nothing changed is harmless.
 
-A workflow job can name another with `needs`, and jobs with different labels run on different runners, each as its own OS user ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)). By default a job that needs another is skipped when that one fails. Whether a successor can be made to run after a failed predecessor has not been tried.
+A workflow job can name another with `needs`, and jobs with different labels run on different runners, each as its own OS user ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)). A job that needs another is skipped when that one fails. On Forgejo 17.0.3 with runner 12.13.3, a successor with `needs` alone got no task after its predecessor failed. With `if: ${{ always() }}`, or `if: ${{ failure() }}`, it ran on the runner of its own label as that runner's OS user, with its own home directory, `needs.<predecessor>.result` equal to `failure`, and an environment variable that the predecessor's job set absent. Two full runs on one machine, with two runners labelled `a` and `b` and the predecessor on `a`, gave the same result.
 
 OpenBao's AppRole API generates a new secret ID on each call and lists them by accessor ([API](https://openbao.org/docs/api/auth/approle/)), so one role holds several independent secret IDs.
 
@@ -43,7 +43,7 @@ flowchart LR
     WF["Workflow the mirror holds"] -.->|"holds the chain's edges, as needs"| A
 ```
 
-- **Chaining.** A job may name successor jobs with `needs`. When it ends, with any result, the forge starts each of them. A successor is a job under ADR 0044: its own runner and unprivileged user with credentials readable only by that user, and its own clean checkout of the mirror's commit. It never runs the predecessor's tree. A job has a schedule, a predecessor, or both.
+- **Chaining.** A job may name successor jobs with `needs` and `if: ${{ always() }}`, since `needs` alone skips a successor whose predecessor failed. When it ends, with any result, the forge starts each of them. A successor is a job under ADR 0044: its own runner and unprivileged user with credentials readable only by that user, and its own clean checkout of the mirror's commit. It never runs the predecessor's tree. A job has a schedule, a predecessor, or both.
 - **No data crosses.** The successor learns only that the predecessor ended. No output, environment, file or credential passes. It derives what it needs from OpenBao, the repository and the hosts, which is why every successor must be idempotent.
 - **Defined in the workflow.** The chain's edges are `needs` in the workflow the mirror holds. A successor's label names a runner the operator registered, so a commit cannot start a job under an identity that has no runner. A check on the workflow rejects a cycle and a successor that names no job.
 - **First use.** The rotation job's successor is `redeploy-storage`, which runs `deploy.yaml --limit storage,localhost` without `--on-change`. It has its own runner, user, SSH key and `secret_id`, a second valid `secret_id` for the `cd-agent-deploy` AppRole, so [ADR 0020 revision 1 (Automation identity scope)](../0020-automation-identity-and-access-scope/revision-001.md)'s four AppRoles are unchanged.
@@ -56,12 +56,6 @@ flowchart LR
 - **The deploy job also acting on a changed credential.** It puts OpenBao reads into the poll and decide step, which holds no credential and fetches anonymously.
 - **Following only a successful run.** A failed rotation can still have revoked a key.
 - **A person runs the deploy.** That is the manual step this removes.
-
-## Assumptions
-
-- **Claim:** A successor with `needs` can be made to run after its predecessor failed.
-  **Breaks if wrong:** a rotation that revoked a key and then failed leaves `storage` with a key that no longer works.
-  **Checked by:** a scratch instance with two runners of different labels, a first job that fails and a successor that names it.
 
 ## Consequences
 

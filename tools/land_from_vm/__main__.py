@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
                 log.info("cloning the repository and installing its environment on the VM")
                 setup = provider.run(vm, steps.checkout_command(args.repo_url), stdin=steps.CHECKOUT_SCRIPT.encode())
                 if setup.status != 0:
-                    raise VmError(f"the checkout failed on the VM ({setup.status}): {setup.stderr[-400:]}")
+                    raise VmError(f"the checkout failed on the VM ({setup.status}): {setup.stderr[-1500:]}")
                 for file_name, data in files.items():
                     log.info("uploading %s (%d bytes)", file_name, len(data))
                     stored = provider.run(vm, steps.upload_command(file_name), stdin=data)

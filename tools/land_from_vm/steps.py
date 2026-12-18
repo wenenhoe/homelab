@@ -17,7 +17,8 @@ MACHINE_TYPES = ("e2-micro", "e2-small")
 SWAP_FILE_GB = 4
 DISK_GB = 30
 
-# Runs as root at first boot. `gh` is Ubuntu's own package, so no third-party key or repository is trusted.
+# Runs as root at first boot. `gh` is Ubuntu's own package, so no third-party key or repository is trusted. `build-essential` is for the
+# locked dependencies that ship no wheel for this Python and are built on install (`crc32c`, through `oci`).
 # Memory: a file of swap on the disk, behind compressed swap in RAM (zram) that is used first. The zram package is a convenience, so a
 # VM without it still comes up with the file.
 STARTUP_SCRIPT = f"""#!/bin/bash
@@ -29,7 +30,7 @@ mkswap -q /swapfile
 swapon --priority 1 /swapfile
 sysctl -q vm.swappiness=100
 apt-get update -qq
-apt-get install -y -qq git curl ca-certificates python3 gh
+apt-get install -y -qq git curl ca-certificates python3 gh build-essential
 apt-get install -y -qq zram-config || echo "no zram: swap is the file alone"
 touch {READY_FILE}
 """

@@ -153,3 +153,12 @@ def test_the_git_identity_is_the_configured_name_and_email(monkeypatch: pytest.M
     monkeypatch.setattr(command.subprocess, "run", lambda argv, **_: subprocess.CompletedProcess(argv, 0, f"{config[argv[-1]]}\n", ""))
 
     assert command.git_identity() == ("Ada Lovelace", "ada@example.org")
+
+
+def test_a_long_failure_shows_the_end_of_what_the_vm_printed(provider: GoogleVmProvider, series: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    provider.run.return_value = CommandResult(1, "", "x" * 600 + "the cause is here")
+
+    assert command.main(arguments(series)) == 1
+
+    message = capsys.readouterr().err
+    assert message.strip().endswith("x" * 600 + "the cause is here")

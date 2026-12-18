@@ -2,7 +2,7 @@
 id: PROJ-cd-agent-job-ssh-keys
 title: CD Agent Chained Jobs, Rotation and Job SSH Keys
 type: project
-status: de-risking
+status: not-started
 plan: draft
 blocked: false
 summary: Chained jobs on the CD forge, the monthly leaf-credential rotation that uses them, and the per-job SSH key that its redeploy needs.
@@ -42,7 +42,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Chaining with `needs`: a successor that runs on its own runner after its predecessor ends, and the check on the workflows | Not started | A run on the forge starts a successor as its own user after its predecessor ends, after a success and after a failure, and the check refuses a cycle, a successor that is no job, and a successor on a label no runner holds |
+| 1 | Chaining with `needs`: a successor that runs on its own runner after its predecessor ends, and the check on the workflows | Not started | A run on the forge starts a successor as its own user after its predecessor ends, after a success and after a failure, and the check refuses a cycle, a successor that is no job, a successor on a label no runner holds, and a successor with `needs` and neither `always()` nor `failure()` |
 | 2 | The rotation job and `redeploy-storage`, defined as workflows. A real run waits on Stages 3 and 4 for `redeploy-storage`'s key | Not started | A rotation run replaces the six leaf credentials monthly, and `storage` is running the new write key before its next `cloud_sync`, without a manual deploy |
 | 3 | The forge's role generates a job's key, and the inventory reads it. Starts once ADR 0075 is `approved` | Not started | A converge creates the key once, readable only by its job's user, and a job's `ansible_ssh_private_key_file` resolves to it |
 | 4 | `storage` authorizes `redeploy-storage`'s public key from the CD forge's address only | Not started | `redeploy-storage` connects to `storage` with its own key, and from nowhere else; ADR 0075 can be `accepted` |
@@ -68,7 +68,7 @@ The rotation job runs `python -m cloud_credentials.rotate_leaf_keys`, which rota
 
 ## Open items
 
-- ADR 0074's assumption, whether a successor can follow a failed predecessor, is settled in the decision. This is a draft plan until it is `approved`, and the stages are read again then.
+- ADR 0074 is `approved`. ADR 0075, which this project also implements, is still `working`, so this stays a draft plan, and the stages are read again against both when building starts.
 - `allowed_paths` still names the files of the agent built so far, including the chain filter and the `cd_agent` role. The paths of the forge's role are set when building starts.
 - Neither job can log in to OpenBao until its credentials are in its credentials directory; delivering them is [`cd-agent.md`](cd-agent.md)'s.
 - `redeploy-storage` needs its own runner, user, SSH key and `secret_id`, a second valid `secret_id` of the `cd-agent-deploy` AppRole, delivered like the other jobs'. The SSH key is not among [`cd-agent.md`](cd-agent.md)'s four files, and `ansible/inventory/inventory.yaml` reads the key from `~/.ssh/proxmox_vm_servers`; Stages 3 and 4 give the job its own key.

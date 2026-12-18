@@ -649,6 +649,153 @@
    "bot": false,
    "group": "tools/",
    "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "12c0909d2a09eecc7105f978b285f5c209bd8819",
+   "date": "2026-12-18T12:18:35+08:00",
+   "kind": "pr",
+   "pr": 1607,
+   "title": "install a compiler on the VM",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "5f76efdf4c0bbb36994b1327d7cbe537725a6f38",
+   "date": "2026-12-18T14:28:08+08:00",
+   "kind": "pr",
+   "pr": 1608,
+   "title": "widen workstation scope to land_series",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d4426f61f3cfc9b66925f23f14503973b996c9f2",
+   "date": "2026-12-18T14:39:49+08:00",
+   "kind": "pr",
+   "pr": 1609,
+   "title": "add --ci-only and use it from a VM",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "eb31d42a54362d1501cc2d9e0aedf264d5fdd6fd",
+   "date": "2026-12-18T15:48:04+08:00",
+   "kind": "pr",
+   "pr": 1610,
+   "title": "install a pinned gh release on the VM",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "fa9eb154d9301ec7ccd66f24b769016eb37c85b9",
+   "date": "2026-12-18T16:38:24+08:00",
+   "kind": "pr",
+   "pr": 1611,
+   "title": "delete landed series files, time first boot",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "2bf4d930f0eb60d55c770b637bcf6737de53bcb2",
+   "date": "2026-12-18T16:42:17+08:00",
+   "kind": "pr",
+   "pr": 1612,
+   "title": "close the workstation management project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: workstation-management",
+   "events": [
+    [
+     "adr",
+     "ADR 0104 r000 \u00b7 which client library each external service uses",
+     "accepted \u2192 superseded"
+    ],
+    [
+     "adr",
+     "ADR 0104 r001 \u00b7 which client library each external service uses",
+     "approved \u2192 accepted"
+    ],
+    [
+     "project",
+     "workstation-management",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "913fbd6af9e6c97ae2c319b56384cb8b915b6716",
+   "date": "2026-12-18T17:06:43+08:00",
+   "kind": "pr",
+   "pr": 1613,
+   "title": "update ADRs 0050, 0055, 0056 to landing from a VM",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "a8322c0b6aa878ee9542ce35691e8909ed2613a0",
+   "date": "2026-12-18T22:04:23+08:00",
+   "kind": "pr",
+   "pr": 1614,
+   "title": "record the forge spike's chaining and timing results",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "c75ae487d338c97e8c5b1ebc5299f8fac894bda0",
+   "date": "2026-12-19T02:38:51+08:00",
+   "kind": "pr",
+   "pr": 1615,
+   "title": "approve job chaining",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent-job-ssh-keys",
+   "events": [
+    [
+     "adr",
+     "ADR 0074 r000 \u00b7 following one automation job with another under a different identity",
+     "working \u2192 approved"
+    ],
+    [
+     "project",
+     "cd-agent-job-ssh-keys",
+     "de-risking \u2192 not-started"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "96465a671c75c6111240743837a04c9cf264019c",
+   "date": "2026-12-19T02:42:21+08:00",
+   "kind": "pr",
+   "pr": 1616,
+   "title": "hold forge workflows to run steps",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent",
+   "events": []
   }
  ]
 }

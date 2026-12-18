@@ -30,6 +30,11 @@ dev = [
     "pytest-xdist>=3.8.0",
     "playwright>=1.50",
 ]
+# What `land_series` and `land_from_vm` import, so the VM that lands a series installs these alone: no compiler, no Docker.
+land = [
+    "pyyaml>=6.0",
+    "requests>=2.32",
+]
 
 [tool.uv]
 package = false

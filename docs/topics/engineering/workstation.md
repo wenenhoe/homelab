@@ -60,7 +60,14 @@ Software that handles untrusted content with local tool access, such as a deskto
 
 [`tools/workstation_audit`](../../../tools/workstation_audit) walks the Windows profile and the WSL2 home and lists every credential-shaped path, then lists the desktop assistants with local tool access that are installed in Windows or in WSL2. It is a script the maintainer runs, not a check that holds between runs: the laptop is not converged from the repo, so nothing enforces the rule until the next run. It uses only the standard library and runs in WSL2, which reaches the Windows profile through `/mnt/c`, with `cmd.exe` and `wslpath` finding where it is and `reg.exe` and `powershell.exe` listing what is installed.
 
-The one file the laptop may hold besides the operator-host key handles is named by the person running it, because the repo does not fix where the coding-agent host key lives. It is a path relative to the profile or the home. Run it from the clone in WSL2:
+Run it from the clone in WSL2:
+
+```bash
+# WSL2, from the repository root: paste alone; it runs the audit
+(cd tools && python3 -m workstation_audit)
+```
+
+The one file the laptop may hold besides the operator-host key handles is the coding-agent host key, once the laptop has one. The repo does not fix where it lives, so the person running the audit names it, as a path relative to the profile or the home:
 
 ```bash
 # WSL2, from the repository root: paste alone; it waits for the path, then runs the audit
@@ -84,7 +91,7 @@ A public key (`.pub`) is not a credential. The paths the laptop may hold are exa
 | Allowed | Path | Held as |
 | :--- | :--- | :--- |
 | The operator-host key handles | `.ssh/operator_a`, `.ssh/operator_b` | An OpenSSH file whose key type is `sk-…`: the handle of a hardware-backed key. A software key under one of these names fails |
-| The coding-agent host key | `--coding-agent-key` | Named when the audit is run |
+| The coding-agent host key, once the laptop holds one | `--coding-agent-key` | Named when the audit is run |
 
 A Windows path matches in any case, a WSL2 path does not. The audit does not look inside installed packages, Ansible collections, tool caches or git object stores, which carry other projects' test keys. It judges a file by its name, its place and the first bytes of its content. A directory it cannot list is printed as a note and not counted as clean.
 

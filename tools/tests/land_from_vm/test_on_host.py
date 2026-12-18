@@ -48,7 +48,7 @@ def test_the_code_is_shown_and_land_series_runs_with_the_token_in_its_environmen
     status = on_host.main(["--client-id", "Iv1.abc", "--dir", str(tmp_path)])
 
     assert status == 4
-    assert run.call_args.args[0] == [sys.executable, "-m", "land_series", "--dir", str(tmp_path), "--land"]
+    assert run.call_args.args[0] == [sys.executable, "-m", "land_series", "--ci-only", "--dir", str(tmp_path), "--land"]
     assert run.call_args.kwargs["env"]["GH_TOKEN"] == "ghu_secret"
     output = capsys.readouterr()
     assert "Open https://github.com/login/device and enter ABCD-1234" in output.out

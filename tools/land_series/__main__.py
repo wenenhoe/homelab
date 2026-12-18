@@ -1,4 +1,4 @@
-"""python3 -m land_series [FILE...] [--dir DIR] [--repo DIR] [--base REF] [--no-fetch] [--check COMMAND]... [--fresh]
+"""python3 -m land_series [FILE...] [--dir DIR] [--repo DIR] [--base REF] [--no-fetch] [--check COMMAND]... [--ci-only] [--fresh]
 [--dry-run [--accept-stops] | --land [--yes] [--keep]] [--detach]
 python3 -m land_series --attach [RUN] | --status [RUN] | --abort [RUN]
 
@@ -22,6 +22,8 @@ Runs go side by side, as long as no two hold the same branch slug, and one `--la
 A series with `# after: <slug>` in its manifest replays on that pull request's kept branch, and `--land` waits until it has landed.
 A check of the default set that already passed on the same state (the same commits' trees and messages, on this machine, within a week) is
 remembered and not run again; `--fresh` runs everything. A `--check` replaces the default set and remembers nothing.
+`--ci-only` is for a machine that cannot run the checks: it runs the project scope check after each commit and neither the other checks nor the
+pre-push hooks, so the stop list and CI's required checks are what gate each merge.
 Without --check the checks are the project scope check, against the state the pull request before the layer's leaves
 (the base for the first), and the pre-commit hooks over the files the commit changes, which is what committing runs, except for a pull request of a single
 commit; at each pull request's last commit the hooks run over every file as well, then the Python unit tests
@@ -90,6 +92,11 @@ def default_checks() -> list[Check]:
         Check(("uv", "run", "python", "-m", "doc_scripts.check_project_scope", "--base", PULL_BASE), cwd="tools"),
         COMMIT_HOOKS,
     ]
+
+
+def ci_only_checks() -> list[Check]:
+    """The one check `--ci-only` runs after each commit: the project scope check, which needs only `pyyaml` and so runs in the `land` dependency group."""
+    return [Check(("uv", "run", "--only-group", "land", "python", "-m", "doc_scripts.check_project_scope", "--base", PULL_BASE), cwd="tools")]
 
 
 def default_push_checks() -> list[Check]:
@@ -196,7 +203,10 @@ MAX_REBUILDS = 2
 
 
 def replay_plan(args: argparse.Namespace) -> tuple[list[Check], list[TipCheck], Passed | None]:
-    """The checks a replay runs, the ones once per pull request, and the memory of passes: `--check` replaces the defaults and remembers nothing."""
+    """The checks a replay runs, the ones once per pull request, and the memory of passes: `--check` replaces the defaults and remembers nothing;
+    `--ci-only` keeps the project scope check and leaves every other check to CI."""
+    if args.ci_only:
+        return ci_only_checks(), [], None
     checks = [Check(tuple(shlex.split(command))) for command in args.check] or default_checks()
     return checks, [] if args.check else default_tip_checks(), None if args.check else Passed(reuse=not args.fresh)
 
@@ -217,7 +227,7 @@ def land_rebuilding(args: argparse.Namespace, layers: Sequence[Layer], surface: 
                 base=args.base,
                 progress=surface.console.say,
                 display=surface.display,
-                push_checks=default_push_checks(),
+                push_checks=[] if args.ci_only else default_push_checks(),
             )
         except BaseMoved as moved:
             landed += moved.landed
@@ -317,6 +327,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-fetch", action="store_true")
     parser.add_argument("--check", action="append", default=[], metavar="COMMAND")
+    parser.add_argument(
+        "--ci-only",
+        action="store_true",
+        help="run no check but the project scope check and no pre-push hook; CI's required checks gate each merge, for a machine that cannot run them",
+    )
     parser.add_argument("--fresh", action="store_true", help="run every check again, whatever passed before on the same state")
     parser.add_argument("--dry-run", action="store_true", help="replay and check only; leave no branches")
     parser.add_argument(
@@ -390,6 +405,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(words)
     if args.land and args.dry_run:
         parser.error("--land lands the branches a replay kept, so it cannot be combined with --dry-run")
+    if args.ci_only and args.check:
+        parser.error("--ci-only names the checks it runs, so it is not taken with --check")
     if args.accept_stops and not args.dry_run:
         parser.error("--accept-stops runs the series' code without asking, so it is only taken with --dry-run")
     if args.files and args.dir:

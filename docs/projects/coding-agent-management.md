@@ -34,7 +34,7 @@ Update at the start and end of each PR that works a stage.
 | :-: | :--- | :--- | :--- |
 | 1 | Tofu definition of the host from the Ubuntu module, with first-boot configuration limited to the management account, its key, and the `sshd` source restriction | Not started | `tofu plan` reproduces the hand-built VM's shape, and a clone accepts the management key only from the CD agent's address |
 | 2 | Group-level key override and a CI check on it | Not started | The inventory resolves the host's own key, and CI fails if it resolves the shared one |
-| 3 | CD-agent timer job that converges a reachable host with no converge marker, under an identity holding only the host's key | Not started | The job runs with no OpenBao token and no other host key, plays use no `fetch` or `synchronize`, the job reads only exit statuses before converging, and a successful converge writes the marker |
+| 3 | Scheduled CD job that converges a reachable host with no converge marker, under an identity holding only the host's key | Not started | The job runs with no OpenBao token and no other host key, plays use no `fetch` or `synchronize`, the job reads only exit statuses before converging, and a successful converge writes the marker |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 

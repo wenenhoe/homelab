@@ -1,6 +1,6 @@
 # Operator host
 
-The operator host is VM 252 in VLAN 25 (`192.168.25.2`): a small headless VM that becomes the controller, reached over SSH only from the maintainer's laptop with a hardware-backed key. [ADR 0058 (Operator work host)](../../decisions/0058-where-operator-work-runs/revision-000.md) holds the reasoning. This page is what the repository builds of it: the route to it, the VM and the `operator_host` role. Moving the toolchain and the credentials onto it is a separate piece of work, so the host holds neither yet.
+The operator host is VM 252 in VLAN 25 (`192.168.25.2`): a small headless VM that becomes the controller, reached over SSH only from the maintainer's laptop with a hardware-backed key. [ADR 0058 (Operator work host)](../../decisions/0058-operator-work-host.md) holds the reasoning. This page is what the repository builds of it: the route to it, the VM and the `operator_host` role. Moving the toolchain and the credentials onto it is a separate piece of work, so the host holds neither yet.
 
 ```mermaid
 flowchart LR

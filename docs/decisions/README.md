@@ -277,9 +277,9 @@ state, `accepted` and `superseded` included.
 
 Link a lineage by its number and short name, so a reader sees what it is
 about without following the link:
-[ADR 0044 (CD agent trigger)](0044-prod-automation-trigger-and-execution/revision-000.md).
+[ADR 0044 (CD agent trigger)](0044-cd-agent-trigger.md).
 Put a revision after the number when it matters:
-[ADR 0020 revision 1 (Automation identity scope)](0020-automation-identity-and-access-scope/revision-001.md).
+[ADR 0020 revision 1 (Automation identity scope)](0020-automation-identity-scope.next.md).
 The name is the lineage's `short:` field, which is the same in every
 revision and unique across lineages, and `check_doc_drift.py` fails a link
 that carries a different one. Renaming it is an editorial change in any

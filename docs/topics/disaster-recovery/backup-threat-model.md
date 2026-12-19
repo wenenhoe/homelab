@@ -2,7 +2,7 @@
 
 The backup design assumes one adversary: a compromised app host (`services`, `security`, or `play`). A compromised `storage` host and a network-level attacker are out of scope. The asset is the offsite copy, which exists to survive the loss of the host it protects — so a credential that host holds is exactly as dangerous as the access it grants. Every app host's `backup_agent` holds a live, write-capable S3 credential by necessity, which makes that credential's reach the thing to bound.
 
-The reasoning and the alternatives considered are in [ADR 0006 (Offsite backup credentials)](../../decisions/0006-offsite-backup-credential-blast-radius/revision-000.md) (credential scope) and [ADR 0010 (Offsite copy deletion)](../../decisions/0010-preventing-homelab-side-deletion-of-offsite-copies/revision-000.md) (deletion propagation). This page states what holds today. The mechanism itself is in [`backup.md`](backup.md) and [`cloud-sync.md`](cloud-sync.md).
+The reasoning and the alternatives considered are in [ADR 0006 (Offsite backup credentials)](../../decisions/0006-offsite-backup-credentials.md) (credential scope) and [ADR 0010 (Offsite copy deletion)](../../decisions/0010-offsite-copy-deletion.md) (deletion propagation). This page states what holds today. The mechanism itself is in [`backup.md`](backup.md) and [`cloud-sync.md`](cloud-sync.md).
 
 ## Constraints
 
@@ -32,7 +32,7 @@ An attacker with a write path to a place archives are kept (a SeaweedFS or cloud
 
 - The host signs only an object its agent's log shows it uploaded and that has a single version, so an object planted in the bucket, or a genuine name overwritten, is never signed ([`backup.md`](backup.md#archive-signing)).
 - An object with no signature, or one signed by another host's key, a key that is not pinned or for another namespace, is not restored. An unsigned newer object is skipped and named. A newest signed object that fails the check stops the restore and no older archive is chosen in its place, so the failure is seen rather than hidden by a fallback.
-- It does not cover rollback: deleting newer genuine archives leaves an older genuine one, signed and valid. It does not cover root on the host that signs, which can sign anything its agent could write, the residual risk above. Protecting archives on `storage` from deletion by their writer is [ADR 0081 (On-site archive deletion)](../../decisions/0081-protecting-on-site-backup-archives-from-their-writer/revision-000.md)'s.
+- It does not cover rollback: deleting newer genuine archives leaves an older genuine one, signed and valid. It does not cover root on the host that signs, which can sign anything its agent could write, the residual risk above. Protecting archives on `storage` from deletion by their writer is [ADR 0081 (On-site archive deletion)](../../decisions/0081-on-site-archive-deletion.md)'s.
 - The pinned keys are the trust anchor. A new or replaced key is a reviewed diff to `allowed_signers`, and the restore never reads that file from the archive store.
 
 ## Why the cloud copy holds

@@ -41,7 +41,7 @@ Not in: `tofu/tests/proxmox_ubuntu_vm.tftest.hcl` and `tools/tests/scratch_run/t
 
 ## Decision
 
-Implements [ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md), and builds only while that revision is `approved`. The proxy the zone reaches the Internet through is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), built, on its untrusted tier, by [`coding-agent-egress.md`](coding-agent-egress.md), which names this revision in `also_implements:`; it closes after this project and accepts it.
+Implements [ADR 0053 (Coding-agent network reach)](../decisions/0053-coding-agent-network-reach.md), and builds only while that revision is `approved`. The proxy the zone reaches the Internet through is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-egress-for-default-deny-zones.md), built, on its untrusted tier, by [`coding-agent-egress.md`](coding-agent-egress.md), which names this revision in `also_implements:`; it closes after this project and accepts it.
 
 ## Execution plan
 
@@ -76,7 +76,7 @@ VM 202 advertises the VLAN's route, and the tailnet policy grants it to the lapt
 ## Risks
 
 - The zone's rules reach the production gateway only through its play ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md)). They are never built by hand on the live gateway.
-- The route's grant is tailnet policy edited by hand until [ADR 0059 (Tailnet policy)](../decisions/0059-where-the-tailnet-policy-is-defined/revision-000.md) lands, and a wrong edit can expose the VLAN's SSH port to other nodes or lock out access.
+- The route's grant is tailnet policy edited by hand until [ADR 0059 (Tailnet policy)](../decisions/0059-tailnet-policy.md) lands, and a wrong edit can expose the VLAN's SSH port to other nodes or lock out access.
 
 ## Open items
 

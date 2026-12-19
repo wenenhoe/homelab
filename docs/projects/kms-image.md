@@ -31,7 +31,7 @@ allowed_paths:
 
 # KMS Image
 
-Replaces the third-party KMS and KMS GUI images with a server-only image this repository builds from the upstream `py-kms` at a pinned tag and commit, and removes the web interface and the volume behind it, as [ADR 0091 (Activation host image)](../decisions/0091-where-the-activation-hosts-image-comes-from/revision-000.md) decides. It is staged because the image has to be built and proven before the deployment changes, and the deployment change touches the app catalog, the backup and restore docs and the dashboard.
+Replaces the third-party KMS and KMS GUI images with a server-only image this repository builds from the upstream `py-kms` at a pinned tag and commit, and removes the web interface and the volume behind it, as [ADR 0091 (Activation host image)](../decisions/0091-activation-host-image.md) decides. It is staged because the image has to be built and proven before the deployment changes, and the deployment change touches the app catalog, the backup and restore docs and the dashboard.
 
 ## Scope
 
@@ -43,7 +43,7 @@ Not in this project: how the Windows machines find or activate against the host,
 
 ## Decision
 
-Implements [ADR 0091 (Activation host image)](../decisions/0091-where-the-activation-hosts-image-comes-from/revision-000.md), still `working`. The project stays `not-started` until that revision is `approved`, and Stage 1 resolves its two assumptions.
+Implements [ADR 0091 (Activation host image)](../decisions/0091-activation-host-image.md), still `working`. The project stays `not-started` until that revision is `approved`, and Stage 1 resolves its two assumptions.
 
 ## Execution plan
 

@@ -1,7 +1,7 @@
 # OpenBao's Rotation Read-Watcher
 
 ADR 0110's per-read alert requirement, and the last piece of
-[ADR 0026 (High-value secret read alerts)](../../../decisions/0026-detecting-reads-of-high-value-secrets/revision-001.md)
+[ADR 0026 (High-value secret read alerts)](../../../decisions/0026-high-value-secret-read-alerts.md)
 that wasn't already live (the audit device and its logging cap were —
 see [`deployment.md`](deployment.md)). Tails `docker logs -f openbao` on
 `security`, alerts on any read of the three secret-bearing rotation
@@ -48,7 +48,7 @@ token in `check_r2()`, the B2 application key through `b2_rotation_api()`, and
 the OCI client secret through `oci_identity_domains_client()`. Each weekly run
 therefore raises three alerts, one per secret, all naming the role that ran it:
 `controller` today, and `cd-agent-credential-expiry` once the check moves to `cd_agent`
-([ADR 0020 revision 1 (Automation identity scope)](../../../decisions/0020-automation-identity-and-access-scope/revision-001.md)).
+([ADR 0020 revision 1 (Automation identity scope)](../../../decisions/0020-automation-identity-scope.next.md)).
 The trio is the accepted weekly signal that the credential expiry check ran. The
 rotation commands read the same paths when they run, which is also expected. An
 alert at any other time, or naming any other role, is not.
@@ -235,5 +235,5 @@ Gatus's missed-heartbeat alert is the only alert for a stopped watcher. The hear
 | Not done | Why |
 | :--- | :--- |
 | An `OnFailure=` alert on the unit | It would never fire. `OnFailure=` needs the `failed` state (`systemd.unit(5)`), which a unit with `Restart=always`, `RestartSec=10` and default start limits does not reach. |
-| Bounded restarts, to force `failed` | The usual cause is OpenBao sealed after a restart or re-init ([ADR 0018 (Secrets store unsealing)](../../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)), which clears on unseal. A bounded unit would stay failed and silent after that. |
+| Bounded restarts, to force `failed` | The usual cause is OpenBao sealed after a restart or re-init ([ADR 0018 (Secrets store unsealing)](../../../decisions/0018-secrets-store-unsealing.md)), which clears on unseal. A bounded unit would stay failed and silent after that. |
 | A check that sends the journal tail to Telegram | No earlier than Gatus, so it adds only the cause, at the price of a counter file, a second `/etc/telegram-notify/` env file, and a failure push where the heartbeat unit uses `OnSuccess=` only, with Gatus as backstop ([`gatus.md`](../../monitoring/gatus.md)). |

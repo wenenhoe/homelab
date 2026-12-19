@@ -10,7 +10,7 @@ related: [ADR-0006, ADR-0109, ADR-0110]
 
 # How could the credentials that mint and revoke the cloud keys be kept away from the host that runs the secrets store?
 
-[ADR 0006 (Offsite backup credentials)](../decisions/0006-offsite-backup-credential-blast-radius/revision-000.md)
+[ADR 0006 (Offsite backup credentials)](../decisions/0006-offsite-backup-credentials.md)
 keeps cloud credentials off every app host, and `security` is an app host that
 also runs OpenBao, which holds the cloud write keys and the three credentials that
 create and revoke them
@@ -22,7 +22,7 @@ rotation credentials can live so that holding the secrets store is not enough.
 ## What bears on it
 
 - Every leaf key and every rotation credential expires after 90 days
-  ([ADR 0109 (Cloud credential expiry)](../decisions/0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md)).
+  ([ADR 0109 (Cloud credential expiry)](../decisions/0109-cloud-credential-expiry.md)).
   A rotation credential is therefore used at most every few weeks, by a person,
   from the controller (`rotate_leaf_keys`), and by nothing unattended.
 - What runs unattended needs far less. `cloud_sync` needs the write key on
@@ -33,7 +33,7 @@ rotation credentials can live so that holding the secrets store is not enough.
   `rclone.conf`, so the key on `storage` is a copy and OpenBao is the source.
 - B2 and OCI let the repository mint a narrow rotation delegate; R2 does not, and
   its admin token is master-equivalent and alerted on every read
-  ([ADR 0110 (R2 admin token custody)](../decisions/0110-the-r2-admin-token-as-the-rotation-credential/revision-000.md)).
+  ([ADR 0110 (R2 admin token custody)](../decisions/0110-r2-admin-token-custody.md)).
   The R2 rotation credential has an interactive prompt path already, used when
   it is absent from OpenBao.
 - The model is an offline root CA: the root key stays off the network and signs a
@@ -41,7 +41,7 @@ rotation credentials can live so that holding the secrets store is not enough.
   revoked and reissued by the root when it is lost. The rotation credentials
   play the root, the leaf write key on `storage` the intermediate.
 - OpenBao is planned to unseal itself from a cloud KMS key
-  ([ADR 0018 (Secrets store unsealing)](../decisions/0018-unsealing-the-secrets-store-after-restart/revision-001.md),
+  ([ADR 0018 (Secrets store unsealing)](../decisions/0018-secrets-store-unsealing.next.md),
   `working`). A second instance meant to stay closed would keep manual unsealing.
 - To be checked for each provider: whether a credential that can read key
   expiry and nothing else exists. B2 application keys have a list-only

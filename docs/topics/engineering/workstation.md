@@ -1,6 +1,6 @@
 # Maintainer Workstation
 
-The maintainer's laptop is the workstation: a WSL2 instance on Windows where the repo's checks run before a change is reviewed. A change lands from a VM built for the run ([`landing-from-a-vm.md`](landing-from-a-vm.md)), not from the laptop. What the laptop may hold, and what it may not, is decided in [ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md). The laptop is not provisioned or converged from this repository, so this page records what it needs and how to check that it works. The Python environment and the git hooks are set up as on the controller ([`controller-setup.md`](../deploy/controller-setup.md)), and only what differs is here.
+The maintainer's laptop is the workstation: a WSL2 instance on Windows where the repo's checks run before a change is reviewed. A change lands from a VM built for the run ([`landing-from-a-vm.md`](landing-from-a-vm.md)), not from the laptop. What the laptop may hold, and what it may not, is decided in [ADR 0056 (Workstation credentials)](../../decisions/0056-workstation-credentials.md). The laptop is not provisioned or converged from this repository, so this page records what it needs and how to check that it works. The Python environment and the git hooks are set up as on the controller ([`controller-setup.md`](../deploy/controller-setup.md)), and only what differs is here.
 
 ## What it needs
 

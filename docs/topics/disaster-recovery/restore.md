@@ -120,7 +120,7 @@ decrypted by hand, and the check is the same one the helper makes:
 ## Signature check
 
 Every archive is checked before gpg reads it
-([ADR 0079 (Backup archive authenticity)](../../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md)).
+([ADR 0079 (Backup archive authenticity)](../../decisions/0079-backup-archive-authenticity.md)).
 Each backup host signs its archives ([`backup.md`](backup.md#archive-signing)), and the check
 is `ssh-keygen -Y verify` of the downloaded `.gpg` object and its `.sig` against the line for
 the app's host in

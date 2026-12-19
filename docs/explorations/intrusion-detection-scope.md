@@ -21,7 +21,7 @@ through pf. The open question is scope, not tooling.
 ## What bears on it
 
 - **Collection is another decision.** [ADR 0045 (Security event
-  pipeline)](../decisions/0045-security-event-collection-and-alerting/revision-000.md)
+  pipeline)](../decisions/0045-security-event-pipeline.md)
   is `working` and leans toward a security-event pipeline with host agents. This
   question is where detection runs, how much it sees and whether it acts on what
   it finds, and it stays open beside that one.
@@ -34,7 +34,7 @@ through pf. The open question is scope, not tooling.
   logs) and reporting to a central local API. Coverage is much richer. Each
   agent costs resources on its host and holds a fleet-wide credential, its key
   for that API. Delivering that key is the first-credential bootstrap problem
-  of [ADR 0047](../decisions/0047-first-credential-bootstrap-for-automated-processes/revision-000.md),
+  of [ADR 0047](../decisions/0047-first-credential-bootstrap.md),
   not a separate one.
 - **OPNsense day-2 configuration is not automated.** Installing plugins and
   applying settings through its API is documented in
@@ -45,10 +45,10 @@ through pf. The open question is scope, not tooling.
   nothing manages. It is not confirmed that the plugin is usable before that
   automation exists.
 - The gateway and boundary decisions
-  ([ADR 0089](../decisions/0089-how-the-opnsense-gateway-is-configured/revision-000.md),
-  [ADR 0094](../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md))
+  ([ADR 0089](../decisions/0089-opnsense-configuration.md),
+  [ADR 0094](../decisions/0094-network-boundary-checks.md))
   and the coding-agent host's network reach
-  ([ADR 0053](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md))
+  ([ADR 0053](../decisions/0053-coding-agent-network-reach.md))
   all leave intrusion detection and traffic inspection out of scope.
 
 ## Options

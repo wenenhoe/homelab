@@ -45,7 +45,7 @@ These keep their own time while the node is off, so each is checked or set befor
 | Cloud copy lifetimes and lock windows | [`cloud-sync.md`](cloud-sync.md) |
 | Cloud credential lifetimes and warnings | [`expiry.md`](../security/cloud-credentials/expiry.md) |
 | Internal certificate lifetimes and renewal | [`gatus.md`](../monitoring/gatus.md) |
-| OpenBao seals on every restart | [ADR 0018](../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md) |
+| OpenBao seals on every restart | [ADR 0018](../../decisions/0018-secrets-store-unsealing.md) |
 
 ## Before entering Away or Dark
 

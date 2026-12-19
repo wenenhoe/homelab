@@ -18,7 +18,7 @@ The per-host container that archives each backed-up app's volumes, encrypts them
 ## Exposure
 
 - It publishes no port. The agent and the proxy share a private bridge network, and the proxy listens on it only.
-- The proxy admits `HEAD`/`GET /_ping`, `GET /version`, `/info` and `/containers/json`, and `POST` start and stop of a container by its full id; everything else gets a 403 ([ADR 0004](../../decisions/0004-container-access-to-the-docker-api/revision-001.md)).
+- The proxy admits `HEAD`/`GET /_ping`, `GET /version`, `/info` and `/containers/json`, and `POST` start and stop of a container by its full id; everything else gets a 403 ([ADR 0004](../../decisions/0004-docker-api-access.md)).
 - Both containers drop every capability; the agent adds back `DAC_READ_SEARCH` to open files other users own. The rules file is deployed to every host that runs the agent, whether or not the proxy is started.
 
 ## Threat model

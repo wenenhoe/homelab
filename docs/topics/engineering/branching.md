@@ -1,6 +1,6 @@
 # Branches and promotion
 
-The repository has three long-lived branches ([ADR 0076 (Branch separation)](../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md)). Only `main` is deployed: the CD agent fetches it every few minutes and deploys when its commit changes ([`cd-agent-runner.md`](../deploy/cd-agent-runner.md)), and it fetches no other ref.
+The repository has three long-lived branches ([ADR 0076 (Branch separation)](../../decisions/0076-branch-separation.md)). Only `main` is deployed: the CD agent fetches it every few minutes and deploys when its commit changes ([`cd-agent-runner.md`](../deploy/cd-agent-runner.md)), and it fetches no other ref.
 
 | Branch | Holds | Who writes to it | Deployed |
 | :--- | :--- | :--- | :--- |

@@ -195,7 +195,7 @@ fails the check.
 ## New reliance check
 
 [`tools/doc_scripts/check_new_reliance.py`](../../../tools/doc_scripts/check_new_reliance.py) holds the
-rule of [ADR 0080 revision 1 (Reliance on working decisions)](../../decisions/0080-approved-decisions-resting-on-unfinished-ones/revision-001.md)
+rule of [ADR 0080 revision 1 (Reliance on working decisions)](../../decisions/0080-reliance-on-working-decisions.md)
 that a decision rests only on accepted ones: a change may not add a `relies_on:` entry to an `approved` or
 `accepted` revision when the target lineage has no `accepted` revision. The reliance itself is described in
 [Doc Checks](doc-checks.md#reliance-warnings-and-fixing).

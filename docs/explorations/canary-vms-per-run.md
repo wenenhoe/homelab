@@ -10,7 +10,7 @@ related: [ADR-0094]
 
 # Should a zone's canary exist only for the length of a run?
 
-[ADR 0094](../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md) has the probes run from a small VM in each zone, after each apply to the gateway and on a schedule against production. The root module declares the services canary (VMID 208) as an ordinary VM when a key is set, so it stays up between runs. The scratch runs already build a canary for the length of a run and remove it. The node has little memory to spare, so a canary in each of six zones, always on, is a cost to weigh against building one when a run needs it.
+[ADR 0094](../decisions/0094-network-boundary-checks.md) has the probes run from a small VM in each zone, after each apply to the gateway and on a schedule against production. The root module declares the services canary (VMID 208) as an ordinary VM when a key is set, so it stays up between runs. The scratch runs already build a canary for the length of a run and remove it. The node has little memory to spare, so a canary in each of six zones, always on, is a cost to weigh against building one when a run needs it.
 
 ## What bears on it
 

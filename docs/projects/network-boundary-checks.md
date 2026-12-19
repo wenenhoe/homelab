@@ -33,7 +33,7 @@ The flow list and its loader and rule checks, the probe module and runner, the c
 
 ## Decision
 
-Implements [ADR 0094 (Network boundary checks)](../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md), `approved`, so this project is `building`.
+Implements [ADR 0094 (Network boundary checks)](../decisions/0094-network-boundary-checks.md), `approved`, so this project is `building`.
 
 ## Execution plan
 
@@ -71,7 +71,7 @@ The services canary is declared, the flow list holds the first flows, and namesp
 
 - The flow list is a third statement of intent beside the gateway play and the topic doc. Only the probes tie it to the play.
 - Stage 3 waits on the scratch gateway and Stage 4 on the host that runs the job; that host is the [operator host](../topics/infra/operator-host.md), which the controller moves onto in [`operator-host-takeover.md`](operator-host-takeover.md).
-- A canary needs inbound SSH in each zone. A zone whose decision limits inbound flows, such as [ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md), may need a revision to admit it.
+- A canary needs inbound SSH in each zone. A zone whose decision limits inbound flows, such as [ADR 0053 (Coding-agent network reach)](../decisions/0053-coding-agent-network-reach.md), may need a revision to admit it.
 - A canary per zone adds VMs to a node with limited headroom.
 
 ## Open items

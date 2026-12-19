@@ -1,6 +1,6 @@
 # CI: PR Checks
 
-`.github/workflows/pr-checks.yml` runs on every pull request into `main`, `maintenance` or `develop` ([ADR 0076 (Branch separation)](../../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md)). Which jobs block a merge is set by the [rulesets](../branching.md#the-rulesets), not in the repository. [Molecule](../../testing/molecule-testing.md) tests one role in isolation; this pipeline tests what it cannot: linting the whole tree, booting real compose stacks, and the `deploy.yaml` and `restore.yaml` ordering.
+`.github/workflows/pr-checks.yml` runs on every pull request into `main`, `maintenance` or `develop` ([ADR 0076 (Branch separation)](../../../decisions/0076-branch-separation.md)). Which jobs block a merge is set by the [rulesets](../branching.md#the-rulesets), not in the repository. [Molecule](../../testing/molecule-testing.md) tests one role in isolation; this pipeline tests what it cannot: linting the whole tree, booting real compose stacks, and the `deploy.yaml` and `restore.yaml` ordering.
 
 | For | Read |
 | :--- | :--- |
@@ -12,7 +12,7 @@
 
 ## Where the CI logic lives
 
-Anything with a pass/fail rule or a decision in it is Python under `tools/`, tested in `tools/tests/`. Workflows and pre-commit only call it, as `python -m <package>.<module>` from `tools/` ([ADR 0064 (CI and doc check code)](../../../decisions/0064-where-the-code-behind-ci-and-documentation-checks-lives/revision-000.md)).
+Anything with a pass/fail rule or a decision in it is Python under `tools/`, tested in `tools/tests/`. Workflows and pre-commit only call it, as `python -m <package>.<module>` from `tools/` ([ADR 0064 (CI and doc check code)](../../../decisions/0064-ci-and-doc-check-code.md)).
 
 | Package in `tools/ci/` | Holds |
 | :--- | :--- |
@@ -35,7 +35,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 | Module | Runs in |
 | :--- | :--- |
 | `generate_doc_indexes`, `check_doc_drift`, `check_doc_change` | pre-commit hooks; `check_doc_change` also in the `project-checks` job |
-| `check_mermaid` | the `mermaid-check` job only ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check), [ADR 0078 (Diagram render check)](../../../decisions/0078-checking-that-diagrams-in-docs-render/revision-000.md)) |
+| `check_mermaid` | the `mermaid-check` job only ([Mermaid render check](../../documentation/doc-checks.md#mermaid-render-check), [ADR 0078 (Diagram render check)](../../../decisions/0078-diagram-render-check.md)) |
 | `suggest_project_scope`, `suggest_adr_consolidation`, `suggest_adr_siblings` | nowhere: they print advice ([scope](../../documentation/project-checks.md#scope-suggestions), [consolidation](../../documentation/project-checks.md#consolidation-suggestions), [siblings](../../documentation/project-checks.md#sibling-suggestions)) |
 
 Workflow YAML and `.github/scripts/` keep only what needs Actions (`uses:` steps, caches, registry login) or is a plain command sequence. `.github/scripts/` holds no Python.
@@ -100,7 +100,7 @@ A run takes as long as its slowest `molecule` leg. [`.github/molecule-shards.yml
 - **Order is not guaranteed.** Split roles are listed first, but Actions may start a long leg behind short ones when the concurrent-job limit is reached. A run of every role is bounded by that limit, not by its longest leg.
 - **When to split.** The role's leg is the longest in a typical run, and its time is spread over scenarios; one dominant scenario cannot be split. Each leg also pays its own checkout and setup.
 
-A leg runs four scenarios at once ([ADR 0124 (Molecule leg core use)](../../../decisions/0124-molecule-leg-core-use/revision-000.md)), so it takes less than the sum of its scenarios' times, bounded below by its longest scenario. Shards are balanced on measured times, which a [scheduled run](../../testing/molecule-timings.md) keeps current and proposes changes from. [Coverage](gates.md#molecule-coverage-gate) still gates per role.
+A leg runs four scenarios at once ([ADR 0124 (Molecule leg core use)](../../../decisions/0124-molecule-leg-core-use.md)), so it takes less than the sum of its scenarios' times, bounded below by its longest scenario. Shards are balanced on measured times, which a [scheduled run](../../testing/molecule-timings.md) keeps current and proposes changes from. [Coverage](gates.md#molecule-coverage-gate) still gates per role.
 
 ## Sharded unit tests
 

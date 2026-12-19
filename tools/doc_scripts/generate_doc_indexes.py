@@ -388,7 +388,7 @@ def _holds(root: Path, roadmap: list[tuple[str | None, list[tuple[str, str, Path
     """The decisions that waiting projects are behind. A project is behind a decision when its `decision:` revision is not approved, when
     that revision rests on it unmet, or when it depends on a project that is behind it. Only a decision that some project names is
     listed, since the roadmap ranks no decision without one
-    ([ADR 0082](../../docs/decisions/0082-choosing-which-project-to-take-up-next/revision-002.md))."""
+    ([ADR 0082](../../docs/decisions/0082-choosing-the-next-project.md))."""
     waiting = {pid: fm for _, entries in roadmap for column, pid, _, fm in entries if column == "Waiting"}
     lineages = {lineage.id: lineage for lineage in load_lineages(root)}
     statuses = _decision_statuses(root)

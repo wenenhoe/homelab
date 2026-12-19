@@ -1,6 +1,6 @@
 # Caddy: Reverse Proxy & TLS
 
-The `caddy` role runs on **every** host in the inventory, giving each host its own reverse proxy fronting only the apps it locally runs. See [ADR 0002 (Reverse-proxy config from repo)](../../decisions/0002-reverse-proxy-configuration-reproducible-from-repo/revision-000.md) for why Caddy over a UI-configured proxy like Nginx Proxy Manager.
+The `caddy` role runs on **every** host in the inventory, giving each host its own reverse proxy fronting only the apps it locally runs. See [ADR 0002 (Reverse-proxy config from repo)](../../decisions/0002-reverse-proxy-config-from-repo.md) for why Caddy over a UI-configured proxy like Nginx Proxy Manager.
 
 ## Custom image
 
@@ -28,7 +28,7 @@ The plugin is pinned by pseudo-version in the `xcaddy` command, since it has no 
    Denied` to any other name under `lan_domain`.
 3. A wildcard vhost, `*.{{ caddy_domain }}`, with one `handle`
    block per routable app (see
-   [ADR 0003 (Proxied-app certificates)](../../decisions/0003-certificate-issuance-for-proxied-apps/revision-001.md) for
+   [ADR 0003 (Proxied-app certificates)](../../decisions/0003-proxied-app-certificates.md) for
    why wildcard-by-default, with no exact-name certificate for any host name). Each
    matches `host {{ route.host
    }}.{{ caddy_domain }}`, optionally imports `tinyauth_forwarder`

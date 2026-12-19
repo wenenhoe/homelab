@@ -11,7 +11,7 @@ decision: ADR-0114/0
 
 # Gatehouse: Landing a Series from the Phone
 
-Builds the console [ADR 0114 (Remote series landing)](../decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md) decides. It is staged because the console needs a seam in `land_series` first, a host with its own network, tag and sign-in, and a move to its own repository once the seam is stable. The plan is a draft until that revision is approved.
+Builds the console [ADR 0114 (Remote series landing)](../decisions/0114-remote-series-landing.md) decides. It is staged because the console needs a seam in `land_series` first, a host with its own network, tag and sign-in, and a move to its own repository once the seam is stable. The plan is a draft until that revision is approved.
 
 ## Scope
 
@@ -25,7 +25,7 @@ Not in this project: running Tofu or Ansible from the console, changing the rule
 
 ## Decision
 
-[ADR 0114 revision 0 (Remote series landing)](../decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md). Its open assumptions are settled there before any stage starts, except the one about Gatus and the deploy job's heartbeat, which gates stage 5 only.
+[ADR 0114 revision 0 (Remote series landing)](../decisions/0114-remote-series-landing.md). Its open assumptions are settled there before any stage starts, except the one about Gatus and the deploy job's heartbeat, which gates stage 5 only.
 
 ## Execution plan
 

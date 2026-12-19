@@ -1,7 +1,7 @@
 """The ssh hop to a VM built for one run, over paramiko.
 
 The host key is trusted on first use (`AutoAddPolicy`), the same rule as the other ssh calls in the repo
-(docs/decisions/0104-which-client-library-each-external-service-uses/revision-001.md); the VM is new, so no key is known.
+(docs/decisions/0104-python-client-libraries.md); the VM is new, so no key is known.
 """
 
 from __future__ import annotations

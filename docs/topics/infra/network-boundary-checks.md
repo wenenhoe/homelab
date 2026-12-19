@@ -1,6 +1,6 @@
 # Network boundary checks
 
-How the lab states which flows between its zones are expected, so a check can show that the firewall allows them and blocks the rest ([ADR 0094](../../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)).
+How the lab states which flows between its zones are expected, so a check can show that the firewall allows them and blocks the rest ([ADR 0094](../../decisions/0094-network-boundary-checks.md)).
 
 ## The flow list
 
@@ -68,7 +68,7 @@ It refuses a flow list that breaks a rule, selects the flows, drops those `--wit
 
 The exit status is zero only if every flow passed. A selection with no flow exits 2 and passes nothing.
 
-A canary's reply is untrusted ([ADR 0094 (Network boundary checks)](../../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)). Each session is run with `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes` and `RequestTTY=no`, whatever `--ssh-command` sets. The runner reads at most 256 KiB of output within the session's time, and a session that sends more or runs longer fails its flows. A line must be a JSON result with a string `id` the runner asked for, once, a status of `ok`, `failed` or `error`, and a string `detail`; any other line fails the session. The detail is cut to 200 characters and its control characters become `?`.
+A canary's reply is untrusted ([ADR 0094 (Network boundary checks)](../../decisions/0094-network-boundary-checks.md)). Each session is run with `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes` and `RequestTTY=no`, whatever `--ssh-command` sets. The runner reads at most 256 KiB of output within the session's time, and a session that sends more or runs longer fails its flows. A line must be a JSON result with a string `id` the runner asked for, once, a status of `ok`, `failed` or `error`, and a string `detail`; any other line fails the session. The detail is cut to 200 characters and its control characters become `?`.
 
 ## The flows in the list
 
@@ -95,7 +95,7 @@ The gateway's resolver forwards the internal zones, so the play does not pass th
 
 The scratch zone leases a scratch gateway on the node its WAN (VLAN 10, [`opnsense-gateway.md`](tofu/opnsense-gateway.md#zones-and-interfaces)). It has the same smoke, SSH, Internet and pair flows as any zone, and its canary at `.8` is refused the node's ports beside the desktops canary's controls, since only the reserved `192.168.10.2` passes.
 
-No run tries them: a scratch gateway has no interface for the zone, so the plan builds no canary, and production has none in VLAN 10 since no flow enters the zone ([ADR 0120](../../decisions/0120-where-a-scratch-gateway-on-the-node-gets-its-wan/revision-000.md)). A production run leaves them out with `--without-canary scratch`; the play's policy tests check the zone's rules.
+No run tries them: a scratch gateway has no interface for the zone, so the plan builds no canary, and production has none in VLAN 10 since no flow enters the zone ([ADR 0120](../../decisions/0120-scratch-gateway-wan.md)). A production run leaves them out with `--without-canary scratch`; the play's policy tests check the zone's rules.
 
 ### The node flows
 

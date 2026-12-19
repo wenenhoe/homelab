@@ -91,7 +91,7 @@ Since these are three service identities, not people,
 address per user off it — one real mailbox you control, nothing fake.
 
 **Rotation credential (Identity Domains SCIM,
-[ADR 0109](../../../decisions/0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md)).**
+[ADR 0109](../../../decisions/0109-cloud-credential-expiry.md)).**
 Register it by hand:
 
 1. Identity & Security > Domains > your domain > Integrated Applications > Add >
@@ -149,7 +149,7 @@ cached token is master-equivalent, not a narrower delegate like B2's/
 OCI's rotation keys. The difference is blast radius, not scrutiny: a read of
 B2's application key or OCI's client secret raises an alert just as a read of
 this token does ([watcher](../openbao/rotation-read-watcher.md#watched-set)). See
-[ADR 0110 (R2 admin token custody)](../../../decisions/0110-the-r2-admin-token-as-the-rotation-credential/revision-000.md)
+[ADR 0110 (R2 admin token custody)](../../../decisions/0110-r2-admin-token-custody.md)
 for why that's accepted rather than worked around.
 
 **Create the master token as a Custom Token, not the "Create
@@ -172,7 +172,7 @@ The leaf tokens themselves stay properly bucket-scoped (`Workers R2
 Storage Bucket Item Write`/`Read`, restricted to `homelab-backups`) and
 only ever hold R2-specific permissions, never `API Tokens Write` — so
 none of the above applies to them, only to the rotation token. See
-[ADR 0110 (R2 admin token custody)](../../../decisions/0110-the-r2-admin-token-as-the-rotation-credential/revision-000.md)
+[ADR 0110 (R2 admin token custody)](../../../decisions/0110-r2-admin-token-custody.md)
 for what actually carries R2's defense-in-depth instead (the leaf
 tokens' `copy`-vs-`sync` boundary, not IAM narrowing at the
 rotation-token level).

@@ -158,7 +158,7 @@ non-empty; each gets a path-scoped SeaweedFS identity
 `seaweedfs-s3-*-<host>` secret pair, or the deploy fails on the missing
 variable. `backup_agent` reads its own host's `backup_plan`, and a host that has one lists `backup-agent` in its `compose_apps` (a host with none must not; `app_catalog_rules` fails either way);
 `cloud_sync` and `restore_discovery` read every backup host's. See
-[ADR 0068 (Backup defaults)](../../decisions/0068-where-per-app-backup-settings-get-their-defaults/revision-000.md).
+[ADR 0068 (Backup defaults)](../../decisions/0068-backup-defaults.md).
 
 See [`adding-an-app.md`](adding-an-app.md) for a worked example.
 

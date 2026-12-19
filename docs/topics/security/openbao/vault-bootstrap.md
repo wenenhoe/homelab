@@ -2,7 +2,7 @@
 
 The standing answer to "how does this repo create a new Vault
 policy/AppRole, now that the initial root token is revoked." See
-[ADR 0025 (Admin without root token)](../../../decisions/0025-admin-capability-without-a-standing-root-token/revision-000.md)
+[ADR 0025 (Admin without root token)](../../../decisions/0025-admin-without-root-token.md)
 for why this exists instead of a permanent root token or a repeat
 re-init every time a new identity is needed.
 
@@ -19,7 +19,7 @@ That said, policy-write is inherently self-escalating in Vault/OpenBao
 ACLs - a token that can write policy can always author itself a wider
 one. `vault-bootstrap` doesn't eliminate that; it turns "instant
 god-mode" into a two-step, audit-logged action (the audit device from
-[ADR 0026 (High-value secret read alerts)](../../../decisions/0026-detecting-reads-of-high-value-secrets/revision-000.md)
+[ADR 0026 (High-value secret read alerts)](../../../decisions/0026-high-value-secret-read-alerts.md)
 is live, so a policy edit followed by a login is visible, not silent).
 Treat its `secret_id` with the same offline discipline as the Shamir
 shares - never a casual `ansible/files/secrets/` entry - since it is,
@@ -29,7 +29,7 @@ functionally, this repo's root-recovery mechanism now.
 
 From the day the shell moves there, the role is bound to the operator host
 (VM 252, `192.168.25.2`, see
-[ADR 0058 (Operator work host)](../../../decisions/0058-where-operator-work-runs/revision-000.md)),
+[ADR 0058 (Operator work host)](../../../decisions/0058-operator-work-host.md)),
 the one machine `openbao_utils.shell` runs from. `secret_id_bound_cidrs`
 refuses a `secret_id` presented from any other address, and
 `token_bound_cidrs` refuses a token used from one. The `secret_id` itself

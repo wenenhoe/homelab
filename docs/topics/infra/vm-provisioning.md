@@ -60,7 +60,7 @@ Kea's pool, so the two never overlap:
 | DHCP (desktops, isolated, experimental) | `.1` and `.2`–`.9`: a VM here takes a VMID whose remainder after dividing by 50 is 02 to 09 | `.10`–`.245` (`opnsense_gateway_dhcp_pool`), for anything Tofu does not manage (laptops, phones). A client here has no DNS name |
 
 VM 401 ("Development") is the controller today
-([ADR 0058](../../decisions/0058-where-operator-work-runs/revision-000.md)), so it is
+([ADR 0058](../../decisions/0058-operator-work-host.md)), so it is
 a dependency of the tooling although it stays outside Tofu's and Ansible's
 management.
 

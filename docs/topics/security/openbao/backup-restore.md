@@ -4,10 +4,10 @@ A different mechanism from [`backup.md`](../../disaster-recovery/backup.md)'s
 generic volume-backup pipeline — `docker/openbao/compose.yaml.j2` has no
 `backup:` entry, and [`deployment.md`](deployment.md) explains why: stopping
 OpenBao to tar its data volume means sealing it, which needs a manual
-unseal ([0018](../../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)) on every backup
+unseal ([0018](../../../decisions/0018-secrets-store-unsealing.md)) on every backup
 cycle. `bao operator raft snapshot save` is the backup mechanism here
 instead, pushed independently to R2/B2 — see
-[0111](../../../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md) for why the
+[0111](../../../decisions/0111-secrets-store-recovery.md) for why the
 push itself also stays out of `backup_agent`/`cloud_sync` rather than
 reusing that pipeline.
 
@@ -16,7 +16,7 @@ reusing that pipeline.
 A scheduled job needs a Vault credential on disk and a host to run on. `controller` is the
 operator's own machine, never a `managed_hosts` member, and runs no scheduled jobs. That is the job
 of the [CD agent project](../../../projects/cd-agent.md)'s `cd_agent` host
-([decision](../../../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)), not
+([decision](../../../decisions/0044-cd-agent-trigger.md)), not
 built yet. Until then
 `tools/openbao_utils/scripts/snapshot-push.sh` is a plain script, run by hand as `controller`'s
 AppRole (whose policy grants read on `sys/storage/raft/snapshot` for this), and installed as no
@@ -27,7 +27,7 @@ systemd unit.
 `tools/cloud_credentials/create_snapshot_write_keys.py` mints a
 standing, quarterly-rotating, no-delete write leaf on both R2 and B2,
 scoped to the `openbao-snapshots` bucket — a different credential from
-[0111](../../../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md)'s break-glass
+[0111](../../../decisions/0111-secrets-store-recovery.md)'s break-glass
 **read-only** restore key, which stays reserved for actual disaster
 recovery and is never cached to disk. See
 [`cloud-credentials/creation.md`](../cloud-credentials/creation.md) for how
@@ -83,7 +83,7 @@ which can be newer. The `snapshot_restore` Molecule scenario
 runs it again on whatever image the Molecule helper pins, on every bump
 of that pin. Newer releases can change behavior: `generate-root`'s
 authenticated-endpoint behavior changed (see
-[ADR 0025 (Admin without root token)](../../../decisions/0025-admin-capability-without-a-standing-root-token/revision-000.md)'s
+[ADR 0025 (Admin without root token)](../../../decisions/0025-admin-without-root-token.md)'s
 Context). When that scenario fails, this section and the drill below
 are what to revisit.
 
@@ -173,7 +173,7 @@ OpenBao needs a certificate from step-ca, step-ca needs a password that is
 stored in OpenBao, and `restore.yaml` needs OpenBao for its S3 keys.
 [`bootstrap-security.yaml`](../../../../ansible/playbooks/bootstrap-security.yaml)
 breaks the loop in three stages, with the steps that handle key shares left
-to the operator ([ADR 0099 (Rebuilding security from nothing)](../../../decisions/0099-rebuilding-security-from-nothing/revision-000.md)).
+to the operator ([ADR 0099 (Rebuilding security from nothing)](../../../decisions/0099-rebuilding-security-from-nothing.md)).
 It is for `security` only: a rebuilt `services`, `storage` or `tailscale`
 passes Play 0 as soon as `security` is healthy.
 

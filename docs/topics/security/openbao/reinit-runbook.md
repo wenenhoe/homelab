@@ -7,7 +7,7 @@ deliberately preserves the original cluster's keys and data. See
 the AppRole this runbook creates in step 4 actually is and how it's
 used afterward; this doc is just the one-time procedure.
 
-See [ADR 0025 (Admin without root token)](../../../decisions/0025-admin-capability-without-a-standing-root-token/revision-000.md)
+See [ADR 0025 (Admin without root token)](../../../decisions/0025-admin-without-root-token.md)
 for why this was necessary the first time. It shouldn't be needed
 again for *that* reason - once `vault-bootstrap` exists, regaining
 root is a policy edit away (see `vault-bootstrap.md`'s
@@ -153,7 +153,7 @@ can't fix.
 
    | Setting | Why |
    | :--- | :--- |
-   | `secret_id_ttl=0` (never expires) | The identity lives on `security`, an always-on host, not on a laptop with a rotation habit ([ADR 0020 (Automation identity scope)](../../../decisions/0020-automation-identity-and-access-scope/revision-000.md) gives `cd_agent`'s roles the same shape). |
+   | `secret_id_ttl=0` (never expires) | The identity lives on `security`, an always-on host, not on a laptop with a rotation habit ([ADR 0020 (Automation identity scope)](../../../decisions/0020-automation-identity-scope.md) gives `cd_agent`'s roles the same shape). |
    | No CIDR binds | The watcher and OpenBao share a host, and which source address the listener sees (`127.0.0.1` or the LAN IP) depends on how the watcher connects. |
 
    This step only provisions the identity. The watcher's install steps

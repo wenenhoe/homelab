@@ -1,7 +1,7 @@
 """The `PreToolUse` hook on `WebFetch`: only the `vendor-docs` subagent fetches, and only a page the host list names.
 
 Provider permission rules match a host and cannot refuse the rest, so this decides each fetch against `.claude/fetch-hosts.json`
-(docs/decisions/0122-where-coding-agent-work-is-built-and-tried/revision-002.md). Input it cannot read is refused.
+(docs/decisions/0122-where-coding-agent-work-runs.md). Input it cannot read is refused.
 A crash is not a refusal, so the hook's command in `.claude/settings.json` turns any failure into one.
 """
 

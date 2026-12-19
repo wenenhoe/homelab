@@ -19,7 +19,7 @@ A lineage is a directory of one file per solution tried (revisions 0 to 8). Meas
 
 - **The directory form is rarely used.** 106 lineages hold 144 revisions. 82 lineages have one revision, 18 have two and 6 have three or more. 33 revisions are `superseded`, each cut to its frozen sections, so the tree keeps less of an old solution than git does. 85 of the 853 links to a revision file point at a superseded one.
 - **A successor beside an accepted record is the exception, and it is a boundary-record exception.** Of 38 successor revisions, 22 were born while their predecessor was `accepted`, and 12 of those overlapped it by under a day, as one series. Ten overlapped by more than a day, five of them still open, and nine of the ten are records of a trust boundary, a credential or a recovery path. Three of the five open ones are more than two months old.
-- **Tool and process records change fastest and hold the most behaviour.** Records of repo-owned tools and of the documentation process are 17% of the lineages and 26% of the revisions. 25 Decisions run over 500 words, and a tool record averages about one command-line flag in its Decision where the others average a tenth. [ADR 0112 (Landing a patch series)](../0112-landing-a-series-of-dependent-changes-on-main/revision-004.md) is five revisions in 18 days, most of them a change to what the command does, which [`writing-a-series.md`](../../topics/engineering/writing-a-series.md) already describes.
+- **Tool and process records change fastest and hold the most behaviour.** Records of repo-owned tools and of the documentation process are 17% of the lineages and 26% of the revisions. 25 Decisions run over 500 words, and a tool record averages about one command-line flag in its Decision where the others average a tenth. [ADR 0112 (Landing a patch series)](../0112-landing-a-patch-series.md) is five revisions in 18 days, most of them a change to what the command does, which [`writing-a-series.md`](../../topics/engineering/writing-a-series.md) already describes.
 - **The rules contradict each other at the edge.** [The README](../README.md#weights) says an implementation detail inside an established pattern is not a decision, while [compacting](../README.md#compacting-accepted-records) forbids removing or merging a record, so a record that turned out to be a convention has no way out. Two `working` lineages hold a leaning and an undecided question, not a chosen solution.
 - **A directory slug is a poor name.** 29 of the 106 slugs differ from their title by more than stop words. The number is the only stable name, and `short:` is the name a link already carries.
 - **A record keeps its history through a rename.** `git log --follow` followed ADRs 0037, 0104 and 0123 from a flat file back through the revision file it replaced, listing 5, 3 and 3 commits where the flat path alone lists 1.
@@ -96,11 +96,11 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 ## Non-goals
 
 - A check that fails or warns on a project's size or on how many projects are active. Size is a review.
-- A priority for projects. [ADR 0082 (Choosing the next project)](../0082-choosing-which-project-to-take-up-next/revision-002.md) stands.
+- A priority for projects. [ADR 0082 (Choosing the next project)](../0082-choosing-the-next-project.md) stands.
 - Requiring a lineage to cite its nearest sibling.
 - A way to find a sibling that shares no words with the draft.
 - Merging one record into another.
-- Changing `relies_on:`, which [ADR 0080 (Reliance on working decisions)](../0080-approved-decisions-resting-on-unfinished-ones/revision-001.md) owns.
+- Changing `relies_on:`, which [ADR 0080 (Reliance on working decisions)](../0080-reliance-on-working-decisions.md) owns.
 - A check on the length of a Decision.
 - Judging which other records are conventions, beyond the ones the migration's project names.
 - A limit on how long a pending revision may stay open.

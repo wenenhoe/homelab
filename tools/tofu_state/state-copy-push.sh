@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copy Tofu's state to B2, GPG-encrypted, under a new key each run
-# (ADR 0103 - decisions/0103-where-tofus-state-is-held/revision-001.md).
+# (ADR 0103 - decisions/0103-tofu-state-backend.md).
 # Run it from anywhere on the host that runs Tofu after each apply.
 #
 # `tofu state pull` prints the state decrypted, so the plaintext exists only

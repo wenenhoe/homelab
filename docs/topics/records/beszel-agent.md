@@ -22,7 +22,7 @@ The per-host agent that reports host and container metrics to the hub; it runs o
 ## Threat model
 
 - A compromised agent can send false metrics for its own system only; it holds a token, not the hub's keys.
-- The proxy admits only the `GET` calls the agent makes, from a rules file ([`beszel.md`](../monitoring/beszel.md#docker-api-rules)): the container list, a container's stats, inspect data and logs, and the version. Inspect data and logs reveal a container's environment and output to anything on the host that can reach the port, so a compromised agent or local process can read them; every other path, archive and write is refused ([ADR 0004](../../decisions/0004-container-access-to-the-docker-api/revision-001.md)).
+- The proxy admits only the `GET` calls the agent makes, from a rules file ([`beszel.md`](../monitoring/beszel.md#docker-api-rules)): the container list, a container's stats, inspect data and logs, and the version. Inspect data and logs reveal a container's environment and output to anything on the host that can reach the port, so a compromised agent or local process can read them; every other path, archive and write is refused ([ADR 0004](../../decisions/0004-docker-api-access.md)).
 - The port is bound to the loopback address, so another host reaches it only through something running on the host itself.
 
 ## Observability

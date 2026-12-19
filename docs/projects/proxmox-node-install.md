@@ -23,7 +23,7 @@ allowed_paths:
 
 # Proxmox Node Install
 
-Makes the Proxmox node reproducible: an install ISO that carries its own answer file, and an Ansible role that brings a freshly installed node to the state OpenTofu needs, as [ADR 0093 (Proxmox node install)](../decisions/0093-how-the-proxmox-node-is-installed-and-configured/revision-000.md) decides. It is staged because the first stages find out what the running node holds and whether a nested node can stand in for it, and the later ones build on both.
+Makes the Proxmox node reproducible: an install ISO that carries its own answer file, and an Ansible role that brings a freshly installed node to the state OpenTofu needs, as [ADR 0093 (Proxmox node install)](../decisions/0093-proxmox-node-install.md) decides. It is staged because the first stages find out what the running node holds and whether a nested node can stand in for it, and the later ones build on both.
 
 ## Scope
 
@@ -33,7 +33,7 @@ Not in this project: hardening the node, clusters, backups and restores of the m
 
 ## Decision
 
-Implements [ADR 0093 (Proxmox node install)](../decisions/0093-how-the-proxmox-node-is-installed-and-configured/revision-000.md), still `working`. The project stays `not-started` until that revision is `approved`.
+Implements [ADR 0093 (Proxmox node install)](../decisions/0093-proxmox-node-install.md), still `working`. The project stays `not-started` until that revision is `approved`.
 
 ## Execution plan
 
@@ -73,7 +73,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 ## Open items
 
 - Whether the first run after a reinstall may use the maintainer's hardware-backed key, which the ADR's first assumption leaves to the maintainer and ADRs 0056 and 0058.
-- The node is a member of the tailnet, joined by hand, and is the maintainer's way to the hypervisor when the router VM is broken. A reinstall removes that join. The role stage records how the node joined, and the role or the reinstall has to restore the membership under the tag and with the one-time key handling that [ADR 0097 (Tailscale node configuration)](../decisions/0097-how-a-tailscale-node-is-configured/revision-000.md) sets, which may mean applying that ADR's role to the node.
+- The node is a member of the tailnet, joined by hand, and is the maintainer's way to the hypervisor when the router VM is broken. A reinstall removes that join. The role stage records how the node joined, and the role or the reinstall has to restore the membership under the tag and with the one-time key handling that [ADR 0097 (Tailscale node configuration)](../decisions/0097-tailscale-node-configuration.md) sets, which may mean applying that ADR's role to the node.
 
 ## Closing checklist
 

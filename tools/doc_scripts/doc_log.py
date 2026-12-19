@@ -51,7 +51,9 @@ def parse_log(body: str) -> tuple[list[LogRow], list[str]]:
         return [], [f"has no '{LOG_HEADING}' section"]
     errors: list[str] = []
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
-    if not lines or not lines[0].startswith("|"):
+    while lines and not lines[0].startswith("|"):
+        lines.pop(0)  # the sentence that introduces the table
+    if not lines:
         return [], [f"'{LOG_HEADING}' has no table"]
     header = [c.strip() for c in lines[0].strip("|").split("|")]
     if tuple(header) != COLUMNS:

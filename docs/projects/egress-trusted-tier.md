@@ -46,7 +46,7 @@ Not in scope: the untrusted tier, its VM, the coding-agent zone's resolver, and 
 
 ## Decision
 
-Implements [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), `approved`, which gates this project. The record also names [`coding-agent-egress.md`](coding-agent-egress.md) in `decision:` and [`operator-host-takeover.md`](operator-host-takeover.md) in `also_implements:`. This project closes before both, since each depends on it, so it closes without touching the revision; whichever of the other two closes last sets it `accepted`.
+Implements [ADR 0116 (Egress for default-deny zones)](../decisions/0116-egress-for-default-deny-zones.md), `approved`, which gates this project. The record also names [`coding-agent-egress.md`](coding-agent-egress.md) in `decision:` and [`operator-host-takeover.md`](operator-host-takeover.md) in `also_implements:`. This project closes before both, since each depends on it, so it closes without touching the revision; whichever of the other two closes last sets it `accepted`.
 
 ## Execution plan
 

@@ -176,7 +176,7 @@ The node's refusals count only beside their controls, the desktops canary reachi
 - **The node backend.** The QEMU WAN is user-mode networking with no route to the node.
 - **A WAN that reaches the node.** `WAN_BRIDGE` and `WAN_VLAN_ID` (VLAN 10 on `vmbr1` by default) must reach `10.0.0.254` on 22 and 8006. The VLAN 10 zone allows that only from `192.168.10.2`, reserved for VMID 501's WAN MAC, so another `VM_ID` gets a route out and no path to the node. The node must also answer the gateway's WAN address. A failed control points at this setup, not at the rule.
 
-The play has no row admitting the operator hosts to the DMZ, so the spec carries `opnsense_gateway_flows` with that one row added; a test fails if the copy differs in anything else. The run does not show the node's own firewall, the tailnet policy's tests or the untrusted-tier proxy that [ADR 0116 (Egress for default-deny zones)](../../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md) sets as the DMZ's only way out, which the play's `dmz` zone does not yet carry: it reaches the Internet directly, private ranges denied.
+The play has no row admitting the operator hosts to the DMZ, so the spec carries `opnsense_gateway_flows` with that one row added; a test fails if the copy differs in anything else. The run does not show the node's own firewall, the tailnet policy's tests or the untrusted-tier proxy that [ADR 0116 (Egress for default-deny zones)](../../decisions/0116-egress-for-default-deny-zones.md) sets as the DMZ's only way out, which the play's `dmz` zone does not yet carry: it reaches the Internet directly, private ranges denied.
 
 ## The coding-agent zone run
 

@@ -42,6 +42,22 @@ class TestHosts:
 
         assert {host["name"]: host["addresses"] for host in scratch_canaries.hosts(plan)}["services"] == ["192.168.20.8", "192.168.20.5"]
 
+    def test_a_stand_in_address_with_two_listeners_is_held_once_since_the_kernel_refuses_it_twice(self):
+        plan = {
+            "zones": [
+                {
+                    "name": "egress",
+                    "vlan": 45,
+                    "gateway": "192.168.45.1",
+                    "canary": "192.168.45.8",
+                    "listeners": [{"address": "192.168.45.2", "port": 22}, {"address": "192.168.45.2", "port": 3128}],
+                }
+            ],
+            "runner": {"address": "192.168.40.250", "mac": "02:00:00:00:00:01", "vlan": 40, "gateway": "192.168.40.1"},
+        }
+
+        assert {host["name"]: host["addresses"] for host in scratch_canaries.hosts(plan)}["egress"] == ["192.168.45.8", "192.168.45.2"]
+
     def test_the_sshd_answers_on_the_canary_for_the_key_given_and_nothing_else(self, tmp_path):
         config = scratch_canaries.sshd_config(tmp_path, "services", "192.168.20.8")
 

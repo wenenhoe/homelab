@@ -1,2 +1,2 @@
 ---
-molecule_helpers_aws_cli_image: "amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd"
+molecule_helpers_aws_cli_image: "amazon/aws-cli:2.44.4@sha256:9ebe8a39fbfab938899d029977e3ce225451d891e0c1ca2e7ac34a51d389cbc1"

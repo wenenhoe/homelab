@@ -58,7 +58,8 @@ def hosts(plan: dict) -> list[dict]:
             "vlan": zone["vlan"],
             "gateway": zone["gateway"],
             "mac": None,
-            "addresses": ([zone["canary"]] if zone["canary"] else []) + [item["address"] for item in zone["listeners"]],
+            # A stand-in address holds one listener per port but is added to the namespace once: the kernel refuses it twice.
+            "addresses": list(dict.fromkeys(([zone["canary"]] if zone["canary"] else []) + [item["address"] for item in zone["listeners"]])),
         }
         for zone in plan["zones"]
     ]

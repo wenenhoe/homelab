@@ -19,8 +19,8 @@ HEADER = (
 
 
 def lineage_patch(number: str, slug: str, body: tuple[str, ...] = (), subject: str | None = None) -> str:
-    """A patch that creates `revision-000.md` of a lineage, as `git format-patch` writes it."""
-    path = f"docs/decisions/{number}-{slug}/revision-000.md"
+    """A patch that creates the file of a record, as `git format-patch` writes it."""
+    path = f"docs/decisions/{number}-{slug}.md"
     lines = [f"id: ADR-{number}", f"# {number}. Title", *body]
     added = "".join(f"+{line}\n" for line in lines)
     return (
@@ -32,7 +32,7 @@ def lineage_patch(number: str, slug: str, body: tuple[str, ...] = (), subject: s
 
 def edit_patch(number: str, slug: str, context: str, added: str) -> str:
     """A patch that adds a line after `context` in an existing revision of the lineage."""
-    path = f"docs/decisions/{number}-{slug}/revision-000.md"
+    path = f"docs/decisions/{number}-{slug}.md"
     return (
         HEADER.format(subject=f"docs(decisions): extend {slug}")
         + f"diff --git a/{path} b/{path}\nindex 1111111..2222222 100644\n--- a/{path}\n+++ b/{path}\n"
@@ -47,7 +47,8 @@ def patches(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def hold(root: Path, *dirs: str) -> None:
     for name in dirs:
-        (root / "docs" / "decisions" / name).mkdir(parents=True)
+        (root / "docs" / "decisions").mkdir(parents=True, exist_ok=True)
+        (root / "docs" / "decisions" / f"{name}.md").write_text("x\n", encoding="utf-8")
 
 
 def write(directory: Path, name: str, text: str) -> Path:
@@ -57,12 +58,13 @@ def write(directory: Path, name: str, text: str) -> Path:
 
 
 class TestHeldNumbers:
-    def test_maps_each_lineage_directory_by_its_number(self, root):
+    def test_maps_each_record_by_its_number(self, root):
         hold(root, "0001-a", "0089-alpha")
         assert renumber.held_numbers(root) == {"0001": "0001-a", "0089": "0089-alpha"}
 
-    def test_files_and_other_directories_are_not_lineages(self, root):
-        hold(root, "0001-a", "notes")
+    def test_other_files_and_pending_copies_are_not_records(self, root):
+        hold(root, "0001-a")
+        (root / "docs" / "decisions" / "0001-a.next.md").write_text("x", encoding="utf-8")
         (root / "docs" / "decisions" / "README.md").write_text("x", encoding="utf-8")
         assert renumber.held_numbers(root) == {"0001": "0001-a"}
 
@@ -78,7 +80,7 @@ class TestAddedLineages:
     def test_a_file_that_is_only_edited_adds_nothing(self):
         assert renumber.added_lineages({"0001.patch": edit_patch("0089", "bravo", "id: ADR-0089", "x")}) == {}
 
-    def test_two_directories_with_one_number_fail(self):
+    def test_two_records_with_one_number_fail(self):
         texts = {"0001.patch": lineage_patch("0089", "bravo"), "0002.patch": lineage_patch("0089", "charlie")}
         with pytest.raises(SystemExit, match="adds 0089-charlie, but the series already adds 0089-bravo"):
             renumber.added_lineages(texts)
@@ -89,7 +91,7 @@ class TestFindCollisions:
         (collision,) = renumber.find_collisions({"0089": "0089-alpha"}, {"0089": "bravo"})
         assert (collision.number, collision.slug, collision.held_by, collision.new_number) == ("0089", "bravo", "0089-alpha", "0090")
 
-    def test_the_held_directory_itself_is_not_a_collision(self):
+    def test_the_held_record_itself_is_not_a_collision(self):
         assert renumber.find_collisions({"0089": "0089-alpha"}, {"0089": "alpha"}) == []
 
     def test_a_free_number_is_not_a_collision(self):
@@ -110,21 +112,21 @@ class TestRewrite:
     @pytest.mark.parametrize(
         ("text", "expected"),
         [
-            pytest.param("+++ b/docs/decisions/0089-bravo/revision-000.md\n", "+++ b/docs/decisions/0090-bravo/revision-000.md\n", id="directory-name"),
+            pytest.param("+++ b/docs/decisions/0089-bravo.md\n", "+++ b/docs/decisions/0090-bravo.md\n", id="file-name"),
             pytest.param("+id: ADR-0089\n", "+id: ADR-0090\n", id="frontmatter-id"),
             pytest.param("+related: [ADR-0089]\n", "+related: [ADR-0090]\n", id="id-in-a-list"),
-            pytest.param("+decision: ADR-0089/2\n", "+decision: ADR-0090/2\n", id="id-with-a-revision"),
+            pytest.param("+decision: ADR-0089\n", "+decision: ADR-0090\n", id="id-with-a-revision"),
             pytest.param("+See ADR 0089 for it.\n", "+See ADR 0090 for it.\n", id="id-with-a-space"),
             pytest.param("+# 0089. Title\n", "+# 0090. Title\n", id="heading-of-an-added-line"),
             pytest.param(" # 0089. Title\n", " # 0090. Title\n", id="heading-of-a-context-line"),
             pytest.param(
-                "+| [0089](0089-bravo/revision-000.md) |\n",
-                "+| [0090](0090-bravo/revision-000.md) |\n",
+                "+| [0089](0089-bravo.md) |\n",
+                "+| [0090](0090-bravo.md) |\n",
                 id="index-link-and-its-target",
             ),
             pytest.param(
-                "+| [0089](decisions/0089-bravo/revision-000.md) |\n",
-                "+| [0090](decisions/0090-bravo/revision-000.md) |\n",
+                "+| [0089](decisions/0089-bravo.md) |\n",
+                "+| [0090](decisions/0090-bravo.md) |\n",
                 id="index-link-from-project-planning",
             ),
             pytest.param("Subject: [PATCH] docs: add ADR-0089\n", "Subject: [PATCH] docs: add ADR-0090\n", id="commit-subject"),
@@ -137,10 +139,10 @@ class TestRewrite:
         "text",
         [
             pytest.param("+listen on port 0089\n", id="bare-number"),
-            pytest.param("+docs/decisions/0089-other/revision-000.md\n", id="another-lineage-with-the-number"),
-            pytest.param("+docs/decisions/0089-bravo-two/revision-000.md\n", id="longer-slug"),
-            pytest.param("+docs/decisions/10089-bravo/revision-000.md\n", id="longer-number"),
-            pytest.param("+docs/decisions/x-0089-bravo/revision-000.md\n", id="prefixed-name"),
+            pytest.param("+docs/decisions/0089-other.md\n", id="another-lineage-with-the-number"),
+            pytest.param("+docs/decisions/0089-bravo-two.md\n", id="longer-slug"),
+            pytest.param("+docs/decisions/10089-bravo.md\n", id="longer-number"),
+            pytest.param("+docs/decisions/x-0089-bravo.md\n", id="prefixed-name"),
             pytest.param("+MYADR-0089 and 0089ADR 0089x\n", id="id-inside-a-longer-word"),
             pytest.param("+ADR-00890 and ADR-0189\n", id="longer-or-different-id"),
             pytest.param("+[0089](https://example.com)\n", id="link-to-something-else"),
@@ -170,13 +172,13 @@ class TestMain:
 
         assert code == 0
         moved = (patches / "renumbered" / "0001-add-bravo.patch").read_text(encoding="utf-8")
-        assert "+++ b/docs/decisions/0090-bravo/revision-000.md" in moved
+        assert "+++ b/docs/decisions/0090-bravo.md" in moved
         assert "+id: ADR-0090" in moved
         assert "+# 0090. Title" in moved
         assert "+See ADR-0090." in moved
         assert "Subject: [PATCH] docs: add ADR-0090" in moved
         followup = (patches / "renumbered" / "0002-extend-bravo.patch").read_text(encoding="utf-8")
-        assert "+++ b/docs/decisions/0090-bravo/revision-000.md" in followup
+        assert "+++ b/docs/decisions/0090-bravo.md" in followup
         assert " id: ADR-0090\n" in followup
         assert "ADR 0089 (bravo) is held by 0089-alpha; now 0090" in out
 

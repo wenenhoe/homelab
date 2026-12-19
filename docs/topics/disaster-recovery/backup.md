@@ -75,7 +75,7 @@ through the same label.
 
 Every other call gets a 403, so the agent cannot create, exec into, kill, update
 or delete a container, or read a container's environment, files or logs. See
-[ADR 0004 (Docker API access)](../../decisions/0004-container-access-to-the-docker-api/revision-001.md)
+[ADR 0004 (Docker API access)](../../decisions/0004-docker-api-access.md)
 for why Docker API access goes through a scoped proxy instead of the socket.
 
 **Known limitation (single operator, trusted LAN):** the grant has no
@@ -96,7 +96,7 @@ none back and sets `no-new-privileges`. See
 
 Each backup host signs its own archives, so a restore can tell an archive that
 host wrote from an object someone else put under its prefix
-([ADR 0079 (Backup archive authenticity)](../../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md)).
+([ADR 0079 (Backup archive authenticity)](../../decisions/0079-backup-archive-authenticity.md)).
 
 - The `backup_agent` role generates an Ed25519 key on the host the first time it
   runs, at `/etc/backup-signing/id_ed25519`, readable by root only. It is in none of
@@ -159,7 +159,7 @@ verifies, and one stamped after it does not, so a retired key that leaks cannot 
 archive. Set the time after the last archive the old host wrote. The new key has no lower bound, so
 it also verifies an older archive the new host signed after taking over the prefix. A key that is
 suspected exposed is replaced the same way, with the time set before the exposure; archives it
-signed since are unverified ([ADR 0079](../../decisions/0079-knowing-a-backup-archive-came-from-its-host/revision-000.md)). A replaced or rebuilt host gets a new key and a new line.
+signed since are unverified ([ADR 0079](../../decisions/0079-backup-archive-authenticity.md)). A replaced or rebuilt host gets a new key and a new line.
 
 ## Storage host
 
@@ -244,6 +244,10 @@ nothing wrong, so a problem is the silence of `seaweedfs-lifecycle` or
   less than 20% free, the point at which Beszel's disk alert also fires. Clear space or
   grow the disk before the volume fills, since a full volume stops every backup.
 
+Nothing checks the `vacuum` job. It reclaims space inside the volume files, and it stops with
+the worker, which the lifecycle check catches. A vacuum job that fails while the worker runs
+shows up only as the free-space check's silence, once the volume is below 20% free.
+
 `seaweedfs_bucket_noncurrent_max_age_hours`, `seaweedfs_bucket_lone_marker_max_age_hours`
 and `seaweedfs_bucket_min_free_percent` set the limits in the role's defaults.
 
@@ -251,7 +255,7 @@ and `seaweedfs_bucket_min_free_percent` set the limits in the role's defaults.
 
 First check that the volume has free space for four days of every app's archives:
 the two days the lifecycle adds after a prune, and the two a stopped worker goes
-unnoticed ([ADR 0081](../../decisions/0081-protecting-on-site-backup-archives-from-their-writer/revision-000.md)).
+unnoticed ([ADR 0081](../../decisions/0081-on-site-archive-deletion.md)).
 
 On `storage`, with the admin identity's keys in a `0600` env file that is removed
 afterwards, through the S3 API on the `caddy-proxy` network. The keys are read from

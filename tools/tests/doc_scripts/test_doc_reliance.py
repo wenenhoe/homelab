@@ -35,17 +35,15 @@ class TestWhatIsUnmet:
         target(root, target_status)
         assert bool(reliance.unmet_reliances(root)) is unmet
 
-    @pytest.mark.parametrize("status", ["working", "superseded", "abandoned", "retired"])
+    @pytest.mark.parametrize("status", ["working", "abandoned", "retired"])
     def test_a_reliant_revision_that_claims_nothing_is_not_checked(self, root, status):
-        extra = {"superseded_by": 1} if status == "superseded" else {}
-        revision(root, "0001-reliant", 0, status=status, relies_on=RELIES, **extra)
+        revision(root, "0001-reliant", 0, status=status, relies_on=RELIES)
         target(root, "working")
         assert reliance.unmet_reliances(root) == []
 
     def test_any_revision_of_the_target_lineage_can_meet_it(self, root):
         reliant(root, "approved")
-        revision(root, "0002-target", 0, status="superseded", superseded_by=1)
-        revision(root, "0002-target", 1, status="accepted", supersedes=0)
+        revision(root, "0002-target", 1, status="accepted")
         assert reliance.unmet_reliances(root) == []
 
     def test_a_loop_of_approved_decisions_is_unmet_on_every_member(self, root):
@@ -58,7 +56,7 @@ class TestWhatIsUnmet:
         assert reliance.unmet_reliances(root) == []
 
     def test_a_link_is_never_read_as_reliance(self, root):
-        revision(root, "0001-reliant", 0, status="accepted", body="# Reliant\n\n[the other](../0002-target/revision-000.md)\n")
+        revision(root, "0001-reliant", 0, status="accepted", body="# Reliant\n\n[the other](../0002-target.md)\n")
         target(root, "working")
         assert reliance.unmet_reliances(root) == []
 
@@ -67,7 +65,7 @@ def test_the_warning_names_the_reliant_revision_the_target_its_state_and_the_rea
     reliant(root, "approved")
     target(root, "working")
     (warning,) = reliance.reliance_warnings(root)
-    assert "docs/decisions/0001-reliant/revision-000.md" in warning
+    assert "docs/decisions/0001-reliant.md" in warning
     assert "approved" in warning
     assert "ADR-0002" in warning
     assert "working" in warning

@@ -5,8 +5,8 @@ type: project
 status: not-started
 blocked: false
 summary: Terminal-only access to the coding-agent host and the fetch-review-push workflow, so the host never holds or reaches a push credential.
-decision: ADR-0055/0
-also_implements: [ADR-0050/0]
+decision: ADR-0055
+also_implements: [ADR-0050]
 super_project: coding-agent-host
 depends_on:
   - project: PROJ-coding-agent-host
@@ -23,7 +23,7 @@ The laptop's SSH client entry for the host, the maintainer's key on the host, th
 
 ## Decision
 
-Implements [ADR 0055 (Coding-agent client access)](../decisions/0055-maintainer-client-access-to-the-coding-agent-host/revision-000.md), `approved`. It also carries out the workflow in [ADR 0050 (Agent changes to production)](../decisions/0050-agent-authored-changes-reaching-production/revision-000.md), also `approved`, which has no project of its own: that revision is set to `accepted` in the PR that closes this project.
+Implements [ADR 0055 (Coding-agent client access)](../decisions/0055-coding-agent-client-access.md), `approved`. It also carries out the workflow in [ADR 0050 (Agent changes to production)](../decisions/0050-agent-changes-to-production.md), also `approved`, which has no project of its own: that revision is set to `accepted` in the PR that closes this project.
 
 ## Execution plan
 
@@ -44,7 +44,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Risks
 
-- The terminal, SSH client, and git run in the account holding the push credential, on a general-purpose laptop; that residual risk is accepted in [ADR 0055 (Coding-agent client access)](../decisions/0055-maintainer-client-access-to-the-coding-agent-host/revision-000.md).
+- The terminal, SSH client, and git run in the account holding the push credential, on a general-purpose laptop; that residual risk is accepted in [ADR 0055 (Coding-agent client access)](../decisions/0055-coding-agent-client-access.md).
 - Review discipline is manual.
 
 ## Closing checklist

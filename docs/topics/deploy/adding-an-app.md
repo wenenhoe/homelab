@@ -151,7 +151,7 @@ app_catalog:
 | `routes` | Omit for apps with no HTTP frontend. Each key (`default`, or a name per route — see `shlink`'s `short`/`web` pattern) needs an `upstream` (`container:port`) and optionally `auth: false` to skip Tinyauth forward-auth, and `read_only: true` to answer every method but `GET` and `HEAD` with 405 (after the auth check, so an unauthenticated request still gets the auth response). |
 | `backup` | Omit for an app with nothing to back up. `volumes` (required) lists the volumes to back up, each declared in `volumes`. The other keys are optional and fall back to `backup_defaults` in `group_vars/all/main.yaml`; see [`backup` keys](#backup-keys). |
 | `restart_after` | Other catalog apps to restart when this one is recreated or restarted, for an app that holds a connection to it and fails on the dead one (tinyauth's LDAP connection to lldap). The `compose` role restarts each one whose directory is on the host, and the certificate renewer restarts them after its own restart of this app. The role records that the restart is owed (`<app>/_restart_after`) when it recreates or restarts this app, and removes the record once they have been restarted, so a run that stopped between the two restarts them on the next one. |
-| `recovery_tier` | Only `1`, for a system every other restore depends on (the secrets store, the certificate authority, the storage host); leave it out of every other entry, whose tier follows from whether it has a `backup`. [ADR 0101 (DR exercise cadence)](../../decisions/0101-exercising-disaster-recovery/revision-000.md) sets how often each tier is exercised. |
+| `recovery_tier` | Only `1`, for a system every other restore depends on (the secrets store, the certificate authority, the storage host); leave it out of every other entry, whose tier follows from whether it has a `backup`. [ADR 0101 (DR exercise cadence)](../../decisions/0101-dr-exercise-cadence.md) sets how often each tier is exercised. |
 
 The `check-app-catalog` pre-commit hook enforces the catalog's invariants, such as a reason in `OPEN_ROUTES` for every `auth: false` route; [`ci/gates.md`](../engineering/ci/gates.md#app-catalog-rules) lists them. To run it:
 
@@ -164,7 +164,7 @@ pre-commit run check-app-catalog --all-files
 `doc:` names a topic doc that answers, in this order under `##` headings,
 `Dependencies`, `Data`, `Exposure`, `Threat model`, `Observability`,
 `Disaster recovery` and `Lifecycle`. What each asks is in
-[ADR 0100 (Recording a system's integration)](../../decisions/0100-recording-how-a-system-is-integrated/revision-000.md).
+[ADR 0100 (Recording a system's integration)](../../decisions/0100-recording-a-system-s-integration.md).
 A section that does not apply says why in one line, and a fact not yet known
 says `Unknown:` and what to check; only an empty or missing section fails
 the `check-doc-drift` hook. Don't restate what the catalog declares (hosts,

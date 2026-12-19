@@ -46,7 +46,7 @@ def test_only_lineages_of_the_drafts_topic_are_ranked(root):
 def test_a_lineage_the_draft_already_links_is_left_out(root):
     revision(root, "0001-cited", 0, status="accepted", short="Rotation", summary="Rotation.")
     revision(root, "0002-other", 0, status="accepted", short="Rotation", summary="Rotation.")
-    path = draft(root, "Rotation of keys.", extra="See [ADR 0001 (Rotation)](../0001-cited/revision-000.md).\n")
+    path = draft(root, "Rotation of keys.", extra="See [ADR 0001 (Rotation)](0001-cited.md).\n")
     assert ranked(root, path) == ["ADR-0002"]
 
 

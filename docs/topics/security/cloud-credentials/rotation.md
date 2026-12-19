@@ -10,7 +10,7 @@ How the leaf and rotation credentials are rotated, per provider: the `--rotate` 
 config. It cannot see console-side IAM objects: if an unused `homelab-key-rotation`
 identity from before the SCIM app still exists, delete its API signing key first, then the
 policy, the group membership and the user
-([ADR 0109](../../../decisions/0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md)).
+([ADR 0109](../../../decisions/0109-cloud-credential-expiry.md)).
 
 ### Rotating leaf keys
 
@@ -84,7 +84,7 @@ follow production's request sequence. boto3 sends a different one (no
 HEAD around the write, a v2 listing) and needs different settings per
 provider, so a key could pass a boto3 check and still fail under rclone.
 The comparison is in
-[ADR 0104 (Python client libraries)](../../../decisions/0104-which-client-library-each-external-service-uses/revision-000.md).
+[ADR 0104 (Python client libraries)](../../../decisions/0104-python-client-libraries.md).
 
 **rclone settings it depends on:**
 
@@ -135,7 +135,7 @@ by hand; the console's **Regenerate** button on the app's Configuration tab is t
 `--rotate` also re-verifies the leaf identities' IAM policies, using your admin identity.
 
 **R2 details.** Cloudflare's API cannot mint a delegate
-([ADR 0110 (R2 admin token custody)](../../../decisions/0110-the-r2-admin-token-as-the-rotation-credential/revision-000.md)),
+([ADR 0110 (R2 admin token custody)](../../../decisions/0110-r2-admin-token-custody.md)),
 so `--rotate` overwrites `_rotation-key-cloudflare-r2-token` unconditionally. Without
 `--rotate`, `--provider r2` caches it once. R2 is never part of `--provider all`, which
 would block on that console step.

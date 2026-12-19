@@ -59,7 +59,7 @@ a test fails when the two differ.
 | Per-zone rules | DNS, NTP and ping to the gateway. A zone marked `gateway_dns: false` is given NTP and ping only, since the gateway's Unbound forwards the internal zones and would show them to it |
 | Flows | The flows between zones in `opnsense_gateway_flows`: a pass rule on the source zone's interfaces, each matched by its name. One marked `enabled: false` is written but not in force |
 | Internet zones | A zone marked `internet: true` also gets a rule denying direct DNS (ports 53 and 853) to anything but the gateway, with the one exception of the challenge resolvers below, and one passing its traffic to everything outside the private ranges. Other zones reach only the flows listed |
-| Challenge resolvers | In each Internet zone that holds an app host, a quick pass of TCP and UDP port 53 from the app hosts to the two challenge resolvers, at sequence 120: after the zone's service rules and before the direct-DNS deny, the one exception to it. Port 853 and every other destination stay denied, and a zone without an app host has no such rule ([ADR 0127](../../../decisions/0127-public-dns-lookups-for-certificate-challenges/revision-000.md)) |
+| Challenge resolvers | In each Internet zone that holds an app host, a quick pass of TCP and UDP port 53 from the app hosts to the two challenge resolvers, at sequence 120: after the zone's service rules and before the direct-DNS deny, the one exception to it. Port 853 and every other destination stay denied, and a zone without an app host has no such rule ([ADR 0127](../../../decisions/0127-dns-01-challenge-lookups.md)) |
 | Other rules | Removes any rule the gateway's API lists that the play does not write, matched by description, which `--check` reports as a change. What the play writes is every rule above, including a flow marked `enabled: false` and excluding one its switch turns off. The guard rule is one it writes, so it is never removed. The legacy rules the seed holds (the bootstrap rule) are not listed by the API and are outside this. A rule with no description stops the play, as it cannot be named to remove |
 | NAT | Outbound NAT is left in the automatic mode the seed sets |
 | Kea | On for zones marked `dhcp: true` (desktops and the two experimental blocks, whose clients Tofu does not place), each with a scope of `192.168.<vlan>.10` to `.245` that offers the zone's gateway address (`.1`) as the router, and as the resolver when the zone has `gateway_dns`. Keeps the reservations in `opnsense_gateway_dhcp_reservations` (`name`, `zone`, `address`, `mac`), which must sit in a Kea zone outside the pool. A zone not marked is left alone |
@@ -94,18 +94,22 @@ A flow is known by its name in the first column, which other docs cite by a link
 | `cd-agent-security` | CD agent | `security` | 8200 | AppRole login | Written but off ([notes](#flows-that-are-off)) |
 | `cd-agent-storage` | CD agent | `storage` | 443 | Rotated write key for `redeploy-storage` | `cd-agent-host.md`. Written but off ([notes](#flows-that-are-off)) |
 | `tailscale-vlan30-ssh` | Tailscale subnet router (VLAN 20) | VLAN 30 host (as [`operator-vlan30-ssh`](#zone-policy)), VM 252 | 22 | The maintainer's route to those hosts from outside the lab, source-NATed to the router's address | ADR 0053, ADR 0058 |
-| `scratch-node` | The scratch gateway (`host_scratch_gateway`, `192.168.10.2`) | The node's WAN-side address | 22, 8006 | A scratch gateway updates through its WAN and shows, beside a control, that DMZ and coding are refused the node's management ports. Written only while `opnsense_gateway_scratch_wan` is true | [ADR 0120](../../../decisions/0120-where-a-scratch-gateway-on-the-node-gets-its-wan/revision-000.md) |
-| `internet-wan` | VLANs 10, 20, 40 and 55 (the experimental block with Internet) | WAN | Any, except direct DNS on 53 and 853, which only the app hosts may send, on 53, to the two challenge resolvers | Registries, package mirrors, Caddy's DNS challenge (its zone and record lookups through those resolvers, and the provider's API over HTTPS), cloud targets, Telegram, Tailscale | ADR 0089 baseline, with the exception of [ADR 0127](../../../decisions/0127-public-dns-lookups-for-certificate-challenges/revision-000.md). The destinations are not enumerated |
+| `operator-egress-proxy` | Operator host | The trusted-tier proxy (`host_egress_trusted`, VM 452 at `192.168.45.2`) | 3128 | The proxy port, the management zone's only way to the Internet once the proxy is built ([`egress-proxy.md`](../egress-proxy.md)) | ADR 0116 |
+| `cd-agent-egress-proxy` | CD agent | The trusted-tier proxy | 3128 | The same, for the CD agent's own allowlist | ADR 0116. Written but off ([notes](#flows-that-are-off)) |
+| `operator-egress-ssh` | Operator host | The trusted-tier proxy | 22 | Provisioning the proxy VM | ADR 0116 |
+| `scratch-node` | The scratch gateway (`host_scratch_gateway`, `192.168.10.2`) | The node's WAN-side address | 22, 8006 | A scratch gateway updates through its WAN and shows, beside a control, that DMZ and coding are refused the node's management ports. Written only while `opnsense_gateway_scratch_wan` is true | [ADR 0120](../../../decisions/0120-scratch-gateway-wan.md) |
+| `internet-wan` | VLANs 10, 20, 40 and 55 (the experimental block with Internet) | WAN | Any, except direct DNS on 53 and 853, which only the app hosts may send, on 53, to the two challenge resolvers | Registries, package mirrors, Caddy's DNS challenge (its zone and record lookups through those resolvers, and the provider's API over HTTPS), cloud targets, Telegram, Tailscale | ADR 0089 baseline, with the exception of [ADR 0127](../../../decisions/0127-dns-01-challenge-lookups.md). The destinations are not enumerated |
 | `management-wan` | VLAN 25 | WAN | Any, for now, except direct DNS as in [`internet-wan`](#zone-policy) | ADR 0058 wants only the proxy's allowlist here, and the proxy does not exist yet | ADR 0058, [`egress-trusted-tier.md`](../../../projects/egress-trusted-tier.md) |
 
 ### Flows that are off
 
 | Flow | Off until | Owner |
 | :--- | :--- | :--- |
-| [`operator-storage`](#zone-policy) | The controller moves; that change sets `enabled: true`. Only restore discovery needs the flow, since Tofu's state is on R2 ([ADR 0103](../../../decisions/0103-where-tofus-state-is-held/revision-000.md)) | [`operator-host-takeover.md`](../../../projects/operator-host-takeover.md) |
+| [`operator-storage`](#zone-policy) | The controller moves; that change sets `enabled: true`. Only restore discovery needs the flow, since Tofu's state is on R2 ([ADR 0103](../../../decisions/0103-tofu-state-backend.md)) | [`operator-host-takeover.md`](../../../projects/operator-host-takeover.md) |
 | [`cd-agent-gateway`](#zone-policy) | The CD agent runs and a revision of ADR 0089 admits it, its conditions met (`opnsense_gateway_cd_agent_management` is false) | [`cd-agent.md`](../../../projects/cd-agent.md) |
 | [`cd-agent-vlan20-ssh`](#zone-policy), [`cd-agent-security`](#zone-policy) | The CD agent's approles are settled against ADR 0044 | [`cd-agent.md`](../../../projects/cd-agent.md) |
 | [`cd-agent-storage`](#zone-policy) | The same, and the remote state backend's port when the key serves the state bucket | [`cd-agent.md`](../../../projects/cd-agent.md) |
+| [`cd-agent-egress-proxy`](#zone-policy) | The CD agent runs and its allowlist is in the proxy's source | [`cd-agent.md`](../../../projects/cd-agent.md) |
 
 ### What is not listed
 
@@ -115,6 +119,7 @@ Anything not on the list is denied, including:
 - Into VLAN 30: anything but [`operator-vlan30-ssh`](#zone-policy) and [`tailscale-vlan30-ssh`](#zone-policy).
 - From VLAN 50 (experimental, no Internet) and VLAN 55: any flow to another zone, and from VLAN 50 to the WAN.
 - To the gateway's management ports: anything but [`operator-gateway`](#zone-policy) and [`cd-agent-gateway`](#zone-policy).
+- Into VLAN 45: anything but [`operator-egress-proxy`](#zone-policy), [`cd-agent-egress-proxy`](#zone-policy) and [`operator-egress-ssh`](#zone-policy), all to the proxy's address. From VLAN 45: any flow to another zone, and every private range but the gateway's own address.
 - VLAN 10: no flow enters it or leaves it for another zone, and no address in it but the reserved one reaches the node.
 
 The VLAN scheme gives one VLAN per block of 50 VMIDs ([`vm-provisioning.md`](../vm-provisioning.md#vmid--vlan--ip-scheme)), so the management zone is VMIDs 250 to 299 (VLAN 25, `192.168.25.0/24`), the coding-agent zone is 300 to 349 (VLAN 30, `192.168.30.0/24`) and the experimental block with Internet is 550 to 599 (VLAN 55, `192.168.55.0/24`). VLAN 50 keeps the isolated experimental hosts.
@@ -138,10 +143,7 @@ gateway: the play is applied to it, so a hand-built zone would be removed as dri
   coding-agent zone, with the [`operator-vlan30-ssh`](#zone-policy) and
   [`tailscale-vlan30-ssh`](#zone-policy) flows. It has no Internet rule and no DNS from the gateway:
   its way out is the proxy and resolver in VLAN 45, which the next bullet's project adds.
-- [`egress-trusted-tier.md`](../../../projects/egress-trusted-tier.md) adds VLAN 45, the egress
-  zone, with the trusted tier's flows, and generates the proxies' allowlists from one source in the
-  repo. [`coding-agent-egress.md`](../../../projects/coding-agent-egress.md) adds the untrusted
-  tier's flows from VLANs 30 and 35.
+- VLAN 45, the egress zone (`opt7`), holds the egress proxies ([`egress-proxy.md`](../egress-proxy.md)). It gets the rules every Internet zone gets, including the gateway's DNS, which the proxy resolves the names it is asked to tunnel through, and the three trusted-tier flows of the table above. The play holds no allowlist: the proxy's role renders them. [`coding-agent-egress.md`](../../../projects/coding-agent-egress.md) adds the untrusted tier's flows from VLANs 30 and 35.
 - VLAN 35, the DMZ, is in the play with its interface and the rules every zone gets; the rules for the host it will hold are still [`gatehouse.md`](../../../projects/gatehouse.md)'s to add.
 - VLAN 10, the `scratch` zone, leases a scratch gateway built on the node its WAN: an address and a route from Kea, the gateway's resolver, the Internet rule every zone with Internet has and one flow, [`scratch-node`](#zone-policy). Its reserved address is `host_scratch_gateway`, the one MAC of VMID 501's first NIC (`opnsense_gateway_scratch_gateway`). The zone is written only while `opnsense_gateway_scratch_wan` is true, which it is by default. A scratch gateway's seed holds a placeholder (VLAN 11) at `opt1`, so the scratch runs set the variable to false, and a spec cannot set it. The scratch seed's list is the production list with 11 in place of 10 ([`patch_config.py`](../../../../tofu/modules/proxmox_opnsense_vm/seed/patch_config.py)), which keeps every other zone on its interface.
 
@@ -194,5 +196,5 @@ The OPNsense release and the collection's commit are a pair, pinned in the role'
 the gateway's release waits for the collection's. The mirror reports the 26.1 series as end of
 life and 26.1.11 as its last release, so moving to 26.7 is a release change, not an option to
 skip: it is rehearsed on a scratch clone first, as
-[ADR 0089 (OPNsense configuration)](../../../decisions/0089-how-the-opnsense-gateway-is-configured/revision-000.md)
+[ADR 0089 (OPNsense configuration)](../../../decisions/0089-opnsense-configuration.md)
 describes, and production is then updated from a Proxmox snapshot.

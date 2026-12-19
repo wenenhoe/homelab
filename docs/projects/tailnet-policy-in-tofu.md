@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: Move the tailnet's policy from hand edits in the console to OpenTofu through the tailscale/tailscale provider, with its private values supplied at apply time, as ADR 0059 decides.
-decision: ADR-0059/0
+decision: ADR-0059
 plan: draft
 super_project: network-boundary
 allowed_paths:
@@ -21,7 +21,7 @@ allowed_paths:
   - docs/topics/infra/tofu/**
   - docs/topics/infra/network-infra.md
   - docs/topics/infra/tailnet-policy.md
-  - docs/decisions/0097-how-a-tailscale-node-is-configured/revision-000.md
+  - docs/decisions/0097-tailscale-node-configuration.md
 ---
 
 # Tailnet Policy in OpenTofu
@@ -32,11 +32,11 @@ The tailnet's policy is authored in the Tailscale admin console and has never be
 
 The `tailscale/tailscale` provider pinned in the root module, an OAuth-client credential for it in Tofu's credentials file, the policy body as a template in this repository with the maintainer's email and device IPs supplied at apply time, `tailscale_acl` for the policy and `tailscale_device_subnet_routes` with auto-approvers for route approval, and the guards that keep a bad apply from cutting off the host that runs it. The topic docs then say that Tofu owns the policy and how a grant is added.
 
-Not in scope: managing devices, auth keys or DNS through the provider (the subnet router's join key is [ADR 0097 (Tailscale node configuration)](../decisions/0097-how-a-tailscale-node-is-configured/revision-000.md)'s, and its tag and route entries are already in the policy and are carried over unchanged with the grants); the grants themselves, which the saved policy holds and the [operator host](../topics/infra/operator-host.md) and [`coding-agent-network.md`](coding-agent-network.md) decide and which this project carries over unchanged; the state backend.
+Not in scope: managing devices, auth keys or DNS through the provider (the subnet router's join key is [ADR 0097 (Tailscale node configuration)](../decisions/0097-tailscale-node-configuration.md)'s, and its tag and route entries are already in the policy and are carried over unchanged with the grants); the grants themselves, which the saved policy holds and the [operator host](../topics/infra/operator-host.md) and [`coding-agent-network.md`](coding-agent-network.md) decide and which this project carries over unchanged; the state backend.
 
 ## Decision
 
-Implements [ADR 0059 (Tailnet policy)](../decisions/0059-where-the-tailnet-policy-is-defined/revision-000.md), whose trigger, [ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md) being `accepted`, is met. The revision is `working` on one assumption, the provider's signature verification. The project does not start building until it is resolved and the revision is `approved`. Rationale is there, never here.
+Implements [ADR 0059 (Tailnet policy)](../decisions/0059-tailnet-policy.md), whose trigger, [ADR 0048 (Tofu credentials)](../decisions/0048-tofu-credentials.md) being `accepted`, is met. The revision is `working` on one assumption, the provider's signature verification. The project does not start building until it is resolved and the revision is `approved`. Rationale is there, never here.
 
 ## Execution plan
 
@@ -80,7 +80,7 @@ The policy's own `tests` block is what catches a bad apply before it saves, and 
 
 ## Open items
 
-- How the OAuth client's expiry is tracked, since [ADR 0109 (Cloud credential expiry)](../decisions/0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md) expects every credential to expire and something to notice, ADR 0059 expects the credential to follow Tofu's credentials file, and [ADR 0048](../decisions/0048-where-tofu-credentials-live/revision-000.md) states no expiry cadence for that file.
+- How the OAuth client's expiry is tracked, since [ADR 0109 (Cloud credential expiry)](../decisions/0109-cloud-credential-expiry.md) expects every credential to expire and something to notice, ADR 0059 expects the credential to follow Tofu's credentials file, and [ADR 0048](../decisions/0048-tofu-credentials.md) states no expiry cadence for that file.
 - Whether the rendered policy, with its private values, is written to Tofu's state, and if so whether the state's existing handling is enough.
 
 ## Closing checklist

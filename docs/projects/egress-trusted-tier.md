@@ -2,13 +2,15 @@
 id: PROJ-egress-trusted-tier
 title: Trusted-Tier Egress Proxy
 type: project
-status: not-started
+status: building
 blocked: false
 summary: The egress zone in VLAN 45, the trusted-tier proxy that gives the management zone its only way to the Internet, the per-VM address filter that keys it, and the temporary rule for a down proxy.
-decision: ADR-0116/0
+decision: ADR-0116
 super_project: controller-separation
 allowed_paths:
   - docs/topics/infra/egress-proxy.md
+  - docs/topics/deploy/ansible.md
+  - docs/topics/testing/molecule-testing.md
   - docs/topics/infra/vm-provisioning.md
   - docs/topics/infra/network-boundary-checks.md
   - docs/topics/infra/scratch-gateway-runs.md
@@ -20,6 +22,7 @@ allowed_paths:
   - tofu/tests/**
   - tofu/scratch/opnsense/runs/**
   - ansible/roles/egress_proxy/**
+  - ansible/filter_plugins/egress_proxy.py
   - ansible/roles/opnsense_gateway/**
   - ansible/playbooks/egress-proxy.yaml
   - ansible/inventory/inventory.yaml
@@ -27,6 +30,7 @@ allowed_paths:
   - ansible/molecule-coverage/thresholds.yaml
   - ansible/tests/test_egress_*.py
   - ansible/tests/test_opnsense_*.py
+  - ansible/tests/playbook_tiers.toml
   - tools/network_checks/**
   - tools/tests/network_checks/**
 sweep_terms:
@@ -46,7 +50,7 @@ Not in scope: the untrusted tier, its VM, the coding-agent zone's resolver, and 
 
 ## Decision
 
-Implements [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), `approved`, which gates this project. The record also names [`coding-agent-egress.md`](coding-agent-egress.md) in `decision:` and [`operator-host-takeover.md`](operator-host-takeover.md) in `also_implements:`. This project closes before both, since each depends on it, so it closes without touching the revision; whichever of the other two closes last sets it `accepted`.
+Implements [ADR 0116 (Egress for default-deny zones)](../decisions/0116-egress-for-default-deny-zones.md), `approved`, which gates this project. The record also names [`coding-agent-egress.md`](coding-agent-egress.md) in `decision:` and [`operator-host-takeover.md`](operator-host-takeover.md) in `also_implements:`. This project closes before both, since each depends on it, so it closes without touching the revision; whichever of the other two closes last sets it `accepted`.
 
 ## Execution plan
 
@@ -54,8 +58,8 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | Carry the zone in the gateway's play: VLAN 45 in the role's zones as `opt7`, which the seed already gives it, its interface rules for the trusted tier's consumers (the proxy port from the operator host and the CD agent, SSH from the host that provisions it, the Internet outbound and every private range denied but the gateway's own address), and the flows to it in the flow list. The play holds no allowlist: the proxy role renders them. The zone is written in the play and rehearsed on a scratch gateway, and is not built by hand on the live gateway | Not started | `--check --diff` reports no change on a scratch gateway and the egress zone's flows pass |
-| 2 | The trusted-tier proxy VM, built by Tofu and Ansible in VLAN 45 once the production gateway is rebuilt from the play and the play has applied Stage 1's zone. The `egress_proxy` role renders each consumer's allowlist from the one source in the repo and is written to configure either tier. The tunnel probe joins the boundary checks. The source starts with the entries its canary stands for; each consumer's project adds its own | Not started | A canary VM at a consumer's address reaches every destination its allowlist lists and no other, an address that is no consumer's is refused, and a test that renders every allowlist from its source fails on a consumer without one and on a name rendered for a tier it is not listed for |
+| 1 | Carry the zone in the gateway's play: VLAN 45 in the role's zones as `opt7`, which the seed already gives it, its interface rules for the trusted tier's consumers (the proxy port from the operator host and the CD agent, SSH from the host that provisions it, the Internet outbound and every private range denied but the gateway's own address), and the flows to it in the flow list. The play holds no allowlist: the proxy role renders them. The zone is written in the play and rehearsed on a scratch gateway, and is not built by hand on the live gateway | Done | `--check --diff` reports no change on a scratch gateway and the egress zone's flows pass |
+| 2 | The trusted-tier proxy VM, built by Tofu and Ansible in VLAN 45 once the production gateway is rebuilt from the play and the play has applied Stage 1's zone. The `egress_proxy` role renders each consumer's allowlist from the one source in the repo and is written to configure either tier. The tunnel probe joins the boundary checks. The source starts with the entries its canary stands for; each consumer's project adds its own | In progress | A canary VM at a consumer's address reaches every destination its allowlist lists and no other, an address that is no consumer's is refused, and a test that renders every allowlist from its source fails on a consumer without one and on a name rendered for a tier it is not listed for |
 | 3 | The per-VM IP filter as an input of the VM module, set on the operator host's VM with its own address, with the node's datacenter firewall on | Not started | A scratch VM that sends as another consumer's IPv4 address is dropped, and the proxy keys on the address it sees |
 | 4 | The temporary rule for a down proxy, switched by a variable in the play | Not started | Applying it admits the operator host to the state backend's and the providers' endpoints, removing it restores the deny, and a rule left in place is reported by `--check` as a changed task named for the rule |
 

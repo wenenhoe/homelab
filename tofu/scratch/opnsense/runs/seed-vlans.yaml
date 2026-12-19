@@ -1,9 +1,9 @@
 ---
 # The rehearsal on a scratch gateway built with the seed's scratch list: nine VLANs, the first a placeholder where the production seed holds the
-# WAN zone, and VLAN 30 and VLAN 45 between and beside the six of the play's other zones. The play has no zone for the placeholder or for VLAN 45,
-# and its WAN zone is switched off, so this shows that the gateway has all nine VLAN interfaces, and that the two
-# without a zone leave what the play applies, and the flows of the zones it reaches, as they are. It says nothing about VLAN 30's or
-# VLAN 45's own traffic: no canary sits in either and no flow names them. The `vlans` step counts the gateway's VLAN interfaces; the API
+# WAN zone, and VLAN 30 and VLAN 45 between and beside the six of the play's other zones. The play has a zone for each but the placeholder, and its
+# WAN zone is switched off, so this shows that the gateway has all nine VLAN interfaces, and that the placeholder leaves what the play
+# applies, and the flows of the zones it reaches, as they are. It says nothing about VLAN 30's or VLAN 45's own traffic: no canary sits in
+# either here (the `coding-zone` and `egress-zone` runs hold them). The `vlans` step counts the gateway's VLAN interfaces; the API
 # user cannot read the tags themselves. test_run_spec.py fails when the list does not start with the seed's scratch list.
 name: seed-vlans
 description: >-

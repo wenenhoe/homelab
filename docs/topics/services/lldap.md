@@ -15,7 +15,7 @@ current by two host-level Ansible roles rather than a sidecar container.
 
 Renewal runs on the host: `step_ca_cert`'s systemd unit runs as `root` and
 restarts the container via `docker compose`, with no Docker socket proxy. See
-[ADR 0009 (Internal service certificates)](../../decisions/0009-internal-service-certificate-issuance-and-renewal/revision-000.md)
+[ADR 0009 (Internal service certificates)](../../decisions/0009-internal-service-certificates.md)
 for why.
 
 ```mermaid

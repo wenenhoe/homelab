@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _doc_fixtures import assert_one_error, revision
+from _doc_fixtures import assert_one_error, record, revision
 from doc_scripts import check_doc_drift as drift
 
 INDEX_DIRS = ("docs", "docs/decisions", "docs/architecture", "docs/projects", "docs/topics")
@@ -114,15 +114,15 @@ class TestCrossFolderLink:
 class TestRepoFileLink:
     def test_relative_link_to_an_existing_config_file_passes(self, repo):
         repo.write("docker/openbao/policy.hcl", "path {}\n")
-        repo.write("docs/decisions/0001-x/revision-000.md", "See [policy](../../../docker/openbao/policy.hcl).\n")
+        repo.write("docs/decisions/0001-x.md", "See [policy](../../docker/openbao/policy.hcl).\n")
         drift.check_no_stale_anchors()
         assert drift.errors == []
 
     def test_relative_link_to_a_missing_file_fails(self, repo):
-        repo.write("docs/decisions/0001-x/revision-000.md", "See [policy](../../docker/openbao/policy.hcl).\n")
+        repo.write("docs/decisions/0001-x.md", "See [policy](../docker/openbao/policy.hcl).\n")
         drift.check_no_stale_anchors()
         assert len(drift.errors) == 1, drift.errors
-        assert "../../docker/openbao/policy.hcl" in drift.errors[0]
+        assert "../docker/openbao/policy.hcl" in drift.errors[0]
 
     def test_template_placeholders_are_skipped(self, repo):
         repo.write("docs/decisions/TEMPLATE.md", "[x](../nowhere/file.yaml)\n")
@@ -172,25 +172,38 @@ class TestAdrLinkNames:
 
 
 class TestNistAlignment:
-    def test_link_to_a_superseded_lineage_revision_fails(self, repo):
-        revision(repo.root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(repo.root, "0013-secret-storage", 1, status="accepted", supersedes=0)
-        repo.write("docs/topics/security/policy/nist-800-53-alignment.md", "[old](../../../decisions/0013-secret-storage/revision-000.md)\n")
-        drift.check_nist_alignment_currency()
-        assert len(drift.errors) == 1, drift.errors
-        assert "now status: superseded" in drift.errors[0]
+    PAGE = "docs/topics/security/policy/nist-800-53-alignment.md"
 
-    def test_link_to_the_accepted_revision_passes(self, repo):
-        revision(repo.root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(repo.root, "0013-secret-storage", 1, status="accepted", supersedes=0)
-        repo.write("docs/topics/security/policy/nist-800-53-alignment.md", "[now](../../../decisions/0013-secret-storage/revision-001.md)\n")
+    def reviewed(self, *rows: str) -> str:
+        return "\n## Reviewed at\n\n| ADR | Revision |\n| :--- | ---: |\n" + "".join(f"| {row} |\n" for row in rows)
+
+    def test_a_linked_lineage_with_no_row_fails(self, repo):
+        record(repo.root, "0013-secret-storage", 1)
+        repo.write(self.PAGE, "[a](../../../decisions/0013-secret-storage.md)\n")
+        drift.check_nist_alignment_currency()
+        assert_one_error(drift.errors, "ADR 0013", "no row under 'Reviewed at'", "| 0013 | 1 |")
+
+    def test_a_row_behind_the_lineage_revision_fails(self, repo):
+        record(repo.root, "0013-secret-storage", 2)
+        repo.write(self.PAGE, "[a](../../../decisions/0013-secret-storage.md)\n" + self.reviewed("0013 | 1"))
+        drift.check_nist_alignment_currency()
+        assert_one_error(drift.errors, "reviewed against ADR 0013 revision 1", "now revision 2")
+
+    def test_a_row_at_the_revision_passes(self, repo):
+        record(repo.root, "0013-secret-storage", 2)
+        repo.write(self.PAGE, "[a](../../../decisions/0013-secret-storage.md)\n" + self.reviewed("0013 | 2"))
         drift.check_nist_alignment_currency()
         assert drift.errors == []
 
+    def test_a_row_behind_the_revision_fails_once_the_record_moved_on(self, repo):
+        record(repo.root, "0013-secret-storage", 1)
+        repo.write(self.PAGE, "[old](../../../decisions/0013-secret-storage.md)\n" + self.reviewed("0013 | 0"))
+        drift.check_nist_alignment_currency()
+        assert_one_error(drift.errors, "ADR 0013", "now revision 1")
+
     def test_links_outside_lineages_are_ignored(self, repo):
-        repo.write("docs/decisions/0001-flat.md", "# not a lineage\n")
         repo.write("docs/topics/deploy/host-vars.md", "# Host vars\n")
-        repo.write("docs/topics/security/policy/nist-800-53-alignment.md", "[flat](../../../decisions/0001-flat.md) and [other](../deploy/host-vars.md)\n")
+        repo.write(self.PAGE, "[index](../../../decisions/README.md) and [other](../deploy/host-vars.md)\n")
         drift.check_nist_alignment_currency()
         assert drift.errors == []
 
@@ -198,12 +211,12 @@ class TestNistAlignment:
 class TestDocPathMention:
     @pytest.fixture(autouse=True)
     def _real_docs(self, repo):
-        repo.write("docs/decisions/0001-x/revision-000.md", "# real\n")
+        repo.write("docs/decisions/0001-x.md", "# real\n")
         repo.write("docs/decisions/README.md", "# Index\n")
         repo.write("docs/projects/real-project.md", "# real\n")
 
     def test_existing_paths_pass_in_every_scanned_file_type(self, repo):
-        real = "docs/decisions/0001-x/revision-000.md"
+        real = "docs/decisions/0001-x.md"
         repo.write("tools/tool.py", f"# see {real}\n")
         repo.write("ansible/roles/r/tasks/main.yaml", f"# see {real}\n")
         repo.write("tools/run.sh", f"# see {real}\n")
@@ -213,16 +226,16 @@ class TestDocPathMention:
         assert drift.errors == []
 
     def test_a_missing_path_fails_in_comments_and_docs(self, repo):
-        repo.write("tools/tool.py", "# see docs/decisions/0009-gone/revision-000.md.\n")
-        repo.write("docs/topic.md", "See docs/decisions/0008-gone/revision-001.md for more.\n")
+        repo.write("tools/tool.py", "# see docs/decisions/0009-gone.md.\n")
+        repo.write("docs/topic.md", "See docs/decisions/0008-gone.next.md for more.\n")
         drift.check_doc_path_mentions()
         assert len(drift.errors) == 2, drift.errors
-        assert any("tool.py" in e and "0009-gone/revision-000.md" in e for e in drift.errors)
-        assert any("topic.md" in e and "0008-gone/revision-001.md" in e for e in drift.errors)
+        assert any("tool.py" in e and "0009-gone.md" in e for e in drift.errors)
+        assert any("topic.md" in e and "0008-gone.next.md" in e for e in drift.errors)
 
     @pytest.mark.parametrize("name", ["a.py", "a.yaml", "a.yml", "a.sh", "a.toml", "a.hcl", "a.j2", "a.md"])
     def test_a_missing_path_is_caught_in_every_scanned_extension(self, repo, name):
-        missing = "docs/decisions/0009-gone/revision-000.md"
+        missing = "docs/decisions/0009-gone.md"
         repo.write(f"scan/{name}", f"# see {missing}\n")
         drift.check_doc_path_mentions()
         assert len(drift.errors) == 1, drift.errors
@@ -230,14 +243,14 @@ class TestDocPathMention:
     @pytest.mark.parametrize(
         ("path", "content"),
         [
-            pytest.param("notes.txt", "docs/decisions/0009-gone/revision-000.md\n", id="unscanned-extension"),
+            pytest.param("notes.txt", "docs/decisions/0009-gone.md\n", id="unscanned-extension"),
             pytest.param("tools/tool.py", "# moved from the finished openbao-python-client-hardening project\n", id="deleted-project-named-not-pathed"),
             pytest.param(
                 "docs/topic.md",
                 "Pattern docs/decisions/NNNN-slug/revision-NNN.md; the draft `deleted-draft` was removed.\n",
                 id="placeholders-and-names-without-a-path",
             ),
-            pytest.param("tools/tests/doc_scripts/fixture.py", 'x = "docs/decisions/0099-fake/revision-000.md"\n', id="test-fixture-is-exempt"),
+            pytest.param("tools/tests/doc_scripts/fixture.py", 'x = "docs/decisions/0099-fake.md"\n', id="test-fixture-is-exempt"),
         ],
     )
     def test_text_that_is_not_a_reference_to_a_missing_path_is_ignored(self, repo, path, content):
@@ -595,7 +608,6 @@ class TestMainRunsEveryCheck:
         "heading_errors",
         "open_assumption_errors",
         "weight_errors",
-        "superseded_structure_errors",
         "project_errors",
         "exploration_errors",
         "record_errors",

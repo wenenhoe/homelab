@@ -1,7 +1,7 @@
 # OpenBao: Secrets Store Bootstrap
 
 `openbao` is the repo's secrets store
-([ADR 0013 revision 1 (Secret storage)](../../../decisions/0013-secret-storage/revision-001.md)).
+([ADR 0013 revision 1 (Secret storage)](../../../decisions/0013-secret-storage.md)).
 This doc covers deploying it, its TLS cert, and getting it initialized
 and unsealed. Auth and policies are covered in
 [`auth.md`](auth.md); the secrets role migration is
@@ -12,7 +12,7 @@ its own doc too: [`backup-restore.md`](backup-restore.md).
 
 Single-node, integrated raft storage, on `security` — same trust tier
 as `step-ca`/`tinyauth`/`lldap`
-([0111](../../../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md)'s Context).
+([0111](../../../decisions/0111-secrets-store-recovery.md)'s Context).
 `docker/openbao/configs/openbao.hcl.j2` renders the raft/listener
 config; `app_catalog.yaml`'s `openbao` entry writes it to `config/openbao.hcl` in
 the stack directory, which the container mounts read-only at
@@ -29,7 +29,7 @@ No `backup:` entry in `app_catalog.yaml` — the generic `backup_agent`
 path stops the container and tars its volumes
 ([`backup.md`](../../disaster-recovery/backup.md)), which for OpenBao
 would mean sealing it (and a manual unseal per
-[0018](../../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)) on every backup cycle.
+[0018](../../../decisions/0018-secrets-store-unsealing.md)) on every backup cycle.
 OpenBao's own `bao operator raft snapshot save` is the backup mechanism
 here instead — see
 [`backup-restore.md`](backup-restore.md).
@@ -143,7 +143,7 @@ loopback-only, against our own internal CA's cert, so there's no real
 trust decision being loosened here, unlike using it against a real
 remote OpenBao). Unlike other apps here, "unhealthy" can mean sealed or uninitialized,
 not only down: `bao status` exits non-zero in both states. Since
-[0018](../../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)
+[0018](../../../decisions/0018-secrets-store-unsealing.md)
 leaves OpenBao sealed after every restart until a human unseals it (and
 a fresh deploy starts uninitialized), the container shows unhealthy in
 Beszel for both stretches. That is accurate: it is not
@@ -158,7 +158,7 @@ serving anything.
 seal state to lose). Restarting OpenBao on every renewal would reseal
 the vault at whatever cadence cert renewal fires, not just on reboot —
 undermining
-[0018](../../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)'s cost-benefit premise
+[0018](../../../decisions/0018-secrets-store-unsealing.md)'s cost-benefit premise
 that unseal only costs a human at the moments they're already at the
 keyboard.
 
@@ -184,7 +184,7 @@ serves the renewed cert's serial afterwards.
 
 ## Init and unseal — manual, via `init.py` and `unseal.py`
 
-[0018](../../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md) chose manual Shamir
+[0018](../../../decisions/0018-secrets-store-unsealing.md) chose manual Shamir
 unseal over cloud auto-unseal specifically because a human is already
 at the keyboard for every reboot `security` has ever had. `maintenance.yaml`
 keeps that true: it upgrades `security` but leaves it unrebooted
@@ -216,7 +216,7 @@ them, not work around them:
 
 Both scripts keep driving `docker exec` against the live
 container, permanently, by necessity — see
-[ADR 0106 (Operator bao CLI access)](../../../decisions/0106-operator-access-to-the-openbao-cli/revision-000.md)'s
+[ADR 0106 (Operator bao CLI access)](../../../decisions/0106-operator-bao-cli-access.md)'s
 Context for why: `compose.yaml.j2` publishes OpenBao's port directly,
 but the container crash-loops until `step_ca_cert` issues its leaf
 cert, so there's no trustworthy network path to it during that window.
@@ -224,7 +224,7 @@ This is the one place in the whole OpenBao CLI surface that stays
 `docker exec`-based — everywhere else now uses the native `bao`
 binary directly (`security` or `controller`, whichever you're on), or
 `shell.py` (`controller` only — see
-[ADR 0106 (Operator bao CLI access)](../../../decisions/0106-operator-access-to-the-openbao-cli/revision-000.md))
+[ADR 0106 (Operator bao CLI access)](../../../decisions/0106-operator-bao-cli-access.md))
 when starting from an AppRole login; see
 [`auth.md`](auth.md#runbook).
 
@@ -301,5 +301,5 @@ by Docker's own log driver — not the API/CLI route, which needs
 `unsafe_allow_api_audit_creation` and a privileged token neither of
 which this deployment has. `logging:` on the `openbao` compose service
 caps growth (`max-size`/`max-file`). See
-[ADR 0026 (High-value secret read alerts)](../../../decisions/0026-detecting-reads-of-high-value-secrets/revision-000.md)
+[ADR 0026 (High-value secret read alerts)](../../../decisions/0026-high-value-secret-read-alerts.md)
 for why, and its threat model for what this does and doesn't expose.

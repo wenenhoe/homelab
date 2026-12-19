@@ -3,7 +3,7 @@
 A backup, a bootstrap procedure and a rebuild runbook are only known to work from the
 last time someone ran them. This page says which exercises are run, how often, in what
 order, and where each is recorded. The decision is
-[ADR 0101 (DR exercise cadence)](../../decisions/0101-exercising-disaster-recovery/revision-000.md).
+[ADR 0101 (DR exercise cadence)](../../decisions/0101-dr-exercise-cadence.md).
 The procedures it points at are [`restore.md`](restore.md), [`fire-drill.md`](fire-drill.md),
 [`rebuild-runbook.md`](rebuild-runbook.md) and
 [`backup-restore.md`](../security/openbao/backup-restore.md). The exercise kinds follow
@@ -137,4 +137,4 @@ the cadence above reports a system or an exercise that is late.
 
 A monthly restore that is missed is carried to the next month, not skipped. A cadence missed for
 two quarters running is a reason to revise
-[ADR 0101](../../decisions/0101-exercising-disaster-recovery/revision-000.md), not to ignore it.
+[ADR 0101](../../decisions/0101-dr-exercise-cadence.md), not to ignore it.

@@ -5,7 +5,7 @@ seed disk that holds its first configuration, and the script that answers the
 importer at the first boot. What the gateway is then configured with is the
 [gateway play](opnsense-gateway.md). The first configuration comes from a seed disk
 the importer reads at the first boot
-([ADR 0089 (OPNsense configuration)](../../../decisions/0089-how-the-opnsense-gateway-is-configured/revision-000.md)).
+([ADR 0089 (OPNsense configuration)](../../../decisions/0089-opnsense-configuration.md)).
 
 The root module declares the production gateway in `tofu/opnsense.tf`
 ([below](#the-production-gateway)), and the module's other callers are the

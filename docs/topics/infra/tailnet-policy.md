@@ -1,7 +1,7 @@
 # Tailnet policy
 
 The policy is edited by hand in the Tailscale admin console and is coded into
-OpenTofu later ([ADR 0059 (Tailnet policy)](../../decisions/0059-where-the-tailnet-policy-is-defined/revision-000.md)).
+OpenTofu later ([ADR 0059 (Tailnet policy)](../../decisions/0059-tailnet-policy.md)).
 It holds explicit grants only: nothing is allowed that no grant names. The saved
 policy is described here by role, never by device name or address, and its email and
 tailnet addresses are kept out of the repository. The subnet router it applies to is
@@ -39,7 +39,7 @@ tailnet.
 | `autoApprovers` | Approves `192.168.20.0/24` and `192.168.25.0/24` for a node carrying the tag. The router carries it |
 | `grants` | The [flows](#flows) below. The router and the Proxmox node are sources of nothing |
 | `tests` | Assert every grant and every refusal below. The console refuses a save that fails one |
-| `ssh`, Funnel | Absent: nothing uses Tailscale SSH or Funnel ([ADR 0097](../../decisions/0097-how-a-tailscale-node-is-configured/revision-001.md) leaves both out) |
+| `ssh`, Funnel | Absent: nothing uses Tailscale SSH or Funnel ([ADR 0097](../../decisions/0097-tailscale-node-configuration.md) leaves both out) |
 
 ## DNS
 
@@ -47,7 +47,7 @@ MagicDNS is on. The global nameserver is a public resolver and needs no grant. S
 DNS lists the gateway for `host_domain` and for `lan_domain`. The gateway sits inside
 the route the router advertises, so a client resolves those names only through the
 grant on port 53 below. The gateway forwards to both DNS servers of
-[ADR 0040](../../decisions/0040-dns-for-tofu-provisioned-vms/revision-000.md), and the
+[ADR 0040](../../decisions/0040-tofu-vm-dns.md), and the
 secondary is not listed beside it: the router's own path to the Internet runs through
 the gateway, so a second entry would keep no name resolving that the tailnet could
 still reach.
@@ -60,7 +60,7 @@ The laptop, phone and tablet are the only sources, and the laptop alone for VLAN
 | :--- | :--- | :--- |
 | VLAN 20 hosts, not the gateway or the router | tcp 22 | SSH to the hosts away from home |
 | VLAN 20 hosts, not the gateway or the router | tcp 443 | The apps behind Caddy |
-| VLAN 25 | tcp 22 | SSH to the operator host. The laptop alone: the phone and tablet have no grant for the route ([ADR 0058 (Operator work host)](../../decisions/0058-where-operator-work-runs/revision-000.md)) |
+| VLAN 25 | tcp 22 | SSH to the operator host. The laptop alone: the phone and tablet have no grant for the route ([ADR 0058 (Operator work host)](../../decisions/0058-operator-work-host.md)) |
 | The gateway's address | tcp and udp 53 | Split-DNS lookups |
 | The Proxmox node | tcp 8006 and 22 | Its web interface and a shell when the router VM is broken |
 

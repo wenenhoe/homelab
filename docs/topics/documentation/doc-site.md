@@ -1,6 +1,6 @@
 # The doc site renderer
 
-`tools/doc_site` turns the repository's docs and the three generated views ([`project-planning`](https://wenenhoe.github.io/homelab/project-planning/), [`decision-index`](https://wenenhoe.github.io/homelab/decision-index/) and [`dr-coverage`](https://wenenhoe.github.io/homelab/dr-coverage/)) into a small static site, built from `main` and deployed on every push ([ADR 0117 (Generated doc views)](../../decisions/0117-delivering-the-generated-doc-views-to-readers/revision-000.md), [ADR 0119 (Docs as site pages)](../../decisions/0119-reading-the-documentation-tree-away-from-github/revision-002.md)). The views are not committed: a checkout writes them with the `generate-doc-indexes` hook ([`pre-commit.md`](../engineering/pre-commit.md)).
+`tools/doc_site` turns the repository's docs and the three generated views ([`project-planning`](https://wenenhoe.github.io/homelab/project-planning/), [`decision-index`](https://wenenhoe.github.io/homelab/decision-index/) and [`dr-coverage`](https://wenenhoe.github.io/homelab/dr-coverage/)) into a small static site, built from `main` and deployed on every push ([ADR 0117 (Generated doc views)](../../decisions/0117-generated-doc-views.md), [ADR 0119 (Docs as site pages)](../../decisions/0119-docs-as-site-pages.md)). The views are not committed: a checkout writes them with the `generate-doc-indexes` hook ([`pre-commit.md`](../engineering/pre-commit.md)).
 
 ```mermaid
 flowchart LR
@@ -149,8 +149,7 @@ A document page is a repository file shown as it reads on GitHub. `doc_site/docu
 | :--- | :--- |
 | First top-level heading | the title |
 | Project front matter | status pill, blocked flag, parent project, decision, the projects it waits on, summary as lede |
-| Decision header | lineage and revision, state, `light` weight, what it supersedes and is superseded by, narrowed, relied-on and related lineages, the lineages it cites and the ones that cite it, and the projects naming it. A removed lineage is named, not linked |
-| Superseded revision | a notice naming the successor |
+| Decision header | record and revision, state, `light` weight, relied-on records, the records it cites and the ones that cite it, and the projects naming it. A removed lineage is named, not linked |
 | A lineage with several revisions | all of them listed with state; the current and the one being read marked |
 | End of a decision page | links to the decisions before and after by number |
 | `##` and `###` headings | GitHub's anchors, listed in the menu |

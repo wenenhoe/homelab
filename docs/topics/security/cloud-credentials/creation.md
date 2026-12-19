@@ -61,7 +61,7 @@ radius than the other two rotation credentials
 
 ### Snapshot credentials
 
-- **Read-only** ([ADR 0111 (Secrets store recovery)](../../../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md)):
+- **Read-only** ([ADR 0111 (Secrets store recovery)](../../../decisions/0111-secrets-store-recovery.md)):
   OpenBao's break-glass restore credential, bucket-scoped on R2 and B2. Each is
   verified with a real `rclone lsjson` before it is printed, since it sits unused
   until a disaster. It is never cached; [`deployment.md`](../openbao/deployment.md)
@@ -74,11 +74,11 @@ radius than the other two rotation credentials
 ### Tofu state keys
 
 `create_state_keys.py` mints the two credentials of
-[Tofu's remote state](../../../decisions/0103-where-tofus-state-is-held/revision-001.md): an
+[Tofu's remote state](../../../decisions/0103-tofu-state-backend.md): an
 `opentofu-state` R2 token that reads, writes and deletes, and a write-only B2 key on
 `opentofu-state-b2`. Both expire quarterly and are verified over rclone. They go to
 files, not OpenBao, because Tofu has to be able to rebuild the host that runs OpenBao
-([ADR 0048](../../../decisions/0048-where-tofu-credentials-live/revision-000.md)). The
+([ADR 0048](../../../decisions/0048-tofu-credentials.md)). The
 R2 file also holds the state encryption passphrase, made once and shown once for its
 offline copy. `--rotate` swaps a file, then revokes the old key, and keeps the
 passphrase. Only the key IDs are registered, which is how the
@@ -123,12 +123,12 @@ uv run pytest tools/tests/cloud_credentials/ -n auto
 
 Rotation keys and tokens are cached in OpenBao KV v2 at
 `secret/data/cloud_credentials/rotation/*`
-([ADR 0023 (Cloud credential logic reuse)](../../../decisions/0023-reusing-cloud-credential-logic-with-the-secrets-store/revision-000.md),
-[ADR 0013 (Secret storage)](../../../decisions/0013-secret-storage/revision-000.md)).
+([ADR 0023 (Cloud credential logic reuse)](../../../decisions/0023-cloud-credential-logic-reuse.md),
+[ADR 0013 (Secret storage)](../../../decisions/0013-secret-storage.md)).
 
 The scripts use each provider's official SDK where it covers the call and raw HTTP
 otherwise; no `b2` or `oci` CLI is needed. The libraries are pinned in `pyproject.toml`
-([ADR 0104 (Python client libraries)](../../../decisions/0104-which-client-library-each-external-service-uses/revision-000.md)).
+([ADR 0104 (Python client libraries)](../../../decisions/0104-python-client-libraries.md)).
 
 | Call | Client |
 | :--- | :--- |

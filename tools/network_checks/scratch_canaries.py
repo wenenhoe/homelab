@@ -58,7 +58,8 @@ def hosts(plan: dict) -> list[dict]:
             "vlan": zone["vlan"],
             "gateway": zone["gateway"],
             "mac": None,
-            "addresses": ([zone["canary"]] if zone["canary"] else []) + [item["address"] for item in zone["listeners"]],
+            # A stand-in address holds one listener per port but is added to the namespace once: the kernel refuses it twice.
+            "addresses": list(dict.fromkeys(([zone["canary"]] if zone["canary"] else []) + [item["address"] for item in zone["listeners"]])),
         }
         for zone in plan["zones"]
     ]
@@ -85,6 +86,13 @@ def sshd_config(state: Path, name: str, canary: str) -> str:
         f"AuthorizedKeysFile {state}/authorized_keys",
         f"PidFile {state}/sshd-{name}.pid",
         "PermitRootLogin prohibit-password",
+        # The runner's session needs a command and its standard input, nothing else: no terminal and no forwarding.
+        # It still runs Python it sends as root, so the key is the whole boundary.
+        "PermitTTY no",
+        "AllowTcpForwarding no",
+        "AllowAgentForwarding no",
+        "X11Forwarding no",
+        "PermitTunnel no",
         "PasswordAuthentication no",
         "KbdInteractiveAuthentication no",
         "UsePAM no",

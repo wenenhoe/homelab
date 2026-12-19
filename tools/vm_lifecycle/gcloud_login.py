@@ -3,7 +3,7 @@
 `gcloud` signs in to a temporary configuration directory, the access token is read into memory, and the directory is deleted.
 
 `gcloud` brings its own OAuth client, so no client of our own is needed
-(docs/decisions/0104-which-client-library-each-external-service-uses/revision-001.md).
+(docs/decisions/0104-python-client-libraries.md).
 """
 
 from __future__ import annotations

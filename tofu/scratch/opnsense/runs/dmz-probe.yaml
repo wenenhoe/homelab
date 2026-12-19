@@ -105,6 +105,25 @@ gateway:
         destination: host_coding_agent
         protocol: TCP
         port: "22"
+      - name: operator hosts to the trusted-tier proxy
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "3128"
+      - name: CD agent to the trusted-tier proxy
+        zones: [management]
+        source: cd_agent_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "3128"
+        enabled: false
+      - name: operator hosts to the trusted-tier proxy host over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "22"
       - name: scratch gateway to the Proxmox node
         zones: [scratch]
         scratch_wan: true

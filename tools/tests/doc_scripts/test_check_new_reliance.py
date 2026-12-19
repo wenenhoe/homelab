@@ -62,7 +62,7 @@ class TestAnEntryAddedByTheChange:
         repo.commit("rely")
         code, out = repo.pr()
         assert code == 1, out
-        assert f"docs/decisions/{RELIANT}/revision-000.md" in out
+        assert f"docs/decisions/{RELIANT}.md" in out
         assert "(approved)" in out
         assert "ADR-0002" in out
         assert "which is working" in out
@@ -157,12 +157,11 @@ class TestAnEntryThatAlreadyStands:
 
     def test_the_same_target_from_another_revision_is_new(self, standing):
         standing.branch()
-        revision(standing.root, RELIANT, 0, status="superseded", superseded_by=1, relies_on=RELIES)
-        revision(standing.root, RELIANT, 1, status="approved", supersedes=0, relies_on=RELIES)
+        revision(standing.root, RELIANT, 1, status="approved", relies_on=RELIES)
         standing.commit("a successor revision repeats the entry")
         code, out = standing.pr()
         assert code == 1, out
-        assert f"docs/decisions/{RELIANT}/revision-001.md" in out
+        assert f"docs/decisions/{RELIANT}.next.md" in out
 
 
 class TestARelianceLoop:
@@ -175,7 +174,7 @@ class TestARelianceLoop:
         assert code == 1, out
         assert out.count("::error::") == 3
         for lineage in ("0004-a", "0005-b", "0006-c"):
-            assert f"docs/decisions/{lineage}/revision-000.md" in out
+            assert f"docs/decisions/{lineage}.md" in out
 
 
 class TestModes:

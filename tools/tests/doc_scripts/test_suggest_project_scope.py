@@ -169,7 +169,7 @@ class TestNamed:
         revision(repo.root, "0001-x", 0)
         repo.write("docs/projects/sibling.md", "# Sibling\n")
         repo.commit("an ADR and a sibling project doc")
-        write_doc(repo.root, DOC, front(), body(in_line="In: [the ADR](../decisions/0001-x/revision-000.md) and [a sibling](sibling.md)."))
+        write_doc(repo.root, DOC, front(), body(in_line="In: [the ADR](../decisions/0001-x.md) and [a sibling](sibling.md)."))
         assert entries(report(repo).named) == ["src/app/tasks.yaml"]  # only what the plan row names
 
     def test_a_path_that_matches_no_tracked_file_is_ignored(self, repo):
@@ -183,12 +183,12 @@ class TestNamed:
 
 
 class TestExempt:
-    def test_lists_the_decision_and_the_revision_it_supersedes(self, repo):
-        revision(repo.root, "0001-x", 0)
-        revision(repo.root, "0001-x", 1, supersedes=0)
-        repo.commit("a successor revision")
-        write_doc(repo.root, DOC, front(decision="ADR-0001/1"), body())
-        assert report(repo).exempt == {"docs/decisions/0001-x/revision-001.md": "decision", "docs/decisions/0001-x/revision-000.md": "superseded"}
+    def test_lists_the_pending_copy_and_the_file_it_replaces(self, repo):
+        revision(repo.root, "0001-x", 0, status="accepted")
+        revision(repo.root, "0001-x", 1)
+        repo.commit("a pending copy")
+        write_doc(repo.root, DOC, front(decision="ADR-0001/next"), body())
+        assert report(repo).exempt == {"docs/decisions/0001-x.next.md": "decision", "docs/decisions/0001-x.md": "replaced"}
 
     def test_is_empty_for_a_project_with_no_decision(self, repo):
         assert report(repo).exempt == {}

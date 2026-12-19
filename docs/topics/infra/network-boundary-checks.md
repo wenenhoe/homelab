@@ -1,6 +1,6 @@
 # Network boundary checks
 
-How the lab states which flows between its zones are expected, so a check can show that the firewall allows them and blocks the rest ([ADR 0094](../../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)).
+How the lab states which flows between its zones are expected, so a check can show that the firewall allows them and blocks the rest ([ADR 0094](../../decisions/0094-network-boundary-checks.md)).
 
 ## The flow list
 
@@ -68,9 +68,11 @@ It refuses a flow list that breaks a rule, selects the flows, drops those `--wit
 
 The exit status is zero only if every flow passed. A selection with no flow exits 2 and passes nothing.
 
+A canary's reply is untrusted ([ADR 0094 (Network boundary checks)](../../decisions/0094-network-boundary-checks.md)). Each session is run with `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes` and `RequestTTY=no`, whatever `--ssh-command` sets. The runner reads at most 256 KiB of output within the session's time, and a session that sends more or runs longer fails its flows. A line must be a JSON result with a string `id` the runner asked for, once, a status of `ok`, `failed` or `error`, and a string `detail`; any other line fails the session. The detail is cut to 200 characters and its control characters become `?`.
+
 ## The flows in the list
 
-The list declares the eight zones of the gateway's play, each with a canary at host part 08 of its subnet (`192.168.20.8` for services, `.25.8` for management, and so on). The Tofu canary VMs sit at those addresses ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#canary-vms)), and tests fail when the zones differ from the play's or a canary's VMID from the list. It holds these flows:
+The list declares the nine zones of the gateway's play, each with a canary at host part 08 of its subnet (`192.168.20.8` for services, `.25.8` for management, and so on). The Tofu canary VMs sit at those addresses ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#canary-vms)), and tests fail when the zones differ from the play's or a canary's VMID from the list. It holds these flows:
 
 | Flows | From | What they show |
 | :--- | :--- | :--- |
@@ -81,7 +83,8 @@ The list declares the eight zones of the gateway's play, each with a canary at h
 | `<from>-to-<to>-canary-denied` | Every ordered pair of zones | The default-deny between zones, stated for each pair |
 | `scratch-*` | The scratch zone | The [scratch zone](#the-scratch-zones-flows) |
 | `services-security-vault`, `<zone>-to-security-vault-denied` | Services, then every other zone | The secrets store's port connects from its own zone only |
-| `desktops-proxmox-node-ssh`, `-api`, `<zone>-to-proxmox-node-ssh-denied`, `-api-denied` | Desktops, then DMZ and coding | The node's SSH and API ports connect from desktops only ([below](#the-node-flows)) |
+| `desktops-proxmox-node-ssh`, `-api`, `<zone>-to-proxmox-node-ssh-denied`, `-api-denied` | Desktops, then DMZ, coding and egress | The node's SSH and API ports connect from desktops only ([below](#the-node-flows)) |
+| `egress-*`, `<zone>-to-egress-canary-denied`, `desktops-egress-proxy-port`, `-ssh`, `<zone>-to-egress-proxy-port-denied`, `-ssh-denied` | The egress zone, then every other zone | The egress zone's own flows and its default-deny both ways. The trusted tier's proxy address takes its port and SSH from the operator hosts only: the desktops canary is the control where the play lists it as one, and every other canary is refused ([egress proxy](egress-proxy.md#the-zone)) |
 | `desktops-play-minecraft`, `desktops-services-kms`, `<zone>-to-…-denied` | Desktops, then zones without the host | Minecraft on `play` and KMS on `services` connect from desktops only. Tagged `listener`: they pass only while something listens |
 
 ### The coding zone's DNS
@@ -92,11 +95,11 @@ The gateway's resolver forwards the internal zones, so the play does not pass th
 
 The scratch zone leases a scratch gateway on the node its WAN (VLAN 10, [`opnsense-gateway.md`](tofu/opnsense-gateway.md#zones-and-interfaces)). It has the same smoke, SSH, Internet and pair flows as any zone, and its canary at `.8` is refused the node's ports beside the desktops canary's controls, since only the reserved `192.168.10.2` passes.
 
-No run tries them: a scratch gateway has no interface for the zone, so the plan builds no canary, and production has none in VLAN 10 since no flow enters the zone ([ADR 0120](../../decisions/0120-where-a-scratch-gateway-on-the-node-gets-its-wan/revision-000.md)). A production run leaves them out with `--without-canary scratch`; the play's policy tests check the zone's rules.
+No run tries them: a scratch gateway has no interface for the zone, so the plan builds no canary, and production has none in VLAN 10 since no flow enters the zone ([ADR 0120](../../decisions/0120-scratch-gateway-wan.md)). A production run leaves them out with `--without-canary scratch`; the play's policy tests check the zone's rules.
 
 ### The node flows
 
-Neither the DMZ's nor the coding zone's rules pass a private range, and the node's management address is inside one. The allow flows are the denies' controls, so the denies pass only where the play admits the desktops canary as an operator host and the node answers the gateway's WAN address ([the DMZ probe](scratch-gateway-runs.md#the-dmz-probe), [the coding-agent zone run](scratch-gateway-runs.md#the-coding-agent-zone-run)).
+Neither the DMZ's, the coding zone's nor the egress zone's rules pass a private range, and the node's management address is inside one. The allow flows are the denies' controls, so the denies pass only where the play admits the desktops canary as an operator host and the node answers the gateway's WAN address ([the DMZ probe](scratch-gateway-runs.md#the-dmz-probe), [the coding-agent zone run](scratch-gateway-runs.md#the-coding-agent-zone-run), [the egress zone run](scratch-gateway-runs.md#the-egress-zone-run)).
 
 ### Tags
 

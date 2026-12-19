@@ -45,7 +45,7 @@ TOPICS = {
     "documentation-process": "Documentation & process",
 }
 
-ADR_REVISION_STATUS = {"working", "approved", "accepted", "superseded", "abandoned", "retired"}
+ADR_REVISION_STATUS = {"working", "approved", "accepted", "abandoned", "retired"}
 PROJECT_LIFECYCLE_STATUS = {"not-started", "de-risking", "building", "done"}
 
 # Kinds are decided by path: a lineage revision or a project.
@@ -62,14 +62,13 @@ VALID_STATUS = {
 }
 KIND_TYPE = {"adr-revision": "adr", "project": "project", "exploration": "exploration"}
 
-REVISION_PATH_RE = re.compile(r"docs/decisions/(\d{4})-[a-z0-9-]+/revision-(\d{3})\.md$")
-LINEAGE_DIR_RE = re.compile(r"^\d{4}-[a-z0-9-]+$")
-REVISION_FILE_RE = re.compile(r"^revision-(\d{3})\.md$")
+# A lineage is one `NNNN-slug.md`, and a pending revision is a full copy beside it, `NNNN-slug.next.md`.
+FLAT_PATH_RE = re.compile(r"docs/decisions/(\d{4})-[a-z0-9-]+(\.next)?\.md$")
+FLAT_NAME_RE = re.compile(r"^(\d{4})-[a-z0-9-]+?(\.next)?\.md$")
 ADR_ID_RE = re.compile(r"^ADR-\d{4}$")
 SHORT_NAME_MAX = 40
-# A revision is named by its label: the generation number ("0", "1").
-REVISION_LABEL = r"(?:0|[1-9]\d*)"
-REVISION_REF_RE = re.compile(rf"^(ADR-\d{{4}})/({REVISION_LABEL})$")
+# A pin names a lineage (`ADR-0013`: the file as it stands) or its pending copy (`ADR-0013/next`).
+REVISION_REF_RE = re.compile(r"^(ADR-\d{4})(?:/(next))?$")
 PROJECT_ID_RE = re.compile(r"^PROJ-[a-z0-9-]+$")
 EXPLORATION_ID_RE = re.compile(r"^EXP-([a-z0-9]+(?:-[a-z0-9]+)*)$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -77,12 +76,17 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 BLANKET_PATHS = {"*", "**", "**/*", "*/**", "./**", "./*"}
 
 
+def is_adr_path(posix: str) -> bool:
+    """Whether a repo-relative path is a decision record: a file or its pending copy."""
+    return bool(FLAT_PATH_RE.search(posix))
+
+
 def doc_kind(path: Path) -> str:
     posix = path.as_posix()
-    if REVISION_PATH_RE.search(posix):
+    if FLAT_PATH_RE.search(posix):
         return "adr-revision"
     if "docs/decisions/" in posix:
-        raise SystemExit(f"{path}: docs/decisions/ holds lineage directories (NNNN-slug/revision-NNN.md) only")
+        raise SystemExit(f"{path}: docs/decisions/ holds decision files (NNNN-slug.md, NNNN-slug.next.md) only")
     if "docs/projects/" in posix:
         return "project"
     if "docs/explorations/" in posix:
@@ -96,13 +100,6 @@ def _fail(path: Path, msg: str) -> None:
 
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
-
-
-def ref_label(value: object) -> str | None:
-    """Normalizes a revision reference from frontmatter — an integer generation — to its label, or None if malformed."""
-    if _is_int(value) and value >= 0:
-        return str(value)
-    return None
 
 
 def _require_text(path: Path, data: dict, field: str) -> None:
@@ -131,12 +128,17 @@ def _relies_on(path: Path, data: dict) -> None:
 
 
 def _validate_revision(path: Path, data: dict) -> None:
-    m = REVISION_PATH_RE.search(path.as_posix())
-    lineage_no, revision_no = m.group(1), int(m.group(2))
+    flat = FLAT_PATH_RE.search(path.as_posix())
+    lineage_no = flat.group(1)
     if data["id"] != f"ADR-{lineage_no}":
-        _fail(path, f"id '{data['id']}' doesn't match its directory (expected ADR-{lineage_no})")
-    if data.get("revision") != revision_no or not _is_int(data.get("revision")):
-        _fail(path, f"'revision' must be {revision_no}, matching its filename")
+        _fail(path, f"id '{data['id']}' doesn't match its file name (expected ADR-{lineage_no})")
+    if not _is_int(data.get("revision")) or data["revision"] < 0:
+        _fail(path, "'revision' must be the generation, a whole number from 0")
+    for gone in ("supersedes", "superseded_by"):
+        if gone in data:
+            _fail(path, f"'{gone}' is not a field: the revision log says what a revision replaced")
+    if flat.group(2) and data["status"] not in ("working", "approved"):
+        _fail(path, "a pending copy (.next.md) is 'working' or 'approved'")
     if "candidate" in data:
         _fail(path, "'candidate' is no longer a field: competing solutions are weighed in an exploration")
     if data.get("topic") not in TOPICS:
@@ -146,15 +148,6 @@ def _validate_revision(path: Path, data: dict) -> None:
     _require_text(path, data, "short")
     if data["short"] != data["short"].strip() or "\n" in data["short"] or len(data["short"]) > SHORT_NAME_MAX:
         _fail(path, f"'short' must be one line of at most {SHORT_NAME_MAX} characters, with no surrounding spaces")
-    for field in ("supersedes", "superseded_by"):
-        if field in data:
-            label = ref_label(data[field])
-            if label is None or int(label) == revision_no:
-                _fail(path, f"'{field}' must name a revision in another generation of this lineage (like 0 or 1), not {revision_no}")
-    if data["status"] == "superseded" and "superseded_by" not in data:
-        _fail(path, "status: superseded needs a 'superseded_by' revision")
-    if "superseded_by" in data and data["status"] != "superseded":
-        _fail(path, "'superseded_by' is only valid with status: superseded")
     for removed in ("narrows", "related"):
         if removed in data:
             _fail(path, f"'{removed}' is no longer a field: a connection between lineages is a link in the text, and a dependence is 'relies_on'")
@@ -183,11 +176,11 @@ def _validate_project(path: Path, data: dict) -> None:
         if removed in data:
             _fail(path, f"'{removed}' is no longer a field: an order between projects is a depends_on, or it is not recorded")
     if "decision" in data and not (isinstance(data["decision"], str) and REVISION_REF_RE.match(data["decision"])):
-        _fail(path, "'decision' must be a single revision reference like ADR-0013/2")
+        _fail(path, "'decision' must be a single reference like ADR-0013 or ADR-0013/next")
     if "also_implements" in data:
         refs = data["also_implements"]
         if not isinstance(refs, list) or not refs or not all(isinstance(r, str) and REVISION_REF_RE.match(r) for r in refs):
-            _fail(path, "'also_implements' must be a non-empty list of revision references like ADR-0013/2")
+            _fail(path, "'also_implements' must be a non-empty list of references like ADR-0013 or ADR-0013/next")
     if "allowed_paths" in data:
         paths = data["allowed_paths"]
         if not isinstance(paths, list) or not paths or not all(isinstance(p, str) and p.strip() for p in paths):
@@ -277,27 +270,27 @@ class Revision:
 @dataclass(frozen=True)
 class Lineage:
     number: str
-    dir: Path
-    revisions: tuple[Revision, ...]
+    dir: Path  # the lineage's file
+    revisions: tuple[Revision, ...]  # the file, then its pending copy if there is one
+
+    @property
+    def slug(self) -> str:
+        return self.dir.stem
+
+    def pin(self, ref: str | None) -> Revision | None:
+        """The revision a pin names: the file as it stands for a bare pin, the pending copy for `next`."""
+        if ref is None:
+            return self.current()
+        pending = self.pending_successors()
+        return pending[0] if pending else None
 
     @property
     def id(self) -> str:
         return f"ADR-{self.number}"
 
-    def get(self, ref: object) -> Revision | None:
-        label = ref_label(ref)
-        return next((r for r in self.revisions if r.label == label), None) if label is not None else None
-
     def current(self) -> Revision:
-        """The revision a reader should treat as this problem's solution:
-        the accepted (or retired) one, else the newest one still being
-        worked, else the newest of whatever remains.
-        """
-        for statuses in (("accepted", "retired"), ("working", "approved")):
-            matching = [r for r in self.revisions if r.status in statuses]
-            if matching:
-                return matching[-1]
-        return self.revisions[-1]
+        """The revision a reader should treat as this problem's solution: the file's."""
+        return self.revisions[0]
 
     def pending_successors(self) -> list[Revision]:
         current = self.current()
@@ -308,18 +301,29 @@ def _read_lineages(root: Path) -> list[Lineage]:
     decisions = root / "docs" / "decisions"
     if not decisions.is_dir():
         return []
+    return sorted(_read_flat_lineages(decisions), key=lambda lineage: (lineage.number, lineage.dir.name))
+
+
+def _read_flat_lineages(decisions: Path) -> list[Lineage]:
+    """The single-file records: each `NNNN-slug.md`, with its pending `NNNN-slug.next.md` copy if there is one."""
     lineages = []
-    for lineage_dir in sorted(p for p in decisions.iterdir() if p.is_dir() and LINEAGE_DIR_RE.match(p.name)):
-        revisions = []
-        for f in lineage_dir.glob("*.md"):
-            m = REVISION_FILE_RE.match(f.name)
-            if not m:
-                raise SystemExit(f"{f}: lineage directories hold only revision-NNN.md files")
-            revisions.append(Revision(f, int(m.group(1)), read_frontmatter(f)))
-        revisions.sort(key=lambda r: r.number)
-        if not revisions:
-            raise SystemExit(f"{lineage_dir}: lineage directory has no revision files")
-        lineages.append(Lineage(lineage_dir.name[:4], lineage_dir, tuple(revisions)))
+    names = {p.name for p in decisions.glob("*.md")}
+    for name in sorted(names):
+        m = FLAT_NAME_RE.match(name)
+        if not m or is_template(name):
+            continue
+        if m.group(2):
+            if name.replace(".next.md", ".md") not in names:
+                raise SystemExit(f"{decisions / name}: a pending copy needs the file it replaces, {name.replace('.next.md', '.md')}")
+            continue
+        path = decisions / name
+        fm = read_frontmatter(path)
+        revisions = [Revision(path, fm["revision"], fm)]
+        pending = decisions / name.replace(".md", ".next.md")
+        if pending.is_file():
+            fm = read_frontmatter(pending)
+            revisions.append(Revision(pending, fm["revision"], fm))
+        lineages.append(Lineage(name[:4], path, tuple(revisions)))
     return lineages
 
 

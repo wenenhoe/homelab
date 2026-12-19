@@ -38,11 +38,11 @@ cd tools && uv run python -m doc_scripts.generate_doc_indexes
 Nothing is stored for what the views compute:
 
 - **Project tables:** the Unblocks counts, Status and Blocker cells, row order, and the approved-first order of decisions come from frontmatter alone.
-- **Reliance:** the index's "Relies on" note, and a project's "rests on ADR-NNNN (state)" label while its revision has an unmet `relies_on:` ([ADR 0082 (Choosing the next project)](../../decisions/0082-choosing-which-project-to-take-up-next/revision-002.md)).
-- **Cites and cited by:** the index's "Cites" and "Cited by" notes and the same two rows in a decision page's header. A lineage cites the lineages that the links in the text of its current revision name, a link to any revision of a lineage counting for the lineage, and is cited by those whose current revision links it. A link in a superseded revision, frontmatter and a link to itself are not read, so a lineage that cites nothing and is cited by nothing has neither ([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-008.md)). The links are read as [the drift check](#docs-drift-check) reads them.
+- **Reliance:** the index's "Relies on" note, and a project's "rests on ADR-NNNN (state)" label while its revision has an unmet `relies_on:` ([ADR 0082 (Choosing the next project)](../../decisions/0082-choosing-the-next-project.md)).
+- **Cites and cited by:** the index's "Cites" and "Cited by" notes and the same two rows in a decision page's header. A record cites the records that the links in the text of its file name, a link to its pending copy counting for the record, and is cited by those whose file links it. Frontmatter and a link to itself are not read, so a lineage that cites nothing and is cited by nothing has neither ([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)). The links are read as [the drift check](#docs-drift-check) reads them.
 - **Roadmap:** a row per initiative in the numbered list under [`## Initiatives`](../../projects/README.md#initiatives), then one for the projects that declare `standalone:` when there are any, and one for projects with neither. A project is In progress (building or de-risking), Startable (not started, Blocker `—`) or Waiting; a done one is not shown. That list is the only stored order.
 
-The generator writes nothing, naming each problem, when a `super_project` is missing from the list, an initiative is listed twice or unused, or two lineage directories share a number (see the [renumber helper](project-checks.md#renumbering-a-patch-series-lineages)). A stale view fails the commit and shows the diff.
+The generator writes nothing, naming each problem, when a `super_project` is missing from the list, an initiative is listed twice or unused, or two records share a number (see the [renumber helper](project-checks.md#renumbering-a-patch-series-lineages)). A stale view fails the commit and shows the diff.
 
 ## Docs drift check
 
@@ -60,8 +60,8 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | CI jobs | The [Jobs table](../engineering/ci/pipeline.md#jobs) misses a `pr-checks.yml` job other than `detect-changes` and `trivy-scan` |
 | Scheduled jobs | The Schedule overview table of [`scheduled-jobs.md`](../engineering/ci/scheduled-jobs.md#schedule-overview) lacks a row for a workflow with a `schedule` trigger, has a row for one without, or gives a cron that differs from the workflow's |
 | Service records | An `app_catalog` entry's `doc:` is missing, or the doc lacks a non-empty `Dependencies`, `Data`, `Exposure`, `Threat model`, `Observability`, `Disaster recovery` or `Lifecycle` section, in that order ([below](#service-records)) |
-| Fetch hosts | An entry of [`.claude/fetch-hosts.json`](../../../.claude/fetch-hosts.json) has a host the guard would not match (not lowercase, a wildcard, a path), repeats a host, has a `path_prefix` that does not start and end with `/`, or has a `for` that is not `app:<name>` (a key of `app_catalog`), `role:<name>` (a directory of `ansible/roles/`) or `path:<path>` naming something that exists. An acknowledged app is gone, has a host too, or has no reason. A host differs from the table under [Fetching a page](../engineering/hosted-sessions.md#fetching-a-page). An app with no host and no acknowledgement is a warning, not a failure, because a new host widens what the subagent can read and naming one is the maintainer's decision, which a failing run would turn into an entry written to satisfy the check ([ADR 0122 revision 2](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-002.md), [`doc_fetch_hosts.py`](../../../tools/doc_scripts/doc_fetch_hosts.py)) |
-| NIST alignment | An ADR linked from [`nist-800-53-alignment.md`](../security/policy/nist-800-53-alignment.md) is `superseded` |
+| Fetch hosts | An entry of [`.claude/fetch-hosts.json`](../../../.claude/fetch-hosts.json) has a host the guard would not match (not lowercase, a wildcard, a path), repeats a host, has a `path_prefix` that does not start and end with `/`, or has a `for` that is not `app:<name>` (a key of `app_catalog`), `role:<name>` (a directory of `ansible/roles/`) or `path:<path>` naming something that exists. An acknowledged app is gone, has a host too, or has no reason. A host differs from the table under [Fetching a page](../engineering/hosted-sessions.md#fetching-a-page). An app with no host and no acknowledgement is a warning, not a failure, because a new host widens what the subagent can read and naming one is the maintainer's decision, which a failing run would turn into an entry written to satisfy the check ([ADR 0122 revision 2](../../decisions/0122-where-coding-agent-work-runs.md), [`doc_fetch_hosts.py`](../../../tools/doc_scripts/doc_fetch_hosts.py)) |
+| NIST alignment | An ADR linked from [`nist-800-53-alignment.md`](../security/policy/nist-800-53-alignment.md) has no row under its `Reviewed at`, or its revision has risen past the row |
 | Policy flow names | A row of the [zone policy](../infra/tofu/opnsense-gateway.md#zone-policy) lacks a unique flow name, a link to that section names no flow, or a doc linking the gateway doc cites a row by number ([`doc_policy_flows.py`](../../../tools/doc_scripts/doc_policy_flows.py)) |
 
 ### Links and mentions
@@ -80,11 +80,12 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 
 | Check | Fails when |
 | :--- | :--- |
-| Lineages | A lineage breaks [its rules](../../decisions/README.md#lineages-and-revisions) or [states](../../decisions/README.md#revision-states): a missing generation, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a `narrows` or `related` field, which no longer exists, a bad `former_ids`, or a lineage absent from the index |
-| Headings | Revision 0 does not open `# NNNN. <title>`, or a revision has a `**Status:**` line |
+| Lineages | A lineage breaks [its rules](../../decisions/README.md#records) or [states](../../decisions/README.md#states): a pending copy that is not one revision on from its file, two `approved`, `title`, `short` or `topic` differing between the file and its copy, a repeated `short`, a `supersedes`, `superseded_by`, `narrows` or `related` field, none of which exists, a bad `former_ids`, a log that breaks [its rules](../../decisions/README.md#records), or a record absent from the index |
+| Headings | A record does not open `# NNNN. <title>`, or has a `**Status:**` line |
 | Assumptions | An `approved` or `accepted` revision has a bullet under `Assumptions` ([the gate](../../decisions/README.md#assumptions)) |
 | Weight | `weight` is not `full` or `light`, or a `light` revision has a forbidden section or exceeds `LIGHT_MAX_WORDS` ([weights](../../decisions/README.md#weights)) |
-| Superseded shape | A `superseded` revision has a section beyond [the frozen ones](../../decisions/README.md#superseded-revisions) |
+| Revision log | A [single-file record](../../decisions/README.md#records) lacks `## Revision log` as its last section, has rows that do not run from its `revision:` down to 0 or lack the columns, a date or a reason where one is required, or has a pending copy whose rows below its own differ from the file's ([`doc_log.py`](../../../tools/doc_scripts/doc_log.py)) |
+| Pending copy | A `.next.md` has no file beside it, is not one revision on from it, or a `light` record is `approved` |
 
 ### Projects
 
@@ -95,22 +96,16 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Non-build stages | A stage matching `STAGE_KINDS` in `doc_scope.py` is not `Done` ([what a stage is](../../projects/README.md#what-a-stage-is)) |
 | Plan | A project whose decision is `working` lacks `plan: draft` |
 
-### Reliance, warnings and fixing
+### Reliance and warnings
 
 A declared `relies_on:` on an `approved` or `accepted` revision is met when every target lineage has an `accepted` revision ([relying on a lineage](../../decisions/README.md#relying-on-another-lineage), [`doc_reliance.py`](../../../tools/doc_scripts/doc_reliance.py)). A `working` revision is never checked, and `related:` and prose links are never read as reliance. Two things read it, for different entries:
 
 - **A reliance a change adds fails.** The [new reliance check](project-checks.md#new-reliance-check) compares with the base branch and fails an entry that was not already in an `approved` or `accepted` revision there, whose target has no `accepted` revision. It is one of the checks `check_doc_change` runs, in the commit hook and the pull request job.
-- **A reliance that already stands is a warning.** `check_doc_drift.py` prints an unmet one as a `::warning::` and does not change the exit status. `--strict` makes each one an error; no hook or workflow passes it yet. The change that clears the last standing entry switches CI to `--strict`, and the paragraph on the warning goes with it ([ADR 0080 revision 1](../../decisions/0080-approved-decisions-resting-on-unfinished-ones/revision-001.md)).
-
-`--fix` first cuts every superseded revision down to its frozen sections, then runs the checks:
-
-```bash
-cd tools && uv run python -m doc_scripts.check_doc_drift --fix
-```
+- **A reliance that already stands is a warning.** `check_doc_drift.py` prints an unmet one as a `::warning::` and does not change the exit status. `--strict` makes each one an error; no hook or workflow passes it yet. The change that clears the last standing entry switches CI to `--strict`, and the paragraph on the warning goes with it ([ADR 0080 revision 1](../../decisions/0080-reliance-on-working-decisions.md)).
 
 ### Service records
 
-A section that does not apply says so and why, and one not known yet says `Unknown:`; only an empty one fails. Other sections may sit between, and several apps may name one record. The check does not test that a section is true ([ADR 0100](../../decisions/0100-recording-how-a-system-is-integrated/revision-000.md), [`doc_records.py`](../../../tools/doc_scripts/doc_records.py)). The shape of `doc:` is [the catalog rules'](../engineering/ci/gates.md#app-catalog-rules).
+A section that does not apply says so and why, and one not known yet says `Unknown:`; only an empty one fails. Other sections may sit between, and several apps may name one record. The check does not test that a section is true ([ADR 0100](../../decisions/0100-recording-a-system-s-integration.md), [`doc_records.py`](../../../tools/doc_scripts/doc_records.py)). The shape of `doc:` is [the catalog rules'](../engineering/ci/gates.md#app-catalog-rules).
 
 ## Moved-file check
 
@@ -119,7 +114,7 @@ A section that does not apply says so and why, and one not known yet says `Unkno
 | Where the old name is | Result |
 | :--- | :--- |
 | Outside `docs/decisions/` | Fails, giving the new path or saying it was removed |
-| In a decision revision | The name stays; its first mention needs `(renamed: new)`, `(removed)` or `(removed; replaced by: new)` after it. A link to the current file stands in, and a table row needs none ([editing a revision](../../decisions/README.md#editing-a-revision)) |
+| In a decision revision | The name stays; its first mention needs `(renamed: new)`, `(removed)` or `(removed; replaced by: new)` after it. A link to the current file stands in, and a table row needs none ([editing a revision](../../decisions/README.md#editing-a-record)) |
 
 It checks the whole tree against the whole history on every run, so a reference that went stale is caught by the next run. CI fetches the history (`fetch-depth: 0`); in a shallow clone the check says so and passes.
 
@@ -128,7 +123,8 @@ It checks the whole tree against the whole history on every run, so a reference 
 [`tools/doc_scripts/check_retired_numbers.py`](../../../tools/doc_scripts/check_retired_numbers.py), a local pre-commit hook like the
 drift check, so CI runs it in `pre-commit-checks`. A decision number is
 retired when its lineage was merged into another (it is that lineage's
-`former_ids`). Nothing redirects it, and the
+`former_ids`), or when its record left the set and was listed in
+[`retired-numbers.md`](../../decisions/retired-numbers.md). Nothing redirects it, and the
 drift check reads link targets, not text, so a stale
 number written as text passed it. This reads every tracked or new text file,
 code, workflows and config included, and fails on:
@@ -145,7 +141,7 @@ generated indexes print, the hyphenated id inside a markdown fence (a schema
 example uses arbitrary ids), and `tools/tests/doc_scripts/`, whose fixtures
 use arbitrary numbers.
 
-A reference inside a frozen section of an `accepted` or `superseded` revision
+A reference inside a frozen section of an `accepted` record
 (see the [accepted records check](project-checks.md#accepted-records-check)) is fixed like any
 other, but the commit that fixes it carries an `Editorial-Fix: <path>` trailer
 or the `project-checks` job fails the pull request. The error says so. The
@@ -181,7 +177,7 @@ only, so it works in a shallow clone.
 
 ## Mermaid render check
 
-The other checks read a diagram as text. [`check_mermaid.py`](../../../tools/doc_scripts/check_mermaid.py) renders every `mermaid` block of every tracked `.md` file, leaving out one quoted inside a longer fence ([ADR 0078 (Diagram render check)](../../decisions/0078-checking-that-diagrams-in-docs-render/revision-000.md)).
+The other checks read a diagram as text. [`check_mermaid.py`](../../../tools/doc_scripts/check_mermaid.py) renders every `mermaid` block of every tracked `.md` file, leaving out one quoted inside a longer fence ([ADR 0078 (Diagram render check)](../../decisions/0078-diagram-render-check.md)).
 
 - **Renderer:** the pinned `mermaid-cli` image (`MERMAID_CLI_IMAGE` in the module), the block on stdin, no network, no capabilities. Renovate bumps the tag there, and the [image tag check](../engineering/ci/image-tag-check.md) reads it there.
 - **CI:** the `mermaid-check` job, when a markdown file or the module changed. It passes the pull request's base commit as `--base`, so it renders the blocks the pull request adds or changes, and every block when the module changed. It uses the runner's `python3` and Docker, and is [required directly](../engineering/ci/pipeline.md#requiring-checks-before-merge).

@@ -23,7 +23,7 @@ def test_each_project_has_a_page_and_so_does_the_readme_but_the_template_has_non
 def test_the_header_is_the_front_matter(tree):
     out = page(tree, "one")
     assert '<span class="pill s-building">building</span>' in out
-    assert "<dt>Decision</dt><dd><code>ADR-0001/0</code></dd>" in out
+    assert "<dt>Decision</dt><dd><code>ADR-0001</code></dd>" in out
     assert "<dt>Part of</dt><dd><code>base</code></dd>" in out
     assert '<p class="lede">one summary</p>' in out
 

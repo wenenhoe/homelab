@@ -1,6 +1,6 @@
 # CI Shell Test Pins
 
-The Bats runner and its two helper libraries the shell tests run on, pinned by commit, and the check that each pin is what its release tag names. How it fits the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md). The decision is [ADR 0086 (Shell script tests)](../../decisions/0086-testing-the-control-flow-of-shell-scripts/revision-000.md).
+The Bats runner and its two helper libraries the shell tests run on, pinned by commit, and the check that each pin is what its release tag names. How it fits the pipeline is in [CI: PR Checks](../engineering/ci/pipeline.md). The decision is [ADR 0086 (Shell script tests)](../../decisions/0086-shell-script-tests.md).
 
 [`tools/ci/shell_tests/pins.txt`](../../../tools/ci/shell_tests/pins.txt) holds one entry per line: a GitHub repository, a release tag and the full commit SHA the tag points at. `bats-core`, `bats-support` and `bats-assert` are the entries. A line that isn't `repository tag sha` fails every command below, as does a tag or repository shaped like anything but a release tag or an `owner/name`, since both go to `git` as arguments and the file is changed by pull requests. Two repositories with one name fail too: the name is the directory a fetch clones into.
 
@@ -32,7 +32,7 @@ It reports every entry before it exits non-zero, each failure as an `::error::` 
 
 ## What the check proves
 
-Every entry is at the *listed* tier of [ADR 0107 (Pinned artifact provenance)](../../decisions/0107-knowing-a-pinned-artifact-is-the-publishers/revision-001.md). The check catches a SHA copied wrongly and a tag that was moved. It does not show the commit to be the maintainers': every published copy of the key that signed the `bats-core` and `bats-assert` tags has expired, and `bats-support`'s tag is not signed. A commit the publisher did not intend, behind a tag moved with it, would pass.
+Every entry is at the *listed* tier of [ADR 0107 (Pinned artifact provenance)](../../decisions/0107-pinned-artifact-provenance.md). The check catches a SHA copied wrongly and a tag that was moved. It does not show the commit to be the maintainers': every published copy of the key that signed the `bats-core` and `bats-assert` tags has expired, and `bats-support`'s tag is not signed. A commit the publisher did not intend, behind a tag moved with it, would pass.
 
 ## Where it runs
 

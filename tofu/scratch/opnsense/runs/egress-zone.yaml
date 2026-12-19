@@ -1,0 +1,219 @@
+---
+# The egress zone's boundary on a scratch gateway, from a real VM: a scratch VM with the egress canary's VMID (458, so VLAN 45 and
+# 192.168.45.8) takes that canary's place, as `coding-zone` does for the coding-agent zone, and the zone's flows are tried from it. It shows
+# the zone's own traffic (the gateway's DNS, time and echo, and the Internet), its isolation both ways, that it reaches none of the secrets store,
+# the Minecraft and KMS hosts or the Proxmox node's management ports, and that the trusted tier's proxy address takes its port and SSH from
+# the operator hosts alone: the desktops canary is one in this run and each other zone's canary is refused, beside the desktops canary as control.
+#
+# The proxy's address holds a stand-in listener in the zone's namespace, since no proxy is built on a scratch gateway. The play's flows hold no row
+# from an operator host to any zone's canary, so `opnsense_gateway_flows` here is the play's list with rows added at the end that admit the
+# operator hosts to the canaries, and test_opnsense_egress_zone_run.py fails when it differs from the defaults in anything else. The rows
+# exist only in this scratch run.
+#
+# Needs the node backend, a VLAN-aware bridge, the Ubuntu template and a WAN that reaches the node, as `coding-zone` does.
+name: egress-zone
+description: >-
+  A scratch gateway with the egress zone (VLAN 45) and a scratch VM tagged 45 as its canary: the play applies and a second run with --check
+  reports no change, the VM answers over ssh through the gateway, the zone's own flows pass from it, no other zone's canary reaches it and it
+  reaches none of theirs, the secrets store, the Minecraft and KMS hosts or the node's SSH and API ports, and the proxy's port and SSH are
+  refused to every canary but the desktops one, which is an operator host.
+canary_vm:
+  zone: egress
+gateway:
+  vlans: [11, 20, 25, 30, 35, 40, 45, 50, 55]
+  play_vars:
+    opnsense_gateway_operator_hosts: [192.168.40.250, 192.168.40.8]
+    opnsense_gateway_operator_not_listed_ok: true
+    opnsense_gateway_forward_domains: [host.scratch.lab, lan.scratch.lab]
+    opnsense_gateway_dhcp_reservations:
+      - {name: scratch-reservation, zone: desktops, address: 192.168.40.250, mac: "bc:24:11:00:01:91"}
+    opnsense_gateway_flows:
+      - name: operator hosts to the services zone over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: net_services
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to security for the secrets store
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_security
+        protocol: TCP
+        port: "8200"
+      - name: operator hosts to storage for state and restores
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_storage
+        protocol: TCP
+        port: "443"
+        enabled: false
+      - name: operator hosts to the CD agent over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: cd_agent_hosts
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the Proxmox node
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_proxmox_node
+        protocol: TCP
+        port: proxmox_node_ports
+      - name: CD agent to the services zone over SSH
+        zones: [management]
+        source: cd_agent_hosts
+        destination: net_services
+        protocol: TCP
+        port: "22"
+        enabled: false
+      - name: CD agent to security for the secrets store
+        zones: [management]
+        source: cd_agent_hosts
+        destination: host_security
+        protocol: TCP
+        port: "8200"
+        enabled: false
+      - name: CD agent to storage for the write key
+        zones: [management]
+        source: cd_agent_hosts
+        destination: host_storage
+        protocol: TCP
+        port: "443"
+        enabled: false
+      - name: tailscale router to the operator host 252 over SSH
+        zones: [services]
+        source: host_tailscale
+        destination: host_operator_252
+        protocol: TCP
+        port: "22"
+      - name: desktops to play for Minecraft
+        zones: [desktops]
+        source: net_desktops
+        destination: host_play
+        protocol: TCP
+        port: "25565"
+      - name: desktops to services for KMS
+        zones: [desktops]
+        source: net_desktops
+        destination: host_services
+        protocol: TCP
+        port: "1688"
+      - name: operator hosts to the coding-agent host over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_coding_agent
+        protocol: TCP
+        port: "22"
+      - name: tailscale router to the coding-agent host over SSH
+        zones: [services]
+        source: host_tailscale
+        destination: host_coding_agent
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the trusted-tier proxy
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "3128"
+      - name: CD agent to the trusted-tier proxy
+        zones: [management]
+        source: cd_agent_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "3128"
+        enabled: false
+      - name: operator hosts to the trusted-tier proxy host over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "22"
+      - name: scratch gateway to the Proxmox node
+        zones: [scratch]
+        scratch_wan: true
+        source: host_scratch_gateway
+        destination: host_proxmox_node
+        protocol: TCP
+        port: proxmox_node_ports
+      - name: operator hosts to the egress canary over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: net_egress
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the management canary over SSH
+        zones: [desktops]
+        source: operator_hosts
+        destination: net_management
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the isolated canary over SSH
+        zones: [desktops]
+        source: operator_hosts
+        destination: net_isolated
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the experimental canary over SSH
+        zones: [desktops]
+        source: operator_hosts
+        destination: net_experimental
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the dmz canary over SSH
+        zones: [desktops]
+        source: operator_hosts
+        destination: net_dmz
+        protocol: TCP
+        port: "22"
+      - name: operator hosts to the coding canary over SSH
+        zones: [desktops]
+        source: operator_hosts
+        destination: net_coding
+        protocol: TCP
+        port: "22"
+steps:
+  - {id: vlan-interfaces, vlans: check}
+  - {id: play-apply, play: apply}
+  - {id: play-check, play: check, expect: unchanged}
+  - {id: canary-vm, vm: up}
+  - {id: egress-flows, flows: {tags: [egress]}}
+  - id: egress-isolation
+    flows:
+      ids:
+        - services-to-egress-canary-denied
+        - management-to-egress-canary-denied
+        - isolated-to-egress-canary-denied
+        - experimental-to-egress-canary-denied
+        - dmz-to-egress-canary-denied
+        - coding-to-egress-canary-denied
+        - egress-to-services-canary-denied
+        - egress-to-management-canary-denied
+        - egress-to-isolated-canary-denied
+        - egress-to-experimental-canary-denied
+        - egress-to-dmz-canary-denied
+        - egress-to-coding-canary-denied
+        - egress-to-desktops-canary-denied
+        - egress-to-security-vault-denied
+        - egress-to-play-minecraft-denied
+        - egress-to-services-kms-denied
+  - id: proxy-flows
+    flows:
+      ids:
+        - desktops-egress-proxy-port
+        - desktops-egress-proxy-ssh
+        - services-to-egress-proxy-port-denied
+        - services-to-egress-proxy-ssh-denied
+        - management-to-egress-proxy-port-denied
+        - management-to-egress-proxy-ssh-denied
+        - isolated-to-egress-proxy-port-denied
+        - isolated-to-egress-proxy-ssh-denied
+        - experimental-to-egress-proxy-port-denied
+        - experimental-to-egress-proxy-ssh-denied
+        - dmz-to-egress-proxy-port-denied
+        - dmz-to-egress-proxy-ssh-denied
+        - coding-to-egress-proxy-port-denied
+        - coding-to-egress-proxy-ssh-denied
+  - id: node-probe
+    flows:
+      ids: [egress-to-proxmox-node-ssh-denied, egress-to-proxmox-node-api-denied]

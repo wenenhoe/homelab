@@ -84,12 +84,12 @@ Do not run these fixtures on the controller: they write into the real secret cac
 | unknown backup key | refused, with the nearest valid one; the old `backup.extra_cloud_targets` is refused too |
 | `restart_after` | a list of other apps in the catalog |
 | `recovery_tier` | `1` or absent |
-| `doc` | a markdown path under `docs/topics/`, the app's [service record](../../../decisions/0100-recording-how-a-system-is-integrated/revision-000.md); that it exists with its sections is the [docs drift check's](../../documentation/doc-checks.md#docs-drift-check) |
+| `doc` | a markdown path under `docs/topics/`, the app's [service record](../../../decisions/0100-recording-a-system-s-integration.md); that it exists with its sections is the [docs drift check's](../../documentation/doc-checks.md#docs-drift-check) |
 | wrong shapes | a `volumes`, `backup` or route entry of the wrong shape is reported, not left to crash the check |
 
 The backup-setting rules hold in an app's block, in a host's own `backup:` override in `compose_apps` (which may also empty `volumes`, switching that app's backup off on the host) and in `backup_defaults`. A new `OPEN_ROUTES` entry is a security review, since the route then relies on the app's own authentication; an entry whose route is gone or gated again fails as stale.
 
-It also checks the catalog against the inventory, read as plain YAML ([ADR 0068 (Backup defaults)](../../../decisions/0068-where-per-app-backup-settings-get-their-defaults/revision-000.md)):
+It also checks the catalog against the inventory, read as plain YAML ([ADR 0068 (Backup defaults)](../../../decisions/0068-backup-defaults.md)):
 
 - `backup_defaults` supplies every setting.
 - Every cloud target named is a key of `cloud_sync_targets` in `host_vars/storage.yaml`.
@@ -124,7 +124,7 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 
 ## Playbook tier rules
 
-`ci.gates.playbook_tiers` holds `ansible/tests/playbook_tiers.toml` to the rule of [ADR 0126 (Playbook testing)](../../../decisions/0126-how-a-playbooks-behaviour-is-tested/revision-000.md): every file in `ansible/playbooks/` is listed with the tier that tests its own tasks, so a new playbook cannot go untested unnoticed. What each tier means is in [`ansible-tests.md`](../../testing/ansible-tests.md#playbooks).
+`ci.gates.playbook_tiers` holds `ansible/tests/playbook_tiers.toml` to the rule of [ADR 0126 (Playbook testing)](../../../decisions/0126-playbook-testing.md): every file in `ansible/playbooks/` is listed with the tier that tests its own tasks, so a new playbook cannot go untested unnoticed. What each tier means is in [`ansible-tests.md`](../../testing/ansible-tests.md#playbooks).
 
 | Rule | Fails when |
 | :--- | :--- |
@@ -136,7 +136,7 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 
 ## Flow list rules
 
-`network_checks.rules` checks the flow list in `tools/network_checks/flows.yaml` ([ADR 0094](../../../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)). What it and the loader enforce is in [`network-boundary-checks.md`](../../infra/network-boundary-checks.md#what-the-loader-and-rules-enforce).
+`network_checks.rules` checks the flow list in `tools/network_checks/flows.yaml` ([ADR 0094](../../../decisions/0094-network-boundary-checks.md)). What it and the loader enforce is in [`network-boundary-checks.md`](../../infra/network-boundary-checks.md#what-the-loader-and-rules-enforce).
 
 ## Hook pin rules
 
@@ -146,7 +146,7 @@ The hook runs when the catalog or an inventory file it reads changes. It cannot 
 - a docker hook, one with `language: docker_image` or an id ending in `-docker`, whose `entry` does not name its image as `name:tag@sha256:<digest>`, since the hook repository's manifest names an image by a tag or by none;
 - an `additional_dependencies` entry without an exact version (`name==1.2.3`, or `name@1.2.3` for a Node package), whether written as a flow list or a block list.
 
-A `local` repository has no `rev:`, so only the last rule applies to it. A config that names no hook repository fails. The check is stdlib-only and runs only when the config or the check changes. [Renovate moves the pins](renovate.md#pre-commit-hook-pins), and [ADR 0096 (Pre-commit hook pins)](../../../decisions/0096-knowing-the-pre-commit-hooks-that-run-are-the-reviewed-ones/revision-000.md) says why.
+A `local` repository has no `rev:`, so only the last rule applies to it. A config that names no hook repository fails. The check is stdlib-only and runs only when the config or the check changes. [Renovate moves the pins](renovate.md#pre-commit-hook-pins), and [ADR 0096 (Pre-commit hook pins)](../../../decisions/0096-pre-commit-hook-pins.md) says why.
 
 ## Molecule coverage gate
 
@@ -227,7 +227,7 @@ A tag rule fails unless the Dockerfile has exactly one match that looks like a v
 | :--- | :--- |
 | `check-image-pins` (`ci.images.registry check-pins`) | a compose pin newer than what the Dockerfile will publish; a Molecule scenario naming an unpublished tag; an image with no registry entry; a Dockerfile with none |
 | `check-molecule-image-vars` (`ci.images.molecule_vars`) | an image literal in a scenario's playbooks (Renovate would never bump it); a play using an image variable without loading its file, or loading one it does not use; an image file nothing loads; a play loading an image file that does not exist ([shared image pins](../../testing/molecule-fixtures.md#shared-image-pins)) |
-| `check-image-digests` (`ci.images.digests`) | a reference with no `@sha256` digest; one `name:tag` pinned to two digests; a malformed digest ([ADR 0108](../../../decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-000.md)) |
+| `check-image-digests` (`ci.images.digests`) | a reference with no `@sha256` digest; one `name:tag` pinned to two digests; a malformed digest ([ADR 0108](../../../decisions/0108-images-a-deploy-runs.md)) |
 
 A compose pin may lag its Dockerfile, never lead it: a Renovate bump of a Dockerfile merges first, and the pin follows in a second pull request once the tag exists. `check-image-digests` reads the same references as the weekly [image tag check](image-tag-check.md). A few images stay on floating tags, each with its reason in `FLOATING` in `digests.py`, and an entry nothing names fails. A reference that cannot be pinned (a template, `scratch`, a `:local` build) is skipped.
 

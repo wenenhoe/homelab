@@ -6,7 +6,7 @@ status: not-started
 plan: draft
 blocked: false
 summary: Remove every infrastructure credential from VM 401 and destroy it, once the operator host has taken the controller and landing no longer needs the VM.
-decision: ADR-0056/0
+decision: ADR-0056
 super_project: controller-separation
 depends_on:
   - project: PROJ-operator-host-takeover
@@ -17,15 +17,15 @@ depends_on:
 
 # VM 401 Retirement
 
-Makes the clean cut that [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md) describes: after this, VM 401 no longer exists and holds nothing that authenticates to infrastructure or writes to the repository. The plan is a draft until it is confirmed against that revision, now approved. Staged because revoking the credentials and destroying the VM are separate changes, and the destruction follows proof that nothing still needs the VM.
+Makes the clean cut that [ADR 0056 (Workstation credentials)](../decisions/0056-workstation-credentials.md) describes: after this, VM 401 no longer exists and holds nothing that authenticates to infrastructure or writes to the repository. The plan is a draft until it is confirmed against that revision, now approved. Staged because revoking the credentials and destroying the VM are separate changes, and the destruction follows proof that nothing still needs the VM.
 
 ## Scope
 
-Retiring VM 401's copies of the controller credentials and its push credential, and decommissioning the VM. Not in scope: the operator host ([`operator-host.md`](../topics/infra/operator-host.md), [`operator-host-takeover.md`](operator-host-takeover.md)), Gatehouse ([`gatehouse.md`](gatehouse.md)) and landing from a VM ([`landing-from-a-vm.md`](../topics/engineering/landing-from-a-vm.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md)).
+Retiring VM 401's copies of the controller credentials and its push credential, and decommissioning the VM. Not in scope: the operator host ([`operator-host.md`](../topics/infra/operator-host.md), [`operator-host-takeover.md`](operator-host-takeover.md)), Gatehouse ([`gatehouse.md`](gatehouse.md)) and landing from a VM ([`landing-from-a-vm.md`](../topics/engineering/landing-from-a-vm.md)), deleting the AppRole ([`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)), and Tofu credential custody ([ADR 0048 (Tofu credentials)](../decisions/0048-tofu-credentials.md)).
 
 ## Decision
 
-Implements [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md), `approved`. Landing from a VM, the other half of the revision, is built and described in [`landing-from-a-vm.md`](../topics/engineering/landing-from-a-vm.md), so closing this project accepts the revision.
+Implements [ADR 0056 (Workstation credentials)](../decisions/0056-workstation-credentials.md), `approved`. Landing from a VM, the other half of the revision, is built and described in [`landing-from-a-vm.md`](../topics/engineering/landing-from-a-vm.md), so closing this project accepts the revision.
 
 ## Execution plan
 

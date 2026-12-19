@@ -61,10 +61,10 @@ dangling one.
 ## Initiatives
 
 The initiatives, in the order the [Roadmap](https://wenenhoe.github.io/homelab/project-planning/#roadmap) lists them, each with what it delivers. The order says where to look first, not that a later initiative waits for an earlier one. A project's `super_project:` is one of these names, and the generator fails when it is missing here, listed twice or used by no project
-([ADR 0082 (Choosing the next project)](../decisions/0082-choosing-which-project-to-take-up-next/revision-002.md)).
+([ADR 0082 (Choosing the next project)](../decisions/0082-choosing-the-next-project.md)).
 
 1. `controller-separation` — the controller's work moved off VM 401 to an operator host and a managed workstation.
-2. `pull-based-cd` — production deploys run by a dedicated CD agent that pulls from the repository.
+2. `pull-based-cd` — production deploys run by a self-hosted forge that mirrors the repository, each job on a runner that holds only that job's identity.
 3. `tofu-vm-provisioning` — the gateway, the Proxmox node and the Windows machines built from this repository.
 4. `off-site-monitoring` — monitoring that keeps working when the lab or the site is lost.
 5. `coding-agent-host` — a coding agent on its own isolated host, reached only through a reviewed path.
@@ -122,7 +122,7 @@ reads "waiting on" that revision, derived the same way. A project whose
 decision revision declares a `relies_on:` that is not yet met reads "rests on
 ADR-NNNN (working)", naming the target and its state, in the same cell and
 derived the same way; it never stops the project by itself
-([ADR 0080 (Reliance on working decisions)](../decisions/0080-approved-decisions-resting-on-unfinished-ones/revision-000.md)). A risk —
+([ADR 0080 (Reliance on working decisions)](../decisions/0080-reliance-on-working-decisions.md)). A risk —
 something that could cause rework but blocks nothing now — goes in the
 doc's Risks list instead.
 
@@ -130,7 +130,7 @@ The generated views derive one more thing from the same fields.
 **Unblocks** is the number of existing projects that wait on a project,
 directly or through a chain of `depends_on`. It is not stored, and no field
 carries a priority
-([ADR 0082 (Choosing the next project)](../decisions/0082-choosing-which-project-to-take-up-next/revision-002.md)).
+([ADR 0082 (Choosing the next project)](../decisions/0082-choosing-the-next-project.md)).
 
 ## What a stage is
 
@@ -185,9 +185,9 @@ A project's `decision:` is singular and gating — it's the one
 stage's exit condition can still set a *different* lineage's revision
 to `accepted` as a side effect; when it does, add that revision to
 `also_implements:` (same format as `decision:`, e.g.
-`ADR-0050/0`) and say so in prose where the stage is described —
+`ADR-0050`) and say so in prose where the stage is described —
 [`coding-agent-access-path.md`](coding-agent-access-path.md)
-(`decision: ADR-0055/0`, `also_implements: [ADR-0050/0]`, whose
+(`decision: ADR-0055`, `also_implements: [ADR-0050]`, whose
 closing PR sets ADR 0050 to `accepted`) is the existing example.
 `also_implements:` doesn't gate anything — `check_doc_drift.py` only
 confirms each entry resolves to a real revision, and the close check reads it
@@ -335,7 +335,7 @@ in `also_implements:`.
 [`check_project_close.py`](../../tools/doc_scripts/check_project_close.py)
 fails a PR that deletes a project doc and does neither; see
 [`docs/topics/documentation/project-checks.md#project-close-check`](../topics/documentation/project-checks.md#project-close-check), and
-[ADR 0037 revision 3 (Decision and project workflow)](../decisions/0037-decision-and-project-documentation-workflow/revision-003.md)
+[ADR 0037 revision 3 (Decision and project workflow)](../decisions/0037-decision-and-project-workflow.md)
 for the reasoning.
 
 That PR condenses the revision first, while it is still `approved` and can
@@ -347,9 +347,9 @@ so a revision left heavy with detail that mattered only while building stays
 heavy until then. Nothing checks that it was done, so it is on the closing
 checklist.
 
-The revision this one supersedes is cut to its frozen sections in the same PR
-([Superseded revisions](../decisions/README.md#superseded-revisions)); the
-drift check fails the PR otherwise.
+When the decision is a pending copy, the same PR replaces the decision's file
+with it and deletes the copy ([Revising an accepted record](../decisions/README.md#revising-an-accepted-record));
+the drift check fails the PR otherwise.
 
 ### Closing checklist
 
@@ -363,8 +363,6 @@ here.
       remove narration, history and text a topic doc now holds, without
       changing what was decided or why. Once `accepted`, only the
       maintainer's compaction pass can shorten it.
-- [ ] If that revision supersedes another, the superseded one is cut to its
-      frozen sections (`check_doc_drift --fix`).
 - [ ] The linked revision is `accepted` (set in the PR that closes the
       last project naming it), another project still names it, or there
       is no decision to settle.

@@ -22,7 +22,7 @@ def repo(root: Path) -> GitRepo:
     repo.git("checkout", "-q", "-b", "main")
     revision(root, LINEAGE, 0, status="working")
     revision(root, "0002-y", 0, status="approved")
-    project(root, "placeholder", status="not-started", decision="ADR-0001/0")
+    project(root, "placeholder", status="not-started", decision="ADR-0001")
     repo.commit("base")
     return repo
 
@@ -30,20 +30,20 @@ def repo(root: Path) -> GitRepo:
 class TestPullRequestMode:
     def test_a_new_not_started_project_on_a_working_decision_fails(self, repo):
         repo.branch()
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001")
         repo.commit("add")
         code, out = repo.pr()
         assert code == 1, out
         assert "docs/projects/fresh.md" in out
-        assert "ADR-0001/0 is working" in out
+        assert "ADR-0001 is working" in out
         assert "plan: draft" in out
 
     @pytest.mark.parametrize(
         ("name", "fields"),
         [
-            pytest.param("approved", {"status": "not-started", "decision": "ADR-0002/0"}, id="on an approved decision"),
-            pytest.param("draft", {"status": "not-started", "decision": "ADR-0001/0", "plan": "draft"}, id="a draft plan on a working decision"),
-            pytest.param("waiting", {"status": "de-risking", "decision": "ADR-0001/0", "plan": "draft"}, id="de-risking draft on a working decision"),
+            pytest.param("approved", {"status": "not-started", "decision": "ADR-0002"}, id="on an approved decision"),
+            pytest.param("draft", {"status": "not-started", "decision": "ADR-0001", "plan": "draft"}, id="a draft plan on a working decision"),
+            pytest.param("waiting", {"status": "de-risking", "decision": "ADR-0001", "plan": "draft"}, id="de-risking draft on a working decision"),
             pytest.param("free", {"status": "not-started"}, id="no decision"),
         ],
     )
@@ -71,9 +71,9 @@ class TestPullRequestMode:
 
     def test_the_decision_becoming_approved_in_the_same_change_passes(self, repo):
         repo.branch()
-        path = repo.root / f"docs/decisions/{LINEAGE}/revision-000.md"
+        path = repo.root / f"docs/decisions/{LINEAGE}.md"
         path.write_text(path.read_text(encoding="utf-8").replace("status: working", "status: approved"), encoding="utf-8")
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", super_project="base")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001", super_project="base")
         repo.commit("approve and add")
         code, out = repo.pr()
         assert code == 0, out
@@ -109,7 +109,7 @@ class TestGrouping:
 
     def test_a_standalone_project_beside_a_project_on_the_same_lineage_fails_with_the_two_ways_out(self, repo):
         repo.branch()
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", standalone="alone")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001", standalone="alone")
         repo.commit("add")
         code, out = repo.pr()
         assert code == 1, out
@@ -120,7 +120,7 @@ class TestGrouping:
         repo.branch()
         path = repo.root / "docs/projects/placeholder.md"
         path.write_text(path.read_text(encoding="utf-8").replace("status: not-started", "status: not-started\nsuper_project: base"), encoding="utf-8")
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", standalone="alone")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001", standalone="alone")
         repo.commit("add")
         code, out = repo.pr()
         assert code == 1, out
@@ -130,7 +130,7 @@ class TestGrouping:
         repo.branch()
         path = repo.root / "docs/projects/placeholder.md"
         path.write_text(path.read_text(encoding="utf-8").replace("status: not-started", "status: not-started\nsuper_project: base"), encoding="utf-8")
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0", plan="draft", super_project="base")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001", plan="draft", super_project="base")
         repo.commit("form an initiative")
         code, out = repo.pr()
         assert code == 0, out
@@ -146,7 +146,7 @@ class TestGrouping:
 
 class TestStagedMode:
     def test_a_staged_new_project_on_a_working_decision_fails(self, repo):
-        project(repo.root, "fresh", status="not-started", decision="ADR-0001/0")
+        project(repo.root, "fresh", status="not-started", decision="ADR-0001")
         repo.git("add", "-A")
         code, out = repo.run_cli("--staged")
         assert code == 1, out
@@ -160,7 +160,7 @@ PLAN = "\n## Execution plan\n\n| # | Stage | Status | Exit condition |\n| :-: | 
 
 
 def write_plan(repo: GitRepo, name: str, stage: str = "Build it", note: str = "it works", **fields) -> None:
-    fields.setdefault("decision", "ADR-0002/0")
+    fields.setdefault("decision", "ADR-0002")
     fields.setdefault("super_project", "base")
     project(repo.root, name, **fields).write_text(
         (repo.root / f"docs/projects/{name}.md").read_text(encoding="utf-8") + PLAN.format(stage=stage, exit=note), encoding="utf-8"

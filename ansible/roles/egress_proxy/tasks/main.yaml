@@ -1,0 +1,62 @@
+---
+# An egress proxy of one tier (ADR 0116, docs/topics/infra/egress-proxy.md). Squid filters on the
+# requested host name only, admits a consumer by the address it sends from and refuses every other
+# request with a 403.
+- name: Check the source and this host's input
+  ansible.builtin.include_tasks: validate.yaml
+
+- name: Apply the host hardening baseline
+  ansible.builtin.include_role:
+    name: host_hardening
+
+- name: Install Squid
+  ansible.builtin.apt:
+    name: squid
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The drop-in notifies a handler that exists only once its role has loaded.
+- name: Load the shared Reload systemd handler
+  ansible.builtin.include_role:
+    name: systemd_reload
+
+# Squid starts as root and drops to its own user, so the sandbox keeps the capabilities that hand-off
+# and the log and spool directories need, and no others. The listener is above 1024, so it needs none to
+# bind. No new privileges, no home directories, a read-only system and no device nodes.
+- name: Create the directory of the unit's drop-in
+  ansible.builtin.file:
+    path: /etc/systemd/system/squid.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Sandbox the Squid unit
+  ansible.builtin.template:
+    src: squid-sandbox.conf.j2
+    dest: /etc/systemd/system/squid.service.d/sandbox.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart Squid
+
+# Written after the drop-in and checked before Squid is told to read it: a configuration that does not
+# parse would leave the proxy down.
+- name: Write the configuration
+  ansible.builtin.template:
+    src: squid.conf.j2
+    dest: /etc/squid/squid.conf
+    owner: root
+    group: proxy
+    mode: "0640"
+    validate: /usr/sbin/squid -k parse -f %s
+  notify: Reload Squid
+
+- name: Run Squid
+  ansible.builtin.systemd:
+    name: squid
+    enabled: true
+    state: started

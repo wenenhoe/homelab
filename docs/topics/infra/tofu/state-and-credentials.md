@@ -14,7 +14,7 @@ repository.
 
 ## Remote state
 
-[ADR 0103](../../../decisions/0103-where-tofus-state-is-held/revision-001.md) decides
+[ADR 0103](../../../decisions/0103-tofu-state-backend.md) decides
 where state lives. [`tofu/backend.tf`](../../../../tofu/backend.tf) declares the `s3`
 backend and holds no secret.
 
@@ -138,7 +138,7 @@ local state file and the copies the rebuilds took. Never export the migrating co
 
 Tofu's own secrets live in a file on the host that runs Tofu, outside the repo and
 outside OpenBao, since Tofu must be able to rebuild the host that runs OpenBao — see
-the [decision](../../../decisions/0048-where-tofu-credentials-live/revision-000.md).
+the [decision](../../../decisions/0048-tofu-credentials.md).
 It is passed with `-var-file`:
 
 ```hcl
@@ -218,7 +218,7 @@ An apply that leaves the order alone does not need it.
 
 ## Snapshot token
 
-[ADR 0089](../../../decisions/0089-how-the-opnsense-gateway-is-configured/revision-000.md) has the gateway VM snapshotted before each apply of the play. A token of its own does that, so a leak of it cannot do what the Tofu token can: it holds the privileges to create, delete and list the snapshots of VM 201 and has no privilege to roll one back, which stays the operator's own act. It is created on the node, outside this repo, and this section is its only record. The file sits beside the credentials file and not in it, because Tofu reads `credentials.tfvars` as variables and the token is not one of its inputs.
+[ADR 0089](../../../decisions/0089-opnsense-configuration.md) has the gateway VM snapshotted before each apply of the play. A token of its own does that, so a leak of it cannot do what the Tofu token can: it holds the privileges to create, delete and list the snapshots of VM 201 and has no privilege to roll one back, which stays the operator's own act. It is created on the node, outside this repo, and this section is its only record. The file sits beside the credentials file and not in it, because Tofu reads `credentials.tfvars` as variables and the token is not one of its inputs.
 
 ```sh
 pveum user add opnsense-snap@pve
@@ -227,4 +227,4 @@ pveum acl modify /vms/201 --users opnsense-snap@pve --roles GatewaySnapshot
 pveum user token add opnsense-snap@pve snapshot --privsep=0
 ```
 
-The token's value is shown once, when it is made. It is a standing credential on the host that runs the play, which is why [ADR 0048](../../../decisions/0048-where-tofu-credentials-live/revision-000.md) is revised when the CD agent first applies the play.
+The token's value is shown once, when it is made. It is a standing credential on the host that runs the play, which is why [ADR 0048](../../../decisions/0048-tofu-credentials.md) is revised when the CD agent first applies the play.

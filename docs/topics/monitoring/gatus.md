@@ -2,7 +2,7 @@
 
 `gatus` is one entry in `app_catalog`, deployed on `security` only. See
 [`docs/topics/deploy/adding-an-app.md`](../deploy/adding-an-app.md) for the general pattern this follows, and
-[ADR 0072](../../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md) for why it is the job-heartbeat monitor.
+[ADR 0072](../../decisions/0072-job-heartbeats.md) for why it is the job-heartbeat monitor.
 
 ## What it's for
 
@@ -179,7 +179,7 @@ not counted, so a signature never stands in for a missing archive ([`backup.md`]
 - **`rclone`, not `mc`:** MinIO archived `mc`'s Docker Hub image.
 - **One push per host:** every app's credential is scoped to the host's `{host}-*` prefix, so a new app on an existing
   host needs no configuration. Why not one checker on `storage`:
-  [ADR 0012 (Backup verification)](../../decisions/0012-verifying-backups-actually-land/revision-000.md).
+  [ADR 0012 (Backup verification)](../../decisions/0012-backup-verification.md).
 - **Thresholds follow the cron:** the `cron_period_hours` filter (`ansible/filter_plugins/`) gives the longest gap
   between two firings, plus `backup_freshness_buffer_hours` for duration and scheduling slack.
 - **One stale app suppresses the whole push;** which one is only visible in the unit's journal.

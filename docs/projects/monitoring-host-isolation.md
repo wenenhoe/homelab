@@ -5,7 +5,7 @@ type: project
 status: building
 blocked: false
 summary: Bring VM 202 under management and move Beszel/Gatus onto a dedicated on-prem host.
-decision: ADR-0042/0
+decision: ADR-0042
 super_project: off-site-monitoring
 allowed_paths:
   - ansible/inventory/inventory.yaml
@@ -28,7 +28,7 @@ Bringing VM 202 under management, and a dedicated on-prem host for Beszel and Ga
 
 ## Decision
 
-Implements [ADR 0042 (Monitoring host loss)](../decisions/0042-monitoring-that-survives-loss-of-the-homelab/revision-000.md), `approved`; this doc tracks build status only.
+Implements [ADR 0042 (Monitoring host loss)](../decisions/0042-monitoring-host-loss.md), `approved`; this doc tracks build status only.
 
 ## Execution plan
 

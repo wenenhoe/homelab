@@ -6,7 +6,7 @@ Which tests a change to the repo's Python needs, what each kind asserts, and how
 | :--- | :--- |
 | This page | Which behaviours get a test, the kinds of test, when a test is redundant, and how coverage and mutation results are read. |
 | [`conventions.md`](../engineering/conventions.md#python-unit-tests) | How a test is written: style, variants, parallel runs, fixtures, doubles, assertions, inputs. |
-| [ADR 0069 (Python test style)](../../decisions/0069-how-python-unit-tests-are-written-and-run/revision-000.md), [ADR 0070 (Test doubles binding)](../../decisions/0070-what-a-unit-tests-doubles-are-bound-to/revision-000.md) | Why the style and the doubles are what they are. |
+| [ADR 0069 (Python test style)](../../decisions/0069-python-test-style.md), [ADR 0070 (Test doubles binding)](../../decisions/0070-test-doubles-binding.md) | Why the style and the doubles are what they are. |
 | [`ansible-tests.md`](ansible-tests.md) | Which layer an Ansible change is tested at, of which a filter or static pytest is the Python one. |
 | [`mutation-testing.md`](mutation-testing.md) | When a mutation run is worth making and why its output stays private. |
 
@@ -72,7 +72,7 @@ These are the properties industry guidance agrees on, and each is a rule this re
 | **Arrange, act, assert** (Given, when, then) | Setup in a fixture or the first lines, one action, assertions last. Two actions in one test are two behaviours unless the second is what the first set up. |
 | **Behaviour, not implementation** | Assert what a caller can observe. A test that breaks when the code is refactored and nothing changed for a caller is asserting the implementation. |
 | **Readable before it is shared** (DAMP, not DRY) | A case written out in full beats one assembled from three helpers. A helper that two files need goes in a [helper module](../engineering/conventions.md#python-unit-tests); a helper for one test is inlined. |
-| **A double that cannot lie about the interface** | [ADR 0070](../../decisions/0070-what-a-unit-tests-doubles-are-bound-to/revision-000.md): the real object first, then a double bound to the real signature. The ordering is Fowler's and Google's: a real object, then a fake, then a stub, then a mock. |
+| **A double that cannot lie about the interface** | [ADR 0070](../../decisions/0070-test-doubles-binding.md): the real object first, then a double bound to the real signature. The ordering is Fowler's and Google's: a real object, then a fake, then a stub, then a mock. |
 | **Fails for one reason** | A test that can fail for two unrelated reasons points at neither. |
 
 ## Building a test, and keeping the suite small

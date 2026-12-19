@@ -30,7 +30,7 @@ is answered by running the real fixtures, not by reading documentation.
   access on the host that runs Molecule.
 - A privileged container created by a daemon whose root is the host's root is
   root-equivalent on that host.
-  [ADR 0004](../decisions/0004-container-access-to-the-docker-api/revision-000.md)
+  [ADR 0004](../decisions/0004-docker-api-access.md)
   already rules out handing raw daemon access to a consumer. Molecule needs a
   runtime where "privileged" is scoped to something the agent may already
   control.
@@ -47,7 +47,7 @@ is answered by running the real fixtures, not by reading documentation.
 2. **Rootless Docker**, where privileged is relative to a user namespace.
 3. **A microVM-private daemon** (`sbx`), where privileged is relative to the
    microVM. It needs nested virtualization and reopens
-   [ADR 0051](../decisions/0051-coding-agent-execution-isolation/revision-000.md).
+   [ADR 0051](../decisions/0051-coding-agent-isolation.md).
 
 ## What has to be checked first
 

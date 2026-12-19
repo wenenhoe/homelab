@@ -69,7 +69,7 @@ class TestErrors:
     def test_a_decision_naming_an_exploration_fails(self, root):
         exploration(root)
         revision(root, "0013-secret-storage", 0, body="See docs/explorations/where-state-lives.md for the options.\n")
-        assert_one_error(explorations.exploration_errors(root), "0013-secret-storage/revision-000.md", "where-state-lives.md")
+        assert_one_error(explorations.exploration_errors(root), "0013-secret-storage.md", "where-state-lives.md")
 
     def test_a_topic_doc_a_comment_and_a_project_naming_one_fail(self, root):
         exploration(root)

@@ -3,7 +3,7 @@
 
 Three questions, asked of the registry (ci.licenses.registry) and the pins the tree
 holds (ci.licenses.pins), for the rule of
-docs/decisions/0090-licences-of-adopted-software/revision-000.md:
+docs/decisions/0090-adopted-software-licences.md:
 
 - Has every pin an entry, and every entry a pin? A pin with none has no licence on
   record, and an entry with no pin is evidence about nothing.

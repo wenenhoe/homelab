@@ -1,0 +1,24 @@
+---
+# The one source of every egress proxy's allowlists (ADR 0116, docs/topics/infra/egress-proxy.md).
+# A proxy renders only the consumers of its own tier, so a name listed for a consumer of one tier never
+# reaches the other tier's configuration. A host that is not a consumer, or has no allowlist, reaches nothing.
+# ansible/tests/test_egress_allowlists.py renders this for every tier and fails on a consumer without an
+# allowlist, an allowlist with no consumer, and a name rendered for a tier it is not listed for.
+
+# The port every proxy listens on, on its own address only.
+egress_proxy_port: 3128
+
+# Each host a proxy serves, keyed by the address it sends from: `name` is the key of its allowlist below,
+# `tier` the proxy that serves it. Each consumer's project adds its own entry here and its own allowlist.
+egress_consumers:
+  # The canary stands for the operator host while that host runs in the desktops zone (VM 401): it is the
+  # desktops canary's address, which a rehearsal lists as an operator host.
+  - { name: canary, tier: trusted, address: 192.168.40.8 }
+
+# A name matches the requested host exactly. A leading dot also matches every name under it, which a
+# consumer that needs a provider's whole domain says on purpose. Every name is one a tool of the repo
+# fetches from: the canary's two are the hosts `uv.lock` names for the Python package index and its files.
+egress_allowlists:
+  canary:
+    - pypi.org
+    - files.pythonhosted.org

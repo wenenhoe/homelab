@@ -21,21 +21,47 @@ def write_doc(root: Path, rel: str, fm: dict, body: str = "# Title\n") -> Path:
     return path
 
 
-def revision(root: Path, lineage: str, number: int, body: str = "# Title\n", **overrides) -> Path:
-    """`lineage` is the directory name, e.g. '0013-secret-storage'."""
+def revision(root: Path, lineage: str, number: int, body: str | None = None, **overrides) -> Path:
+    """A revision of the lineage `lineage` (e.g. '0013-secret-storage') as the file a record has: the file itself, or, for a `working` or `approved`
+    revision after the first, its pending copy."""
+    for gone in ("supersedes", "superseded_by"):
+        overrides.pop(gone, None)
+    status = overrides.get("status", "working")
+    pending = number > 0 and status in ("working", "approved")
+    if body is not None and "## Revision log" not in body:
+        body = body.rstrip("\n") + "\n\n" + log_table(number, accepted=status == "accepted" and not pending)
+    return record(root, lineage, number, body, pending=pending, **{"status": status, **overrides})
+
+
+def log_table(revision_no: int, accepted: bool = True) -> str:
+    """The `## Revision log` of a record at `revision_no`: a row per revision, newest first, every one dated but the file's own unless `accepted`."""
+    rows = [
+        f"| {n} | {f'2026-01-{n + 1:02d}' if n < revision_no or accepted else ''} | What changed in {n} | {'' if n == 0 else f'Why {n}'} |"
+        for n in range(revision_no, -1, -1)
+    ]
+    return "## Revision log\n\n| Rev | Accepted | What changed | Why |\n| :--- | :--- | :--- | :--- |\n" + "\n".join(rows) + "\n"
+
+
+def record(root: Path, slug: str, revision_no: int = 0, body: str | None = None, pending: bool = False, **overrides) -> Path:
+    """A single-file record `docs/decisions/<slug>.md`, or its pending copy `<slug>.next.md`. `slug` is e.g. '0013-secret-storage'."""
+    status = overrides.get("status", "working" if pending else "accepted")
     fm = {
-        "id": f"ADR-{lineage[:4]}",
-        "revision": number,
+        "id": f"ADR-{slug[:4]}",
+        "revision": revision_no,
         "type": "adr",
         "title": "Secret storage",
-        "short": lineage,
-        "solution": f"Solution {number}",
+        "short": slug,
+        "solution": f"Solution {revision_no}",
         "summary": "Where secrets live.",
         "topic": "secrets-store",
-        "status": "working",
+        "status": status,
     }
     fm.update(overrides)
-    return write_doc(root, f"docs/decisions/{lineage}/revision-{number:03d}.md", fm, body)
+    if body is None:
+        body = f"# {slug[:4]}. {fm['title']}\n\n## Problem\n\nWhat has to be true.\n\n## Decision\n\nThe answer.\n\n" + log_table(
+            revision_no, accepted=fm["status"] == "accepted" and not pending
+        )
+    return write_doc(root, f"docs/decisions/{slug}{'.next' if pending else ''}.md", fm, body)
 
 
 def project(root: Path, name: str, **overrides) -> Path:

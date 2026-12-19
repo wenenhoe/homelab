@@ -11,8 +11,8 @@ related: [ADR-0045, ADR-0050, ADR-0051, ADR-0053, ADR-0054, ADR-0055, ADR-0116]
 # Where should the coding-agent host run: on the node, or on a cloud instance?
 
 The coding-agent host is planned as a VM in VLAN 30 on the Proxmox node
-([ADR 0051](../decisions/0051-coding-agent-execution-isolation/revision-000.md),
-[ADR 0053](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md)).
+([ADR 0051](../decisions/0051-coding-agent-isolation.md),
+[ADR 0053](../decisions/0053-coding-agent-network-reach.md)).
 It is the largest single host the node would take on
 ([`node-capacity.md`](node-capacity.md)), and a cloud instance could host it
 instead. Its isolation, egress, management and access each rest on where it
@@ -31,10 +31,10 @@ runs, so the placement is decided before the stages that build it.
   question is therefore how to be ready for that case at the least cost, and the
   stages that build the host can wait for it.
 - **An own host is not the only place.**
-  [ADR 0122](../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-000.md)
+  [ADR 0122](../decisions/0122-where-coding-agent-work-runs.md)
   lets the provider's cloud sessions do this work too, and keeps an own host as
   the fallback. This question is about that host.
-- **It already runs on demand.** [ADR 0054](../decisions/0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md)
+- **It already runs on demand.** [ADR 0054](../decisions/0054-untrusted-host-management.md)
   starts it when the maintainer wants the agent and rebuilds it from its Tofu
   definition each time, so it need not exist between sessions. That fits an
   instance created for a session, and it does not need an always-on cloud host.
@@ -42,7 +42,7 @@ runs, so the placement is decided before the stages that build it.
   on a hypervisor shared with the rest of the lab. A cloud instance shares none of
   that hypervisor and sits in another provider's account.
 - **Egress.** The coding-agent zone reaches the Internet only through the
-  untrusted-tier proxy of [ADR 0116](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md),
+  untrusted-tier proxy of [ADR 0116](../decisions/0116-egress-for-default-deny-zones.md),
   which filters by destination name. A cloud network filters by address, so a
   host there still needs a filtering proxy beside it. The untrusted-tier proxy
   also serves the DMZ, so it cannot leave with the coding-agent host unless the
@@ -63,12 +63,12 @@ runs, so the placement is decided before the stages that build it.
   account would control a session on the host. Whether remote control works
   against a self-hosted host, what credential it leaves there, and how a
   series leaves it (a cloud session sends a file to the user; a remote
-  control session may not) are not known.
+  control session may not) were tried; see "What the trials showed".
 - **What leaves the host.** A series is the only thing that has to. ADR 0050
   keeps a credential that can write to GitHub off the host, and
   `deliver_series` runs only where `CLAUDE_CODE_REMOTE` is `true`, which
   describes a machine that is thrown away. A host built for each session fits
-  that, and [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md)
+  that, and [ADR 0056 (Workstation credentials)](../decisions/0056-workstation-credentials.md)
   uses the same shape for the host that lands a change when Gatehouse is down.
 - **The proxy beside the agent.** ADR 0053 keeps the allowlist on a VM the
   agent cannot reach. A proxy on the same VM, run as another user, can be made
@@ -80,7 +80,8 @@ runs, so the placement is decided before the stages that build it.
   Code's sandbox filters by domain through a proxy outside the sandbox and
   can take its settings from a root-owned file the agent cannot edit, which
   protects the commands it runs and not the Claude process itself. The path of
-  that file and its precedence are to be checked. What a bypass would leak from
+  that file was checked and its precedence over a user file was not; see
+  "What the trials showed". What a bypass would leak from
   a host that holds no credential and a public repository is the Claude token,
   so a short-lived or narrowly scoped one would shrink the loss.
 - **The cloud allowance.** Oracle's documented Always Free Ampere allowance is
@@ -106,7 +107,7 @@ runs, so the placement is decided before the stages that build it.
   list when the choice is made. The allowance therefore decides little about the
   cost of this host; it matters for Wazuh, which runs all month.
 - **Who else wants it.** The security-event pipeline of
-  [ADR 0045](../decisions/0045-security-event-collection-and-alerting/revision-000.md)
+  [ADR 0045](../decisions/0045-security-event-pipeline.md)
   plans the same allowance for Wazuh, at a size now being considered of 2 OCPU
   and 8 GB. Wazuh's documented minimum for a single-node stack is 4 cores and
   8 GB, so 2 OCPU is half the cores. ADR 0045 holds whether it is adequate as an
@@ -173,18 +174,88 @@ runs, so the placement is decided before the stages that build it.
   getting root, and on a cloud network that filters by address only, which is
   why the proxy has to be in the instance. On the node it still takes the
   memory this question started from.
+- **One instance won once and kept.** Creation is attempted until it succeeds,
+  and the instance is then held, so capacity is needed once and not for each
+  session, and a fresh workspace per session is a user or a rootless container
+  on it. It needs the instance to stay busy enough not to be reclaimed, and it
+  bills for what exceeds the allowance. Running a hypervisor on it to create
+  virtual machines is not shown to work: whether the A1 shape offers nested
+  virtualization and whether Proxmox VE supports Arm64 were not established.
 - **A small paid instance outside any free allowance.** Avoids the allowance and
   the Wazuh competition for it, at a monthly cost and the same Arm64 and
   credential questions if it is Arm.
 
+## What the trials showed
+
+The maintainer ran these on an emulated arm64 guest (Ubuntu 24.04, Claude Code
+2.1.352 for `linux-arm64`), because no Ampere capacity could be had. Emulation
+shows what runs on the architecture, not how fast. Capacity was not shown by it.
+
+- **Arm64 sandbox.** `bwrap` runs, the dependency check passes, and Claude Code
+  installs and signs in with the documented installer. On Ubuntu 24.04 the
+  kernel setting that restricts unprivileged user namespaces is on, so the
+  AppArmor profile for `bwrap` is what lets the sandbox start.
+- **A root-owned settings file.** Claude Code read
+  `/etc/claude-code/managed-settings.json`, and the agent's account could not
+  write it, move it, or add a file beside it. Whether it outranks a conflicting
+  value in the agent's own settings was not tested.
+- **Remote control.** `claude remote-control` ran on the guest, appeared in the
+  provider's web app, and answered prompts sent from there. It opens no listener
+  beyond one on loopback owned by the Claude process, and it kept its session
+  for longer than the three minutes the documentation gives for a refused
+  connection while it reached the provider only through a proxy that allowed a
+  single host, `api.anthropic.com`. Refusals of telemetry and connector hosts did
+  not end it.
+- **What it leaves on the host.** The login is a credential file in the agent's
+  home, readable by the agent's user. From the agent's sandboxed shell an open
+  of that file was refused, while `test -r` said it was readable, so a
+  permission check is no evidence. A file outside the project and its decoy
+  token could be read through the file tool after a permission prompt, so the
+  prompt was the only gate. Whether the file tool reads the credential file was
+  not tested. Remote control also synced the account's skills and plugins into
+  the agent's home, including executable scripts, so the account's own skill
+  set is part of what the host runs.
+- **How a series leaves.** A file written in the session was offered as a
+  download in the web app, and so was one named `.series`. `CLAUDE_CODE_REMOTE`
+  was not set in the session, so `deliver_series` would refuse to run there
+  until the host sets it on purpose.
+- **A same-VM proxy under another user.** With `nftables` dropping every packet
+  the agent's user sends except on loopback, a forwarder under another user was
+  the agent's only way out: direct connections and IPv6 were refused, and
+  unsetting the proxy variables did not help. The agent could still resolve
+  names through the local resolver. An account in the `docker` group reached
+  the network anyway, since the daemon makes the connection as root, so the rule
+  covers an agent without root-equivalent access and a container runtime needs
+  one that is rootless.
+- **What a name allowlist cannot tell.** `api.anthropic.com` is one name for
+  every account, so allowing it leaves a path to any account's API, the
+  attacker's own included. This holds for a proxy on the node as much as for one
+  in the cloud.
+- **Capacity.** Over about 17 hours the account's home region, which has one
+  availability domain, refused all 26 attempts to create an Ampere instance
+  with "out of host capacity", at every hour of the day. Two of them were manual
+  and asked for 2 OCPU and 8 GB, and one asked for 1 OCPU and 6 GB; the rest
+  were a loop that asked for 2 OCPU and 8 GB every 30 minutes. The attempts are
+  not independent, since a region out of capacity refuses all of them, so the
+  count does not give a rate. It shows that on that day creation at session
+  start could not be relied on, and it does not show whether a smaller size or
+  another week would differ.
+- **Idle instances.** The Always Free page says Oracle may reclaim an instance
+  that is idle for 7 days: CPU at the 95th percentile, network and, on A1,
+  memory all under 20%. An instance used only during sessions would meet that.
+  The same page says one or two A1 instances are allowed, and that the A1 shape
+  can be resized, so a small instance could be created first and grown. Whether
+  growing needs capacity too is not stated. These were read through a summary of
+  the page and are to be read again before anything relies on them.
+
 ## Leaning
 
-Nothing is chosen. The trials below are the next step, and they need an Oracle
-account and an instance, which only the maintainer can create; the results are
-recorded here as facts, whichever way they come out, and a measured state of a
-live host that shows a gap is placed by
+Nothing is chosen. The trials above show Arm64, remote control and the
+same-VM proxy working on an emulated test guest, and show no Ampere capacity in
+the home region over 17 hours, so the instance created for each session cannot
+be assumed. A measured state of a live host that shows a gap is placed by
 [the classification](../topics/security/policy/data-classification.md#placing-information).
-If they pass, the leaning is:
+If capacity appears, the leaning is:
 
 An instance created for each session, if Arm64 and capacity are shown to work, since
 the host already runs on demand and the node has no room for it. The stages that
@@ -200,17 +271,12 @@ proxy under a separate user is enough for a host with nothing to steal but its
 own token. That is a smaller claim than ADR 0053 makes, and it would need a
 revision of it.
 
-Capacity is now the larger risk than the allowance: a session costs cents when
-billed, but a destroyed instance may not come back. Two cheap trials settle it
-before any stage is built: create the instance and run the sandbox's dependency
-check on it, and repeat the creation at several times of day. If creation fails
-often, the stopped instance and the small paid instance are the options to
-reopen.
+Capacity is the larger risk than the allowance: a session costs cents when
+billed, but a destroyed instance may not come back. The first day found none.
+If a longer, faster count also finds none, the held instance, the stopped
+instance and the small paid instance are the options to take up, and the paid
+one has no capacity to wait for.
 
-The same instance can answer the three claims the options above rest on, and
-none of them needs more than the instance: whether remote control works on it,
-what credential it leaves there and how a series leaves; whether `nftables`
-rules that match the owning user make a proxy under another user the only way
-out, and whether they hold once the agent's account is in a group that is root
-in effect; and where Claude Code reads a root-owned settings file from and
-which settings it takes over the agent's own.
+Still to test on an instance: whether a managed setting outranks a conflicting
+value in the agent's own settings, whether the file tool can read the Claude
+login, and a longer count of creation attempts, faster than 30 minutes.

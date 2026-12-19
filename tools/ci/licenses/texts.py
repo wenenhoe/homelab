@@ -4,7 +4,7 @@ A text is matched on wording the licence itself fixes, after case and spacing
 are normalised, so a copyright line or a project's name in the text does not
 matter. Only the common texts are known. Anything else, a text with a clause
 added or removed included, is not identified, and an unidentified text does
-not pass (docs/decisions/0090-licences-of-adopted-software/revision-000.md).
+not pass (docs/decisions/0090-adopted-software-licences.md).
 """
 
 from __future__ import annotations

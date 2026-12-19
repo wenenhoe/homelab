@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: Windows machines created by OpenTofu from their install media with an unattended answer file rendered in this repository, starting with the desktops and the one with a GPU.
-decision: ADR-0092/0
+decision: ADR-0092
 plan: draft
 super_project: tofu-vm-provisioning
 allowed_paths:
@@ -23,7 +23,7 @@ allowed_paths:
 
 # Windows VMs
 
-Brings the Windows machines under OpenTofu, which today stops at Ubuntu and OPNsense, as [ADR 0092 (Windows VM builds)](../decisions/0092-how-windows-virtual-machines-are-built/revision-000.md) decides. A machine is installed from its media with an answer file this repository renders, so nothing depends on a hand-built template. It is staged because the renderer, the module with its first desktop, and the GPU mapping are separate reviewable changes.
+Brings the Windows machines under OpenTofu, which today stops at Ubuntu and OPNsense, as [ADR 0092 (Windows VM builds)](../decisions/0092-windows-vm-builds.md) decides. A machine is installed from its media with an answer file this repository renders, so nothing depends on a hand-built template. It is staged because the renderer, the module with its first desktop, and the GPU mapping are separate reviewable changes.
 
 ## Scope
 
@@ -33,7 +33,7 @@ Not in this project: backing up a desktop's state, configuration inside the gues
 
 ## Decision
 
-Implements [ADR 0092 (Windows VM builds)](../decisions/0092-how-windows-virtual-machines-are-built/revision-000.md), still `working`. The project stays `not-started` until that revision is `approved`.
+Implements [ADR 0092 (Windows VM builds)](../decisions/0092-windows-vm-builds.md), still `working`. The project stays `not-started` until that revision is `approved`.
 
 ## Execution plan
 

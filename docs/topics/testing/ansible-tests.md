@@ -91,7 +91,7 @@ A scenario needs no platform when every task reads only the control node, the Do
 
 ## Playbooks
 
-The role is the unit for behaviour and the playbook is the unit for ordering ([ADR 0126 (Playbook testing)](../../decisions/0126-how-a-playbooks-behaviour-is-tested/revision-000.md)). A playbook holds its hosts, order, tags and guards, which a [static test](#static-tests) or a CI gate covers. A task with behaviour of its own (a daemon, a changed host or container, idempotence, a rerun after a partial failure) is in a role, whatever number of plays call that role.
+The role is the unit for behaviour and the playbook is the unit for ordering ([ADR 0126 (Playbook testing)](../../decisions/0126-playbook-testing.md)). A playbook holds its hosts, order, tags and guards, which a [static test](#static-tests) or a CI gate covers. A task with behaviour of its own (a daemon, a changed host or container, idempotence, a rerun after a partial failure) is in a role, whatever number of plays call that role.
 
 A playbook may keep its own tasks only for a short one-off operator action with no idempotence story. It is tested by a [scenario on the control node](#scenarios-on-the-control-node) that imports it, or it has a reason for none.
 
@@ -115,7 +115,7 @@ A role with no scenario (`fwupd`, `opnsense_gateway`, `telegram_topic_pins`, the
 | :--- | :--- |
 | A filter's cases | `ansible/tests/test_<filter module>.py` |
 | An invariant across roles, playbooks or inventory | `ansible/tests/test_<subject>.py`, beside the ones above |
-| A module under a role's `library/` or `module_utils/` | `ansible/tests/test_<module>.py`, with the doubles in [ADR 0070](../../decisions/0070-what-a-unit-tests-doubles-are-bound-to/revision-000.md) |
+| A module under a role's `library/` or `module_utils/` | `ansible/tests/test_<module>.py`, with the doubles in [ADR 0070](../../decisions/0070-test-doubles-binding.md) |
 | A role's behavior | `ansible/roles/<role>/molecule/<scenario>/` |
 | Which layer tests a playbook | `ansible/tests/playbook_tiers.toml` |
 | What several scenarios share | `ansible/roles/molecule_helpers/`, never a copy ([`molecule-fixtures.md`](molecule-fixtures.md)) |

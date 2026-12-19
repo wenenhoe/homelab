@@ -5,8 +5,8 @@ type: project
 status: not-started
 blocked: false
 summary: The untrusted-tier egress proxy and the coding-agent zone's resolver in VLAN 45, the flows that reach them from the coding-agent and DMZ zones, the address filter that keys them, and canary probes that check the coding-agent boundary from outside the host.
-decision: ADR-0116/0
-also_implements: [ADR-0053/0]
+decision: ADR-0116
+also_implements: [ADR-0053]
 super_project: coding-agent-host
 allowed_paths:
   - docs/topics/infra/coding-agent-network.md
@@ -46,7 +46,7 @@ The untrusted-tier proxy VM with its allowlist, the coding-agent zone's resolver
 
 ## Decision
 
-Implements [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md), `approved`, which gates this project. It also carries out [ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md), `approved`, named in `also_implements:`: the coding-agent zone's outbound path and resolver are the untrusted tier and its VM. [`coding-agent-network.md`](coding-agent-network.md) builds that revision's zone and this project closes after it, so this project accepts that revision when it closes. Closing needs both revisions `accepted`, or named by a project that remains. [`egress-trusted-tier.md`](egress-trusted-tier.md) and [`operator-host-takeover.md`](operator-host-takeover.md) also name ADR 0116, so it stays `approved` while either remains; whichever of this project and [`operator-host-takeover.md`](operator-host-takeover.md) closes last sets it `accepted`.
+Implements [ADR 0116 (Egress for default-deny zones)](../decisions/0116-egress-for-default-deny-zones.md), `approved`, which gates this project. It also carries out [ADR 0053 (Coding-agent network reach)](../decisions/0053-coding-agent-network-reach.md), `approved`, named in `also_implements:`: the coding-agent zone's outbound path and resolver are the untrusted tier and its VM. [`coding-agent-network.md`](coding-agent-network.md) builds that revision's zone and this project closes after it, so this project accepts that revision when it closes. Closing needs both revisions `accepted`, or named by a project that remains. [`egress-trusted-tier.md`](egress-trusted-tier.md) and [`operator-host-takeover.md`](operator-host-takeover.md) also name ADR 0116, so it stays `approved` while either remains; whichever of this project and [`operator-host-takeover.md`](operator-host-takeover.md) closes last sets it `accepted`.
 
 ## Execution plan
 

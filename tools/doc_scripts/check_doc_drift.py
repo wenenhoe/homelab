@@ -20,14 +20,12 @@ import yaml
 from doc_scripts.doc_citations import PLAIN_MD_LINK_RE, resolve_link
 from doc_scripts.doc_explorations import exploration_errors
 from doc_scripts.doc_fetch_hosts import fetch_host_errors, fetch_host_warnings
-from doc_scripts.doc_frontmatter import GENERATED_VIEWS, doc_kind, is_template, load_lineages, read_frontmatter
+from doc_scripts.doc_frontmatter import FLAT_PATH_RE, GENERATED_VIEWS, doc_kind, is_template, load_lineages
 from doc_scripts.doc_graph import (
-    condense_superseded_revisions,
     heading_errors,
     lineage_errors,
     open_assumption_errors,
     project_errors,
-    superseded_structure_errors,
     weight_errors,
 )
 from doc_scripts.doc_policy_flows import policy_flow_errors
@@ -91,6 +89,8 @@ def check_doc_indexes() -> None:
         for doc in sorted(base.rglob("*.md") if recursive else base.glob("*.md")):
             if doc.name == "README.md" or is_template(doc.name) or doc.relative_to(ROOT).as_posix() in GENERATED_VIEWS:
                 continue
+            if FLAT_PATH_RE.search(doc.relative_to(ROOT).as_posix()):
+                continue  # a decision record is listed by the generated decision index, not by its directory's README
             rel = doc.relative_to(base).as_posix()
             if rel not in index:
                 fail(f"{label}/README.md: {rel} exists but isn't linked in its index")
@@ -426,23 +426,25 @@ def check_adr_link_names() -> None:
                 fail(f"{rel_f}: links ADR {number} as '{name}', but its short name is '{expected}'")
 
 
+NIST_REVIEWED_RE = re.compile(r"^\|\s*(\d{4})\s*\|\s*(\d+)\s*\|\s*$", re.MULTILINE)
+
+
 def check_nist_alignment_currency() -> None:
     """docs/topics/security/policy/nist-800-53-alignment.md links to specific ADRs as
-    evidence for a control mapping; unlike a plain dead link, an ADR
-    being marked superseded doesn't move or delete the file, so
-    check_no_stale_anchors's link-resolution check passes right through
-    it while the claim itself may no longer hold. This catches that one
-    state transition — status: superseded on any doc this page links
-    to — and fails loudly so the mapping gets a human look in the same
-    patch that supersedes it, instead of silently going stale. Doesn't
-    (and can't) catch a still-accepted ADR's reasoning changing enough
-    to break the mapping, or a new ADR that should be added here —
-    those stay on whoever's making that change, same as the page's own
-    "What this page is not" section says.
+    evidence for a control mapping. A link that resolves says nothing about whether the
+    claim still holds once the ADR's decision changed, so the page records, under
+    `## Reviewed at`, the revision of each linked ADR its mapping was checked against.
+    This fails when a linked ADR has no row, or its revision has risen past its row, so the
+    mapping gets a human look in the same patch that changes the decision. Doesn't (and can't)
+    catch a still-accepted ADR's reasoning changing enough to break the mapping without a new
+    revision, or a new ADR that should be added here — those stay on whoever's making that
+    change, same as the page's own "What this page is not" section says.
     """
     doc = ROOT / "docs/topics/security/policy/nist-800-53-alignment.md"
     text = read(doc)
-
+    reviewed = {number: int(revision) for number, revision in NIST_REVIEWED_RE.findall(text.split("\n## Reviewed at", 1)[-1])}
+    lineages = {lineage.number: lineage for lineage in load_lineages(ROOT)}
+    seen: set[str] = set()
     for rel in PLAIN_MD_LINK_RE.findall(text):
         target = _resolve_anchor_target(doc, rel)
         if target is None:
@@ -455,13 +457,19 @@ def check_nist_alignment_currency() -> None:
             continue  # not an ADR link (e.g. deployment-flow.md, host-vars.md)
         if kind == "project":
             continue
-        fm = read_frontmatter(target)
-        if fm["status"] == "superseded":
+        number = target.name[:4] if FLAT_PATH_RE.search(target.as_posix()) else target.parent.name[:4]
+        if number in seen or number not in lineages:
+            continue
+        seen.add(number)
+        revision = lineages[number].current().number
+        if number not in reviewed:
             fail(
-                f"nist-800-53-alignment.md links to {rel}, which is now "
-                f"status: superseded (by {fm.get('superseded_by', '?')}) — "
-                "review whether the control mapping still holds and update "
-                "or repoint the reference"
+                f"nist-800-53-alignment.md links ADR {number}, which has no row under 'Reviewed at' — review the mapping, then add `| {number} | {revision} |`"
+            )
+        elif reviewed[number] < revision:
+            fail(
+                f"nist-800-53-alignment.md was reviewed against ADR {number} revision {reviewed[number]}, which is now revision {revision} — "
+                f"review whether the control mapping still holds, then set its row under 'Reviewed at' to {revision}"
             )
 
 
@@ -510,12 +518,7 @@ def check_view_links() -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--strict", action="store_true", help="fail on an unmet reliance between decisions, which is otherwise a warning")
-    parser.add_argument("--fix", action="store_true", help="first cut every superseded revision down to its frozen sections, then run the checks")
     args = parser.parse_args(argv or [])
-
-    if args.fix:
-        for path in condense_superseded_revisions(ROOT):
-            print(f"Condensed {path.relative_to(ROOT)}")
 
     check_doc_indexes()
     check_ansible_reference()
@@ -533,7 +536,6 @@ def main(argv: list[str] | None = None) -> int:
     errors.extend(heading_errors(ROOT))
     errors.extend(open_assumption_errors(ROOT))
     errors.extend(weight_errors(ROOT))
-    errors.extend(superseded_structure_errors(ROOT))
     errors.extend(project_errors(ROOT))
     errors.extend(exploration_errors(ROOT))
     errors.extend(stage_word_errors(ROOT))

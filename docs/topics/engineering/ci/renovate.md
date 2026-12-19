@@ -1,6 +1,6 @@
 # Renovate
 
-Self-hosted [Renovate](https://docs.renovatebot.com) opens the dependency update pull requests: image tags, GitHub Action pins, Python packages, pre-commit hooks and the pinned release downloads. It runs from [`renovate.yml`](../../../../.github/workflows/renovate.yml) and is configured by [`renovate.json5`](../../../../.github/renovate.json5). How the branches it targets are meant to change is [ADR 0076 (Branch separation)](../../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md).
+Self-hosted [Renovate](https://docs.renovatebot.com) opens the dependency update pull requests: image tags, GitHub Action pins, Python packages, pre-commit hooks and the pinned release downloads. It runs from [`renovate.yml`](../../../../.github/workflows/renovate.yml) and is configured by [`renovate.json5`](../../../../.github/renovate.json5). How the branches it targets are meant to change is [ADR 0076 (Branch separation)](../../../decisions/0076-branch-separation.md).
 
 ## How it runs
 
@@ -41,7 +41,7 @@ Two managers that read the same line open two pull requests for one release. Eac
 
 ## Image digests
 
-Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (Images a deploy runs)](../../../decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-000.md)). The `docker:pinDigests` preset adds a digest where one is missing and moves it when a tag is rebuilt or a version changes.
+Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (Images a deploy runs)](../../../decisions/0108-images-a-deploy-runs.md)). The `docker:pinDigests` preset adds a digest where one is missing and moves it when a tag is rebuilt or a version changes.
 
 - The docker-compose, dockerfile and ansible managers handle the digest themselves. Each custom regex manager for a docker image needs two things: a `currentDigest` group, `(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?`, and an `autoReplaceStringTemplate` that ends in `{{#if newDigest}}@{{{newDigest}}}{{/if}}`. Without the group Renovate reads no digest; without the template it writes none, or drops the one a bump should keep.
 - A manager's tag group must not match `@`: `[^"@]+`, not `[^"]+`, or the tag swallows the digest.
@@ -51,7 +51,7 @@ Every docker image reference is pinned as `name:tag@sha256:digest` ([ADR 0108 (I
 
 ## Automerge verdict
 
-Renovate's own `automerge` is off. Package rules only label: a digest refresh and a patch bump of a docker image get `automerge-candidate`, and a version update of OpenBao, rclone, step-ca, step-cli, LLDAP or the Beszel hub and agent gets `needs-manual-review`. [ADR 0108](../../../decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md) sets which pull requests may merge without a person.
+Renovate's own `automerge` is off. Package rules only label: a digest refresh and a patch bump of a docker image get `automerge-candidate`, and a version update of OpenBao, rclone, step-ca, step-cli, LLDAP or the Beszel hub and agent gets `needs-manual-review`. [ADR 0108](../../../decisions/0108-images-a-deploy-runs.next.md) sets which pull requests may merge without a person.
 
 `.github/workflows/renovate-automerge.yml` runs on each Renovate pull request, checks out the base commit, and runs `python3 -m renovate_merge.decide` on the pull request's description, changed files and, for a digest refresh, its diff. The verdict is in the job summary, and the workflow acts on it with the run's own `GITHUB_TOKEN`, never the Renovate app's, since the app is a bypass actor of the ruleset:
 
@@ -74,7 +74,7 @@ Any other reason for holding is listed in the summary. A diff that cannot be rea
 
 ## Pre-commit hook pins
 
-A hook repository in [`.config/.pre-commit-config.yaml`](../../../../.config/.pre-commit-config.yaml) is pinned as `rev: <sha> # <tag>` ([ADR 0096 (Pre-commit hook pins)](../../../decisions/0096-knowing-the-pre-commit-hooks-that-run-are-the-reviewed-ones/revision-000.md)), and one regex manager on the `github-tags` datasource moves the tag and its commit SHA together. The datasource gives the commit SHA of a new tag, an annotated one included, as the peeled commit.
+A hook repository in [`.config/.pre-commit-config.yaml`](../../../../.config/.pre-commit-config.yaml) is pinned as `rev: <sha> # <tag>` ([ADR 0096 (Pre-commit hook pins)](../../../decisions/0096-pre-commit-hook-pins.md)), and one regex manager on the `github-tags` datasource moves the tag and its commit SHA together. The datasource gives the commit SHA of a new tag, an annotated one included, as the peeled commit.
 
 - **The built-in `pre-commit` manager reads `additional_dependencies` only.** It reads `rev: <sha>` as a version and proposes tags that are not newer than the pin, so a package rule turns off its `github-tags` handling. Its `pypi` handling of the exact-version `additional_dependencies` stays.
 - **One file is read.** The root `.pre-commit-config.yaml` is a symlink to `.config/.pre-commit-config.yaml` that `git ls-files` lists as a second file, so a package rule disables the dependencies of the symlink and a bump is written to the real file once. Neither a manager's `managerFilePatterns`, which adds to its default, nor `ignorePaths`, which matches by substring and would drop the real file too, can do that.
@@ -93,7 +93,7 @@ A new docker image tag, or a new version of the Caddy DNS module (a `go` datasou
 
 ## The GitHub App
 
-Renovate authenticates as its own **GitHub App**, installed on this repository alone ([ADR 0076 (Branch separation)](../../../decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md)).
+Renovate authenticates as its own **GitHub App**, installed on this repository alone ([ADR 0076 (Branch separation)](../../../decisions/0076-branch-separation.md)).
 
 - Each run mints an installation token from the app's private key (`actions/create-github-app-token`); it lasts an hour and is revoked when the job ends.
 - That token is the platform token, the `api.github.com` host rule and the credential for [realigning `maintenance`](#realigning-maintenance).

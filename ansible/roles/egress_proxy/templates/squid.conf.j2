@@ -1,0 +1,29 @@
+# Managed by Ansible (the egress_proxy role). Tier: {{ egress_proxy_tier }}.
+# A consumer is admitted by the address it sends from, to the names of its own allowlist and no other.
+# Squid compares the requested host name only; the gateway keeps this VM from reaching any private
+# address, so a name that resolves to one cannot be connected to.
+
+http_port {{ egress_proxy_listen_address }}:{{ egress_proxy_port }}
+
+acl tunnel_ports port 443
+acl plain_ports port 80
+acl tunnel method CONNECT
+
+{% for consumer in egress_consumers | selectattr('tier', 'equalto', egress_proxy_tier) %}
+# {{ consumer.name }}
+acl from_{{ consumer.name }} src {{ consumer.address }}/32
+acl to_{{ consumer.name }} dstdomain {{ egress_allowlists[consumer.name] | join(' ') }}
+http_access allow from_{{ consumer.name }} tunnel tunnel_ports to_{{ consumer.name }}
+http_access allow from_{{ consumer.name }} !tunnel plain_ports to_{{ consumer.name }}
+
+{% endfor %}
+http_access deny all
+
+via off
+forwarded_for delete
+cache deny all
+access_log stdio:/var/log/squid/access.log
+cache_log /var/log/squid/cache.log
+pid_filename /run/squid.pid
+coredump_dir /var/spool/squid
+shutdown_lifetime 3 seconds

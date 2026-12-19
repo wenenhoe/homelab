@@ -1,7 +1,7 @@
 # Named Volumes: Storage Architecture
 
 Persistent app data lives in Docker-managed named volumes, not bind
-mounts — see [ADR 0005 (Persistent container state)](../../decisions/0005-persistent-container-state-and-host-permissions/revision-000.md)
+mounts — see [ADR 0005 (Persistent container state)](../../decisions/0005-persistent-container-state.md)
 for why. An app's stack directory under `compose_deploy_dir` still holds
 its `compose.yaml` and rendered `.env`/scripts, but real state (databases,
 caches, certs, world saves) lives in a volume Docker owns, created and
@@ -135,7 +135,7 @@ shared `data` volume it otherwise doesn't own. Needs Docker Engine
 
 ## Files mounted read-only from the stack directory
 
-A file or directory that Ansible renders or copies into the stack directory, that the container only reads and that nothing in the container writes beside, can be bind-mounted `:ro` from there instead of seeded into a volume ([ADR 0087 (Ansible-rendered files in containers)](../../decisions/0087-delivering-files-ansible-renders-to-a-container/revision-000.md)). The mount is outside every volume, and a mounted secret keeps `no_log` and a mode that excludes other users, set in its catalog entry like any direct config.
+A file or directory that Ansible renders or copies into the stack directory, that the container only reads and that nothing in the container writes beside, can be bind-mounted `:ro` from there instead of seeded into a volume ([ADR 0087 (Ansible-rendered files in containers)](../../decisions/0087-ansible-rendered-files-in-containers.md)). The mount is outside every volume, and a mounted secret keeps `no_log` and a mode that excludes other users, set in its catalog entry like any direct config.
 
 A running container keeps the old content of a file that Ansible replaced, because `template` and `copy` rename a new file over it, and Compose does not notice a changed bind-mounted file. The deploy tasks therefore recreate the service that mounts it:
 

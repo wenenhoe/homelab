@@ -3,7 +3,7 @@
 Reference tables for everything under `ansible/`. For the `deploy.yaml`
 play-by-play and role responsibilities during a deploy, see
 [`deployment-flow.md`](deployment-flow.md). See
-[ADR 0001 (Host config from repo)](../../decisions/0001-host-configuration-reproducible-from-repo/revision-000.md) for
+[ADR 0001 (Host config from repo)](../../decisions/0001-host-config-from-repo.md) for
 why every host is Ansible-managed rather than configured by hand.
 
 ## Playbooks
@@ -15,8 +15,9 @@ why every host is Ansible-managed rather than configured by hand.
 | `playbooks/bootstrap-security.yaml` | `inventory/inventory.yaml` + `inventory/tofu-hosts.yaml` | Brings a rebuilt `security` to where Play 0 passes, in three stages named by tag; a run with no tag changes nothing. See [Rebuilding `security`](../security/openbao/backup-restore.md#rebuilding-security). |
 | `playbooks/cd-agent.yaml` | `inventory/inventory.yaml` | Provisions the CD agent host (`cd_agent`) from the operator host: `cd_agent` role, which refuses to run on the agent itself. See [`cd-agent-host.md`](cd-agent-host.md). |
 | `playbooks/operator-host.yaml` | `inventory/inventory.yaml` | Configures the operator host (`operator_host`) from itself over a local connection: `operator_host` role, which refuses any machine that does not hold the host's address, then `qemu_guest_agent`. See [`operator-host.md`](../infra/operator-host.md). |
+| `playbooks/egress-proxy.yaml` | `inventory/inventory.yaml` | Configures the egress proxies (`egress_proxy`) from the operator host over SSH: `egress_proxy` role, which renders the host's tier's allowlists from the inventory's one source, then `qemu_guest_agent`. See [`egress-proxy.md`](../infra/egress-proxy.md). |
 | `playbooks/cleanup.yaml` | `inventory/inventory.yaml` | Tears down stacks that are deployed/running on a host but no longer listed in its `compose_apps`, with a keep/delete policy for their on-disk content and named Docker volumes. See [`cleanup.md`](cleanup.md). |
-| `playbooks/maintenance.yaml` | `inventory/inventory.yaml` | Server maintenance on `patched_hosts`, one host at a time: `apt` and `fwupd` updates with reboots if required (never on a host with `patch_reboot_allowed: false`, such as `security`, since a reboot seals OpenBao, [ADR 0018](../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)), the guest agent on `network_infra`, then `host_hardening`, then a prune of the Docker images no container uses on `managed_hosts` ([`docker-daemon.md`](docker-daemon.md#pruning-images)). |
+| `playbooks/maintenance.yaml` | `inventory/inventory.yaml` | Server maintenance on `patched_hosts`, one host at a time: `apt` and `fwupd` updates with reboots if required (never on a host with `patch_reboot_allowed: false`, such as `security`, since a reboot seals OpenBao, [ADR 0018](../../decisions/0018-secrets-store-unsealing.md)), the guest agent on `network_infra`, then `host_hardening`, then a prune of the Docker images no container uses on `managed_hosts` ([`docker-daemon.md`](docker-daemon.md#pruning-images)). |
 | `playbooks/network-infra.yaml` | `inventory/inventory.yaml` | Configures Tailscale on `network_infra`, one host at a time: the `tailscale_node` role, which joins a logged-out node with the key in `TAILSCALE_AUTHKEY`. A check run is `-e network_infra_check=true`. See [`network-infra.md`](../infra/network-infra.md#tailscale-node-configuration). |
 | `playbooks/restore.yaml` | `inventory/inventory.yaml` | Restores one app's named volume(s) from a decrypted backup archive. See [`restore.md`](../disaster-recovery/restore.md). |
 | `playbooks/restore-discovery-setup.yaml` | `inventory/inventory.yaml` | Controller-only: renders the batch-restore manifest + read-only `rclone.conf` `restore_all.py` uses. See [`restore.md`](../disaster-recovery/restore.md). |
@@ -47,6 +48,7 @@ Each is listed in [`ansible/tests/playbook_tiers.toml`](../../../ansible/tests/p
 | `caddy_cert_expiry` | Alerts if Caddy's live-serving cert is expiring/unreachable. |
 | `bind9` | Renders zone files, deploys, rewires host DNS. |
 | `cd_agent` | The CD agent host: one sandboxed unit, timer and user per job, and `sshd` limited to the operator host. See [`cd-agent-host.md`](cd-agent-host.md). |
+| `egress_proxy` | An egress proxy of either tier: Squid admitting each consumer of its tier to its own allowlist, rendered from the one source, under a sandboxed unit. See [`egress-proxy.md`](../infra/egress-proxy.md). |
 | `operator_host` | The operator host: `sshd` limited to the admin user and the two hardware-backed keys, each requiring the PIN and a touch, and the hardening baseline. See [`operator-host.md`](../infra/operator-host.md). |
 | `openbao` | Chowns openbao's data volume to its own non-root user before it first starts, deploys. |
 | `openbao_cli` | Installs/verifies a native `bao` CLI on `security`, version-matched to the running server. |
@@ -114,5 +116,6 @@ What each tag covers is under [Tags](deployment-flow.md#tags).
 - **`app_hosts`** — every host that owns `compose_apps` / `dns_zones` / `caddy_domain`; the `bind9` role iterates this group's `hostvars` to build DNS zone files.
 - **`dns`** — the host (`services`) the `bind9` role actually runs on.
 - **`cd_agent`** — the CD agent host, in none of `managed_hosts`, `app_hosts` or `patched_hosts`; only `playbooks/cd-agent.yaml` targets it. See [`cd-agent-host.md`](cd-agent-host.md).
+- **`egress_proxy`** — the egress proxies, in none of `managed_hosts` or `app_hosts` and in `patched_hosts`; only `playbooks/egress-proxy.yaml` targets them besides maintenance, run from the operator host. Their allowlists are `group_vars/egress_proxy.yaml`. See [`egress-proxy.md`](../infra/egress-proxy.md).
 - **`operator_host`** — the operator host, in none of `managed_hosts`, `app_hosts` or `patched_hosts`; only `playbooks/operator-host.yaml` targets it, run on the host itself over a local connection. See [`operator-host.md`](../infra/operator-host.md).
 - **`network_infra`** / **`patched_hosts`** — non-app infrastructure hosts and the managed_hosts+network_infra alias `maintenance.yaml` patches. See [`network-infra.md`](../infra/network-infra.md).

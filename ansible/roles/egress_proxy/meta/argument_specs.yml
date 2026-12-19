@@ -1,0 +1,36 @@
+---
+argument_specs:
+  main:
+    short_description: Configure an egress proxy of either tier
+    description:
+      - >-
+        Installs Squid and writes a configuration that admits each consumer of this host's tier to its own
+        allowlist and nothing else. A host that is no consumer, or has no allowlist, gets a 403 on its
+        tunnel request. The consumers and allowlists are the inventory's one source, and the role checks
+        their shape before it changes anything. See `docs/topics/infra/egress-proxy.md`.
+    options:
+      egress_proxy_tier:
+        type: str
+        required: false
+        description: The tier this host serves, `trusted` or `untrusted`. Default `trusted`.
+      egress_proxy_listen_address:
+        type: str
+        required: false
+        description: The IPv4 address Squid listens on. Default the host's own default address.
+      egress_proxy_port:
+        type: int
+        required: true
+        description: The port Squid listens on, from `group_vars/egress_proxy.yaml`.
+      egress_consumers:
+        type: list
+        elements: dict
+        required: true
+        description: >-
+          Every consumer of every tier, each `name`, `tier` and `address`, from
+          `group_vars/egress_proxy.yaml`. The role renders those of its own tier.
+      egress_allowlists:
+        type: dict
+        required: true
+        description: >-
+          The destination names each consumer may reach, keyed by consumer name, from
+          `group_vars/egress_proxy.yaml`.

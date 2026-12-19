@@ -12,10 +12,10 @@ project. A change that works no project doc isn't project work and isn't checked
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from doc_scripts.doc_frontmatter import REVISION_REF_RE, ROOT, ref_label
+from doc_scripts.doc_frontmatter import FLAT_NAME_RE, REVISION_REF_RE, ROOT
 
 PROJECT_DOC_RE = re.compile(r"docs/projects/(?!(?:README|TEMPLATE)\.md$)[^/]+\.md")
 # Bookkeeping the workflow itself produces for any project change: every project doc
@@ -120,12 +120,16 @@ def matches(pattern: str, path: str) -> bool:
 
 
 def revision_path(ref: object, root: Path) -> str | None:
-    """Repo-relative path of the revision a reference like `ADR-0004/1` names, if it exists."""
+    """Repo-relative path of the revision a pin like `ADR-0004` or `ADR-0004/next` names, if it exists."""
     m = REVISION_REF_RE.match(ref) if isinstance(ref, str) else None
     if not m:
         return None
-    filename = f"revision-{int(m.group(2)):03d}.md"
-    found = sorted((root / "docs" / "decisions").glob(f"{m.group(1)[4:]}-*/{filename}"))
+    decisions = root / "docs" / "decisions"
+    number = m.group(1)[4:]
+    if m.group(2) is None:
+        found = sorted(p for p in decisions.glob(f"{number}-*.md") if not p.name.endswith(".next.md"))
+    else:
+        found = sorted(decisions.glob(f"{number}-*.next.md"))
     return found[0].relative_to(root).as_posix() if found else None
 
 
@@ -134,25 +138,35 @@ def decision_revision_path(fm: dict, root: Path) -> str | None:
     return revision_path(fm.get("decision"), root)
 
 
-def lifecycle_paths(fm: dict, base_frontmatter: Callable[[str], dict | None], root: Path = ROOT) -> dict[str, str]:
+def lifecycle_paths(fm: dict, root: Path = ROOT, changed: Sequence[str] = ()) -> dict[str, str]:
     """The decision revisions a project's close edits, which its `allowed_paths` never has to list: the
     one `decision:` names, each one in `also_implements:` (a stage sets it `accepted`), and the revision
-    each of those supersedes (accepting a successor marks its predecessor `superseded`). Maps each path to
-    why it is exempt: `decision`, `also_implements` or `superseded`.
+    file a pending copy replaces (accepting the copy rewrites it). Maps each path to why it is exempt:
+    `decision`, `also_implements` or `replaced`.
 
-    Every one is fixed by the project doc and by the `supersedes:` of a revision it names, as they stood on
-    the base, so a change can't add one by editing either."""
+    Every one is fixed by the project doc as it stood on the base, so a change can't add one by editing it.
+    A pending copy the change deletes (accepting it) no longer resolves in `root`, so a path in `changed` that is the
+    file or the pending copy of a numbered record the project names counts too."""
     refs = [("decision", fm.get("decision")), *(("also_implements", ref) for ref in fm.get("also_implements") or [])]
     paths: dict[str, str] = {}
     for role, ref in refs:
         path = revision_path(ref, root)
         if path is None:
+            m = REVISION_REF_RE.match(ref) if isinstance(ref, str) else None
+            if m:
+                for gone in changed:
+                    name = Path(gone).name
+                    if gone.startswith("docs/decisions/") and FLAT_NAME_RE.fullmatch(name) and name[:4] == m.group(1)[4:]:
+                        pending = gone.endswith(".next.md")
+                        if pending == (m.group(2) is not None):
+                            paths.setdefault(gone, role)
+                        elif m.group(2) is not None:
+                            paths.setdefault(gone, "replaced")
             continue
         paths.setdefault(path, role)
-        label = ref_label((base_frontmatter(path) or {}).get("supersedes"))
-        predecessor = revision_path(f"{ref.partition('/')[0]}/{label}", root) if label is not None else None
-        if predecessor:
-            paths.setdefault(predecessor, "superseded")
+        if path.endswith(".next.md"):
+            # Accepting a pending copy replaces the file it sits beside.
+            paths.setdefault(path.replace(".next.md", ".md"), "replaced")
     return paths
 
 
@@ -166,13 +180,12 @@ def scope_errors(
 ) -> list[str]:
     """`changed` are repo-relative posix paths the change touches (a rename counts as
     both paths). `base_frontmatter(path)` returns a doc's frontmatter as it stood on the
-    base of the change, or None if it didn't exist: a project doc's, and a decision
-    revision's when looking up what it supersedes. Scope is read from the base so a
+    base of the change, or None if it didn't exist: a project doc's. Scope is read from the base so a
     change can't widen its own scope and then use it. `worked(path)` says whether the
     change works that project doc (see is_worked); a doc it merely touches in passing
     binds nothing. `exempt` holds the files that name a project doc the change deletes, which closing
     it edits whatever the scope says; `base_text(path)` gives a file as it stood on the base, to see
-    whether the NIST alignment page links a revision the change supersedes, which edits it too."""
+    whether the NIST alignment page links a file the change replaces, which edits it too."""
     changed = sorted(set(changed))
     scoped = []
     for path in changed:
@@ -183,10 +196,10 @@ def scope_errors(
     if not scoped:
         return []
     allowed = [glob_to_regex(p) for _, fm in scoped for p in fm["allowed_paths"]] + [glob_to_regex(p) for p in IMPLICIT_PATTERNS]
-    lifecycle = {path: why for _, fm in scoped for path, why in lifecycle_paths(fm, base_frontmatter, root).items()}
+    lifecycle = {path: why for _, fm in scoped for path, why in lifecycle_paths(fm, root, changed).items()}
     exact = {*lifecycle, *exempt}
     page = base_text(NIST_PAGE) or ""
-    if any(f"{Path(old).parent.name}/{Path(old).name}" in page for old, why in lifecycle.items() if why == "superseded"):
+    if any(Path(old).name in page for old, why in lifecycle.items() if why == "replaced"):
         exact.add(NIST_PAGE)
     owners = ", ".join(f"{fm['id']} ({path})" for path, fm in scoped)
     return [

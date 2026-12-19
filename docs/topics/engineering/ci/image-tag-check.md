@@ -72,7 +72,7 @@ cd tools && python3 -m ci.images.remote list --json
 
 It exists
 so a consumer outside this repo, the [image vulnerability
-assessment](../../../decisions/0071-assessing-the-vulnerabilities-of-deployed-container-images/revision-000.md),
+assessment](../../../decisions/0071-image-vulnerability-assessment.md),
 depends on a tested shape instead of the text output.
 
 ```json

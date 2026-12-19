@@ -225,7 +225,7 @@ def test_check_opens_only_the_pages_it_is_given(tmp_path):
         ("docs/topics/deploy/ansible.md", "/topics/deploy/ansible/"),
         ("docs/topics/README.md", "/topics/"),
         ("docs/README.md", "/guide/"),
-        ("docs/decisions/0001-a/revision-001.md", "/decisions/0001-a/revision-001/"),
+        ("docs/decisions/0001-a.next.md", "/decisions/0001-a.next/"),
         ("docs/projects/doc-site-pages.md", "/projects/doc-site-pages/"),
         ("tools/doc_site/layout.py", None),
         ("docs/diagram.png", None),

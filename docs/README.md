@@ -17,14 +17,14 @@ Docs are grouped by artifact type, one directory each:
   to one, and the generated [`project-planning.md`](https://wenenhoe.github.io/homelab/project-planning/#open-explorations)
   lists the open ones.
 - **[`decisions/`](decisions/README.md)** — why a design was chosen,
-  when the reasoning isn't obvious from the code. One lineage per
-  problem, one revision per solution tried for it; an `accepted`
-  revision's reasoning stays fixed — a changed decision is a new
-  revision — while editorial fixes are fine. See
-  [`decisions/README.md#editing-a-revision`](decisions/README.md#editing-a-revision)
+  when the reasoning isn't obvious from the code. One file per
+  problem, with a revision log; an `accepted` file's reasoning stays
+  fixed — a changed decision is a new revision — while editorial fixes
+  are fine. See
+  [`decisions/README.md#editing-a-record`](decisions/README.md#editing-a-record)
   for where that line sits. The generated [`decision-index.md`](https://wenenhoe.github.io/homelab/decision-index/)
   lists every lineage by number and by topic, the open decisions and the
-  superseded and abandoned revisions.
+  history of each file's revisions.
 - **[`architecture/`](architecture/README.md)** — Mermaid diagrams for
   views that cut across multiple topic docs (a system-wide component
   map, an end-to-end data flow). A diagram that only illustrates one
@@ -50,7 +50,7 @@ decision, such as a lifetime an ADR chose, stays in that ADR.
 
 A doc names a file by its current name. Only a decision revision keeps an
 old one, with the note that
-[`decisions/README.md#editing-a-revision`](decisions/README.md#editing-a-revision)
+[`decisions/README.md#editing-a-record`](decisions/README.md#editing-a-record)
 describes. [`check_moved_files.py`](../tools/doc_scripts/check_moved_files.py)
 fails on any other mention of a renamed or removed file.
 

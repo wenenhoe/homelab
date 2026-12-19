@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: "Build the guard that checks a saved Tofu plan against a committed allow-list of destructive actions, the wrapper that applies the checked plan, and the pull request check that fails an address removed without one, then accept the decision."
-decision: ADR-0102/0
+decision: ADR-0102
 plan: draft
 allowed_paths:
   - tools/tofu_guard/**
@@ -21,7 +21,7 @@ allowed_paths:
 
 # Tofu plan guard
 
-Puts the review of a Tofu change into practice as [ADR 0102 (Tofu change review)](../decisions/0102-knowing-what-a-tofu-change-will-do/revision-000.md)
+Puts the review of a Tofu change into practice as [ADR 0102 (Tofu change review)](../decisions/0102-tofu-change-review.md)
 decides. It is staged because the guard is useful alone, the wrapper needs the guard, and the pull request check needs
 the allow-list format the guard fixes. Each stage is one pull request.
 
@@ -29,7 +29,7 @@ the allow-list format the guard fixes. Each stage is one pull request.
 
 - A `tools/tofu_guard/` package: the plan-JSON parser, rules G1 to G6, the allow-list loader and the summary renderer.
 - The wrapper that plans a ref, runs the guard, copies the state, applies the saved plan, runs `tools/tofu_state/state-copy-push.sh`
-  after it (the copy [ADR 0103 (Tofu state backend)](../decisions/0103-where-tofus-state-is-held/revision-000.md)
+  after it (the copy [ADR 0103 (Tofu state backend)](../decisions/0103-tofu-state-backend.md)
   decides), and warns when a state key is due for `create_state_keys.py --rotate`, and the promotion rule's command text.
 - The `tofu-intent` job on pull requests, its address comparison, and the allow-list file it reads.
 - A topic doc for the behaviour, written with the first stage and extended by the others.
@@ -39,7 +39,7 @@ host other than the operator host. Each is its own decision.
 
 ## Decision
 
-[ADR 0102 (Tofu change review)](../decisions/0102-knowing-what-a-tofu-change-will-do/revision-000.md), `working`.
+[ADR 0102 (Tofu change review)](../decisions/0102-tofu-change-review.md), `working`.
 This project waits until the revision is `approved`.
 
 ## Execution plan

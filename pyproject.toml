@@ -75,7 +75,7 @@ ignore = [
     # load_system_host_keys(); paramiko's transport still raises
     # BadHostKeyException on a mismatch against an already-known host
     # regardless of this policy) - fail-closed on a changed key, not
-    # blanket trust. See docs/decisions/0104-which-client-library-each-external-service-uses/revision-000.md.
+    # blanket trust. See docs/decisions/0104-python-client-libraries.md.
     "S507",
 ]
 

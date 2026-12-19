@@ -62,6 +62,7 @@ The committed specs:
 | `canary-vm` | A scratch VM stands in for the services canary | node |
 | [`dmz-probe`](#the-dmz-probe) | The DMZ zone's own flows pass and its denials hold | node |
 | [`coding-zone`](#the-coding-agent-zone-run) | The coding-agent zone from a VM tagged into it | node |
+| [`egress-zone`](#the-egress-zone-run) | The egress zone from a VM tagged into it, and who may reach the trusted tier's proxy address | node |
 
 ## Settings
 
@@ -175,7 +176,7 @@ The node's refusals count only beside their controls, the desktops canary reachi
 - **The node backend.** The QEMU WAN is user-mode networking with no route to the node.
 - **A WAN that reaches the node.** `WAN_BRIDGE` and `WAN_VLAN_ID` (VLAN 10 on `vmbr1` by default) must reach `10.0.0.254` on 22 and 8006. The VLAN 10 zone allows that only from `192.168.10.2`, reserved for VMID 501's WAN MAC, so another `VM_ID` gets a route out and no path to the node. The node must also answer the gateway's WAN address. A failed control points at this setup, not at the rule.
 
-The play has no row admitting the operator hosts to the DMZ, so the spec carries `opnsense_gateway_flows` with that one row added; a test fails if the copy differs in anything else. The run does not show the node's own firewall, the tailnet policy's tests or the untrusted-tier proxy that [ADR 0116 (Egress for default-deny zones)](../../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md) sets as the DMZ's only way out, which the play's `dmz` zone does not yet carry: it reaches the Internet directly, private ranges denied.
+The play has no row admitting the operator hosts to the DMZ, so the spec carries `opnsense_gateway_flows` with that one row added; a test fails if the copy differs in anything else. The run does not show the node's own firewall, the tailnet policy's tests or the untrusted-tier proxy that [ADR 0116 (Egress for default-deny zones)](../../decisions/0116-egress-for-default-deny-zones.md) sets as the DMZ's only way out, which the play's `dmz` zone does not yet carry: it reaches the Internet directly, private ranges denied.
 
 ## The coding-agent zone run
 
@@ -187,9 +188,24 @@ The play has no row admitting the operator hosts to the DMZ, so the spec carries
 | Default-deny both ways | No other zone's canary reaches it, and it reaches none of theirs, nor the secrets store, the Minecraft and KMS hosts, an outside address on 443 or its gateway's DNS. Each refusal counts beside its control |
 | The node is closed to it | Refused on the SSH and API ports, beside the desktops canary reaching them, as in [the DMZ probe](#the-dmz-probe) |
 
-The play's [`operator-vlan30-ssh` and `tailscale-vlan30-ssh`](tofu/opnsense-gateway.md#zone-policy) reach only the coding-agent host, not the canary at `.8`. So the spec carries `opnsense_gateway_flows` with five rows added, admitting the operator hosts over SSH to the coding zone and to the management, isolated, experimental and DMZ canaries; a test holds the copy to that. The rows exist only in this run, and since the desktops canary is an operator host here, its own way into those zones is left unasserted.
+The play's [`operator-vlan30-ssh` and `tailscale-vlan30-ssh`](tofu/opnsense-gateway.md#zone-policy) reach only the coding-agent host, not the canary at `.8`. So the spec carries `opnsense_gateway_flows` with six rows added, admitting the operator hosts over SSH to the coding zone and to the management, isolated, experimental, DMZ and egress canaries; a test holds the copy to that. The rows exist only in this run, and since the desktops canary is an operator host here, its own way into those zones is left unasserted.
 
 It needs the node backend, a VLAN-aware bridge, the Ubuntu template and a WAN that reaches the node. It does not show the two flows to the coding-agent host, the zone's way to the Internet and its resolver (which [`coding-agent-egress.md`](../../projects/coding-agent-egress.md) adds), or the tailnet policy that limits the route to the laptop.
+
+## The egress zone run
+
+[`egress-zone`](../../../tofu/scratch/opnsense/runs/egress-zone.yaml) seeds nine scratch VLANs, the `egress` zone among them (VLAN 45, the Internet outbound, no private range), and replaces that zone's canary with a VM (VMID 458). From the VM it shows:
+
+| Shows | By |
+| :--- | :--- |
+| The tagged-VM path | The VM answers ssh through the gateway; DNS, time and echo to its gateway and an outside address on 443 pass |
+| Default-deny both ways | No other zone's canary reaches it, and it reaches none of theirs, nor the secrets store, the Minecraft and KMS hosts. Each refusal counts beside its control |
+| The node is closed to it | Refused on the SSH and API ports, beside the desktops canary reaching them |
+| Who reaches the proxy address | `192.168.45.2` holds a stand-in listener in the zone's namespace. The desktops canary, which this run lists as an operator host, reaches its proxy port and SSH; every other zone's canary is refused both, beside that control |
+
+The play has no row admitting the operator hosts to any zone's canary, so the spec carries `opnsense_gateway_flows` with six rows added, one for each canary the run opens; a test holds the copy to that. The rows exist only in this run. No proxy is built on a scratch gateway, so the run does not show a proxy filtering a name or a consumer's allowlist.
+
+It needs the node backend, a VLAN-aware bridge, the Ubuntu template and a WAN that reaches the node.
 
 ## Backends
 

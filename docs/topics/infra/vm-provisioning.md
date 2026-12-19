@@ -32,7 +32,7 @@ differ in what the gateway lets them reach:
 | 300–349 | Coding agent | 30 | `192.168.30.0/24` | Reserved for the coding-agent host: default-deny in both directions, one way out through the egress proxy |
 | 350–399 | DMZ | 35 | `192.168.35.0/24` | Reserved for hosts that parse untrusted content and are reached over the tailnet, starting with the Gatehouse console |
 | 400–449 | Production — Desktops | 40 | `192.168.40.0/24` | **Out of scope**: GPU passthrough and manual OS installs, not cloud-init-able the same way |
-| 450–499 | Spare | 45 | `192.168.45.0/24` | Unassigned |
+| 450–499 | Egress (the `egress` zone) | 45 | `192.168.45.0/24` | The egress proxies, default-deny inward: the trusted tier's proxy is VMID 452 ([`egress-proxy.md`](egress-proxy.md)) |
 | 500–549 | Experimental, no Internet (the `isolated` zone) | 50 | `192.168.50.0/24` | The [scratch gateway](tofu/opnsense-scratch-gateway.md) is VMID 501, and a [scratch VM](tofu/ubuntu-vms.md#scratch-ubuntu-vm)'s VMID picks its zone |
 | 550–599 | Experimental, with Internet | 55 | `192.168.55.0/24` | The same, for a VM that needs the Internet |
 | 6XX–8XX | Unassigned | — | — | Reserved for future ranges as needed |
@@ -60,7 +60,7 @@ Kea's pool, so the two never overlap:
 | DHCP (desktops, isolated, experimental) | `.1` and `.2`–`.9`: a VM here takes a VMID whose remainder after dividing by 50 is 02 to 09 | `.10`–`.245` (`opnsense_gateway_dhcp_pool`), for anything Tofu does not manage (laptops, phones). A client here has no DNS name |
 
 VM 401 ("Development") is the controller today
-([ADR 0058](../../decisions/0058-where-operator-work-runs/revision-000.md)), so it is
+([ADR 0058](../../decisions/0058-operator-work-host.md)), so it is
 a dependency of the tooling although it stays outside Tofu's and Ansible's
 management.
 

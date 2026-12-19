@@ -5,13 +5,13 @@ type: project
 status: not-started
 blocked: false
 summary: "A scheduled --check --diff run of the gateway's play from the operator host that reports drift through a heartbeat, and a way to show what the check cannot see."
-decision: ADR-0089/0
+decision: ADR-0089
 super_project: network-boundary
 ---
 
 # OPNsense Drift Check
 
-What remains of [ADR 0089 (OPNsense configuration)](../decisions/0089-how-the-opnsense-gateway-is-configured/revision-000.md)
+What remains of [ADR 0089 (OPNsense configuration)](../decisions/0089-opnsense-configuration.md)
 once the gateway is rebuilt from the repository: the scheduled `--check --diff` run that reports
 drift. The rest of the Decision is built and described in
 [`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md) and
@@ -21,14 +21,14 @@ drift. The rest of the Decision is built and described in
 
 A scheduled run of `playbooks/opnsense.yaml --check --diff` from the operator host that fails when
 the check reports a change, and reports a missed run, through the job-heartbeat path of
-[ADR 0072 (Job heartbeats)](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md).
+[ADR 0072 (Job heartbeats)](../decisions/0072-job-heartbeats.md).
 Not in scope: the scheduled run of the flow list's probes, which
 [`network-boundary-checks.md`](network-boundary-checks.md) owns and whose host and heartbeat this
 run can share, and the CD agent's own application of the play ([`cd-agent.md`](cd-agent.md)).
 
 ## Decision
 
-Implements [ADR 0089 (OPNsense configuration)](../decisions/0089-how-the-opnsense-gateway-is-configured/revision-000.md),
+Implements [ADR 0089 (OPNsense configuration)](../decisions/0089-opnsense-configuration.md),
 `approved`: its Validation has a scheduled `--check --diff` run report drift.
 
 ## Execution plan

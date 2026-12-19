@@ -19,7 +19,7 @@ reason, `waiting on` the projects it depends on that still exist, or `waiting
 on` its decision revision, named by its short name, when that is not yet
 approved; more than one are joined with a semicolon. `—` means nothing does, so a not-started project with
 `—` can be started. Neither cell is stored, per
-[ADR 0082 (Choosing the next project)](decisions/0082-choosing-which-project-to-take-up-next/revision-002.md).
+[ADR 0082 (Choosing the next project)](decisions/0082-choosing-the-next-project.md).
 
 **Covers**, in every table of projects, is the project's `summary:`.
 
@@ -50,7 +50,7 @@ gives its reason.
 **Decisions awaiting a project** lists every ADR lineage with an open
 (`working`/`approved`) revision that appears in no project's
 `decision:` or `also_implements:` — see
-[ADR 0037 revision 1 (Decision and project workflow)](decisions/0037-decision-and-project-documentation-workflow/revision-001.md)
+[ADR 0037 revision 1 (Decision and project workflow)](decisions/0037-decision-and-project-workflow.md)
 for why those two fields specifically. A row here isn't automatically a
 gap: some are correctly undecided and can't have a project yet, some
 are single-PR-sized and don't need one, and this table can't see a

@@ -5,8 +5,8 @@ type: project
 status: not-started
 blocked: false
 summary: The trusted-tier egress allowlist for VLAN 25, then the controller's toolchain and credentials moved onto the operator host.
-decision: ADR-0058/0
-also_implements: [ADR-0116/0]
+decision: ADR-0058
+also_implements: [ADR-0116]
 plan: draft
 super_project: controller-separation
 depends_on:
@@ -20,11 +20,11 @@ Moves the controller off the workstation onto the host [`operator-host.md`](../t
 
 ## Scope
 
-The VLAN 25 allowlist on the trusted-tier egress proxy, and moving the toolchain and credentials onto the host: `main-domain`, a freshly issued AppRole secret, the Tofu credentials file and the state backend's two env files ([ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md), [`state-and-credentials.md`](../topics/infra/tofu/state-and-credentials.md)) and the shared SSH key. Not in scope: building the host ([`operator-host.md`](../topics/infra/operator-host.md)), the proxy, its zone and its role ([`egress-trusted-tier.md`](egress-trusted-tier.md)), stripping and retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), and shrinking the credentials as the CD agent lands ([`cd-agent.md`](cd-agent.md), [`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)).
+The VLAN 25 allowlist on the trusted-tier egress proxy, and moving the toolchain and credentials onto the host: `main-domain`, a freshly issued AppRole secret, the Tofu credentials file and the state backend's two env files ([ADR 0048 (Tofu credentials)](../decisions/0048-tofu-credentials.md), [`state-and-credentials.md`](../topics/infra/tofu/state-and-credentials.md)) and the shared SSH key. Not in scope: building the host ([`operator-host.md`](../topics/infra/operator-host.md)), the proxy, its zone and its role ([`egress-trusted-tier.md`](egress-trusted-tier.md)), stripping and retiring VM 401 ([`vm-401-retirement.md`](vm-401-retirement.md)), and shrinking the credentials as the CD agent lands ([`cd-agent.md`](cd-agent.md), [`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md)).
 
 ## Decision
 
-Implements [ADR 0058 (Operator work host)](../decisions/0058-where-operator-work-runs/revision-000.md), `approved`, with no open assumption. The proxy it relied on is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md). This project also carries out that record, `approved` and named in `also_implements:`: the trusted tier [`egress-trusted-tier.md`](egress-trusted-tier.md) builds has no consumer until this project's allowlist exists, so the record stays `approved` while this project remains. [`coding-agent-egress.md`](coding-agent-egress.md) also names it, so whichever of the two closes last sets it `accepted`. The project that closes last sets ADR 0058 `accepted`.
+Implements [ADR 0058 (Operator work host)](../decisions/0058-operator-work-host.md), `approved`, with no open assumption. The proxy it relied on is [ADR 0116 (Egress for default-deny zones)](../decisions/0116-egress-for-default-deny-zones.md). This project also carries out that record, `approved` and named in `also_implements:`: the trusted tier [`egress-trusted-tier.md`](egress-trusted-tier.md) builds has no consumer until this project's allowlist exists, so the record stays `approved` while this project remains. [`coding-agent-egress.md`](coding-agent-egress.md) also names it, so whichever of the two closes last sets it `accepted`. The project that closes last sets ADR 0058 `accepted`.
 
 ## Execution plan
 

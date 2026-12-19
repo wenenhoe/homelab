@@ -12,7 +12,7 @@ related: [ADR-0020, ADR-0026, ADR-0072, ADR-0111]
 
 Today a snapshot reaches R2 and B2 only when a person runs
 `snapshot-push.sh` ([`backup-restore.md`](../topics/security/openbao/backup-restore.md)).
-The CD agent's snapshot job ([ADR 0020](../decisions/0020-automation-identity-and-access-scope/revision-001.md))
+The CD agent's snapshot job ([ADR 0020](../decisions/0020-automation-identity-scope.next.md))
 would run it unattended, but nothing yet decides *when*. A clock gives a worst
 case of one interval of lost changes however quiet the store was, and pushes an
 identical copy when nothing changed. Credential rotation and new secrets are
@@ -40,12 +40,12 @@ follow the change, without one push per secret when a rotation touches six?
   ([`rotate-secret.yaml`](../../ansible/playbooks/rotate-secret.yaml),
   `tools/openbao_utils/`), so a writer can also announce its own change.
 - The snapshot job's AppRole can save a snapshot and read six named leaf paths;
-  it cannot write to the store ([ADR 0020](../decisions/0020-automation-identity-and-access-scope/revision-001.md)).
+  it cannot write to the store ([ADR 0020](../decisions/0020-automation-identity-scope.next.md)).
   Whatever notices a change must reach the CD agent without gaining that access.
-- The `cd_agent` host is not built yet. Until it is, the push is a manual run
+- The CD host is not built yet. Until it is, the push is a manual run
   from `controller`.
 - A job that stops running is noticed by its heartbeat
-  ([ADR 0072](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)).
+  ([ADR 0072](../decisions/0072-job-heartbeats.md)).
   A job that runs only on events has no interval to miss, so silence cannot be
   told from "nothing changed" without a second signal.
 - The destination keeps every snapshot and the write credential cannot delete,

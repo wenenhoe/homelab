@@ -4,7 +4,7 @@ Check that each pinned image digest is one its publisher signed or attested.
 How it fits the pipeline is in [CI: PR Checks](pipeline.md); the scheduled-job
 overview is in [`scheduled-jobs.md`](scheduled-jobs.md).
 
-Every deployed image is pinned as `name:tag@sha256:digest`, which shows an image is the one pinned, not that its publisher built it: Renovate records whatever the registry served. The check verifies each pinned digest against a statement its publisher made, with the signer fixed here, so a pull request that moves a pin to someone else's image fails whatever opened it ([ADR 0107 (Pinned artifact provenance)](../../../decisions/0107-knowing-a-pinned-artifact-is-the-publishers/revision-001.md)).
+Every deployed image is pinned as `name:tag@sha256:digest`, which shows an image is the one pinned, not that its publisher built it: Renovate records whatever the registry served. The check verifies each pinned digest against a statement its publisher made, with the signer fixed here, so a pull request that moves a pin to someone else's image fails whatever opened it ([ADR 0107 (Pinned artifact provenance)](../../../decisions/0107-pinned-artifact-provenance.md)).
 
 | Runs in | When |
 | :--- | :--- |

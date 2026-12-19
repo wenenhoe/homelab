@@ -1,0 +1,16 @@
+---
+# Configures an egress proxy, from the operator host over SSH (docs/topics/infra/egress-proxy.md).
+# The allowlists are the inventory's one source (group_vars/egress_proxy.yaml); each host renders the
+# consumers of its own tier (`egress_proxy_tier`, set on the host).
+# Usage, from ansible/: ansible-playbook playbooks/egress-proxy.yaml [--limit egress-trusted]
+- name: Configure the egress proxies
+  hosts: egress_proxy
+  become: true
+  tasks:
+    - name: Include egress_proxy role
+      ansible.builtin.include_role:
+        name: egress_proxy
+
+    - name: Include qemu_guest_agent install role
+      ansible.builtin.include_role:
+        name: qemu_guest_agent

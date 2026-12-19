@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: Seal OpenBao with an OCI KMS key so a reboot of `security` needs no operator, and let the maintenance job reboot that host again.
-decision: ADR-0018/1
+decision: ADR-0018/next
 plan: draft
 ---
 
@@ -23,11 +23,11 @@ KMS key and its restricted IAM user, the `init.py` and `unseal.py`
 tooling, the offline handling of the new credential, and the topic docs
 that describe the seal. The CI and Molecule OpenBao targets stay on Shamir.
 Not in scope: a multi-node cluster, an HSM, and the snapshot path of
-[ADR 0111 (Secrets store recovery)](../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md).
+[ADR 0111 (Secrets store recovery)](../decisions/0111-secrets-store-recovery.md).
 
 ## Decision
 
-Implements [ADR 0018 revision 1 (Secrets store unsealing)](../decisions/0018-unsealing-the-secrets-store-after-restart/revision-001.md),
+Implements [ADR 0018 revision 1 (Secrets store unsealing)](../decisions/0018-secrets-store-unsealing.next.md),
 still `working`, so this project is `not-started` or `de-risking` until the revision is `approved`.
 
 ## Execution plan

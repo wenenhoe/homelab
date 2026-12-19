@@ -48,14 +48,14 @@ key expiry ([the checks](../disaster-recovery/rebuild-tools.md#rebuild_checkhost
 | Forwarding | `net.ipv4.ip_forward` and `net.ipv6.conf.all.forwarding` are 1 and set in `/etc/sysctl.d/99-tailscale.conf` |
 | Service files | `tailscaled.service` and `/etc/default/tailscaled` are the package's (`PORT="41641"`, `FLAGS=""`) |
 | Key expiry | None: `KeyExpiry` of `Self` in `tailscale status --self --json` is null |
-| Availability | Always on: it is the maintainer's way into the lab away from home, and the planned routes put more sessions across it ([ADR 0097](../../decisions/0097-how-a-tailscale-node-is-configured/revision-001.md)) |
+| Availability | Always on: it is the maintainer's way into the lab away from home, and the planned routes put more sessions across it ([ADR 0097](../../decisions/0097-tailscale-node-configuration.md)) |
 | Updates | `unattended-upgrades` takes security origins only and its local override only removes unused packages, so Tailscale's repository is outside it. `maintenance.yaml` is what upgrades the package, since the role turns the client's own updater off |
 | Host firewall | `tailscaled`'s own rules accept everything that arrives on `tailscale0`, so the tailnet policy decides what a tailnet source reaches on the node itself |
 
 ## Tailscale node configuration
 
 `playbooks/network-infra.yaml` applies the `tailscale_node` role to the group
-([ADR 0097](../../decisions/0097-how-a-tailscale-node-is-configured/revision-001.md)),
+([ADR 0097](../../decisions/0097-tailscale-node-configuration.md)),
 which decides that the join key is single-use, tagged and supplied at run time, and
 that the tag and the route's auto-approval are entries in the
 [policy](tailnet-policy.md), which already holds both. The role converges, in order:

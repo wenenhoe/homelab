@@ -16,17 +16,17 @@ import yaml
 from utils.unique_key_yaml import UniqueKeyLoader
 
 FLOWS_PATH = Path(__file__).resolve().with_name("flows.yaml")
-KINDS = ("connect", "dns", "ping", "ntp")
+KINDS = ("connect", "dns", "ping", "ntp", "tunnel")
 EXPECTS = ("allow", "deny")
 # The protocols a kind may name. The first is the default, and `dns` has none because a query needs it said.
-PROTOCOLS = {"connect": ("tcp",), "dns": ("udp", "tcp"), "ntp": ("udp",), "ping": ()}
-DEFAULT_PROTOCOL = {"connect": "tcp", "ntp": "udp"}
+PROTOCOLS = {"connect": ("tcp",), "dns": ("udp", "tcp"), "ntp": ("udp",), "ping": (), "tunnel": ("tcp",)}
+DEFAULT_PROTOCOL = {"connect": "tcp", "ntp": "udp", "tunnel": "tcp"}
 ZONE_NAME_RE = re.compile(r"[a-z][a-z0-9-]*")
 FLOW_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]*")
 HOSTNAME_RE = re.compile(r"(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
 TOP_KEYS = ("zones", "flows")
 ZONE_KEYS = ("subnet", "canary")
-FLOW_KEYS = ("id", "from", "to", "kind", "query", "expect", "control", "tags")
+FLOW_KEYS = ("id", "from", "to", "kind", "query", "target", "expect", "control", "tags")
 DESTINATION_KEYS = ("address", "port", "protocol")
 
 
@@ -61,6 +61,7 @@ class Flow:
     control: str | None
     query: str | None
     tags: tuple[str, ...]
+    target: str | None = None  # the name a tunnel flow asks the proxy to open a tunnel to
 
 
 @dataclass(frozen=True)
@@ -172,6 +173,11 @@ def _parse_flow(raw: object, index: int, problems: list[str]) -> Flow | None:
         problems.append(f"{where} is a dns flow and needs a `query`, the name to ask for")
     if kind != "dns" and query is not None:
         problems.append(f"{where} takes a `query` only when it is a dns flow")
+    target = raw.get("target")
+    if kind == "tunnel" and not (isinstance(target, str) and HOSTNAME_RE.fullmatch(target)):
+        problems.append(f"{where} is a tunnel flow and needs a `target`, the name to ask the proxy for a tunnel to")
+    if kind != "tunnel" and target is not None:
+        problems.append(f"{where} takes a `target` only when it is a tunnel flow")
     tags = raw.get("tags", [])
     if not (isinstance(tags, list) and all(isinstance(tag, str) and tag for tag in tags)):
         problems.append(f"{where} needs `tags` to be a list of labels")
@@ -187,6 +193,7 @@ def _parse_flow(raw: object, index: int, problems: list[str]) -> Flow | None:
         control if isinstance(control, str) else None,
         query if isinstance(query, str) else None,
         tuple(tags),
+        target if isinstance(target, str) else None,
     )
 
 

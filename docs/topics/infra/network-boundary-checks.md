@@ -13,13 +13,14 @@ It declares the zones, each with a subnet and one canary address inside it, and 
 | `id` | Unique name of the flow |
 | `from` | The source zone, whose canary makes the attempt |
 | `to` | `address` (an IPv4 address or a name), and `port` and `protocol` unless the kind is `ping` |
-| `kind` | `connect` (a TCP connection is established), `dns` (a query is answered), `ping` (an ICMP echo is answered) or `ntp` (an SNTP query is answered) |
+| `kind` | `connect` (a TCP connection is established), `dns` (a query is answered), `ping` (an ICMP echo is answered) or `ntp` (an SNTP query is answered) or `tunnel` (an egress proxy opens a tunnel to a name) |
 | `query` | A `dns` flow only, and required there: the name the query asks for |
+| `target` | A `tunnel` flow only, and required there: the name the proxy is asked for a tunnel to, on port 443. `to` is the proxy's address and port |
 | `expect` | `allow` or `deny` |
 | `control` | A deny only, and required there: the `id` of an allow flow to the same destination, port and kind |
 | `tags` | Free labels; `smoke` marks the flows a release rehearsal runs |
 
-The protocol defaults to `tcp` for `connect` and `udp` for `ntp`; a `dns` flow says `udp` or `tcp`.
+The protocol defaults to `tcp` for `connect` and `tunnel` and `udp` for `ntp`; a `dns` flow says `udp` or `tcp`.
 
 ## What the loader and rules enforce
 
@@ -39,7 +40,7 @@ Each flow is tried once, on a new connection, since a rule that cuts new connect
 
 | Status | Meaning |
 | :--- | :--- |
-| `ok` | The attempt succeeded: a connection was made, a query answered, an echo replied to |
+| `ok` | The attempt succeeded: a connection was made, a query answered, an echo replied to, a tunnel opened |
 | `failed` | The attempt did not: refused, silent or unreachable |
 | `error` | The probe could not be run, for example because the canary has no `ping` |
 
@@ -97,13 +98,17 @@ The scratch zone leases a scratch gateway on the node its WAN (VLAN 10, [`opnsen
 
 No run tries them: a scratch gateway has no interface for the zone, so the plan builds no canary, and production has none in VLAN 10 since no flow enters the zone ([ADR 0120](../../decisions/0120-scratch-gateway-wan.md)). A production run leaves them out with `--without-canary scratch`; the play's policy tests check the zone's rules.
 
+### The tunnel flows
+
+A `tunnel` flow sends the proxy a `CONNECT` for its `target` on port 443 and reads the status line. Squid answers `200` only after it has reached the target, so `ok` shows a tunnel, and `failed` carries the status it gave instead (`the proxy answered 403` for a name the consumer is not allowed). The desktops canary stands for the operator host, so its flows are the trusted tier's canary consumer: one allow for each name of its allowlist, and a deny for a name no one lists, whose control is the first allow. They show the exit condition for the tier, that a listed name opens a tunnel and any other gets a 403, on the real proxy and gateway. An address that is no consumer is refused by Squid, which no canary can try: the gateway already stops every other zone's canary at the proxy's port, and the role's Molecule scenario shows the refusal.
+
 ### The node flows
 
 Neither the DMZ's, the coding zone's nor the egress zone's rules pass a private range, and the node's management address is inside one. The allow flows are the denies' controls, so the denies pass only where the play admits the desktops canary as an operator host and the node answers the gateway's WAN address ([the DMZ probe](scratch-gateway-runs.md#the-dmz-probe), [the coding-agent zone run](scratch-gateway-runs.md#the-coding-agent-zone-run), [the egress zone run](scratch-gateway-runs.md#the-egress-zone-run)).
 
 ### Tags
 
-A flow carries its source zone as a tag, so `--tag services` runs the flows of the services canary alone. A deny whose control is tried from another zone's canary is tagged `cross-zone` and runs only once both canaries exist; the allow flow that is a control only for a deny of the coding zone's DNS is tagged `cross-zone` too, so no run of the desktops zone's own flows depends on it. A flow to the Proxmox node carries the `node` tag and no zone's, since it passes only on a gateway whose play admits the canary to the node.
+A flow carries its source zone as a tag, so `--tag services` runs the flows of the services canary alone. A deny whose control is tried from another zone's canary is tagged `cross-zone` and runs only once both canaries exist; the allow flow that is a control only for a deny of the coding zone's DNS is tagged `cross-zone` too, so no run of the desktops zone's own flows depends on it. A `tunnel` flow carries the `tunnel` tag: it needs the real proxy, so no scratch run selects it, and a production run tries it with the rest. A flow to the Proxmox node carries the `node` tag and no zone's, since it passes only on a gateway whose play admits the canary to the node.
 
 What the list does not hold yet:
 

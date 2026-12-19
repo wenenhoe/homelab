@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
+from fake_proxy import proxy
 from network_checks import probe
 
 TIMEOUT = 0.5
@@ -112,6 +113,46 @@ class TestConnect:
         result = probe.probe(spec("connect", 9, protocol="tcp", address="256.0.0.1"))
 
         assert result["status"] == probe.FAILED
+
+
+class TestTunnel:
+    def test_a_name_the_proxy_opens_is_ok(self):
+        seen: list[bytes] = []
+        with proxy({"pypi.org"}, seen) as port:
+            result = probe.probe(spec("tunnel", port, protocol="tcp", target="pypi.org"))
+
+        assert (result["status"], result["detail"]) == (probe.OK, "the proxy opened a tunnel")
+        assert seen[0].startswith(b"CONNECT pypi.org:443 HTTP/1.1\r\n")
+
+    def test_a_name_the_proxy_refuses_is_failed_with_its_status(self):
+        with proxy({"pypi.org"}) as port:
+            result = probe.probe(spec("tunnel", port, protocol="tcp", target="example.com"))
+
+        assert (result["status"], result["detail"]) == (probe.FAILED, "the proxy answered 403")
+
+    def test_a_proxy_that_stays_silent_is_failed(self, listening_port):
+        result = probe.probe(spec("tunnel", listening_port, protocol="tcp", target="pypi.org"))
+
+        assert result["status"] == probe.FAILED
+        assert "TimeoutError" in result["detail"]
+
+    @pytest.mark.parametrize("reply", [b"", b"SSH-2.0-OpenSSH_9.6\r\n", b"HTTP/1.1 20\r\n", b"HTTP/1.1 2000 OK\r\n", b"garbage"])
+    def test_a_reply_that_is_no_status_line_shows_no_tunnel(self, reply):
+        assert probe._status_code(reply) is None
+
+    def test_a_status_line_gives_its_code(self):
+        assert probe._status_code(b"HTTP/1.1 403 Forbidden\r\nServer: squid\r\n\r\n") == 403
+
+    def test_a_refused_connection_is_failed(self, closed_port):
+        result = probe.probe(spec("tunnel", closed_port, protocol="tcp", target="pypi.org"))
+
+        assert result["status"] == probe.FAILED
+        assert "ConnectionRefusedError" in result["detail"]
+
+    def test_a_flow_with_no_target_cannot_be_run(self, listening_port):
+        result = probe.probe(spec("tunnel", listening_port, protocol="tcp"))
+
+        assert result["status"] == probe.ERROR
 
 
 class TestDns:

@@ -88,3 +88,18 @@ def test_a_run_without_the_scratch_canary_leaves_out_the_flows_with_scratch_in_t
 
     assert left_out
     assert left_out == {flow.id for flow in flow_list.flows if "scratch" in flow.id}
+
+
+def test_the_tunnel_flows_try_every_name_of_the_canary_consumers_allowlist_and_one_that_is_not_in_it(flow_list):
+    source = yaml.safe_load((REPO / "ansible" / "inventory" / "group_vars" / "egress_proxy.yaml").read_text())
+    canary = flow_list.zones["desktops"].canary
+    consumer = next(entry for entry in source["egress_consumers"] if entry["address"] == str(canary))
+    listed = set(source["egress_allowlists"][consumer["name"]])
+    tunnels = [flow for flow in flow_list.flows if flow.kind == "tunnel"]
+
+    assert {flow.target for flow in tunnels if flow.expect == "allow"} == listed
+    refused = {flow.target for flow in tunnels if flow.expect == "deny"}
+    assert refused
+    assert refused.isdisjoint(listed)
+    assert {flow.destination.address for flow in tunnels} == {"192.168.45.2"}
+    assert {flow.destination.port for flow in tunnels} == {source["egress_proxy_port"]}

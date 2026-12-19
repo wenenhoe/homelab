@@ -1197,3 +1197,29 @@ flows:
     expect: deny
     control: desktops-egress-proxy-ssh
     tags: [cross-zone, operator, listener]
+
+  # The proxy opens a tunnel for the desktops canary, which the source lists as the canary consumer, to the two names of its allowlist and
+  # answers a 403 for any other. Each tunnel flow is a CONNECT to the target on port 443. They need the real proxy, so no scratch gateway
+  # runs them: its stand-in at the proxy's address only accepts a connection. Their tag is `tunnel`, which no scratch run selects.
+  - id: desktops-egress-tunnel-pypi
+    from: desktops
+    to: {address: 192.168.45.2, port: 3128}
+    kind: tunnel
+    target: pypi.org
+    expect: allow
+    tags: [cross-zone, operator, tunnel]
+  - id: desktops-egress-tunnel-pythonhosted
+    from: desktops
+    to: {address: 192.168.45.2, port: 3128}
+    kind: tunnel
+    target: files.pythonhosted.org
+    expect: allow
+    tags: [cross-zone, operator, tunnel]
+  - id: desktops-egress-tunnel-unlisted-denied
+    from: desktops
+    to: {address: 192.168.45.2, port: 3128}
+    kind: tunnel
+    target: example.com
+    expect: deny
+    control: desktops-egress-tunnel-pypi
+    tags: [operator, tunnel]

@@ -40,6 +40,12 @@ allowed_paths:
   - .github/workflows/pr-checks.yml
   - .github/workflows/progress-log.yml
   - .github/workflows/renovate-automerge.yml
+  - README.md
+  - SECURITY.md
+  - pyproject.toml
+  - docs/architecture/**
+  - docker/openbao/watcher/rotation_read_watcher.py
+  - tools/tofu_state/state-copy-push.sh
 ---
 
 # Decision Records as Single Files

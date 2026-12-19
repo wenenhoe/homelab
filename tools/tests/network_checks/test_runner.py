@@ -276,6 +276,52 @@ class TestExecute:
         assert (outcomes["a1"].passed, outcomes["a2"].passed) == (True, False)
         assert outcomes["a2"].message == "no result: the canary did not report it"
 
+    @pytest.mark.parametrize(
+        ("reply", "message"),
+        [
+            pytest.param('{"id": "other", "status": "ok", "detail": "x"}', "was not asked for", id="a_flow_not_asked_for"),
+            pytest.param('{"id": "a1", "status": "ok", "detail": "x"}\n{"id": "a1", "status": "failed", "detail": "y"}', "or twice", id="a_flow_twice"),
+            pytest.param('{"id": "a1", "status": "fine", "detail": "x"}', "not a result", id="a_status_that_is_not_one_of_three"),
+            pytest.param('{"id": "a1", "status": "ok", "detail": ["x"]}', "not a result", id="a_detail_that_is_not_text"),
+            pytest.param('{"id": 1, "status": "ok", "detail": "x"}', "not a result", id="an_id_that_is_not_text"),
+            pytest.param("[1, 2]", "not a result", id="json_that_is_not_an_object"),
+        ],
+    )
+    def test_a_reply_that_is_not_a_result_for_a_flow_asked_for_fails_the_session(self, write_flows, make_ssh, listening_port, reply, message):
+        flow_list = loaded(write_flows, [flow("a1", "alpha", listening_port)])
+
+        outcomes = run(flow_list, make_ssh(f"print({reply!r})\n"))
+
+        assert outcomes["a1"].passed is False
+        assert message in outcomes["a1"].message
+
+    def test_a_detail_is_cut_and_its_control_characters_replaced_before_it_is_reported(self, write_flows, make_ssh, listening_port):
+        detail = chr(27) + "[31m" + "x" * 500
+        ssh = make_ssh(f"import json\nprint(json.dumps({{'id': 'a1', 'status': 'failed', 'detail': {detail!r}}}))\n")
+        flow_list = loaded(write_flows, [flow("a1", "alpha", listening_port)])
+
+        outcomes = run(flow_list, ssh)
+
+        assert outcomes["a1"].message == "blocked: ?[31m" + "x" * (runner.DETAIL_LIMIT - 5)
+
+    def test_a_session_that_sends_more_than_the_limit_is_stopped(self, make_ssh):
+        ssh = make_ssh("import time\nsys.stdout.write('x' * 1_000_000)\nsys.stdout.flush()\ntime.sleep(30)\n")
+
+        with pytest.raises(runner.SessionError, match="sent more than"):
+            runner.run_session("127.0.0.2", "canary", ssh, sys.executable, [], 20)
+
+    def test_every_session_is_asked_for_no_forwarding_and_no_terminal(self, write_flows, make_ssh, listening_port, tmp_path):
+        ssh = make_ssh("log.write(' '.join(argv[1:-2]) + '\\n')\nlog.close()\nos.execvp('sh', ['sh', '-c', argv[-1]])\n")
+        flow_list = loaded(write_flows, [flow("a1", "alpha", listening_port)])
+
+        run(flow_list, ssh)
+
+        line = (tmp_path / "ssh.log").read_text().splitlines()[0]
+        assert "ForwardAgent=no" in line
+        assert "ForwardX11=no" in line
+        assert "ClearAllForwardings=yes" in line
+        assert "RequestTTY=no" in line
+
     def test_a_session_that_never_finishes_is_stopped(self, make_ssh):
         ssh = make_ssh("import time\ntime.sleep(30)\n")
 

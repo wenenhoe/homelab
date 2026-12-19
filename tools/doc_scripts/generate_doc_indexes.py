@@ -94,15 +94,13 @@ def _awaits_decision(fm: dict, decision_status: str | None) -> bool:
 
 def _pins(root: Path) -> dict[str, tuple[Lineage, Revision]]:
     """Every reference a project's `decision:` or `also_implements:` can use -> the lineage and revision it names:
-    `ADR-NNNN` (the file as it stands), `ADR-NNNN/next` (its pending copy) and `ADR-NNNN/N` (a revision of a directory lineage)."""
+    `ADR-NNNN` (the file as it stands) and `ADR-NNNN/next` (its pending copy)."""
     pins: dict[str, tuple[Lineage, Revision]] = {}
     for lineage in load_lineages(root):
         pins[lineage.id] = (lineage, lineage.current())
-        pending = lineage.pending_successors() if lineage.flat else []
+        pending = lineage.pending_successors()
         if pending:
             pins[f"{lineage.id}/next"] = (lineage, pending[0])
-        if not lineage.flat:
-            pins.update({f"{lineage.id}/{rev.label}": (lineage, rev) for rev in lineage.revisions})
     return pins
 
 
@@ -465,7 +463,6 @@ ADR_STATUS_DISPLAY = {
     "working": "Working",
     "approved": "Approved",
     "accepted": "Accepted",
-    "superseded": "Superseded",
     "abandoned": "Abandoned",
     "retired": "Retired",
 }
@@ -505,7 +502,7 @@ def _adr_solution_cells(lineage: Lineage, prefix: str = "") -> tuple[str, str, s
         adr_cell = f"[{lineage.number}]({prefix}{_revision_path(lineage, first)})"
     else:
         solution = current.fm["solution"]
-        has_history = current.number > 0 if lineage.flat else len(lineage.revisions) > 1
+        has_history = current.number > 0
         status = ADR_STATUS_DISPLAY[current.status] + (f" ({_revision_label(current)})" if has_history else "")
         if current.weight == "light":
             status += ", light"
@@ -706,21 +703,16 @@ def _replaced_rows(lineage: Lineage, prefix: str) -> list[tuple[str, ...]]:
 
 
 def history_block(root: Path = ROOT, prefix: str = "decisions/") -> Block:
-    """The revisions that no longer answer their problem: superseded ones, with the revision that
-    replaced them, and abandoned ones. The By number view shows only the current revision of a lineage."""
+    """The revisions each file replaced, from its log, and the abandoned records. The By number view shows only the current text of a lineage."""
     rows = []
     for lineage in load_lineages(root):
         for rev in lineage.revisions:
-            if rev.status not in ("superseded", "abandoned"):
-                continue
-            successor = lineage.get(rev.fm.get("superseded_by"))
-            replaced_by = f"[revision {successor.label}]({prefix}{_revision_path(lineage, successor)})" if successor else "—"
-            adr_cell = f"[{lineage.number}]({prefix}{_revision_path(lineage, rev)})"
-            rows.append((adr_cell, _revision_label(rev), _cell(rev.fm["short"]), ADR_STATUS_DISPLAY[rev.status], replaced_by))
-        if lineage.flat:
-            rows.extend(_replaced_rows(lineage, prefix))
+            if rev.status == "abandoned":
+                adr_cell = f"[{lineage.number}]({prefix}{_revision_path(lineage, rev)})"
+                rows.append((adr_cell, _revision_label(rev), _cell(rev.fm["short"]), ADR_STATUS_DISPLAY[rev.status], "—"))
+        rows.extend(_replaced_rows(lineage, prefix))
     if not rows:
-        return Note("No revision has been superseded or abandoned.")
+        return Note("No revision has been replaced or abandoned.")
     return Table(("ADR", "Revision", "Decision", "Status", "Replaced by"), (":---",) * 5, tuple(rows))
 
 

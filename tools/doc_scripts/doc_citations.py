@@ -1,11 +1,8 @@
 """Which decision lineages cite which, read from the links in the text of each lineage's current
 revision (ADR 0037 revision 8). Pure functions, shared by generate_doc_indexes.py and the site.
 
-A link counts when its target is a file of another lineage (its record, its pending copy, or in a
-directory lineage any revision), so a link to a superseded revision cites the lineage. Frontmatter is not read: a lineage
-cites what the body of its current revision links, so a link in a section a superseded
-revision no longer keeps is not a citation, and neither is a link in a revision that is not
-current. The link syntax and how a target resolves are the drift check's.
+A link counts when its target is a file of another lineage (its record or its pending copy). Frontmatter is not read: a lineage
+cites what the body of its file links, and a link in its pending copy is not a citation. The link syntax and how a target resolves are the drift check's.
 """
 
 from __future__ import annotations

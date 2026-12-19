@@ -5,7 +5,7 @@ dependency, and decision-gate rules. Run via `uv run pytest tools/tests/ -v`.
 from __future__ import annotations
 
 import pytest
-from _doc_fixtures import assert_one_error, project, revision
+from _doc_fixtures import assert_one_error, project, record, revision
 from doc_scripts import doc_graph as graph
 
 
@@ -22,97 +22,43 @@ class TestHasOpenAssumptions:
 
 
 class TestLineageErrors:
-    def test_clean_multi_revision_lineage(self, root):
-        revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0)
-        revision(root, "0013-secret-storage", 2, status="working")
-        assert graph.lineage_errors(root) == []
-
     def test_no_lineages_is_clean(self, root):
         assert graph.lineage_errors(root) == []
 
-    def test_revision_numbers_start_at_zero_and_have_no_gaps(self, root):
-        revision(root, "0001-a", 1)  # a lineage that starts at 001 has no original
-        assert_one_error(graph.lineage_errors(root), "000..NNN")
-        revision(root, "0002-b", 0)
-        revision(root, "0002-b", 2)
-        assert any("0002-b" in e and "no gaps" in e for e in graph.lineage_errors(root))
-
-    def test_a_later_revision_stays_working_beside_an_approved_one(self, root):
-        revision(root, "0001-a", 0, status="approved")
-        revision(root, "0001-a", 1, status="working", supersedes=0)
+    def test_a_record_with_a_pending_copy_one_generation_on_is_clean(self, root):
+        revision(root, "0013-secret-storage", 0, status="accepted")
+        revision(root, "0013-secret-storage", 1, status="working")
         assert graph.lineage_errors(root) == []
 
-    def test_two_revisions_of_different_generations_are_never_both_approved(self, root):
-        revision(root, "0001-a", 0, status="approved")
-        revision(root, "0001-a", 1, status="approved", supersedes=0)
-        assert_one_error(graph.lineage_errors(root), "revisions 0, 1 are all approved")
-
-    def test_an_approved_successor_beside_an_accepted_revision_is_valid(self, root):
+    def test_a_pending_copy_must_be_one_generation_on(self, root):
         revision(root, "0001-a", 0, status="accepted")
-        revision(root, "0001-a", 1, status="approved", supersedes=0)
-        assert graph.lineage_errors(root) == []
+        record(root, "0001-a", 2, pending=True, status="working")
+        assert any("must be revision 1" in e for e in graph.lineage_errors(root))
 
-    def test_revision_zero_is_a_valid_original_and_first_supersession_target(self, root):
-        revision(root, "0001-a", 0, status="superseded", superseded_by=1)
-        revision(root, "0001-a", 1, status="accepted", supersedes=0)
-        assert graph.lineage_errors(root) == []
-
-    def test_only_one_accepted_revision(self, root):
+    def test_a_pending_copy_may_be_approved(self, root):
         revision(root, "0001-a", 0, status="accepted")
-        revision(root, "0001-a", 1, status="accepted")
-        assert_one_error(graph.lineage_errors(root), "only one may be")
+        revision(root, "0001-a", 1, status="approved")
+        assert graph.lineage_errors(root) == []
+
+    def test_a_pending_copy_with_another_title_is_refused(self, root):
+        revision(root, "0001-a", 0, status="accepted")
+        revision(root, "0001-a", 1, title="A different problem")
+        assert any("'title' differs" in e for e in graph.lineage_errors(root))
+
+    def test_a_pending_copy_with_another_short_name_is_refused(self, root):
+        revision(root, "0001-a", 0, status="accepted")
+        revision(root, "0001-a", 1, short="Another name")
+        assert any("'short' differs" in e for e in graph.lineage_errors(root))
 
     def test_duplicate_lineage_number(self, root):
         revision(root, "0001-a", 0)
         revision(root, "0001-b", 0)
         assert any("also used by" in e for e in graph.lineage_errors(root))
 
-    def test_title_and_topic_are_stable_across_revisions(self, root):
-        revision(root, "0001-a", 0, status="abandoned")
-        revision(root, "0001-a", 1, title="A different problem", topic="backup-recovery")
-        errors = graph.lineage_errors(root)
-        assert len(errors) == 2, errors
-
-    def test_short_name_is_stable_across_revisions(self, root):
-        revision(root, "0001-a", 0, status="abandoned")
-        revision(root, "0001-a", 1, short="Another name")
-        assert_one_error(graph.lineage_errors(root), "'short' differs across revisions")
-
     def test_short_name_is_unique_across_lineages_ignoring_case(self, root):
         revision(root, "0001-a", 0, short="Secret storage")
         revision(root, "0002-b", 0, short="secret STORAGE")
         assert_one_error(graph.lineage_errors(root), "short name 'secret STORAGE' is already used by ADR-0001")
-
-    def test_superseded_needs_an_accepted_successor(self, root):
-        revision(root, "0001-a", 0, status="superseded", superseded_by=1)
-        revision(root, "0001-a", 1, status="working", supersedes=0)
-        assert_one_error(graph.lineage_errors(root), "only superseded once its successor is accepted")
-
-    def test_superseded_by_must_point_forward_and_exist(self, root):
-        revision(root, "0001-a", 0, status="superseded", superseded_by=4)
-        assert_one_error(graph.lineage_errors(root), "isn't a later revision")
-
-    def test_successor_must_declare_supersedes(self, root):
-        revision(root, "0001-a", 0, status="superseded", superseded_by=1)
-        revision(root, "0001-a", 1, status="accepted")
-        assert_one_error(graph.lineage_errors(root), "must declare 'supersedes: 0'")
-
-    def test_accepted_successor_requires_the_target_to_be_superseded(self, root):
-        revision(root, "0001-a", 0, status="accepted")
-        revision(root, "0001-a", 1, status="accepted", supersedes=0)
-        errors = graph.lineage_errors(root)
-        assert any("must be status: superseded" in e for e in errors), errors
-
-    def test_working_successor_leaves_the_accepted_revision_alone(self, root):
-        revision(root, "0001-a", 0, status="accepted")
-        revision(root, "0001-a", 1, status="working", supersedes=0)
-        assert graph.lineage_errors(root) == []
-
-    def test_supersedes_must_point_backward(self, root):
-        revision(root, "0001-a", 0, status="working", supersedes=1)
-        revision(root, "0001-a", 1, status="working")
-        assert_one_error(graph.lineage_errors(root), "isn't an earlier revision")
 
     def test_relies_on_must_name_a_lineage_that_exists(self, root):
         revision(root, "0001-a", 0, relies_on=[{"adr": "ADR-0008", "reason": "Presupposes its boundary."}])
@@ -254,7 +200,7 @@ class TestStageKinds:
 class TestPlan:
     def errors(self, root, revision_status, **fields):
         revision(root, "0001-a", 0, status=revision_status)
-        project(root, "p", status="not-started", decision="ADR-0001/0", **fields)
+        project(root, "p", status="not-started", decision="ADR-0001", **fields)
         return graph.project_errors(root)
 
     def test_a_project_on_a_working_decision_must_be_a_draft(self, root):
@@ -314,7 +260,7 @@ class TestProjectErrors:
     def test_decision_gate_matrix(self, root, project_status, n, rev_status):
         for i, status in enumerate(DECISION_GATE_REVISION_STATUSES, start=1):
             revision(root, f"{i:04d}-x", 0, status=status)
-        project(root, "p", status=project_status, decision=f"ADR-{n:04d}/0", plan="draft")
+        project(root, "p", status=project_status, decision=f"ADR-{n:04d}", plan="draft")
         errors = graph.project_errors(root)
         if rev_status in DECISION_GATE_ALLOWED[project_status]:
             assert errors == []
@@ -323,59 +269,59 @@ class TestProjectErrors:
 
     def test_a_revision_dropping_back_to_working_stops_a_building_project(self, root):
         revision(root, "0001-x", 0, status="approved")
-        project(root, "p", status="building", decision="ADR-0001/0", plan="draft")
+        project(root, "p", status="building", decision="ADR-0001", plan="draft")
         assert graph.project_errors(root) == []
-        revision_path = root / "docs/decisions/0001-x/revision-000.md"
+        revision_path = root / "docs/decisions/0001-x.md"
         revision_path.write_text(revision_path.read_text(encoding="utf-8").replace("status: approved", "status: working"), encoding="utf-8")
-        assert_one_error(graph.project_errors(root), "needs decision ADR-0001/0 to be approved")
+        assert_one_error(graph.project_errors(root), "needs decision ADR-0001 to be approved")
 
     def test_unresolvable_decision(self, root):
-        project(root, "p", status="building", decision="ADR-0099/0")
+        project(root, "p", status="building", decision="ADR-0099")
         assert_one_error(graph.project_errors(root), "doesn't resolve")
 
     @pytest.mark.parametrize("sibling_status", ["not-started", "building"])
     def test_done_may_name_an_approved_revision_while_a_sibling_is_unfinished(self, root, sibling_status):
         revision(root, "0001-x", 0, status="approved")
-        project(root, "closing", status="done", decision="ADR-0001/0")
-        project(root, "sibling", status=sibling_status, decision="ADR-0001/0")
+        project(root, "closing", status="done", decision="ADR-0001")
+        project(root, "sibling", status=sibling_status, decision="ADR-0001")
         assert graph.project_errors(root) == []
 
     def test_done_naming_an_approved_revision_needs_an_unfinished_sibling(self, root):
         revision(root, "0001-x", 0, status="approved")
-        project(root, "alone", status="done", decision="ADR-0001/0")
+        project(root, "alone", status="done", decision="ADR-0001")
         assert_one_error(graph.project_errors(root), "another project not at done names it")
 
     def test_only_done_siblings_do_not_count(self, root):
         revision(root, "0001-x", 0, status="approved")
-        project(root, "a", status="done", decision="ADR-0001/0")
-        project(root, "b", status="done", decision="ADR-0001/0")
+        project(root, "a", status="done", decision="ADR-0001")
+        project(root, "b", status="done", decision="ADR-0001")
         errors = graph.project_errors(root)
         assert len(errors) == 2, errors
 
     def test_also_implements_is_not_naming(self, root):
         revision(root, "0001-x", 0, status="approved")
-        project(root, "closing", status="done", decision="ADR-0001/0")
-        project(root, "other", status="not-started", also_implements=["ADR-0001/0"])
+        project(root, "closing", status="done", decision="ADR-0001")
+        project(root, "other", status="not-started", also_implements=["ADR-0001"])
         assert_one_error(graph.project_errors(root), "another project not at done names it")
 
     def test_a_sibling_on_a_different_revision_is_not_a_sibling(self, root):
         revision(root, "0001-x", 0, status="approved")
-        revision(root, "0001-x", 1, status="working", supersedes=0)
-        project(root, "closing", status="done", decision="ADR-0001/0")
-        project(root, "other", status="not-started", decision="ADR-0001/1", plan="draft")
+        revision(root, "0001-x", 1, status="working")
+        project(root, "closing", status="done", decision="ADR-0001")
+        project(root, "other", status="not-started", decision="ADR-0001/next", plan="draft")
         assert_one_error(graph.project_errors(root), "another project not at done names it")
 
     def test_a_sibling_does_not_let_done_name_a_working_revision(self, root):
         revision(root, "0001-x", 0, status="working")
-        project(root, "closing", status="done", decision="ADR-0001/0", plan="draft")
-        project(root, "sibling", status="not-started", decision="ADR-0001/0", plan="draft")
-        assert_one_error(graph.project_errors(root), "closing.md: status: done needs decision ADR-0001/0")
+        project(root, "closing", status="done", decision="ADR-0001", plan="draft")
+        project(root, "sibling", status="not-started", decision="ADR-0001", plan="draft")
+        assert_one_error(graph.project_errors(root), "closing.md: status: done needs decision ADR-0001")
 
     def test_an_accepted_revision_with_an_unfinished_sibling_is_still_refused(self, root):
         revision(root, "0001-x", 0, status="accepted")
-        project(root, "closing", status="done", decision="ADR-0001/0")
-        project(root, "sibling", status="building", decision="ADR-0001/0")
-        assert_one_error(graph.project_errors(root), "sibling.md: status: building needs decision ADR-0001/0 to be approved, but it is accepted")
+        project(root, "closing", status="done", decision="ADR-0001")
+        project(root, "sibling", status="building", decision="ADR-0001")
+        assert_one_error(graph.project_errors(root), "sibling.md: status: building needs decision ADR-0001 to be approved, but it is accepted")
 
     def test_projects_without_a_decision_are_never_gated(self, root):
         for i, status in enumerate(("not-started", "de-risking", "building", "done")):
@@ -396,18 +342,13 @@ class TestHeadingErrors:
             pytest.param("# 0014. Secret storage", id="other-number"),
         ],
     )
-    def test_revision_zero_with_another_heading_is_refused(self, root, heading):
+    def test_a_record_with_another_heading_is_refused(self, root, heading):
         revision(root, "0013-secret-storage", 0, body=f"{heading}\n")
-        assert_one_error(graph.heading_errors(root), "revision-000.md", "'# 0013. Secret storage'")
-
-    def test_a_later_revision_names_its_own_solution(self, root):
-        revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1, body="# 0013. Secret storage\n")
-        revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0, body="# A different heading\n")
-        assert graph.heading_errors(root) == []
+        assert_one_error(graph.heading_errors(root), "0013-secret-storage.md", "'# 0013. Secret storage'")
 
     def test_a_status_body_line_is_refused_in_any_revision(self, root):
         revision(root, "0013-secret-storage", 0, body="# 0013. Secret storage\n\n**Status:** Accepted\n")
-        assert_one_error(graph.heading_errors(root), "revision-000.md", "'**Status:**' body line")
+        assert_one_error(graph.heading_errors(root), "0013-secret-storage.md", "'**Status:**' body line")
 
     def test_status_wording_inside_prose_is_not_a_status_line(self, root):
         revision(root, "0013-secret-storage", 0, body="# 0013. Secret storage\n\nThe **Status:** field is not repeated here.\n")
@@ -439,43 +380,3 @@ class TestWeightErrors:
         revision(root, "0013-secret-storage", 0, body="## Invariants\n\n## Non-goals\n\n## Validation\n\n" + "word " * 2000)
         revision(root, "0014-other", 0, weight="full", body="## Invariants\n\nx\n")
         assert graph.weight_errors(root) == []
-
-
-SUPERSEDED_BODY = (
-    "# 0001. Secret storage\n\n## Problem\n\nA problem.\n\n## Context\n\nHow it was found.\n\n## Decision\n\nDo it.\n\n## Alternatives considered\n\nOthers.\n"
-)
-
-
-class TestSupersededStructure:
-    def _lineage(self, root, body=SUPERSEDED_BODY, successor_status="accepted"):
-        revision(root, "0001-x", 0, status="superseded", superseded_by=1, body=body)
-        revision(root, "0001-x", 1, status=successor_status, supersedes=0)
-
-    def test_a_superseded_revision_may_keep_only_the_frozen_sections(self, root):
-        self._lineage(root, body="# 0001. Secret storage\n\n## Problem\n\nA problem.\n\n## Decision\n\nDo it.\n")
-        assert graph.superseded_structure_errors(root) == []
-
-    def test_any_other_section_fails_and_is_named(self, root):
-        self._lineage(root)
-        error = graph.superseded_structure_errors(root)[0]
-        assert "## Context" in error
-        assert "## Alternatives considered" in error
-        assert "revision-000.md" in error
-
-    def test_other_states_keep_their_sections(self, root):
-        for number, status in enumerate(("accepted", "abandoned", "working")):
-            revision(root, f"000{number + 1}-x", 0, status=status, body=SUPERSEDED_BODY)
-        assert graph.superseded_structure_errors(root) == []
-
-    def test_fix_cuts_the_revision_and_the_check_then_passes(self, root):
-        self._lineage(root)
-        changed = graph.condense_superseded_revisions(root)
-        assert [p.name for p in changed] == ["revision-000.md"]
-        assert graph.superseded_structure_errors(root) == []
-        assert graph.condense_superseded_revisions(root) == []
-
-    def test_fix_leaves_the_successor_alone(self, root):
-        self._lineage(root)
-        successor = (root / "docs/decisions/0001-x/revision-001.md").read_text(encoding="utf-8")
-        graph.condense_superseded_revisions(root)
-        assert (root / "docs/decisions/0001-x/revision-001.md").read_text(encoding="utf-8") == successor

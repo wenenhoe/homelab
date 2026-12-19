@@ -37,26 +37,26 @@ class TestProjectsTable:
     def test_a_project_whose_decision_rests_on_an_unsettled_one_says_so(self, root, rows):
         revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="working")
-        project(root, "a", status="building", decision="ADR-0001/0")
+        project(root, "a", status="building", decision="ADR-0001")
         assert rows() == ["| [`a`](projects/a.md) | — | Building | rests on ADR-0002 (working) | a summary |"]
 
     def test_an_approved_target_is_not_yet_settled(self, root, rows):
         revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="approved")
-        project(root, "a", status="building", decision="ADR-0001/0")
+        project(root, "a", status="building", decision="ADR-0001")
         assert rows() == ["| [`a`](projects/a.md) | — | Building | rests on ADR-0002 (approved) | a summary |"]
 
     def test_the_label_goes_once_the_target_is_accepted(self, root, rows):
         revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="accepted")
-        project(root, "a", status="building", decision="ADR-0001/0")
+        project(root, "a", status="building", decision="ADR-0001")
         assert rows() == ["| [`a`](projects/a.md) | — | Building | — | a summary |"]
 
     def test_the_label_sits_beside_a_predecessor_and_in_the_initiative_view(self, root):
         revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="working")
         project(root, "base", status="building", super_project="init")
-        project(root, "a", status="not-started", decision="ADR-0001/0", depends_on=[{"project": "PROJ-base", "reason": "needs it"}], super_project="init")
+        project(root, "a", status="not-started", decision="ADR-0001", depends_on=[{"project": "PROJ-base", "reason": "needs it"}], super_project="init")
         assert "waiting on [`base`](projects/base.md); rests on ADR-0002 (working)" in gen.render_initiatives_table(root)
 
     def test_waiting_on_an_existing_predecessor(self, root, rows):
@@ -79,7 +79,7 @@ class TestNoBlocker:
 
     def test_not_started_with_an_approved_decision_is_ready(self, root, rows):
         revision(root, "0013-secret-storage", 0, status="approved")
-        project(root, "a", decision="ADR-0013/0")
+        project(root, "a", decision="ADR-0013")
         assert rows() == ["| [`a`](projects/a.md) | — | Not started | — | a summary |"]
 
     def test_no_decision_means_nothing_gates_it(self, root, rows):
@@ -88,15 +88,14 @@ class TestNoBlocker:
 
     def test_a_working_decision_is_not_ready(self, root, rows):
         revision(root, "0013-secret-storage", 0, status="working")
-        project(root, "a", decision="ADR-0013/0")
+        project(root, "a", decision="ADR-0013")
         assert rows() == [
-            "| [`a`](projects/a.md) | — | Not started "
-            "| waiting on [ADR-0013/0 (0013-secret-storage)](decisions/0013-secret-storage/revision-000.md) | a summary |"
+            "| [`a`](projects/a.md) | — | Not started | waiting on [ADR-0013 (0013-secret-storage)](decisions/0013-secret-storage.md) | a summary |"
         ]
 
     def test_a_decision_that_does_not_resolve_is_not_ready(self, root, rows):
-        project(root, "a", decision="ADR-0099/0")
-        assert rows() == ["| [`a`](projects/a.md) | — | Not started | waiting on ADR-0099/0 | a summary |"]
+        project(root, "a", decision="ADR-0099")
+        assert rows() == ["| [`a`](projects/a.md) | — | Not started | waiting on ADR-0099 | a summary |"]
 
     def test_an_existing_predecessor_means_waiting_not_ready(self, root, rows):
         project(root, "base", status="building")
@@ -109,22 +108,22 @@ class TestNoBlocker:
 
     def test_only_not_started_projects_are_ever_ready(self, root, rows):
         revision(root, "0013-secret-storage", 0, status="approved")
-        project(root, "a", status="building", decision="ADR-0013/0")
+        project(root, "a", status="building", decision="ADR-0013")
         project(root, "b", status="de-risking")
         assert rows() == ["| [`a`](projects/a.md) | — | Building | — | a summary |", "| [`b`](projects/b.md) | — | De-risking | — | b summary |"]
 
     def test_the_label_follows_the_decision_state_with_no_edit_to_the_project(self, root, rows):
         path = revision(root, "0013-secret-storage", 0, status="approved")
-        project(root, "a", decision="ADR-0013/0")
+        project(root, "a", decision="ADR-0013")
         assert "| Not started | — |" in rows()[0]
         path.write_text(path.read_text(encoding="utf-8").replace("status: approved", "status: working"), encoding="utf-8")
         assert "| Not started | — |" not in rows()[0]
-        assert "| Not started | waiting on [ADR-0013/0 (" in rows()[0]
+        assert "| Not started | waiting on [ADR-0013 (" in rows()[0]
 
     def test_every_view_that_renders_a_status_shows_it(self, root):
         revision(root, "0013-secret-storage", 0, status="approved")
-        project(root, "a", decision="ADR-0013/0", super_project="s")
-        project(root, "b", decision="ADR-0013/0")
+        project(root, "a", decision="ADR-0013", super_project="s")
+        project(root, "b", decision="ADR-0013")
         with contextlib.redirect_stderr(io.StringIO()):
             initiatives = gen.render_initiatives_table(root)
         assert initiatives.splitlines()[2].endswith("| Not started | — | a summary |")
@@ -137,27 +136,27 @@ class TestWaitingOnADecisionLabel:
     @pytest.mark.parametrize(
         ("render", "fields", "link"),
         [
-            pytest.param(gen.render_standalone_projects_table, {}, "decisions/0013-secret-storage/revision-000.md", id="projects-view"),
-            pytest.param(gen.render_initiatives_table, {"super_project": "s"}, "decisions/0013-secret-storage/revision-000.md", id="super-projects-view"),
+            pytest.param(gen.render_standalone_projects_table, {}, "decisions/0013-secret-storage.md", id="projects-view"),
+            pytest.param(gen.render_initiatives_table, {"super_project": "s"}, "decisions/0013-secret-storage.md", id="super-projects-view"),
         ],
     )
     def test_the_link_is_relative_to_the_file_the_view_renders_into(self, root, render, fields, link):
         revision(root, "0013-secret-storage", 0, status="working")
-        project(root, "a", decision="ADR-0013/0", **fields)
+        project(root, "a", decision="ADR-0013", **fields)
         project(root, "b", **fields)
-        assert f"| Not started | waiting on [ADR-0013/0 (0013-secret-storage)]({link}) |" in render(root)
+        assert f"| Not started | waiting on [ADR-0013 (0013-secret-storage)]({link}) |" in render(root)
 
     @pytest.mark.parametrize(
         ("fields", "expected"),
         [
-            pytest.param({"status": "de-risking", "decision": "ADR-0013/0"}, ("De-risking", "—"), id="started"),
+            pytest.param({"status": "de-risking", "decision": "ADR-0013"}, ("De-risking", "—"), id="started"),
             pytest.param(
-                {"blocked": True, "blocked_reason": "needs new hardware", "decision": "ADR-0013/0"},
+                {"blocked": True, "blocked_reason": "needs new hardware", "decision": "ADR-0013"},
                 ("Not started", "blocked: needs new hardware"),
                 id="blocked",
             ),
             pytest.param(
-                {"depends_on": [{"project": "PROJ-base", "reason": "needs its output"}], "decision": "ADR-0013/0"},
+                {"depends_on": [{"project": "PROJ-base", "reason": "needs its output"}], "decision": "ADR-0013"},
                 ("Not started", "waiting on [`base`](projects/base.md)"),
                 id="waiting-on-a-project",
             ),
@@ -201,8 +200,8 @@ class TestDecisionShortName:
 
     def test_a_revision_with_a_short_name_is_linked_by_it(self, root):
         revision(root, "0013-secret-storage", 0, status="working", short="Secret storage")
-        project(root, "a", decision="ADR-0013/0")
-        assert "waiting on [ADR-0013/0 (Secret storage)](decisions/0013-secret-storage/revision-000.md)" in gen.render_standalone_projects_table(root)
+        project(root, "a", decision="ADR-0013")
+        assert "waiting on [ADR-0013 (Secret storage)](decisions/0013-secret-storage.md)" in gen.render_standalone_projects_table(root)
 
 
 class TestInitiativesTable:
@@ -350,15 +349,15 @@ class TestRoadmapTable:
         initiatives(root, "t")
         revision(root, "0001-a", 0, status="working")
         revision(root, "0002-b", 0, status="approved")
-        project(root, "open", super_project="t", decision="ADR-0002/0")
-        project(root, "undecided", super_project="t", decision="ADR-0001/0")
+        project(root, "open", super_project="t", decision="ADR-0002")
+        project(root, "undecided", super_project="t", decision="ADR-0001")
         assert rows()[0] == "| `t` | — | [`open`](projects/open.md) | [`undecided`](projects/undecided.md) |"
 
     def test_a_project_resting_on_an_unsettled_decision_is_waiting(self, root, rows):
         initiatives(root, "t")
         revision(root, "0001-a", 0, status="approved", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="working")
-        project(root, "a", super_project="t", decision="ADR-0001/0")
+        project(root, "a", super_project="t", decision="ADR-0001")
         assert rows()[0] == "| `t` | — | — | [`a`](projects/a.md) |"
 
     def test_a_cell_lists_projects_by_dependency_depth_then_name(self, root, rows):
@@ -529,12 +528,12 @@ class TestDecisionsAwaitingAProject:
     def test_a_revision_a_project_names_is_left_out(self, root, adrs):
         revision(root, "0002-b", 0, status="working")
         revision(root, "0003-c", 0, status="approved")
-        project(root, "p", status="building", decision="ADR-0003/0")
+        project(root, "p", status="building", decision="ADR-0003")
         assert adrs() == ["0002"]
 
     def test_a_pending_successor_sorts_by_its_own_status_not_its_accepted_parents(self, root, adrs):
         revision(root, "0001-a", 0, status="accepted")
-        revision(root, "0001-a", 1, status="working", supersedes=0)
+        revision(root, "0001-a", 1, status="working")
         revision(root, "0002-b", 0, status="approved")
         assert adrs() == ["0002", "0001"]
 
@@ -548,7 +547,7 @@ class TestDecisionsAwaitingAProject:
 
     def test_a_pending_successor_has_the_same_columns(self, root):
         revision(root, "0001-a", 0, title="Host config", summary="Where it lives.", status="accepted")
-        revision(root, "0001-a", 1, title="Host config", summary="Where it lives.", status="working", supersedes=0, solution="Newer")
+        revision(root, "0001-a", 1, title="Host config", summary="Where it lives.", status="working", solution="Newer")
         ((_, title, problem, solution, status),) = gen.needs_project_block(root).rows
         assert (title, problem, solution) == ("Host config", "Where it lives.", "Proposed revision 1: Newer")
         assert status == "Working (proposed revision 1)"
@@ -575,16 +574,15 @@ class TestLineagesIndex:
         assert "### Backup" not in out
         assert out.index("0001-host-config") < out.index("0004-docker-api-access")
         assert (
-            "| [0004](decisions/0004-docker-api-access/revision-000.md) "
+            "| [0004](decisions/0004-docker-api-access.md) "
             "| 0004-docker-api-access | **Container access to the Docker API** — Where secrets live. | Socket proxy | Accepted | — |" in out
         )
 
     def test_multi_revision_lineage_shows_current_and_pending(self, root):
-        revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1, solution="File cache")
-        revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0, solution="OpenBao", former_ids=["ADR-0027"])
+        revision(root, "0013-secret-storage", 1, status="accepted", solution="OpenBao", former_ids=["ADR-0027"])
         revision(root, "0013-secret-storage", 2, status="working", solution="Something newer")
         out = gen.render_lineages_index(root)
-        assert "[0013](decisions/0013-secret-storage/revision-001.md)" in out
+        assert "[0013](decisions/0013-secret-storage.md)" in out
         assert "| OpenBao | Accepted (revision 1) | Revision 2 working; Formerly ADR-0027 |" in out
 
     def test_a_light_revision_is_marked_and_a_full_one_is_not(self, root):
@@ -596,11 +594,11 @@ class TestLineagesIndex:
         assert "| Full one | Accepted |" in out
         assert "| Default one | Accepted |" in out
 
-    def test_the_original_is_labelled_when_a_successor_exists(self, root):
+    def test_a_pending_copy_is_noted_beside_the_accepted_file(self, root):
         revision(root, "0013-secret-storage", 0, status="accepted", solution="File cache")
-        revision(root, "0013-secret-storage", 1, status="working", supersedes=0, solution="OpenBao")
+        revision(root, "0013-secret-storage", 1, status="working", solution="OpenBao")
         out = gen.render_lineages_index(root)
-        assert "| File cache | Accepted (original) | Revision 1 working |" in out
+        assert "| File cache | Accepted | Revision 1 working |" in out
         assert "revision 0" not in out
 
     def test_open_revisions_in_different_generations_are_also_undecided(self, root):
@@ -610,59 +608,52 @@ class TestLineagesIndex:
 
     def test_an_approved_revision_with_a_successor_in_flight_is_also_undecided(self, root):
         revision(root, "0044-trigger", 0, status="approved", solution="A")
-        revision(root, "0044-trigger", 1, status="working", supersedes=0, solution="B")
+        revision(root, "0044-trigger", 1, status="working", solution="B")
         assert "Approved (000), Working (001)" in gen.render_lineages_index(root)
 
     def test_an_accepted_revision_means_not_undecided(self, root):
         revision(root, "0044-trigger", 0, status="accepted", solution="A")
-        revision(root, "0044-trigger", 1, status="working", supersedes=0, solution="B")
-        out = gen.render_lineages_index(root)
-        assert "Undecided" not in out
-        assert "| A | Accepted (original) | Revision 1 working |" in out
-
-    def test_abandoned_alternatives_do_not_make_it_undecided(self, root):
-        revision(root, "0044-trigger", 0, status="abandoned", solution="A")
         revision(root, "0044-trigger", 1, status="working", solution="B")
         out = gen.render_lineages_index(root)
         assert "Undecided" not in out
-        assert "| B | Working (revision 1) |" in out
+        assert "| A | Accepted | Revision 1 working |" in out
 
     def test_a_lineage_shows_what_it_cites_and_what_cites_it(self, root):
-        revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[b](../0002-b/revision-000.md) and [c](../0003-c/revision-000.md)\n")
-        revision(root, "0002-b", 0, status="accepted", title="B", body="# B\n\n[c](../0003-c/revision-000.md)\n")
+        revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[b](0002-b.md) and [c](0003-c.md)\n")
+        revision(root, "0002-b", 0, status="accepted", title="B", body="# B\n\n[c](0003-c.md)\n")
         revision(root, "0003-c", 0, status="accepted", title="C")
         out = gen.render_lineages_index(root)
         rows = {line.split("|")[1].strip()[1:5]: line for line in out.splitlines() if line.startswith("| [")}
-        b, c = "[0002](decisions/0002-b/revision-000.md)", "[0003](decisions/0003-c/revision-000.md)"
+        b, c = "[0002](decisions/0002-b.md)", "[0003](decisions/0003-c.md)"
         assert f"Cites: {b}, {c}" in rows["0001"]
         assert "Cited by" not in rows["0001"]
-        assert f"Cites: {c}; Cited by: [0001](decisions/0001-a/revision-000.md)" in rows["0002"]
+        assert f"Cites: {c}; Cited by: [0001](decisions/0001-a.md)" in rows["0002"]
         assert "Cites" not in rows["0003"]
-        assert f"Cited by: [0001](decisions/0001-a/revision-000.md), {b}" in rows["0003"]
+        assert f"Cited by: [0001](decisions/0001-a.md), {b}" in rows["0003"]
 
     def test_a_lineage_that_cites_and_is_cited_by_nothing_has_no_citation_note(self, root):
         revision(root, "0001-a", 0, status="accepted", title="A")
         assert "Cite" not in gen.render_lineages_index(root)
 
-    def test_a_link_to_a_superseded_revision_cites_the_lineage_in_the_index(self, root):
-        revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[old](../0002-b/revision-000.md)\n")
-        revision(root, "0002-b", 0, status="superseded", superseded_by=1, title="B")
-        revision(root, "0002-b", 1, status="accepted", supersedes=0, title="B")
+    def test_a_link_to_a_pending_copy_cites_the_record_in_the_index(self, root):
+        revision(root, "0001-a", 0, status="accepted", title="A", body="# A\n\n[next](0002-b.next.md)\n")
+        revision(root, "0002-b", 0, status="accepted", title="B")
+        revision(root, "0002-b", 1, status="working", title="B")
         out = gen.render_lineages_index(root)
-        assert "Cites: [0002](decisions/0002-b/revision-001.md)" in out
+        assert "Cites: [0002](decisions/0002-b.md)" in out
 
     def test_a_declared_reliance_is_noted_with_the_targets_state(self, root):
         revision(root, "0001-a", 0, status="approved", title="A", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="working", title="B")
         out = gen.render_lineages_index(root)
         rows = {line.split("|")[1].strip()[1:5]: line for line in out.splitlines() if line.startswith("| [")}
-        assert "Relies on [0002](decisions/0002-b/revision-000.md) (working)" in rows["0001"]
+        assert "Relies on [0002](decisions/0002-b.md) (working)" in rows["0001"]
         assert "Relies on" not in rows["0002"]
 
     def test_the_note_follows_the_target_once_it_is_settled(self, root):
         revision(root, "0001-a", 0, status="approved", title="A", relies_on=[{"adr": "ADR-0002", "reason": "Presupposes its boundary."}])
         revision(root, "0002-b", 0, status="approved", title="B")
-        assert "Relies on [0002](decisions/0002-b/revision-000.md) (approved)" in gen.render_lineages_index(root)
+        assert "Relies on [0002](decisions/0002-b.md) (approved)" in gen.render_lineages_index(root)
 
     def test_pipes_in_text_are_escaped(self, root):
         revision(root, "0001-x", 0, status="accepted", solution="a | b")
@@ -695,19 +686,18 @@ class TestDecisionsByNumber:
         revision(root, "0017-store-recovery", 0, topic="secrets-store", status="accepted")
         revision(root, "0004-docker-api-access", 0, topic="deployment-platform", status="accepted")
         cells = self.cells(root)
-        assert cells[4] == "[0004](decisions/0004-docker-api-access/revision-000.md)"
-        assert cells[17] == "[0017](decisions/0017-store-recovery/revision-000.md)"
+        assert cells[4] == "[0004](decisions/0004-docker-api-access.md)"
+        assert cells[17] == "[0017](decisions/0017-store-recovery.md)"
 
-    def test_the_link_goes_to_the_revision_that_answers_the_problem(self, root):
-        revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0)
-        assert self.cells(root)[13] == "[0013](decisions/0013-secret-storage/revision-001.md)"
+    def test_the_link_goes_to_the_file(self, root):
+        revision(root, "0013-secret-storage", 1, status="accepted")
+        assert self.cells(root)[13] == "[0013](decisions/0013-secret-storage.md)"
 
     def test_a_merged_number_says_where_it_went_and_links_there(self, root):
         revision(root, "0013-secret-storage", 0, status="accepted", former_ids=["ADR-0007", "ADR-0009"])
         cells = self.cells(root)
-        assert cells[7] == "0007 \u2192 [0013](decisions/0013-secret-storage/revision-000.md)"
-        assert cells[9] == "0009 \u2192 [0013](decisions/0013-secret-storage/revision-000.md)"
+        assert cells[7] == "0007 \u2192 [0013](decisions/0013-secret-storage.md)"
+        assert cells[9] == "0009 \u2192 [0013](decisions/0013-secret-storage.md)"
 
     def test_a_number_nothing_holds_is_a_dash_and_the_places_around_the_ends_are_blank(self, root):
         revision(root, "0013-secret-storage", 0, status="accepted")
@@ -725,12 +715,12 @@ class TestDecisionsByNumber:
 
     def test_open_revisions_link_to_the_first_open_one(self, root):
         revision(root, "0044-trigger", 0, status="working")
-        revision(root, "0044-trigger", 1, status="working", supersedes=0)
-        assert self.cells(root)[44] == "[0044](decisions/0044-trigger/revision-000.md)"
+        revision(root, "0044-trigger", 1, status="working")
+        assert self.cells(root)[44] == "[0044](decisions/0044-trigger.md)"
 
     def test_a_link_prefix_follows_the_file_rendered_into(self, root):
         revision(root, "0001-a", 0, status="accepted")
-        assert self.cells(root, prefix="../decisions/")[1] == "[0001](../decisions/0001-a/revision-000.md)"
+        assert self.cells(root, prefix="../decisions/")[1] == "[0001](../decisions/0001-a.md)"
 
 
 class TestOpenDecisions:
@@ -748,29 +738,27 @@ class TestOpenDecisions:
     def test_a_decision_a_project_names_is_listed_with_its_projects_and_one_nobody_names_with_a_dash(self, root):
         revision(root, "0002-b", 0, status="approved")
         revision(root, "0003-c", 0, status="working")
-        project(root, "p", decision="ADR-0002/0")
-        project(root, "q", decision="ADR-0009/0", also_implements=["ADR-0002/0"])
+        project(root, "p", decision="ADR-0002")
+        project(root, "q", decision="ADR-0009", also_implements=["ADR-0002"])
         rows = gen.render_open_decisions(root).splitlines()[2:]
         assert rows[0].endswith("| Approved | [`p`](projects/p.md), [`q`](projects/q.md) |")
         assert rows[1].endswith("| Working | — |")
 
     def test_a_pending_successor_is_listed_under_its_own_revision(self, root):
         revision(root, "0001-a", 0, status="accepted")
-        revision(root, "0001-a", 1, status="working", supersedes=0)
-        assert gen.render_open_decisions(root).splitlines()[2].startswith("| [0001](decisions/0001-a/revision-001.md) | revision 1 |")
+        revision(root, "0001-a", 1, status="working")
+        assert gen.render_open_decisions(root).splitlines()[2].startswith("| [0001](decisions/0001-a.next.md) | revision 1 |")
 
 
 class TestHistory:
     def test_empty(self, root):
         revision(root, "0001-a", 0, status="accepted")
-        assert gen.render_history(root) == "No revision has been superseded or abandoned."
+        assert gen.render_history(root) == "No revision has been replaced or abandoned."
 
-    def test_a_superseded_revision_links_the_one_that_replaced_it(self, root):
-        revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0)
+    def test_a_replaced_revision_is_a_row_from_the_log(self, root):
+        revision(root, "0013-secret-storage", 1, status="accepted")
         assert gen.render_history(root).splitlines()[2:] == [
-            "| [0013](decisions/0013-secret-storage/revision-000.md) | original | 0013-secret-storage | Superseded "
-            "| [revision 1](decisions/0013-secret-storage/revision-001.md) |"
+            "| [0013](decisions/0013-secret-storage.md) | original | 0013-secret-storage | Replaced | revision 1 (2026-01-02): What changed in 1 |"
         ]
 
     def test_an_abandoned_revision_is_listed_and_the_current_revisions_are_not(self, root):
@@ -778,15 +766,15 @@ class TestHistory:
         revision(root, "0045-other", 0, status="working")
         rows = gen.render_history(root).splitlines()[2:]
         assert len(rows) == 1
-        assert rows[0].startswith("| [0044](decisions/0044-trigger/revision-000.md) | original |")
+        assert rows[0].startswith("| [0044](decisions/0044-trigger.md) | original |")
         assert rows[0].endswith("| Abandoned | — |")
 
 
 class TestValidateAdrs:
-    def test_two_directories_with_one_number_fail_naming_both(self, root):
+    def test_two_records_with_one_number_fail_naming_both(self, root):
         revision(root, "0089-alpha", 0)
         revision(root, "0089-bravo", 0)
-        with pytest.raises(SystemExit, match=r"docs/decisions/0089-bravo: ADR-0089 is also used by 0089-alpha"):
+        with pytest.raises(SystemExit, match=r"docs/decisions/0089-bravo.md: ADR-0089 is also used by 0089-alpha.md"):
             gen.validate_adrs(root)
 
     def test_the_failure_points_at_the_renumber_helper(self, root):
@@ -795,14 +783,14 @@ class TestValidateAdrs:
         with pytest.raises(SystemExit, match=r"python3 -m doc_scripts\.renumber_adr_patches"):
             gen.validate_adrs(root)
 
-    def test_every_extra_directory_is_named(self, root):
+    def test_every_extra_record_is_named(self, root):
         for name in ("0089-alpha", "0089-bravo", "0089-charlie"):
             revision(root, name, 0)
         with pytest.raises(SystemExit) as raised:
             gen.validate_adrs(root)
         message = str(raised.value)
-        assert "0089-bravo: ADR-0089 is also used by 0089-alpha" in message
-        assert "0089-charlie: ADR-0089 is also used by 0089-bravo" in message
+        assert "0089-bravo.md: ADR-0089 is also used by 0089-alpha.md" in message
+        assert "0089-charlie.md: ADR-0089 is also used by 0089-bravo.md" in message
 
     def test_a_file_directly_under_decisions_still_fails(self, root):
         (root / "docs" / "decisions").mkdir(parents=True)
@@ -833,13 +821,13 @@ class TestLineagesLoadedOnce:
     @pytest.fixture
     def tree(self, root):
         revision(root, "0001-a", 0, status="accepted", short="first")
-        revision(root, "0001-a", 1, status="working", short="first", supersedes=0)
+        revision(root, "0001-a", 1, status="working", short="first")
         revision(root, "0002-b", 0, status="approved", relies_on=[{"adr": "ADR-0003", "reason": "Presupposes its boundary."}])
         revision(root, "0003-c", 0, status="working", topic="deployment-platform")
-        revision(root, "0003-c", 1, status="working", supersedes=0, topic="deployment-platform")
+        revision(root, "0003-c", 1, status="working", topic="deployment-platform")
         revision(root, "0004-d", 0, status="superseded", superseded_by=1)
-        revision(root, "0004-d", 1, status="abandoned", supersedes=0)
-        project(root, "p", status="building", decision="ADR-0002/0", super_project="s")
+        revision(root, "0004-d", 1, status="abandoned")
+        project(root, "p", status="building", decision="ADR-0002", super_project="s")
         project(root, "q", status="not-started", depends_on=[{"project": "PROJ-p", "reason": "needs p"}], super_project="s")
         write_doc(
             root,

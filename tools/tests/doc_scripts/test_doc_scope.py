@@ -41,65 +41,49 @@ class TestGlob:
 
 
 class TestDecisionRevisionPath:
-    def test_resolves_a_generation_label(self, root):
-        revision(root, "0044-trigger", 0)
+    def test_resolves_the_file_and_its_pending_copy(self, root):
+        revision(root, "0044-trigger", 0, status="accepted")
         revision(root, "0044-trigger", 1)
-        assert scope.decision_revision_path({"decision": "ADR-0044/0"}, root) == "docs/decisions/0044-trigger/revision-000.md"
-        assert scope.decision_revision_path({"decision": "ADR-0044/1"}, root) == "docs/decisions/0044-trigger/revision-001.md"
+        assert scope.decision_revision_path({"decision": "ADR-0044"}, root) == "docs/decisions/0044-trigger.md"
+        assert scope.decision_revision_path({"decision": "ADR-0044/next"}, root) == "docs/decisions/0044-trigger.next.md"
 
     def test_none_when_absent_or_unresolvable(self, root):
         assert scope.decision_revision_path({}, root) is None
-        assert scope.decision_revision_path({"decision": "ADR-0099/0"}, root) is None
+        assert scope.decision_revision_path({"decision": "ADR-0099"}, root) is None
         assert scope.decision_revision_path({"decision": "nonsense"}, root) is None
 
 
 class TestRevisionPath:
-    @pytest.mark.parametrize("ref", [None, 1, ["ADR-0001/0"]], ids=["none", "int", "list"])
+    @pytest.mark.parametrize("ref", [None, 1, ["ADR-0001"]], ids=["none", "int", "list"])
     def test_none_for_a_reference_that_is_not_a_string(self, root, ref):
         revision(root, "0001-x", 0)
         assert scope.revision_path(ref, root) is None
 
 
 class TestLifecyclePaths:
-    X0 = "docs/decisions/0001-x/revision-000.md"
-    X1 = "docs/decisions/0001-x/revision-001.md"
-    Y0 = "docs/decisions/0002-y/revision-000.md"
-    Y1 = "docs/decisions/0002-y/revision-001.md"
+    X = "docs/decisions/0001-x.md"
+    XN = "docs/decisions/0001-x.next.md"
+    Y = "docs/decisions/0002-y.md"
+    YN = "docs/decisions/0002-y.next.md"
 
-    @pytest.fixture
-    def base(self) -> dict[str, dict]:
-        return {}
-
-    def test_a_decision_that_supersedes_nothing_exempts_only_itself(self, root, base):
+    def test_a_decision_exempts_only_its_file(self, root):
         revision(root, "0001-x", 0)
-        assert scope.lifecycle_paths({"decision": "ADR-0001/0"}, base.get, root) == {self.X0: "decision"}
+        assert scope.lifecycle_paths({"decision": "ADR-0001"}, root) == {self.X: "decision"}
 
-    def test_the_revision_a_decision_supersedes_is_exempt_too(self, root, base):
-        revision(root, "0001-x", 0)
+    def test_a_pending_copy_exempts_the_file_it_replaces_too(self, root):
+        revision(root, "0001-x", 0, status="accepted")
         revision(root, "0001-x", 1)
-        base[self.X1] = {"supersedes": 0}
-        assert scope.lifecycle_paths({"decision": "ADR-0001/1"}, base.get, root) == {self.X1: "decision", self.X0: "superseded"}
+        assert scope.lifecycle_paths({"decision": "ADR-0001/next"}, root) == {self.XN: "decision", self.X: "replaced"}
 
-    def test_each_also_implements_revision_and_its_predecessor_is_exempt(self, root, base):
+    def test_each_also_implements_pin_is_exempt(self, root):
         revision(root, "0001-x", 0)
-        revision(root, "0002-y", 0)
+        revision(root, "0002-y", 0, status="accepted")
         revision(root, "0002-y", 1)
-        base[self.Y1] = {"supersedes": 0}
-        found = scope.lifecycle_paths({"decision": "ADR-0001/0", "also_implements": ["ADR-0002/1"]}, base.get, root)
-        assert found == {self.X0: "decision", self.Y1: "also_implements", self.Y0: "superseded"}
+        found = scope.lifecycle_paths({"decision": "ADR-0001", "also_implements": ["ADR-0002/next"]}, root)
+        assert found == {self.X: "decision", self.YN: "also_implements", self.Y: "replaced"}
 
-    def test_a_predecessor_with_no_file_is_left_out(self, root, base):
-        revision(root, "0001-x", 1)
-        base[self.X1] = {"supersedes": 0}
-        assert scope.lifecycle_paths({"decision": "ADR-0001/1"}, base.get, root) == {self.X1: "decision"}
-
-    def test_a_reference_to_a_revision_that_does_not_exist_exempts_nothing(self, root, base):
-        assert scope.lifecycle_paths({"decision": "ADR-0099/0", "also_implements": ["ADR-0098/0"]}, base.get, root) == {}
-
-    def test_supersedes_is_read_from_the_base_not_from_the_tree(self, root, base):
-        revision(root, "0001-x", 0)
-        revision(root, "0001-x", 1, supersedes=0)  # the tree says it; the base does not
-        assert scope.lifecycle_paths({"decision": "ADR-0001/1"}, base.get, root) == {self.X1: "decision"}
+    def test_a_reference_to_a_file_that_does_not_exist_exempts_nothing(self, root):
+        assert scope.lifecycle_paths({"decision": "ADR-0099", "also_implements": ["ADR-0098"]}, root) == {}
 
 
 class TestScopeErrors:
@@ -144,44 +128,32 @@ class TestScopeErrors:
         doc = scoped()
         assert errors([doc, "docs/projects/README.md", "docs/projects/sibling.md", "docs/topics/README.md"]) == []
 
-    def test_the_linked_decision_revision_is_implicitly_allowed_but_not_its_neighbours(self, root, scoped, errors):
-        revision(root, "0001-x", 0)
-        revision(root, "0001-x", 1)
-        doc = scoped(decision="ADR-0001/0")
-        assert errors([doc, "docs/decisions/0001-x/revision-000.md"]) == []
-        assert len(errors([doc, "docs/decisions/0001-x/revision-001.md"])) == 1
-
-    def test_the_revision_a_decision_supersedes_is_implicitly_allowed(self, root, base, scoped, errors):
-        revision(root, "0001-x", 0)
-        revision(root, "0001-x", 1)
-        doc = scoped(decision="ADR-0001/1")
-        base["docs/decisions/0001-x/revision-001.md"] = {"supersedes": 0}
-        assert errors([doc, "docs/decisions/0001-x/revision-000.md", "docs/decisions/0001-x/revision-001.md"]) == []
-
-    def test_a_revision_the_decision_does_not_supersede_stays_outside(self, root, base, scoped, errors):
-        for number in range(3):
-            revision(root, "0001-x", number)
-        doc = scoped(decision="ADR-0001/1")
-        base["docs/decisions/0001-x/revision-001.md"] = {"supersedes": 0}
-        found = errors([doc, "docs/decisions/0001-x/revision-002.md"])
-        assert len(found) == 1, found
-        assert "revision-002.md" in found[0]
-
-    def test_also_implements_revisions_and_their_predecessors_are_implicitly_allowed(self, root, base, scoped, errors):
+    def test_the_linked_decision_file_is_implicitly_allowed_but_not_its_neighbours(self, root, scoped, errors):
         revision(root, "0001-x", 0)
         revision(root, "0002-y", 0)
-        revision(root, "0002-y", 1)
-        doc = scoped(decision="ADR-0001/0", also_implements=["ADR-0002/1"])
-        base["docs/decisions/0002-y/revision-001.md"] = {"supersedes": 0}
-        assert errors([doc, "docs/decisions/0002-y/revision-000.md", "docs/decisions/0002-y/revision-001.md"]) == []
+        doc = scoped(decision="ADR-0001")
+        assert errors([doc, "docs/decisions/0001-x.md"]) == []
+        assert len(errors([doc, "docs/decisions/0002-y.md"])) == 1
 
-    def test_a_change_cannot_exempt_a_revision_by_adding_the_supersedes_that_names_it(self, root, scoped, errors):
-        revision(root, "0001-x", 0)
-        revision(root, "0001-x", 1, supersedes=0)  # added by the change; the base revision has none
-        doc = scoped(decision="ADR-0001/1")
-        found = errors([doc, "docs/decisions/0001-x/revision-000.md"])
+    def test_the_file_a_pending_copy_replaces_is_implicitly_allowed(self, root, scoped, errors):
+        revision(root, "0001-x", 0, status="accepted")
+        revision(root, "0001-x", 1)
+        doc = scoped(decision="ADR-0001/next")
+        assert errors([doc, "docs/decisions/0001-x.md", "docs/decisions/0001-x.next.md"]) == []
+
+    def test_the_pending_copy_of_a_decision_pinned_to_the_file_stays_outside(self, root, scoped, errors):
+        revision(root, "0001-x", 0, status="accepted")
+        revision(root, "0001-x", 1)
+        doc = scoped(decision="ADR-0001")
+        found = errors([doc, "docs/decisions/0001-x.next.md"])
         assert len(found) == 1, found
-        assert "revision-000.md" in found[0]
+
+    def test_also_implements_pins_are_implicitly_allowed(self, root, scoped, errors):
+        revision(root, "0001-x", 0)
+        revision(root, "0002-y", 0, status="accepted")
+        revision(root, "0002-y", 1)
+        doc = scoped(decision="ADR-0001", also_implements=["ADR-0002/next"])
+        assert errors([doc, "docs/decisions/0002-y.md", "docs/decisions/0002-y.next.md"]) == []
 
     def test_the_topics_index_is_implicitly_allowed(self, scoped, errors):
         assert errors([scoped(), "docs/topics/README.md"]) == []
@@ -193,20 +165,18 @@ class TestScopeErrors:
 
     NIST = "docs/topics/security/policy/nist-800-53-alignment.md"
 
-    def test_the_nist_page_is_exempt_when_it_links_a_superseded_revision(self, root, base, scoped):
-        revision(root, "0001-x", 0)
+    def test_the_nist_page_is_exempt_when_it_links_a_file_the_change_replaces(self, root, base, scoped):
+        revision(root, "0001-x", 0, status="accepted")
         revision(root, "0001-x", 1)
-        doc = scoped(decision="ADR-0001/1")
-        base["docs/decisions/0001-x/revision-001.md"] = {"supersedes": 0}
-        page = "| AC-6 | [ADR 0001](../../decisions/0001-x/revision-000.md) |\n"
+        doc = scoped(decision="ADR-0001/next")
+        page = "| AC-6 | [ADR 0001](../../decisions/0001-x.md) |\n"
         assert scope.scope_errors([doc, self.NIST], base.get, root, base_text=lambda p: page) == []
 
-    def test_the_nist_page_is_not_exempt_when_it_links_only_the_successor(self, root, base, scoped):
-        revision(root, "0001-x", 0)
+    def test_the_nist_page_is_not_exempt_when_it_links_no_replaced_file(self, root, base, scoped):
+        revision(root, "0001-x", 0, status="accepted")
         revision(root, "0001-x", 1)
-        doc = scoped(decision="ADR-0001/1")
-        base["docs/decisions/0001-x/revision-001.md"] = {"supersedes": 0}
-        page = "| AC-6 | [ADR 0001](../../decisions/0001-x/revision-001.md) |\n"
+        doc = scoped(decision="ADR-0001/next")
+        page = "| AC-6 | [ADR 0002](../../decisions/0002-y.md) |\n"
         assert len(scope.scope_errors([doc, self.NIST], base.get, root, base_text=lambda p: page)) == 1
 
     def test_two_touched_projects_get_the_union_of_their_scopes(self, scoped, errors):

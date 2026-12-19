@@ -32,7 +32,7 @@ allowed_paths:
 | 1 | First | {stage} | done |
 """
 DECISION = "# T\n\n## Decision\n\n{text}\n"
-TRAILER = "Editorial-Fix: docs/decisions/0050-x/revision-000.md"
+TRAILER = "Editorial-Fix: docs/decisions/0050-x.md"
 
 
 @pytest.fixture

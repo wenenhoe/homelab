@@ -128,7 +128,7 @@ def entry_for(pattern: str, tracked: list[str]) -> str:
 def build_report(root: Path, doc: str, terms: list[str]) -> Report:
     fm = read_frontmatter(root / doc)
     allowed = list(fm.get("allowed_paths") or [])
-    exempt = lifecycle_paths(fm, lambda path: read_frontmatter(root / path), root)
+    exempt = lifecycle_paths(fm, root)
     tracked = nul_list(root, "ls-files", "-z")
     patterns = [glob_to_regex(p) for p in [*allowed, *IMPLICIT_PATTERNS]]
 

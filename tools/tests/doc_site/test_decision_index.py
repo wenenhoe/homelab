@@ -29,7 +29,7 @@ def test_the_numbers_are_ten_to_a_row_each_row_labelled(tree):
 def test_a_lineage_is_a_link_to_its_page_and_the_gaps_around_it_are_marked(tree):
     found = cells(index(tree))
     assert found[0] == ("none", "")
-    assert found[1] == ("live", '<a href="../decisions/0001-a/revision-000/">0001</a>')
+    assert found[1] == ("live", '<a href="../decisions/0001-a/">0001</a>')
     assert found[2][0] == "live"
     assert [kind for kind, _ in found[3:]] == ["none"] * 7
 
@@ -37,7 +37,7 @@ def test_a_lineage_is_a_link_to_its_page_and_the_gaps_around_it_are_marked(tree)
 def test_a_merged_number_names_where_it_went_with_a_link(tree):
     revision(tree, "0003-c", 0, status="accepted", former_ids=["ADR-0007"])
     found = dict(enumerate(cells(index(tree))))
-    assert found[7] == ("merged", '0007 → <a href="../decisions/0003-c/revision-000/">0003</a>')
+    assert found[7] == ("merged", '0007 → <a href="../decisions/0003-c/">0003</a>')
 
 
 def test_the_decisions_count_is_the_lineages_and_not_the_other_numbers(tree):

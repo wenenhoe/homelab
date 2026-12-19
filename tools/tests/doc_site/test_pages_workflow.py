@@ -159,7 +159,7 @@ class TestFilter:
         [
             "tools/doc_site/layout.py",
             "tools/doc_scripts/generate_doc_indexes.py",
-            "docs/decisions/0117-x/revision-000.md",
+            "docs/decisions/0117-x.md",
             "docs/README.md",
             "docs/topics/documentation/doc-site.md",
             "docs/projects/doc-site-pages.md",

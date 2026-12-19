@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _doc_fixtures import GitRepo, assert_one_error, log_table, project, record, revision
+from _doc_fixtures import GitRepo, assert_one_error, log_table, project, record
 from doc_scripts import check_accepted_records as accepted_cli
 from doc_scripts import doc_frontmatter as fm_mod
 from doc_scripts import doc_frozen as frozen
@@ -18,10 +18,10 @@ SLUG = "0013-secret-storage"
 
 
 class TestLoading:
-    def test_a_record_is_a_lineage_of_one_file(self, root):
+    def test_a_record_is_a_lineage_of_one_file_and_no_pending_copy(self, root):
         record(root, SLUG, 2)
         (lineage,) = fm_mod.load_lineages(root)
-        assert (lineage.id, lineage.flat, lineage.slug) == ("ADR-0013", True, SLUG)
+        assert (lineage.id, lineage.slug) == ("ADR-0013", SLUG)
         assert lineage.current().number == 2
         assert lineage.pending_successors() == []
 
@@ -38,17 +38,12 @@ class TestLoading:
         with pytest.raises(SystemExit, match="needs the file it replaces"):
             fm_mod.load_lineages(root)
 
-    def test_both_forms_load_side_by_side(self, root):
-        record(root, SLUG, 0)
-        revision(root, "0014-other", 0, status="accepted")
-        assert [lineage.flat for lineage in fm_mod.load_lineages(root)] == [True, False]
-
     def test_a_single_file_record_has_no_supersession_fields(self, root):
-        with pytest.raises(SystemExit, match="not a field of a single-file record"):
+        with pytest.raises(SystemExit, match="is not a field"):
             fm_mod.read_frontmatter(record(root, SLUG, 1, supersedes=0))
 
     def test_a_single_file_record_is_never_superseded(self, root):
-        with pytest.raises(SystemExit, match="never 'superseded'"):
+        with pytest.raises(SystemExit, match="status 'superseded' isn't valid"):
             fm_mod.read_frontmatter(record(root, SLUG, 1, status="superseded"))
 
     def test_a_pending_copy_is_working_or_approved(self, root):
@@ -76,7 +71,7 @@ class TestPins:
         record(root, SLUG, 2)
         assert fm_mod.load_lineages(root)[0].pin("next") is None
 
-    @pytest.mark.parametrize("ref", ["ADR-0013", "ADR-0013/next", "ADR-0013/2"])
+    @pytest.mark.parametrize("ref", ["ADR-0013", "ADR-0013/next"])
     def test_every_pin_form_is_a_reference(self, ref):
         assert fm_mod.REVISION_REF_RE.match(ref)
 
@@ -249,19 +244,6 @@ class TestAcceptedRecordCheck:
         code, out = repo.pr()
         assert code == 0, out
 
-    def test_a_directory_lineage_converted_to_a_file_is_not_a_removal(self, root):
-        repo = GitRepo(root, accepted_cli)
-        repo.git("init", "-q")
-        repo.git("checkout", "-q", "-b", "main")
-        revision(root, "0001-x", 0, status="accepted", body=self.BODY)
-        repo.commit("base")
-        repo.branch()
-        repo.git("rm", "-q", "-r", "docs/decisions/0001-x")
-        record(root, "0001-x", 0, body=self.BODY + log_table(0))
-        repo.commit("convert")
-        code, out = repo.pr()
-        assert code == 0, out
-
 
 class TestRetiredList:
     def test_a_listed_number_is_retired_with_what_became_of_it(self, root):
@@ -286,17 +268,15 @@ class TestScopeAndSeries:
     def test_a_pin_names_the_file_the_copy_or_a_revision(self, root):
         record(root, SLUG, 1)
         record(root, SLUG, 2, pending=True)
-        revision(root, "0014-d", 3)
         assert doc_scope.revision_path("ADR-0013", root) == f"docs/decisions/{SLUG}.md"
         assert doc_scope.revision_path("ADR-0013/next", root) == f"docs/decisions/{SLUG}.next.md"
-        assert doc_scope.revision_path("ADR-0014/3", root) == "docs/decisions/0014-d/revision-003.md"
         assert doc_scope.revision_path("ADR-0099", root) is None
 
     def test_accepting_a_copy_also_edits_the_file_it_replaces(self, root):
         record(root, SLUG, 1)
         record(root, SLUG, 2, pending=True)
-        paths = doc_scope.lifecycle_paths({"decision": "ADR-0013/next"}, lambda path: None, root)
-        assert paths == {f"docs/decisions/{SLUG}.next.md": "decision", f"docs/decisions/{SLUG}.md": "superseded"}
+        paths = doc_scope.lifecycle_paths({"decision": "ADR-0013/next"}, root)
+        assert paths == {f"docs/decisions/{SLUG}.next.md": "decision", f"docs/decisions/{SLUG}.md": "replaced"}
 
     def test_the_series_tool_sees_a_single_file_record_as_holding_its_number(self, root):
         record(root, SLUG, 0)
@@ -317,7 +297,7 @@ class TestHistoryView:
 
     def test_a_record_that_never_changed_has_no_row(self, root):
         record(root, SLUG, 0)
-        assert "No revision has been superseded or abandoned." in generate_doc_indexes.render_history(root)
+        assert "No revision has been replaced or abandoned." in generate_doc_indexes.render_history(root)
 
     def test_the_open_view_lists_a_pending_copy(self, root):
         record(root, SLUG, 1)

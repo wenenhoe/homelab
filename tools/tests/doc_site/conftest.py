@@ -41,6 +41,6 @@ def tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (root / "docs/architecture/flow.md").write_text("# A flow\n\n## Steps\n\nBack to [the index](README.md).\n", encoding="utf-8")
     revision(root, "0001-a", 0, status="approved")
     revision(root, "0002-b", 0, status="working")
-    project(root, "one", status="building", decision="ADR-0001/0", super_project="base")
+    project(root, "one", status="building", decision="ADR-0001", super_project="base")
     project(root, "two", status="not-started", super_project="base")
     return root

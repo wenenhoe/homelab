@@ -57,7 +57,7 @@ VIEWS = (
 HOME = {
     "project-planning": "What is planned, building and waiting, and which decisions have no project yet.",
     "projects": "How projects work, and where each stage of a project stands.",
-    "decision-index": "Every decision by number and by topic, the open ones and the superseded ones.",
+    "decision-index": "Every decision by number and by topic, the open ones and the revisions each file replaced.",
     "topics": "How each part of the homelab is built, run and recovered.",
     "architecture": "Diagrams of the system as it runs: the fleet, DNS, authentication, secrets, backups and alerting.",
     "dr-coverage": "What each app has: where it runs, what is backed up, its record and its recovery tier.",
@@ -475,18 +475,13 @@ def _project_facts(document: Document, documents: list[Document], resolve) -> li
 
 def _decision_facts(
     document: Document, documents: list[Document], lineages: dict[str, Lineage], citations: tuple[dict, dict], root: Path, resolve
-) -> tuple[list[dict], str]:
-    """The header of a decision revision, from its front matter, and the notice a superseded one carries: its state, what it replaces or is
-    replaced by, what it relies on, the lineages its lineage cites and the ones that cite it, and which projects implement it. A lineage
-    that is not in the tree (a removed one) is named, not linked."""
+) -> list[dict]:
+    """The header of a decision record, from its front matter: its state, what it relies on, the lineages its lineage cites and the
+    ones that cite it, and which projects implement it. A lineage that is not in the tree (a removed one) is named, not linked."""
     front = document.front
     lineage = lineages[front["id"]]
     number = front["id"].removeprefix("ADR-")
     label = next(revision.label for revision in lineage.revisions if revision.path == root / document.source)
-
-    def revision_link(revision) -> str:
-        text = f"revision {revision.label} ({revision.fm['short']})"
-        return _link(document, revision.path.relative_to(root).as_posix(), text, resolve)
 
     def lineage_link(adr: str) -> str:
         other = lineages.get(adr)
@@ -501,13 +496,6 @@ def _decision_facts(
     ]
     if front.get("weight") == "light":
         facts.append({"label": "Weight", "html": "light"})
-    notice = ""
-    for field, name in (("supersedes", "Supersedes"), ("superseded_by", "Superseded by")):
-        target = lineage.get(front[field]) if field in front else None
-        if target is not None:
-            facts.append({"label": name, "html": revision_link(target)})
-            if field == "superseded_by":
-                notice = f"This revision is superseded by {revision_link(target)}. It is kept as the record of what was decided then."
     if front.get("relies_on"):
         items = "".join(
             f'<span class="rely">{lineage_link(r["adr"])}<span class="why">{html.escape(r["reason"], quote=False)}</span></span>' for r in front["relies_on"]
@@ -517,9 +505,9 @@ def _decision_facts(
     for name, ids in (("Cites", cites[front["id"]]), ("Cited by", cited_by[front["id"]])):
         if ids:
             facts.append({"label": name, "html": ", ".join(lineage_link(adr) for adr in ids)})
-    # A pin names the single file as `ADR-NNNN`, its pending copy as `ADR-NNNN/next` and a directory lineage's revision as `ADR-NNNN/N`.
+    # A pin names the file as `ADR-NNNN` and its pending copy as `ADR-NNNN/next`.
     pending = document.source.endswith(".next.md")
-    references = {front["id"] + "/next" if pending else front["id"]} if lineage.flat else {f"{front['id']}/{label}"}
+    references = {front["id"] + "/next" if pending else front["id"]}
     implementing = [
         other
         for other in documents
@@ -528,7 +516,7 @@ def _decision_facts(
     if implementing:
         links = ", ".join(_link(document, other.source, Path(other.source).stem, resolve) for other in implementing)
         facts.append({"label": "Implemented by", "html": links})
-    return facts, notice
+    return facts
 
 
 def _cell(text: str) -> str:
@@ -770,7 +758,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
         resolve = link_resolver(document.source, _page_addresses(targets, document.depth), lambda path: (root / path).is_dir())
         revision_page = is_adr_path(document.source)
         if revision_page:
-            facts, notice = _decision_facts(document, documents, lineages, citations, root, resolve)
+            facts, notice = _decision_facts(document, documents, lineages, citations, root, resolve), ""
         else:
             facts, notice = (_project_facts(document, documents, resolve) if document.source.startswith("docs/projects/") and document.front else []), ""
         base = "../" * document.depth

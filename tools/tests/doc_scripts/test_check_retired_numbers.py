@@ -12,7 +12,7 @@ from _doc_fixtures import assert_one_error, revision
 from doc_scripts import check_retired_numbers as cli
 from doc_scripts import doc_retired as retired
 
-LINK_TARGET = "../0111-merged/revision-000.md"
+LINK_TARGET = "../0111-merged.md"
 
 
 class Tree:
@@ -148,7 +148,7 @@ class TestWhatIsNotAReference:
 
 
 class TestFrozenSections:
-    TRAILER = "`Editorial-Fix: docs/decisions/0050-x/revision-000.md`"
+    TRAILER = "`Editorial-Fix: docs/decisions/0050-x.md`"
 
     def accepted(self, tree: Tree, body: str, status: str = "accepted", **fm) -> None:
         revision(tree.root, "0050-x", 0, body=body, status=status, **fm)
@@ -158,10 +158,6 @@ class TestFrozenSections:
         self.accepted(tree, f"# T\n\n## {section}\n\nSee ADR 0017.\n\n## Consequences\n\nfine\n")
         assert_one_error(tree.errors(), "frozen section", self.TRAILER)
 
-    def test_a_superseded_revision_is_held_too(self, tree):
-        self.accepted(tree, "# T\n\n## Decision\n\nSee ADR 0017.\n", status="superseded", superseded_by=1)
-        assert_one_error(tree.errors(), "frozen section")
-
     def test_the_title_and_solution_are_frozen(self, tree):
         self.accepted(tree, "# T\n", solution="Supersedes ADR 0017")
         assert_one_error(tree.errors(), "frozen section")
@@ -169,7 +165,7 @@ class TestFrozenSections:
     def test_a_section_that_may_be_cut_needs_no_trailer(self, tree):
         self.accepted(tree, "# T\n\n## Decision\n\nfine\n\n## Context\n\nSee ADR 0017.\n")
         errors = tree.errors()
-        assert_one_error(errors, "0050-x/revision-000.md:")
+        assert_one_error(errors, "0050-x.md:")
         assert "Editorial-Fix" not in errors[0]
 
     def test_a_working_revision_needs_no_trailer(self, tree):

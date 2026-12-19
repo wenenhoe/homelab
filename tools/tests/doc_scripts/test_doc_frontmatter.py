@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from _doc_fixtures import project, revision, write_doc
+from _doc_fixtures import project, record, revision, write_doc
 from doc_scripts import doc_frontmatter as fm_mod
 
 
@@ -17,7 +17,6 @@ class TestDocKind:
     @pytest.mark.parametrize(
         ("rel", "kind"),
         [
-            pytest.param("docs/decisions/0013-secret-storage/revision-002.md", "adr-revision", id="decision-revision"),
             pytest.param("docs/projects/cd-agent.md", "project", id="project"),
         ],
     )
@@ -145,15 +144,13 @@ class TestLineagesLoadedOnce:
 class TestRevisionValidation:
     @pytest.mark.parametrize("status", sorted(fm_mod.ADR_REVISION_STATUS))
     def test_every_revision_status_is_accepted(self, root, status):
-        extra = {"superseded_by": 2} if status == "superseded" else {}
-        path = revision(root, "0013-secret-storage", 1, status=status, **extra)
+        path = revision(root, "0013-secret-storage", 1, status=status)
         assert fm_mod.read_frontmatter(path)["status"] == status
 
     @pytest.mark.parametrize(
         "overrides",
         [
             pytest.param({"id": "ADR-0099"}, id="id doesn't match directory"),
-            pytest.param({"revision": 7}, id="revision doesn't match filename"),
             pytest.param({"revision": "1"}, id="revision is a string"),
             pytest.param({"topic": "misc"}, id="unknown topic"),
             pytest.param({"solution": "  "}, id="empty solution"),
@@ -161,10 +158,7 @@ class TestRevisionValidation:
             pytest.param({"short": "x" * (fm_mod.SHORT_NAME_MAX + 1)}, id="short name over the limit"),
             pytest.param({"short": "two\nlines"}, id="short name on two lines"),
             pytest.param({"short": " padded "}, id="short name with surrounding spaces"),
-            pytest.param({"status": "superseded"}, id="superseded without superseded_by"),
-            pytest.param({"status": "accepted", "superseded_by": 1}, id="superseded_by on a non-superseded revision"),
-            pytest.param({"supersedes": 0}, id="supersedes itself"),
-            pytest.param({"supersedes": True}, id="supersedes is a bool"),
+            pytest.param({"status": "superseded"}, id="superseded is no longer a status"),
             pytest.param({"former_ids": "ADR-0027"}, id="former_ids isn't a list"),
             pytest.param({"weight": "heavy"}, id="unknown weight"),
             pytest.param({"relies_on": "ADR-0014"}, id="relies_on isn't a list"),
@@ -179,6 +173,11 @@ class TestRevisionValidation:
         path = revision(root, "0013-secret-storage", 0, **overrides)
         with pytest.raises(SystemExit):
             fm_mod.read_frontmatter(path)
+
+    @pytest.mark.parametrize("field", ["supersedes", "superseded_by"])
+    def test_supersession_fields_are_refused(self, root, field):
+        with pytest.raises(SystemExit):
+            fm_mod.read_frontmatter(record(root, "0013-secret-storage", 1, **{field: 0}))
 
     @pytest.mark.parametrize("topic", list(fm_mod.TOPICS))
     def test_every_topic_is_accepted_including_security_hardening(self, root, topic):
@@ -212,41 +211,6 @@ class TestRevisionValidation:
     def test_security_hardening_has_its_display_name(self):
         assert fm_mod.TOPICS["security-hardening"] == "Security & hardening"
 
-    @pytest.mark.parametrize(
-        "overrides",
-        [
-            pytest.param({"supersedes": "1-a"}, id="same generation"),
-            pytest.param({"supersedes": "b"}, id="malformed"),
-            pytest.param({"supersedes": "0-B"}, id="uppercase letter"),
-            pytest.param({"supersedes": "0"}, id="a quoted bare number"),
-            pytest.param({"supersedes": -1}, id="negative"),
-        ],
-    )
-    def test_malformed_references_to_a_candidate_are_rejected(self, root, overrides):
-        with pytest.raises(SystemExit):
-            fm_mod.read_frontmatter(revision(root, "0100-y", 1, **overrides))
-
-    # `ref_label` reads a frontmatter field, so the value is whatever YAML parses: an unquoted 0 is an int, a bare key is None, 1.5 a float.
-    @pytest.mark.parametrize(
-        ("value", "expected"),
-        [
-            pytest.param(0, "0", id="int-0"),
-            pytest.param(3, "3", id="int-3"),
-            pytest.param("0-b", None, id="str-0-b"),
-            pytest.param("12-z", None, id="str-12-z"),
-            pytest.param("0", None, id="str-0"),
-            pytest.param("b", None, id="str-b"),
-            pytest.param("0-B", None, id="str-0-B"),
-            pytest.param("01-a", None, id="str-01-a"),
-            pytest.param(-1, None, id="int-minus-1"),
-            pytest.param(True, None, id="bool-true"),
-            pytest.param(None, None, id="none"),
-            pytest.param(1.5, None, id="float"),
-        ],
-    )
-    def test_ref_label(self, value, expected):
-        assert fm_mod.ref_label(value) == expected
-
     @pytest.mark.parametrize(("field", "value"), [("narrows", "ADR-0015"), ("related", ["ADR-0014"])], ids=["narrows", "related"])
     def test_narrows_and_related_are_no_longer_fields(self, root, field, value):
         with pytest.raises(SystemExit, match=f"'{field}' is no longer a field"):
@@ -256,34 +220,12 @@ class TestRevisionValidation:
         with pytest.raises(SystemExit, match="no longer a field"):
             fm_mod.read_frontmatter(revision(root, "0046-x", 0, candidate="a"))
 
-    def test_a_lettered_revision_file_is_refused(self, root):
-        (root / "docs/decisions/0047-x").mkdir(parents=True)
-        (root / "docs/decisions/0047-x/revision-000-a.md").write_text("---\n---\n", encoding="utf-8")
-        with pytest.raises(SystemExit, match=r"revision-NNN\.md files"):
-            fm_mod.load_lineages(root)
-
-    def test_lineage_loads_revisions_in_generation_order(self, root):
-        revision(root, "0044-x", 1, status="working", supersedes=0)
-        revision(root, "0044-x", 0, status="accepted")
-        (lineage,) = fm_mod.load_lineages(root)
-        assert [r.label for r in lineage.revisions] == ["0", "1"]
-        assert lineage.get(0).status == "accepted"
-        assert lineage.current().label == "0"
-        assert [r.label for r in lineage.pending_successors()] == ["1"]
-
-    def test_the_original_is_revision_zero(self, root):
-        path = revision(root, "0013-secret-storage", 0)
-        assert fm_mod.read_frontmatter(path)["revision"] == 0
-        assert path.name == "revision-000.md"
-        with pytest.raises(SystemExit):
-            fm_mod.read_frontmatter(revision(root, "0014-x", 0, revision=1))
-
     def test_relies_on_entries_with_a_reason_are_accepted(self, root):
         path = revision(root, "0013-secret-storage", 0, relies_on=[{"adr": "ADR-0014", "reason": "Presupposes the vault boundary."}])
         assert fm_mod.read_frontmatter(path)["relies_on"][0]["adr"] == "ADR-0014"
 
     def test_relations_accepted(self, root):
-        path = revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0, former_ids=["ADR-0027"])
+        path = revision(root, "0013-secret-storage", 1, status="accepted", former_ids=["ADR-0027"])
         assert fm_mod.read_frontmatter(path)["former_ids"] == ["ADR-0027"]
 
 
@@ -389,13 +331,13 @@ class TestProjectValidation:
             fm_mod.read_frontmatter(project(root, "b", allowed_paths=value))
 
     def test_decision_and_super_project_shape(self, root):
-        assert fm_mod.read_frontmatter(project(root, "a", decision="ADR-0013/1", super_project="pull-based-cd"))["decision"] == "ADR-0013/1"
+        assert fm_mod.read_frontmatter(project(root, "a", decision="ADR-0013", super_project="pull-based-cd"))["decision"] == "ADR-0013"
 
     @pytest.mark.parametrize(
         "overrides",
         [
             pytest.param({"decision": "ADR-0013/"}, id="decision with an empty revision"),
-            pytest.param({"decision": ["ADR-0013/1"]}, id="decision is a list"),
+            pytest.param({"decision": ["ADR-0013"]}, id="decision is a list"),
             pytest.param({"super_project": "Pull Based"}, id="super_project isn't a slug"),
         ],
     )
@@ -406,21 +348,20 @@ class TestProjectValidation:
 
 class TestLineageLoading:
     def test_load_and_current_revision(self, root):
-        revision(root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(root, "0013-secret-storage", 1, status="accepted", supersedes=0)
+        revision(root, "0013-secret-storage", 1, status="accepted")
         revision(root, "0013-secret-storage", 2, status="working")
         (lineage,) = fm_mod.load_lineages(root)
         assert lineage.id == "ADR-0013"
         assert lineage.current().number == 1
         assert [r.number for r in lineage.pending_successors()] == [2]
 
-    def test_current_falls_back_to_newest_pending_then_newest(self, root):
+    def test_current_is_the_file_and_the_pending_copy_is_its_successor(self, root):
         revision(root, "0001-a", 0, status="working")
         revision(root, "0001-a", 1, status="approved")
         revision(root, "0002-b", 0, status="abandoned")
         by_id = {lineage.id: lineage for lineage in fm_mod.load_lineages(root)}
-        assert by_id["ADR-0001"].current().number == 1
-        assert by_id["ADR-0001"].pending_successors() == []
+        assert by_id["ADR-0001"].current().number == 0
+        assert [r.number for r in by_id["ADR-0001"].pending_successors()] == [1]
         assert by_id["ADR-0002"].current().number == 0
 
     def test_retired_counts_as_the_live_revision(self, root):
@@ -428,15 +369,10 @@ class TestLineageLoading:
         (lineage,) = fm_mod.load_lineages(root)
         assert lineage.current().status == "retired"
 
-    def test_stray_files_and_empty_directories_are_rejected(self, root):
-        revision(root, "0001-a", 0)
-        (root / "docs/decisions/0001-a/README.md").write_text("# manifest\n", encoding="utf-8")
-        with pytest.raises(SystemExit, match=r"only revision-NNN.md"):
-            fm_mod.load_lineages(root)
-        (root / "docs/decisions/0001-a/README.md").unlink()
-        (root / "docs/decisions/0002-empty").mkdir()
-        with pytest.raises(SystemExit, match="no revision files"):
-            fm_mod.load_lineages(root)
-
     def test_a_missing_tree_has_no_lineages(self, root):
         assert fm_mod.load_lineages(root / "nowhere") == []
+
+    def test_a_pending_copy_without_its_file_is_rejected(self, root):
+        revision(root, "0001-a", 1, status="working")
+        with pytest.raises(SystemExit, match="needs the file it replaces"):
+            fm_mod.load_lineages(root)

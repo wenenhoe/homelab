@@ -68,7 +68,7 @@ def test_decisions_land_on_the_index_and_the_readme_of_decisions_is_its_guide(tr
 
 def test_a_revision_names_its_adr_and_revision(tree):
     revision(tree, "0001-a", 0)
-    trail = crumbs(build(tree)["decisions/0001-a/revision-000/index.html"])
+    trail = crumbs(build(tree)["decisions/0001-a/index.html"])
     assert [label for label, _ in trail] == ["Decisions", "ADR 0001", "revision 0"]
 
 

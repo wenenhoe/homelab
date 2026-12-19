@@ -50,6 +50,11 @@ class TestHosts:
         assert "PasswordAuthentication no\n" in config
         assert "PermitRootLogin prohibit-password\n" in config
 
+    def test_the_sshd_gives_the_session_no_terminal_and_no_forwarding(self, tmp_path):
+        config = scratch_canaries.sshd_config(tmp_path, "services", "192.168.20.8").splitlines()
+
+        assert {"PermitTTY no", "AllowTcpForwarding no", "AllowAgentForwarding no", "X11Forwarding no", "PermitTunnel no"} <= set(config)
+
     def test_redirects_are_refused_by_a_slash_key_so_a_dotted_interface_name_stays_one_name(self, monkeypatch):
         calls = []
         monkeypatch.setattr(scratch_canaries, "run", lambda *args, ns=None, check=True: calls.append((args, ns)))

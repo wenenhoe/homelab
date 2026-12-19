@@ -85,6 +85,13 @@ def sshd_config(state: Path, name: str, canary: str) -> str:
         f"AuthorizedKeysFile {state}/authorized_keys",
         f"PidFile {state}/sshd-{name}.pid",
         "PermitRootLogin prohibit-password",
+        # The runner's session needs a command and its standard input, nothing else: no terminal and no forwarding.
+        # It still runs Python it sends as root, so the key is the whole boundary.
+        "PermitTTY no",
+        "AllowTcpForwarding no",
+        "AllowAgentForwarding no",
+        "X11Forwarding no",
+        "PermitTunnel no",
         "PasswordAuthentication no",
         "KbdInteractiveAuthentication no",
         "UsePAM no",

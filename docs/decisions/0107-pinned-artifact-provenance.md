@@ -233,5 +233,5 @@ Newest first, one sentence a cell. The old text is in git.
 
 | Rev | Accepted | What changed | Why |
 | :--- | :--- | :--- | :--- |
-| 1 | 2026-11-16 | Accepts an OpenPGP or an RSA signature as the publisher's signed manifest. | The reason is not recorded. |
+| 1 | 2026-11-16 | Accepts an OpenPGP or an RSA signature as the publisher's signed manifest. | The signed tier named gpg only, and OPNsense publishes an RSA-signed manifest. |
 | 0 | 2026-11-07 | The first solution. | |

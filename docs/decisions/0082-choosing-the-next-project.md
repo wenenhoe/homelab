@@ -129,5 +129,5 @@ Newest first, one sentence a cell. The old text is in git.
 | Rev | Accepted | What changed | Why |
 | :--- | :--- | :--- | :--- |
 | 2 | 2026-11-14 | Adds a Roadmap view with a row per initiative in a maintainer-kept order. | A reader also needs to see which initiative the maintainer wants worked first. |
-| 1 | 2026-11-07 | Drops the generated Next up view and keeps the Unblocks count. | The reason is not recorded. |
+| 1 | 2026-11-07 | Drops the generated Next up view and keeps the Unblocks count. | The maintainer did not use the Next up view, so it was a ranking to maintain and test for no reader. |
 | 0 | 2026-10-15 | The first solution. | |

@@ -43,7 +43,7 @@ For `--push`:
 the optional `allowed_paths` field on project docs
 ([`docs/projects/README.md#scope`](../../projects/README.md#scope) says what it means). The scope in
 force, the decision revisions a close edits and what ties a change to a project are that page's rules.
-The exempt revisions come from the base project doc and its `supersedes:`, never from the change
+The exempt records come from the base project doc: its pinned record, and the file a pinned pending copy replaces, never from the change
 ([`doc_scope.lifecycle_paths`](../../../tools/doc_scripts/doc_scope.py)). A rename or a deletion counts
 as touching both paths.
 
@@ -176,7 +176,7 @@ described for the maintainer in
 [`docs/decisions/README.md#compacting-accepted-records`](../../decisions/README.md#compacting-accepted-records).
 It enforces two rules:
 
-- **Frozen sections.** A revision that was `accepted` or `superseded` on the
+- **Frozen sections.** A record that was `accepted` on the
   base keeps the parts the [Condense bullet](../../decisions/README.md#compacting-accepted-records)
   names frozen, and that bullet says what is not a change and which
   `Editorial-Fix: <path>` trailer excuses a file. Whitespace is collapsed
@@ -184,8 +184,7 @@ It enforces two rules:
 - **Revisions of a single-file record.** The same parts of a file that was `accepted` on the base
   may change in a change that raises `revision:` by one and adds that revision's row to the
   [log](../../decisions/README.md#records); otherwise it is the frozen-section failure above.
-- **Removed lineages.** A lineage that held an `accepted` or `superseded`
-  revision on the base must still exist afterwards, or its number must be listed in
+- **Removed records.** A record that was `accepted` on the base must still exist afterwards, or its number must be listed in
   [`retired-numbers.md`](../../decisions/retired-numbers.md): an accepted record stays
   in the tree, a record that left the set is listed, and a change to what a record decided is a new revision.
 
@@ -198,7 +197,7 @@ fails the check.
 rule of [ADR 0080 revision 1 (Reliance on working decisions)](../../decisions/0080-reliance-on-working-decisions.md)
 that a decision rests only on accepted ones: a change may not add a `relies_on:` entry to an `approved` or
 `accepted` revision when the target lineage has no `accepted` revision. The reliance itself is described in
-[Doc Checks](doc-checks.md#reliance-warnings-and-fixing).
+[Doc Checks](doc-checks.md#reliance-and-warnings).
 
 - **An entry is its revision and its target lineage.** Its `reason` is not part of it, so correcting a
   reason does not make the entry new.
@@ -210,7 +209,7 @@ that a decision rests only on accepted ones: a change may not add a `relies_on:`
 
 It reads the docs as they stand after the change, and a doc that does not parse fails the check. A change
 that adds or changes no decision revision has nothing to judge. The entries that already stand are not
-judged here; [`check_doc_drift.py`](doc-checks.md#reliance-warnings-and-fixing) prints them.
+judged here; [`check_doc_drift.py`](doc-checks.md#reliance-and-warnings) prints them.
 
 ## Consolidation suggestions
 

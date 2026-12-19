@@ -59,7 +59,7 @@ def close_errors(deleted: list[str], base_project: Callable[[str], dict | None],
         lineage = lineages.get(key[0])
         if lineage is None:
             return None
-        return (lineage.pin("next") or lineage.current()) if key[1] == "next" else lineage.pin(key[1] or None)
+        return (lineage.pin("next") or lineage.current()) if key[1] == "next" else lineage.current()
 
     revisions = {key: revision_after(key) for path in deleted for key in _revision_keys(base_project(path) or {})}
     still_named = {key for path in docs_in(result_root / "docs" / "projects") for key in _revision_keys(read_frontmatter(path))}

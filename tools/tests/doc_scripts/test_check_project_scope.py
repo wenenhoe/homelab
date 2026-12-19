@@ -150,45 +150,44 @@ class TestPullRequestMode:
         assert "other/we ird é.py" in out
 
     def test_the_linked_decision_revision_may_change(self, repo):
-        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/0"))
-        repo.write("docs/decisions/0001-x/revision-000.md", "adr\n")
-        repo.write("docs/decisions/0001-x/revision-001.md", "adr\n")
+        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001"))
+        repo.write("docs/decisions/0001-x.md", "adr\n")
+        repo.write("docs/decisions/0001-x.next.md", "adr\n")
         repo.commit("link a decision")
         repo.branch()
-        repo.write("docs/decisions/0001-x/revision-000.md", "adr, edited\n")
-        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/0", stage="In progress"))
+        repo.write("docs/decisions/0001-x.md", "adr, edited\n")
+        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001", stage="In progress"))
         repo.commit("the permitted ADR edit")
         assert repo.pr()[0] == 0
-        repo.write("docs/decisions/0001-x/revision-001.md", "adr, edited\n")
+        repo.write("docs/decisions/0001-x.next.md", "adr, edited\n")
         repo.commit("a neighbour, not the linked one")
         assert repo.pr()[0] == 1
 
-    def test_closing_a_project_may_supersede_the_revision_its_decision_replaces(self, repo):
-        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/1"))
-        repo.write("docs/decisions/0001-x/revision-000.md", "adr\n")
-        repo.write("docs/decisions/0001-x/revision-001.md", "---\nsupersedes: 0\n---\nadr\n")
-        repo.commit("link a successor decision")
+    def test_closing_a_project_may_replace_the_file_its_decision_replaces(self, repo):
+        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/next"))
+        repo.write("docs/decisions/0001-x.md", "adr\n")
+        repo.write("docs/decisions/0001-x.next.md", "adr, next\n")
+        repo.commit("link a pending copy")
         repo.branch()
         repo.git("rm", "-q", PROJECT)
-        repo.write("docs/decisions/0001-x/revision-000.md", "adr, superseded\n")
-        repo.write("docs/decisions/0001-x/revision-001.md", "---\nsupersedes: 0\n---\nadr, accepted\n")
+        repo.write("docs/decisions/0001-x.md", "adr, accepted\n")
+        repo.git("rm", "-q", "docs/decisions/0001-x.next.md")
         repo.commit("close the project")
         code, out = repo.pr()
         assert code == 0, out
 
-    def test_a_change_cannot_exempt_a_revision_by_adding_the_supersedes_that_names_it(self, repo):
-        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/1"))
-        repo.write("docs/decisions/0001-x/revision-000.md", "adr\n")
-        repo.write("docs/decisions/0001-x/revision-001.md", "adr\n")
-        repo.commit("link a decision that supersedes nothing yet")
+    def test_a_change_cannot_exempt_a_copy_by_moving_the_pin_to_it(self, repo):
+        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001"))
+        repo.write("docs/decisions/0001-x.md", "adr\n")
+        repo.write("docs/decisions/0001-x.next.md", "adr\n")
+        repo.commit("link a decision")
         repo.branch()
-        repo.write("docs/decisions/0001-x/revision-001.md", "---\nsupersedes: 0\n---\nadr\n")
-        repo.write("docs/decisions/0001-x/revision-000.md", "adr, edited\n")
-        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/1", stage="In progress"))
-        repo.commit("add the supersedes and use it in one change")
+        repo.write(PROJECT, project_doc(["src/**"], decision="ADR-0001/next", stage="In progress"))
+        repo.write("docs/decisions/0001-x.next.md", "adr, edited\n")
+        repo.commit("pin the copy and edit it in one change")
         code, out = repo.pr()
         assert code == 1, out
-        assert "revision-000.md" in out
+        assert "0001-x.next.md" in out
 
     def test_editing_a_project_docs_prose_does_not_bind_the_change_to_it(self, repo):
         repo.branch()

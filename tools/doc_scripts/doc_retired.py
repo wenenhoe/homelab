@@ -26,7 +26,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from doc_scripts.doc_frontmatter import FLAT_PATH_RE, REVISION_PATH_RE, ROOT, load_lineages
+from doc_scripts.doc_frontmatter import FLAT_PATH_RE, ROOT, load_lineages
 from doc_scripts.doc_frozen import FROZEN_FIELDS, FROZEN_SECTIONS, HELD_STATUSES, split
 
 EXCLUDE_PREFIXES = ("tools/tests/doc_scripts/",)
@@ -102,7 +102,7 @@ def _inside(offset: int, spans: list[tuple[int, int]]) -> bool:
 
 
 def _frozen_spans(rel: str, text: str) -> list[tuple[int, int]]:
-    if not (REVISION_PATH_RE.search(rel) or FLAT_PATH_RE.search(rel)) or split(text)[0].get("status") not in HELD_STATUSES:
+    if not FLAT_PATH_RE.search(rel) or split(text)[0].get("status") not in HELD_STATUSES:
         return []
     return _spans(_FIELD_RE, text) + _spans(_SECTION_RE, text)
 

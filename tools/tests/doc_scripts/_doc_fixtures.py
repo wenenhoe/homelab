@@ -21,21 +21,16 @@ def write_doc(root: Path, rel: str, fm: dict, body: str = "# Title\n") -> Path:
     return path
 
 
-def revision(root: Path, lineage: str, number: int, body: str = "# Title\n", **overrides) -> Path:
-    """`lineage` is the directory name, e.g. '0013-secret-storage'."""
-    fm = {
-        "id": f"ADR-{lineage[:4]}",
-        "revision": number,
-        "type": "adr",
-        "title": "Secret storage",
-        "short": lineage,
-        "solution": f"Solution {number}",
-        "summary": "Where secrets live.",
-        "topic": "secrets-store",
-        "status": "working",
-    }
-    fm.update(overrides)
-    return write_doc(root, f"docs/decisions/{lineage}/revision-{number:03d}.md", fm, body)
+def revision(root: Path, lineage: str, number: int, body: str | None = None, **overrides) -> Path:
+    """A revision of the lineage `lineage` (e.g. '0013-secret-storage') as the file a record has: the file itself, or, for a `working` or `approved`
+    revision after the first, its pending copy."""
+    for gone in ("supersedes", "superseded_by"):
+        overrides.pop(gone, None)
+    status = overrides.get("status", "working")
+    pending = number > 0 and status in ("working", "approved")
+    if body is not None and "## Revision log" not in body:
+        body = body.rstrip("\n") + "\n\n" + log_table(number, accepted=status == "accepted" and not pending)
+    return record(root, lineage, number, body, pending=pending, **{"status": status, **overrides})
 
 
 def log_table(revision_no: int, accepted: bool = True) -> str:

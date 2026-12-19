@@ -17,7 +17,7 @@ PAGE = "project-planning/index.html"
 def planned(tree):
     """`base` has a building project, a startable one, and two behind the working decision 0002: one that names it and one that waits on that one."""
     project(tree, "ready", status="not-started", super_project="base")
-    project(tree, "held", status="not-started", super_project="base", decision="ADR-0002/0", plan="draft")
+    project(tree, "held", status="not-started", super_project="base", decision="ADR-0002", plan="draft")
     project(tree, "later", status="not-started", super_project="base", depends_on=[{"project": "PROJ-held", "reason": "r"}])
     return tree
 

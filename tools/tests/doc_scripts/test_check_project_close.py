@@ -13,7 +13,7 @@ from _doc_fixtures import GitRepo, project, revision
 from doc_scripts import check_project_close as cli
 
 LINEAGE = "0001-x"
-REVISION = f"docs/decisions/{LINEAGE}/revision-000.md"
+REVISION = f"docs/decisions/{LINEAGE}.md"
 CLOSING = "docs/projects/closing.md"
 SIBLING = "docs/projects/sibling.md"
 
@@ -25,8 +25,8 @@ def repo(root: Path) -> GitRepo:
     repo.git("init", "-q")
     repo.git("checkout", "-q", "-b", "main")
     revision(root, LINEAGE, 0, status="approved")
-    project(root, "closing", status="building", decision="ADR-0001/0")
-    project(root, "sibling", status="not-started", decision="ADR-0001/0")
+    project(root, "closing", status="building", decision="ADR-0001")
+    project(root, "sibling", status="not-started", decision="ADR-0001")
     project(root, "loner", status="building")
     repo.commit("base")
     return repo
@@ -53,7 +53,7 @@ class TestPullRequestMode:
         assert code == 1, out
         assert CLOSING in out
         assert SIBLING in out
-        assert "ADR-0001/0" in out
+        assert "ADR-0001" in out
 
     def test_accepting_the_revision_in_the_same_change_passes(self, repo):
         repo.branch()
@@ -66,7 +66,7 @@ class TestPullRequestMode:
     def test_a_successor_added_in_the_same_change_passes(self, repo):
         repo.branch()
         repo.git("rm", "-q", CLOSING, SIBLING)
-        project(repo.root, "remainder", status="not-started", decision="ADR-0001/0")
+        project(repo.root, "remainder", status="not-started", decision="ADR-0001")
         repo.commit("close both, carry the rest into a successor")
         code, out = repo.pr()
         assert code == 0, out
@@ -99,7 +99,7 @@ class TestPullRequestMode:
         repo.commit("unrelated work")
         repo.git("checkout", "-q", "main")
         revision(repo.root, "0002-y", 0, status="approved")
-        project(repo.root, "late", status="not-started", decision="ADR-0002/0")
+        project(repo.root, "late", status="not-started", decision="ADR-0002")
         repo.commit("main moves on")  # a diff from main's tip would show the branch as deleting late.md
         code, out = repo.pr()
         assert code == 0, out

@@ -363,8 +363,6 @@ here.
       remove narration, history and text a topic doc now holds, without
       changing what was decided or why. Once `accepted`, only the
       maintainer's compaction pass can shorten it.
-- [ ] If that revision supersedes another, the superseded one is cut to its
-      frozen sections (`check_doc_drift --fix`).
 - [ ] The linked revision is `accepted` (set in the PR that closes the
       last project naming it), another project still names it, or there
       is no decision to settle.

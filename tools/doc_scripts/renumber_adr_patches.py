@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from doc_scripts.doc_frontmatter import LINEAGE_DIR_RE, ROOT
+from doc_scripts.doc_frontmatter import ROOT
 
 NEW_LINEAGE_FILE_RE = re.compile(r"^--- /dev/null\n\+\+\+ b/docs/decisions/(\d{4})-([a-z0-9-]+?)(?:/|(?:\.next)?\.md\n)", re.MULTILINE)
 
@@ -42,12 +42,11 @@ class Collision:
 
 
 def held_numbers(root: Path) -> dict[str, str]:
-    """Lineage number -> directory (or file) name without its extension, for every lineage in the tree."""
+    """Lineage number -> file name without its extension, for every lineage in the tree."""
     decisions = root / "docs" / "decisions"
     if not decisions.is_dir():
         return {}
-    held = {p.name[:4]: p.name for p in sorted(decisions.iterdir()) if p.is_dir() and LINEAGE_DIR_RE.match(p.name)}
-    held.update({p.stem: p.stem for p in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")) if not p.name.endswith(".next.md")})
+    held = {p.stem: p.stem for p in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")) if not p.name.endswith(".next.md")}
     return {number.split("-")[0]: name for number, name in held.items()}
 
 

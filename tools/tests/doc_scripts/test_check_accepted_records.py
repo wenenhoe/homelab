@@ -12,7 +12,7 @@ from _doc_fixtures import GitRepo, revision
 from doc_scripts import check_accepted_records as cli
 
 LINEAGE = "0001-x"
-PATH = f"docs/decisions/{LINEAGE}/revision-000.md"
+PATH = f"docs/decisions/{LINEAGE}.md"
 BODY = "# 0001. Secret storage\n\n## Problem\n\nA problem.\n\n## Context\n\nHow it was found.\n\n## Decision\n\nRun a proxy.\n"
 
 
@@ -59,13 +59,13 @@ class TestFrozenSections:
     def test_a_trailer_for_another_path_does_not(self, repo):
         repo.branch()
         edit(repo, "Run a proxy.", "Run two proxies.")
-        repo.commit("fix\n\nEditorial-Fix: docs/decisions/0002-y/revision-000.md")
+        repo.commit("fix\n\nEditorial-Fix: docs/decisions/0002-y.md")
         code, _ = repo.pr()
         assert code == 1
 
     def test_a_working_revision_may_change_freely(self, repo):
         repo.branch()
-        edit(repo, "Run a proxy.", "Run two proxies.", "docs/decisions/0002-y/revision-000.md")
+        edit(repo, "Run a proxy.", "Run two proxies.", "docs/decisions/0002-y.md")
         repo.commit("rework")
         code, out = repo.pr()
         assert code == 0, out
@@ -92,7 +92,7 @@ class TestFrozenSections:
 class TestRemovedLineages:
     def delete(self, repo, lineage=LINEAGE):
         repo.branch()
-        repo.git("rm", "-q", "-r", f"docs/decisions/{lineage}")
+        repo.git("rm", "-q", f"docs/decisions/{lineage}.md")
 
     def test_deleting_an_accepted_lineage_fails(self, repo):
         self.delete(repo)
@@ -116,6 +116,6 @@ class TestRemovedLineages:
         assert code == 0, out
 
     def test_staged_mode_fails_on_a_removal(self, repo):
-        repo.git("rm", "-q", "-r", f"docs/decisions/{LINEAGE}")
+        repo.git("rm", "-q", f"docs/decisions/{LINEAGE}.md")
         code, out = repo.run_cli("--staged")
         assert code == 1, out

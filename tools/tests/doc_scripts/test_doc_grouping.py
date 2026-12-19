@@ -19,8 +19,8 @@ def test_a_project_that_joins_an_initiative_passes(root):
 
 
 def test_a_standalone_project_with_no_signal_passes(root):
-    project(root, "other", super_project="base", decision="ADR-0002/0")
-    assert errors(root, standalone="Nothing else builds on it.", decision="ADR-0003/0") == []
+    project(root, "other", super_project="base", decision="ADR-0002")
+    assert errors(root, standalone="Nothing else builds on it.", decision="ADR-0003") == []
 
 
 def test_a_topic_in_common_is_not_a_signal(root):
@@ -48,11 +48,11 @@ def test_a_project_that_declares_neither_or_both_fails_and_names_the_project(roo
         pytest.param(
             {}, {"depends_on": [{"project": "PROJ-new", "reason": "needs it"}]}, "`PROJ-other` waiting on it with `depends_on`", id="another depends on it"
         ),
-        pytest.param({"decision": "ADR-0002/0"}, {"decision": "ADR-0002/1"}, "the decision lineage ADR-0002", id="the same lineage in decision"),
+        pytest.param({"decision": "ADR-0002"}, {"decision": "ADR-0002"}, "the decision lineage ADR-0002", id="the same lineage in decision"),
         pytest.param(
-            {"decision": "ADR-0002/0"}, {"decision": "ADR-0003/0", "also_implements": ["ADR-0002/0"]}, "the decision lineage ADR-0002", id="also_implements"
+            {"decision": "ADR-0002"}, {"decision": "ADR-0003", "also_implements": ["ADR-0002"]}, "the decision lineage ADR-0002", id="also_implements"
         ),
-        pytest.param({"also_implements": ["ADR-0002/0"]}, {"decision": "ADR-0002/0"}, "the decision lineage ADR-0002", id="its own also_implements"),
+        pytest.param({"also_implements": ["ADR-0002"]}, {"decision": "ADR-0002"}, "the decision lineage ADR-0002", id="its own also_implements"),
     ],
 )
 def test_a_standalone_project_beside_a_signal_fails_naming_the_signal(root, fields, other, signal):
@@ -63,20 +63,20 @@ def test_a_standalone_project_beside_a_signal_fails_naming_the_signal(root, fiel
 
 
 def test_the_failure_says_to_join_the_initiative_the_other_project_has(root):
-    project(root, "other", super_project="base", decision="ADR-0002/0")
-    (message,) = errors(root, standalone="alone", decision="ADR-0002/0")
+    project(root, "other", super_project="base", decision="ADR-0002")
+    (message,) = errors(root, standalone="alone", decision="ADR-0002")
     assert "join its initiative with `super_project: base`" in message
 
 
 def test_the_failure_says_to_form_an_initiative_when_the_other_project_has_none(root):
-    project(root, "other", decision="ADR-0002/0")
-    (message,) = errors(root, standalone="alone", decision="ADR-0002/0")
+    project(root, "other", decision="ADR-0002")
+    (message,) = errors(root, standalone="alone", decision="ADR-0002")
     assert "give both a `super_project:` in this change and add the initiative to the list in docs/projects/README.md#initiatives" in message
 
 
 def test_two_projects_added_together_that_both_say_standalone_are_each_coupled(root):
-    project(root, "first", standalone="alone", decision="ADR-0002/0")
-    project(root, "second", standalone="alone", decision="ADR-0002/0")
+    project(root, "first", standalone="alone", decision="ADR-0002")
+    project(root, "second", standalone="alone", decision="ADR-0002")
     messages = grouping.grouping_errors(["docs/projects/first.md", "docs/projects/second.md"], root)
     assert [m.split(":")[0] for m in messages] == ["docs/projects/first.md", "docs/projects/second.md"]
 

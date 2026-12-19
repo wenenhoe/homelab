@@ -7,7 +7,7 @@ driver:
   name: docker
 platforms:
   - name: caddy-served-file-instance
-    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:8d5ea87bcc258b02cff28ff24b2b425e2a3bb0597303bf108917c5ca9b0fffa0
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:d08f486fbaa75b598c1445703a3c0c5e8a6aeeb5f659e937191a21e62bf941c7
     privileged: true
     cgroupns_mode: host
     volumes:

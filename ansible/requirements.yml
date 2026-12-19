@@ -11,9 +11,9 @@ collections:
   - name: community.hashi_vault
     version: "7.1.0"
   - name: community.crypto
-    version: "3.6.1"
+    version: "3.7.0"
   - name: konstruktoid.hardening
-    version: "0.6.1"
+    version: "0.7.0"
   - name: community.general
     version: "14.1.0"
   # Pinned by commit: the git tag 26.1.11 carries an earlier version's metadata.

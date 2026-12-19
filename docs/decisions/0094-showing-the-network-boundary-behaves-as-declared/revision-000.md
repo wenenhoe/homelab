@@ -63,6 +63,8 @@ The list says what is intended. It is not the source of the gateway's rules, whi
 
 **Probes run from canaries.** A canary is a small VM in a zone, provisioned like any other VM and outside every host under test. It holds no credential, repository checkout or flow list. The runner, on the host that runs the play, reaches the canary over SSH, sends a standard-library-only Python module on standard input to the canary's `python3`, and reads one JSON result per probe back. Nothing is installed on the canary. Each probe opens a new connection.
 
+**A canary's reply is untrusted data.** A canary can sit in a zone the decisions treat as untrusted, and a neighbour in its VLAN can reach it without crossing the gateway ([ADR 0054 (Untrusted host management)](../0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md) states the principle for a managed host). So the runner asks each session for no terminal and no forwarding, bounds the bytes it reads and the time it waits, accepts only one result for each flow it asked for with one of the three statuses, and cuts the detail and replaces its control characters before a report shows it. It evaluates and executes nothing from a reply. A canary that lies can report a block that is not there, so a pass from such a zone shows its flow only while the canary is honest; what a reply can do to the runner's host is limited to what is above.
+
 **Reading a result.** An allow flow passes when the attempt succeeds. A deny flow passes only when the attempt fails and its control passed in the same run; a deny whose control failed is reported as failed, since the destination or the canary may simply be down. Every canary has at least one allow flow, so a dead canary cannot make its denies pass. A probe the runner could not run counts as failed.
 
 **Rules the loader enforces.** Ids are unique; every zone named exists and has a canary and an allow flow; a deny's control is an allow flow to the same destination, port and kind; and every ordered pair of declared zones has at least one flow, so a default-deny is stated, not assumed. The loader refuses a file that breaks one, runs as a pre-commit hook like the catalog rules checks, and has a failing case per rule in its unit tests.
@@ -95,6 +97,7 @@ The list says what is intended. It is not the source of the gateway's rules, whi
 - Every deny has a control, and every canary has an allow flow.
 - A probe opens a new connection.
 - A canary holds no credential, repository checkout or flow list.
+- The runner treats a canary's reply as data: bounded, checked against the flows it asked for, and never executed.
 - A probe the runner could not run is a failed probe, and a run exits zero only if every selected probe passed.
 - The heartbeat is pushed by the runner's host, after a fully passing run.
 

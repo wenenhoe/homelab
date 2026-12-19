@@ -101,7 +101,7 @@ Newest first, one sentence a cell. The old text is in git.
 | Rev | Accepted | What changed | Why |
 | :--- | :--- | :--- | :--- |
 | 4 | 2026-11-27 | Also stops for .claude/, which a coding agent opened in the clone runs. | Revision 3 stopped only for code the replay and the checks run. |
-| 3 | 2026-11-26 | Asks once about the code the replay and the checks run. | The reason is not recorded. |
-| 2 | 2026-11-21 | Rewords the record, with the solution unchanged. | The reason is not recorded. |
-| 1 | 2026-11-12 | Rewords the record, with the solution unchanged. | The reason is not recorded. |
+| 3 | 2026-11-26 | Records the single question and an --accept-stops flag in place of the pseudo-terminal driver. | Answering the question needed a pseudo-terminal driver, which a flag replaces. |
+| 2 | 2026-11-21 | Says a series holds no generated view and that the replay applies each commit with every hook off. | The reason is not recorded. |
+| 1 | 2026-11-12 | Judges each layer's project scope against the state before its pull request. | A layer's project scope has to be judged from the state before its own pull request. |
 | 0 | 2026-11-10 | The first solution. | |

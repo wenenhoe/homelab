@@ -259,5 +259,5 @@ Newest first, one sentence a cell. The old text is in git.
 | Rev | Accepted | What changed | Why |
 | :--- | :--- | :--- | :--- |
 | 2 | | Adds the system's zone and the flows between zones it needs to the Exposure section. | The reason is not recorded. |
-| 1 | 2026-11-14 | Shows each system's recovery tier in the coverage view and no drill outcome. | The reason is not recorded. |
+| 1 | 2026-11-14 | Shows each system's recovery tier in the coverage view and no drill outcome. | Results of an exercise are not kept in the repository, so the coverage view shows the recovery tier and no drill outcome. |
 | 0 | 2026-11-08 | The first solution. | |

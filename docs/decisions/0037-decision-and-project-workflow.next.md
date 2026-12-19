@@ -127,11 +127,11 @@ Newest first, one sentence a cell. The old text is in git.
 | :--- | :--- | :--- | :--- |
 | 9 | | Stores a decision as one file with a revision log and a pending copy, and removes the records that are not decisions. | Most lineages have one revision and a superseded revision kept less of an old solution than git does. |
 | 8 | 2026-12-08 | Has a project declare its initiative when it is added, lists a draft's same-topic siblings, and drops narrows and related. | The initiative label was added afterwards and its absence meant both standing alone and never considered, and no step asked when a project was added. |
-| 7 | 2026-12-07 | Leaves the size of a project and the number of active projects to the maintainer's judgement when a plan is confirmed. | The reason is not recorded. |
-| 6 | 2026-12-06 | Keeps accepted records whole and makes a new case of an existing question a new revision, so records are no longer merged or demoted. | The reason is not recorded. |
-| 5 | 2026-11-13 | Requires a confirmed plan and a fixed scope before building, sizes a project to close alone, and cuts a superseded record to what it decided. | The reason is not recorded. |
-| 4 | 2026-11-07 | Moves open questions to explorations, adds two decision weights and requires an approved decision before a project starts. | The reason is not recorded. |
-| 3 | 2026-10-20 | Lets a project doc be deleted when each revision it names is accepted or still named by a remaining project. | The reason is not recorded. |
+| 7 | 2026-12-07 | Leaves the size of a project and the number of active projects to the maintainer's judgement when a plan is confirmed. | The three warnings never failed and no commit was found to act on them. |
+| 6 | 2026-12-06 | Keeps accepted records whole and makes a new case of an existing question a new revision, so records are no longer merged or demoted. | Merging accepted records wrote eight lineages from 17 numbers, each folded record written while an earlier one on the same question stood, and the checklist did not ask whether the sibling it cited was the same question. |
+| 5 | 2026-11-13 | Requires a confirmed plan and a fixed scope before building, sizes a project to close alone, and cuts a superseded record to what it decided. | A plan drawn up while its decision was working went stale unseen, its scope was guessed early and widened late, and the de-risking stage was tracked twice. |
+| 4 | 2026-11-07 | Moves open questions to explorations, adds two decision weights and requires an approved decision before a project starts. | Unsettled questions, small decisions and accepted records that had grown long had no home or way to be kept small. |
+| 3 | 2026-10-20 | Lets a project doc be deleted when each revision it names is accepted or still named by a remaining project. | A project that carried a second decision in also_implements could not survive a merge, and one could be deleted with that decision unaccepted and unnamed. |
 | 2 | 2026-09-24 | Lets several projects implement one decision, with the last one to close accepting it. | The reason is not recorded. |
 | 1 | 2026-09-22 | Adds also_implements as a validated, non-gating field, and a generated view of open decisions no project covers. | The reason is not recorded. |
 | 0 | 2026-09-22 | The first solution. | |

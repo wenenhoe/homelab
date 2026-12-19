@@ -9,6 +9,8 @@ decision: ADR-0116
 super_project: controller-separation
 allowed_paths:
   - docs/topics/infra/egress-proxy.md
+  - docs/topics/deploy/ansible.md
+  - docs/topics/testing/molecule-testing.md
   - docs/topics/infra/vm-provisioning.md
   - docs/topics/infra/network-boundary-checks.md
   - docs/topics/infra/scratch-gateway-runs.md
@@ -20,6 +22,7 @@ allowed_paths:
   - tofu/tests/**
   - tofu/scratch/opnsense/runs/**
   - ansible/roles/egress_proxy/**
+  - ansible/filter_plugins/egress_proxy.py
   - ansible/roles/opnsense_gateway/**
   - ansible/playbooks/egress-proxy.yaml
   - ansible/inventory/inventory.yaml
@@ -27,6 +30,7 @@ allowed_paths:
   - ansible/molecule-coverage/thresholds.yaml
   - ansible/tests/test_egress_*.py
   - ansible/tests/test_opnsense_*.py
+  - ansible/tests/playbook_tiers.toml
   - tools/network_checks/**
   - tools/tests/network_checks/**
 sweep_terms:

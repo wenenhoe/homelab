@@ -11,6 +11,7 @@ cloud_sync: 100.0
 compose: 100.0
 compose_app: 100.0
 docker: 100.0
+egress_proxy: 100.0
 host_hardening: 100.0
 lldap_bootstrap: 100.0
 openbao: 91.7

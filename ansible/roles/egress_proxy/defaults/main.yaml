@@ -1,0 +1,8 @@
+---
+# Which proxy this host is. The allowlists and consumers are read from the inventory's one source
+# (group_vars/egress_proxy.yaml); this host renders only the consumers of its own tier.
+egress_proxy_tier: trusted
+
+# The address Squid listens on, IPv4 only: the node's per-VM filter covers that family alone. A VM has one
+# NIC, so its default address is its own.
+egress_proxy_listen_address: "{{ ansible_facts['default_ipv4']['address'] }}"

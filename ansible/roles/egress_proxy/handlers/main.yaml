@@ -1,0 +1,11 @@
+---
+- name: Restart Squid
+  ansible.builtin.systemd:
+    name: squid
+    state: restarted
+
+# A reload re-reads the allowlists without dropping a tunnel that is open.
+- name: Reload Squid
+  ansible.builtin.systemd:
+    name: squid
+    state: reloaded

@@ -3,7 +3,7 @@
 How Tofu builds the Ubuntu hosts: a cloud-init template made from a prepared
 image, a VM module that derives everything the
 [VMID scheme](../vm-provisioning.md#vmid--vlan--ip-scheme) fixes, and the scratch
-root for throwaway VMs. The root module declares the template and the five hosts, and the [operator host](#operator-host-vm) when it has keys
+root for throwaway VMs. The root module declares the template, the five hosts and the [egress proxy](#egress-proxy-vm), and the [operator host](#operator-host-vm) when it has keys
 ([`tofu/main.tf`](../../../../tofu/main.tf)); sizes are in their module calls.
 
 ```mermaid
@@ -247,6 +247,16 @@ Zones without a canary yet: management, desktops, isolated, experimental and the
 | With no key set | No VM is declared. Removing the keys from a host that exists plans its destruction |
 | Size | The module's defaults: 2 cores, 2 GiB, 32 GiB disk |
 | Guest agent | On, as for every host. `playbooks/operator-host.yaml` installs the package, since the host is in no managed group |
+
+## Egress proxy VM
+
+[`tofu/egress_proxy.tf`](../../../../tofu/egress_proxy.tf) declares the trusted tier's [egress proxy](../egress-proxy.md#the-proxy) in the root module, from the same module and template as the hosts. Unlike the operator host it is in the `ansible_hosts` output, as `egress-trusted`, so the generated inventory addresses it.
+
+| Aspect | Behaviour |
+| :--- | :--- |
+| VMID and address | 452, at `192.168.45.2` in VLAN 45 |
+| Login | The admin user `egressadmin`, with `ansible_ssh_public_keys` as the other hosts |
+| Size | 2 cores, 2 GiB, a 16 GiB disk |
 
 ## Scratch Ubuntu VM
 

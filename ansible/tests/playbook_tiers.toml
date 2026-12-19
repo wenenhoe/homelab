@@ -22,6 +22,9 @@ tests = ["ansible/tests/test_bootstrap_security.py"]
 ["cd-agent.yaml"]
 tier = "roles-only"
 
+["egress-proxy.yaml"]
+tier = "roles-only"
+
 ["operator-host.yaml"]
 tier = "roles-only"
 

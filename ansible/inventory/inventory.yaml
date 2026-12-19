@@ -63,6 +63,7 @@ all:
       children:
         managed_hosts:
         network_infra:
+        egress_proxy:
 
     # The single authoritative DNS host.  bind9 runs here as the primary.
     dns:
@@ -95,6 +96,16 @@ all:
         operator-host:
           ansible_connection: local
           ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+    # The egress proxies (docs/topics/infra/egress-proxy.md): VM 452 in VLAN 45 is the trusted tier's,
+    # which serves the management zone. Built by Tofu: its address and login user come from the generated
+    # tofu-hosts.yaml, so this file keeps its group membership and its tier. In none of managed_hosts or
+    # app_hosts, so no deploy play reaches it; playbooks/egress-proxy.yaml and, as a patched host,
+    # maintenance.yaml do. The allowlists are in group_vars/egress_proxy.yaml.
+    egress_proxy:
+      hosts:
+        egress-trusted:
+          egress_proxy_tier: trusted
 
     # The Ansible controller itself — declared explicitly (rather than
     # relying on Ansible's implicit, undeclared localhost) so it's a

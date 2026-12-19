@@ -1,0 +1,148 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    egress_proxy_verify_address: "{{ ansible_facts['default_ipv4']['address'] }}"
+    # What a consumer sends and reads back: a CONNECT, or a plain request, from a source address, to the
+    # proxy. Prints the status line alone.
+    egress_proxy_verify_script: |
+      import socket, sys
+      source, target, method = sys.argv[1], sys.argv[2], sys.argv[3]
+      sock = socket.create_connection((sys.argv[4], 3128), timeout=10, source_address=(source, 0))
+      if method == "CONNECT":
+          request = f"CONNECT {target}:443 HTTP/1.1\r\nHost: {target}:443\r\n\r\n"
+      else:
+          request = f"GET http://{target}/ HTTP/1.1\r\nHost: {target}\r\nConnection: close\r\n\r\n"
+      sock.sendall(request.encode())
+      print(sock.recv(4096).decode().split("\r\n")[0])
+  tasks:
+    - name: Write the consumer's side of the exchange
+      ansible.builtin.copy:
+        content: "{{ egress_proxy_verify_script }}"
+        dest: /tmp/egress_consumer.py
+        mode: "0644"
+
+    # --- Listeners standing in for the origins: a tunnel needs only a TCP connection on 443 ------------
+    - name: Start an origin on the plain and the tunnel port
+      ansible.builtin.command: "python3 -m http.server {{ item }} --bind 127.0.0.1 --directory /tmp"
+      async: 600
+      poll: 0
+      changed_when: false
+      loop: [80, 443]
+
+    - name: Wait for both origins
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ item }}"
+        timeout: 20
+      loop: [80, 443]
+
+    # --- What each consumer reaches ----------------------------------------------------------------------
+    - name: A consumer opens a tunnel to a name of its own allowlist
+      ansible.builtin.command: python3 /tmp/egress_consumer.py {{ egress_proxy_verify_address }} own.example.test CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_own_allowed
+      changed_when: false
+
+    - name: A consumer asks for a plain page of a name of its own allowlist
+      ansible.builtin.command: python3 /tmp/egress_consumer.py {{ egress_proxy_verify_address }} own.example.test GET {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_own_plain
+      changed_when: false
+
+    - name: A consumer opens a tunnel to a name no allowlist lists
+      ansible.builtin.command: python3 /tmp/egress_consumer.py {{ egress_proxy_verify_address }} unlisted.example.test CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_unlisted
+      changed_when: false
+
+    - name: A consumer opens a tunnel to a name only another consumer of its tier lists
+      ansible.builtin.command: python3 /tmp/egress_consumer.py {{ egress_proxy_verify_address }} loop.example.test CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_neighbour
+      changed_when: false
+
+    - name: A consumer opens a tunnel to a name only the other tier lists
+      ansible.builtin.command: python3 /tmp/egress_consumer.py {{ egress_proxy_verify_address }} other.example.test CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_other_tier
+      changed_when: false
+
+    - name: The other consumer opens a tunnel to a name of its own allowlist and to one under a dotted domain
+      ansible.builtin.command: python3 /tmp/egress_consumer.py 127.0.0.1 {{ item }} CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_loopback
+      changed_when: false
+      loop: [loop.example.test, leaf.tree.example.test]
+
+    - name: The other consumer is refused the first consumer's name
+      ansible.builtin.command: python3 /tmp/egress_consumer.py 127.0.0.1 own.example.test CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_loopback_refused
+      changed_when: false
+
+    - name: An address no consumer holds reaches nothing, even a name every consumer lists
+      ansible.builtin.command: python3 /tmp/egress_consumer.py 127.0.0.2 own.example.test CONNECT {{ egress_proxy_verify_address }}
+      register: egress_proxy_verify_stranger
+      changed_when: false
+
+    - name: Confirm each answer
+      ansible.builtin.assert:
+        that:
+          - "' 200 ' in egress_proxy_verify_own_allowed.stdout"
+          - "' 200 ' in egress_proxy_verify_own_plain.stdout"
+          - "' 403 ' in egress_proxy_verify_unlisted.stdout"
+          - "' 403 ' in egress_proxy_verify_neighbour.stdout"
+          - "' 403 ' in egress_proxy_verify_other_tier.stdout"
+          - egress_proxy_verify_loopback.results | map(attribute='stdout') | select('search', ' 200 ') | list | length == 2
+          - "' 403 ' in egress_proxy_verify_loopback_refused.stdout"
+          - "' 403 ' in egress_proxy_verify_stranger.stdout"
+
+    # --- What the proxy holds ------------------------------------------------------------------------------
+    - name: Read the written configuration
+      ansible.builtin.slurp:
+        src: /etc/squid/squid.conf
+      register: egress_proxy_verify_conf
+
+    - name: Confirm the other tier's consumer and name are in no directive, and the last rule denies all
+      ansible.builtin.assert:
+        that:
+          - "'other.example.test' not in egress_proxy_verify_text"
+          - "'10.9.9.9' not in egress_proxy_verify_text"
+          - "'other-tier' not in egress_proxy_verify_text"
+          - egress_proxy_verify_text | regex_findall('http_access .*') | last == 'http_access deny all'
+      vars:
+        egress_proxy_verify_text: "{{ egress_proxy_verify_conf.content | b64decode }}"
+
+    - name: Read what Squid listens on
+      ansible.builtin.command: ss -H -ltn
+      register: egress_proxy_verify_sockets
+      changed_when: false
+
+    - name: Confirm it listens on its own IPv4 address and on no wildcard
+      ansible.builtin.assert:
+        that:
+          - egress_proxy_verify_sockets.stdout_lines | select('search', ':3128 ') | list | length == 1
+          - egress_proxy_verify_sockets.stdout_lines | select('search', egress_proxy_verify_address ~ ':3128 ') | list | length == 1
+
+    # --- The unit's sandbox ----------------------------------------------------------------------------------
+    - name: Read the unit's effective sandbox
+      ansible.builtin.systemd:
+        name: squid
+      register: egress_proxy_verify_unit
+
+    - name: Confirm no new privileges, a read-only system and the few capabilities the hand-off needs
+      vars:
+        egress_proxy_verify_props: "{{ egress_proxy_verify_unit.status }}"
+      ansible.builtin.assert:
+        that:
+          - egress_proxy_verify_props.NoNewPrivileges == 'yes'
+          - egress_proxy_verify_props.ProtectSystem == 'strict'
+          - egress_proxy_verify_props.ProtectHome == 'yes'
+          - egress_proxy_verify_props.ActiveState == 'active'
+          - egress_proxy_verify_props.CapabilityBoundingSet.split(' ') | sort == ['cap_chown', 'cap_dac_override', 'cap_setgid', 'cap_setuid']
+
+    - name: Read who the workers run as
+      ansible.builtin.command: ps -o user= -C squid
+      register: egress_proxy_verify_users
+      changed_when: false
+
+    - name: Confirm a worker runs as the unprivileged user
+      ansible.builtin.assert:
+        that:
+          - "'proxy' in egress_proxy_verify_users.stdout_lines"

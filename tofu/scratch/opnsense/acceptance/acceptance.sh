@@ -74,10 +74,14 @@ play() { # play NAME ARGS...: the repo's play against the scratch gateway
     -e "opnsense_gateway_ca_file=$cert" -e "opnsense_gateway_api_port=$local_port" -e "opnsense_gateway_credentials_file=$creds") > "$log/$name.txt" 2>&1
 }
 unchanged() { # unchanged NAME: the recap line of a run says nothing changed
-  grep -E '^localhost +:' "$log/$1.txt" | grep -qE 'changed=0 '
+  local recap
+  recap=$(grep -E '^localhost +:' "$log/$1.txt") || return 1
+  grep -qE 'changed=0 ' <<< "$recap"
 }
 changed() { # changed NAME: the recap line of a run says something changed
-  grep -E '^localhost +:' "$log/$1.txt" | grep -qE 'changed=[1-9]'
+  local recap
+  recap=$(grep -E '^localhost +:' "$log/$1.txt") || return 1
+  grep -qE 'changed=[1-9]' <<< "$recap"
 }
 get() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\\([^\"]*\\)\".*\$/\\1/p" "$creds"; }
 # Runs once: before the summary on a full run, so a failed removal counts, and from the EXIT trap on an early exit.
@@ -109,7 +113,8 @@ if [ "$(getent hosts "$mgmt_name" | awk '{print $1; exit}')" != 127.0.0.1 ]; the
   echo "127.0.0.1 $mgmt_name" >&2
   exit 1
 fi
-ansible-galaxy collection list oxlorg.opnsense --format json 2> /dev/null | grep -q "\"$release\"" || {
+collections=$(ansible-galaxy collection list oxlorg.opnsense --format json 2> /dev/null || true)
+grep -q "\"$release\"" <<< "$collections" || {
   echo "oxlorg.opnsense $release is not installed: ansible-galaxy collection install -r $repo/ansible/requirements.yml" >&2
   exit 1
 }

@@ -6,5 +6,6 @@ set -euo pipefail
 
 image="$1"
 
-docker run --rm "$image" caddy list-modules | grep -q 'dns.providers.digitalocean'
+modules=$(docker run --rm "$image" caddy list-modules)
+grep -q 'dns.providers.digitalocean' <<< "$modules"
 docker run --rm "$image" curl --version

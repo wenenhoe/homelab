@@ -88,7 +88,7 @@ for file in console.log result.json gateway-cert.pem; do
 done
 
 # The transcript and result are what gets sent when a boot goes wrong, so they must not hold the password.
-if printf '%s\n' "$password" | grep -rqF -f - "$out"; then
+if grep -rqF -f - "$out" <<< "$password"; then
   rm -f "$out/console.log" "$out/result.json" "$out/gateway-cert.pem"
   echo "the root password was found in the output, which was removed" >&2
   exit 1

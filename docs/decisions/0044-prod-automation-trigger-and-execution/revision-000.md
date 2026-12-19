@@ -49,6 +49,11 @@ The jobs are the ones [`cd-agent.md`](../../projects/cd-agent.md) lists: deploy 
 - **The schedule.** `* * * * *` on the mirror started a run every two minutes: 21 runs over 40 minutes, each 24 to 26 s after a whole minute. In a second instance, with the mirror cron below set to every minute, 9 runs over 13 minutes began 46 to 48 s after a whole minute and were 58 to 122 s apart.
 - **The mirror.** With a mirror interval of 1 minute (`[mirror]` `MIN_INTERVAL` and `DEFAULT_INTERVAL` set to `1m`), syncs came every 10 minutes, at 10:13:26, 10:23:26, 10:33:26 and 10:43:26 UTC. Of 12 pushes, timed from the push until the mirror showed a run for its commit and given up on at 200 s, four were seen, after 124, 63, 76 and 104 s, and eight were not seen within 200 s. With `[cron.update_mirrors]` `SCHEDULE` set to `@every 1m`, 8 of 8 pushes were seen, after 27, 28, 57, 97, 104, 108, 109 and 111 s. One instance each, not repeated.
 
+**What a third scratch run showed.** The same versions on one cloud-session machine, each check run once.
+
+- **A check before a job.** The runner has no hook that runs before a job: `generate-config` lists none. `forgejo-runner one-job --handle <handle>` runs exactly one named job. The forge lists each waiting job with its handle (`GET /repos/{owner}/{repo}/actions/runners/jobs?labels=…`) and, for its run, a `commit_sha` and a `workflow_id`. A stand-in wrapper read each waiting job's workflow file at the run's commit, started the runner only for a file with no `uses:`, `container:` or `services:` line, and otherwise cancelled the run (`POST …/actions/runs/{id}/cancel`). With no check, a full-URL `uses:` and `uses: actions/checkout@v4`, with `DEFAULT_ACTIONS_URL` set to a stand-in host, each made the runner request that host (`info/refs?service=git-upload-pack`). With the check, both runs were cancelled before a runner started them, the host received no request, and a `run:`-only job ran. A runner daemon takes any waiting job with no check, so a runner that holds credentials runs a job only through such a wrapper. The stand-in was a `grep`, not the repo's check, and used the host executor. A firewall rule on the runner's OS user that limits what it can reach was not tried. This settled the first of the `uses:` assumptions here.
+- **A mirror of GitHub.** A mirror of the public repository at a one-minute interval, with the mirror-update cron at every minute and the fetch going through this machine's proxy: the first clone took 1.7 s, and syncs came 1 to 2 minutes apart (three over five minutes). No push to GitHub was made, so the delay from a push to the mirror is not measured.
+
 **Threat model.** The adversary can write to `main`, through the maintainer's GitHub account or push credential, or controls a managed host or the coding-agent host, or now holds the forge host, its volume, its database or its admin account. The asset is every credential the runners hold. The attack paths are a commit on `main` the maintainer did not make, a change to the mirror that `main` never had, one job's code reading another job's credentials, and data from an untrusted host reaching a job that holds production credentials.
 
 ## Decision
@@ -94,15 +99,12 @@ The maintainer chose the forge on its own VM from the options an exploration wei
 
 ## Assumptions
 
-- **Claim:** A check that the operator host installed can run on the forge before each job's steps, outside the workflow it checks, and stop the job when that workflow has a `uses:`.
-  **Breaks if wrong:** the check runs only in CI, or as a step of the workflow it checks, so a push to `main` that skips review reaches a runner that holds credentials with a `uses:` in it.
-  **Checked by:** a scratch instance with the check installed as the operator host would, and a workflow with an unqualified `uses:`.
 - **Claim:** The registry can be served over TLS from step-ca, with the Bearer realm built from the forge's root URL reachable and trusted by every zone that pulls.
   **Breaks if wrong:** the flow from lower-trust zones into the management zone needs another path, or the registry moves off the forge.
   **Checked by:** a pull from each zone over TLS on a scratch instance.
 - **Claim:** A fetch from GitHub adds no more than a few minutes to a sync, so a push to `main` starts the deploy job within the ten minutes the Trigger bullet accepts.
   **Breaks if wrong:** the deploy job starts later than ten minutes after a push, and the sync timer replaces the interval or the bound moves.
-  **Checked by:** a mirror of the public repository on a scratch forge, with the mirror-update cron at every minute, timed from a push to `main`.
+  **Checked by:** a mirror of the public repository on a scratch forge, with the mirror-update cron at every minute, timed from a real push to `main`: the first clone and the sync cadence are measured above, and the push is not.
 - **Claim:** The VM, with the forge, one runner for each job identity and disk for registry blobs, fits the node, and the repositories and blobs have a backup and retention that the catalog's backup agent does not give.
   **Breaks if wrong:** the VM does not fit beside the other hosts, or a forge failure loses private repositories and images.
   **Checked by:** a measured run on the node against the memory the other planned hosts take, and a restore of a backup.

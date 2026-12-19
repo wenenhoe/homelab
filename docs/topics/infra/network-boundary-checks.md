@@ -72,7 +72,7 @@ A canary's reply is untrusted ([ADR 0094 (Network boundary checks)](../../decisi
 
 ## The flows in the list
 
-The list declares the eight zones of the gateway's play, each with a canary at host part 08 of its subnet (`192.168.20.8` for services, `.25.8` for management, and so on). The Tofu canary VMs sit at those addresses ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#canary-vms)), and tests fail when the zones differ from the play's or a canary's VMID from the list. It holds these flows:
+The list declares the nine zones of the gateway's play, each with a canary at host part 08 of its subnet (`192.168.20.8` for services, `.25.8` for management, and so on). The Tofu canary VMs sit at those addresses ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#canary-vms)), and tests fail when the zones differ from the play's or a canary's VMID from the list. It holds these flows:
 
 | Flows | From | What they show |
 | :--- | :--- | :--- |
@@ -83,7 +83,8 @@ The list declares the eight zones of the gateway's play, each with a canary at h
 | `<from>-to-<to>-canary-denied` | Every ordered pair of zones | The default-deny between zones, stated for each pair |
 | `scratch-*` | The scratch zone | The [scratch zone](#the-scratch-zones-flows) |
 | `services-security-vault`, `<zone>-to-security-vault-denied` | Services, then every other zone | The secrets store's port connects from its own zone only |
-| `desktops-proxmox-node-ssh`, `-api`, `<zone>-to-proxmox-node-ssh-denied`, `-api-denied` | Desktops, then DMZ and coding | The node's SSH and API ports connect from desktops only ([below](#the-node-flows)) |
+| `desktops-proxmox-node-ssh`, `-api`, `<zone>-to-proxmox-node-ssh-denied`, `-api-denied` | Desktops, then DMZ, coding and egress | The node's SSH and API ports connect from desktops only ([below](#the-node-flows)) |
+| `egress-*`, `<zone>-to-egress-canary-denied`, `desktops-egress-proxy-port`, `-ssh`, `<zone>-to-egress-proxy-port-denied`, `-ssh-denied` | The egress zone, then every other zone | The egress zone's own flows and its default-deny both ways. The trusted tier's proxy address takes its port and SSH from the operator hosts only: the desktops canary is the control where the play lists it as one, and every other canary is refused ([egress proxy](egress-proxy.md#the-zone)) |
 | `desktops-play-minecraft`, `desktops-services-kms`, `<zone>-to-…-denied` | Desktops, then zones without the host | Minecraft on `play` and KMS on `services` connect from desktops only. Tagged `listener`: they pass only while something listens |
 
 ### The coding zone's DNS
@@ -98,7 +99,7 @@ No run tries them: a scratch gateway has no interface for the zone, so the plan 
 
 ### The node flows
 
-Neither the DMZ's nor the coding zone's rules pass a private range, and the node's management address is inside one. The allow flows are the denies' controls, so the denies pass only where the play admits the desktops canary as an operator host and the node answers the gateway's WAN address ([the DMZ probe](scratch-gateway-runs.md#the-dmz-probe), [the coding-agent zone run](scratch-gateway-runs.md#the-coding-agent-zone-run)).
+Neither the DMZ's, the coding zone's nor the egress zone's rules pass a private range, and the node's management address is inside one. The allow flows are the denies' controls, so the denies pass only where the play admits the desktops canary as an operator host and the node answers the gateway's WAN address ([the DMZ probe](scratch-gateway-runs.md#the-dmz-probe), [the coding-agent zone run](scratch-gateway-runs.md#the-coding-agent-zone-run), [the egress zone run](scratch-gateway-runs.md#the-egress-zone-run)).
 
 ### Tags
 

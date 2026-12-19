@@ -112,6 +112,25 @@ gateway:
         destination: host_coding_agent
         protocol: TCP
         port: "22"
+      - name: operator hosts to the trusted-tier proxy
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "3128"
+      - name: CD agent to the trusted-tier proxy
+        zones: [management]
+        source: cd_agent_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "3128"
+        enabled: false
+      - name: operator hosts to the trusted-tier proxy host over SSH
+        zones: [desktops, management]
+        source: operator_hosts
+        destination: host_egress_trusted
+        protocol: TCP
+        port: "22"
       - name: scratch gateway to the Proxmox node
         zones: [scratch]
         scratch_wan: true
@@ -149,6 +168,12 @@ gateway:
         destination: net_dmz
         protocol: TCP
         port: "22"
+      - name: operator hosts to the egress canary over SSH
+        zones: [desktops]
+        source: operator_hosts
+        destination: net_egress
+        protocol: TCP
+        port: "22"
 steps:
   - {id: vlan-interfaces, vlans: check}
   - {id: play-apply, play: apply}
@@ -162,6 +187,7 @@ steps:
         - management-to-coding-canary-denied
         - isolated-to-coding-canary-denied
         - experimental-to-coding-canary-denied
+        - egress-to-coding-canary-denied
         - dmz-to-coding-canary-denied
         - coding-to-services-canary-denied
         - coding-to-management-canary-denied
@@ -169,6 +195,9 @@ steps:
         - coding-to-isolated-canary-denied
         - coding-to-experimental-canary-denied
         - coding-to-dmz-canary-denied
+        - coding-to-egress-canary-denied
+        - coding-to-egress-proxy-port-denied
+        - coding-to-egress-proxy-ssh-denied
         - coding-to-security-vault-denied
         - coding-to-play-minecraft-denied
         - coding-to-services-kms-denied

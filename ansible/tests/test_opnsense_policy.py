@@ -226,6 +226,7 @@ def test_a_flow_that_rests_on_an_unconfirmed_decision_is_written_but_not_in_forc
         "CD agent to the services zone over SSH",
         "CD agent to security for the secrets store",
         "CD agent to storage for the write key",
+        "CD agent to the trusted-tier proxy",
     }
 
 
@@ -737,3 +738,61 @@ def test_the_inventory_addresses_win_when_every_app_host_has_one(defaults):
 
     assert "192.0.2.1" not in _scope(changed, cd_agent=False)["opnsense_gateway_app_host_addresses"]
     assert "192.0.2.1" in _scope(changed, cd_agent=False, inventory_addresses=False)["opnsense_gateway_app_host_addresses"]
+
+
+# The egress zone (ADR 0116): the trusted tier's proxy sits in it, admitted from its consumers only, with the Internet outbound and no private range.
+
+PROXY_FLOWS = {
+    "operator hosts to the trusted-tier proxy": ("operator_hosts", ("desktops", "management"), "3128", True),
+    "CD agent to the trusted-tier proxy": ("cd_agent_hosts", ("management",), "3128", False),
+    "operator hosts to the trusted-tier proxy host over SSH": ("operator_hosts", ("desktops", "management"), "22", True),
+}
+
+
+def test_the_egress_zone_is_vlan_45_with_the_internet_no_dhcp_and_the_gateways_dns(defaults):
+    zone = next(zone for zone in defaults["opnsense_gateway_zones"] if zone["name"] == "egress")
+
+    assert (zone["vlan"], zone["interface"]) == (45, "opt7")
+    assert (zone["internet"], zone["dhcp"], zone["gateway_dns"]) == (True, False, True)
+
+
+def test_the_egress_zone_is_written_the_rules_every_internet_zone_has_so_it_reaches_the_gateway_and_the_internet_and_no_private_range(defaults):
+    names = defaults["opnsense_gateway_rule_names"]
+    wanted = _wanted(defaults, cd_agent=True)
+
+    assert names["internet"] % "egress" in wanted
+    assert names["direct_dns"] % "egress" in wanted
+    assert [name for name in _written_descriptions(defaults, cd_agent=False) if name.startswith("egress: ")][:4] == [
+        names["zone_service"] % ("egress", service) for service in ("DNS over TCP", "DNS over UDP", "NTP", "ping")
+    ]
+    assert "192.168.0.0/16" in defaults["opnsense_gateway_private_networks"]
+
+
+def test_the_trusted_tier_proxy_has_the_address_the_vmid_scheme_gives_vmid_452(defaults):
+    vmid = 452
+    address = f"192.168.{vmid // 50 * 5}.{vmid % 50}"
+
+    assert defaults["opnsense_gateway_hosts"]["host_egress_trusted"] == address == "192.168.45.2"
+    assert ipaddress.ip_address(address) in zone_network(defaults, "net_egress")
+
+
+def test_the_proxy_is_reached_on_its_port_and_on_ssh_from_the_operator_hosts_and_its_port_from_the_cd_agent_and_from_nothing_else(defaults):
+    into = {
+        flow["name"]: (flow["source"], tuple(flow["zones"]), flow["port"], flow.get("enabled", True))
+        for flow in defaults["opnsense_gateway_flows"]
+        if flow["destination"] in {"host_egress_trusted", "net_egress"}
+    }
+
+    assert into == PROXY_FLOWS
+    assert all(_flow(defaults, name)["protocol"] == "TCP" for name in PROXY_FLOWS)
+
+
+def test_no_flow_starts_in_the_egress_zone_so_it_reaches_no_other_zone(defaults):
+    assert [flow["name"] for flow in defaults["opnsense_gateway_flows"] if "egress" in flow["zones"]] == []
+
+
+def test_the_egress_flows_come_before_the_scratch_zones_flow_so_switching_it_off_changes_no_other_rules_sequence(defaults):
+    names = [flow["name"] for flow in defaults["opnsense_gateway_flows"]]
+
+    assert names[-1] == "scratch gateway to the Proxmox node"
+    assert names[-1 - len(PROXY_FLOWS) : -1] == list(PROXY_FLOWS)

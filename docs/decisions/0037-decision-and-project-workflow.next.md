@@ -8,10 +8,9 @@ solution: "A decision is one flat file per lineage with a revision log, a pendin
 summary: "How a decision is stored and revised, what it may hold, and how records that are not decisions leave the set."
 topic: documentation-process
 status: approved
-supersedes: 8
 ---
 
-# One file per decision, a log of its revisions, and behaviour kept out of it
+# 0037. Recording decisions, tracking execution, and keeping docs true
 
 ## Context
 
@@ -19,8 +18,8 @@ A lineage is a directory of one file per solution tried (revisions 0 to 8). Meas
 
 - **The directory form is rarely used.** 106 lineages hold 144 revisions. 82 lineages have one revision, 18 have two and 6 have three or more. 33 revisions are `superseded`, each cut to its frozen sections, so the tree keeps less of an old solution than git does. 85 of the 853 links to a revision file point at a superseded one.
 - **A successor beside an accepted record is the exception, and it is a boundary-record exception.** Of 38 successor revisions, 22 were born while their predecessor was `accepted`, and 12 of those overlapped it by under a day, as one series. Ten overlapped by more than a day, five of them still open, and nine of the ten are records of a trust boundary, a credential or a recovery path. Three of the five open ones are more than two months old.
-- **Tool and process records change fastest and hold the most behaviour.** Records of repo-owned tools and of the documentation process are 17% of the lineages and 26% of the revisions. 25 Decisions run over 500 words, and a tool record averages about one command-line flag in its Decision where the others average a tenth. [ADR 0112 (Landing a patch series)](../0112-landing-a-patch-series.md) is five revisions in 18 days, most of them a change to what the command does, which [`writing-a-series.md`](../../topics/engineering/writing-a-series.md) already describes.
-- **The rules contradict each other at the edge.** [The README](../README.md#weights) says an implementation detail inside an established pattern is not a decision, while [compacting](../README.md#compacting-accepted-records) forbids removing or merging a record, so a record that turned out to be a convention has no way out. Two `working` lineages hold a leaning and an undecided question, not a chosen solution.
+- **Tool and process records change fastest and hold the most behaviour.** Records of repo-owned tools and of the documentation process are 17% of the lineages and 26% of the revisions. 25 Decisions run over 500 words, and a tool record averages about one command-line flag in its Decision where the others average a tenth. [ADR 0112 (Landing a patch series)](0112-landing-a-patch-series.md) is five revisions in 18 days, most of them a change to what the command does, which [`writing-a-series.md`](../topics/engineering/writing-a-series.md) already describes.
+- **The rules contradict each other at the edge.** [The README](README.md#weights) says an implementation detail inside an established pattern is not a decision, while [compacting](README.md#compacting-accepted-records) forbids removing or merging a record, so a record that turned out to be a convention has no way out. Two `working` lineages hold a leaning and an undecided question, not a chosen solution.
 - **A directory slug is a poor name.** 29 of the 106 slugs differ from their title by more than stop words. The number is the only stable name, and `short:` is the name a link already carries.
 - **A record keeps its history through a rename.** `git log --follow` followed ADRs 0037, 0104 and 0123 from a flat file back through the revision file it replaced, listing 5, 3 and 3 commits where the flat path alone lists 1.
 - **The accepted-record check can read one file.** `check_accepted_records.py` compares a modified file's frozen sections with the base branch, which a flat file allows.
@@ -36,7 +35,7 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 
 **A `## Revision log` table is the file's last section.** One row per revision, newest first, with the columns `Rev`, `Accepted`, `What changed` and `Why`. A cell is one sentence; a change that needs more is a decision of its own or belongs in the commit message. The first row says what the first solution was. The generated History view is built from the rows, and the old text is in git.
 
-**A material change to an accepted file is a new revision.** Problem, Decision, Invariants, Non-goals and Reconsideration triggers change only in the change that raises `revision:` by one and adds that revision's row. A check compares the file with the base branch, as `check_accepted_records.py` does now. `Editorial-Fix:` and the rest of [Editing a revision](../README.md#editing-a-revision) apply as before to a file in any state. This holds for both weights; a light file has fewer sections, not a looser rule.
+**A material change to an accepted file is a new revision.** Problem, Decision, Invariants, Non-goals and Reconsideration triggers change only in the change that raises `revision:` by one and adds that revision's row. A check compares the file with the base branch, as `check_accepted_records.py` does now. `Editorial-Fix:` and the rest of [Editing a revision](README.md#editing-a-record) apply as before to a file in any state. This holds for both weights; a light file has fewer sections, not a looser rule.
 
 **A pending revision is a full copy beside the file.** `NNNN-slug.next.md` has the same frontmatter with `revision:` one higher and `status:` `working` or `approved`, and is the full text the file will become, so the difference between the two files is the review. A lineage has at most one. The same template checks run on it: an `approved` copy has no open assumptions. An editorial fix to the accepted file is made in the copy in the same change. When the copy is set `accepted`, one change replaces the file with the copy, fills in `Accepted` and the log row, and deletes the copy; nothing is cut and no file is moved. A copy no longer pursued is deleted, and an option worth keeping is added to the file's Alternatives. A lineage with no accepted text yet is one file edited in place with no copy, and an abandoned first draft is deleted unless its rejected reasoning is worth keeping, which keeps `status: abandoned`. There is no maximum age for a copy: the maintainer is the one reviewer and a proposal takes as long as it takes.
 
@@ -44,15 +43,15 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 
 **A project pins the lineage.** `decision:` and `also_implements:` name `ADR-NNNN`, and `ADR-NNNN/next` while the project builds on the pending copy; the `/N` suffix goes. The start gates of revision 5 apply to the file or copy the pin names. The change that accepts a copy rewrites its pins to `ADR-NNNN`.
 
-**A link names the lineage file.** No link or citation names a revision, so the form "ADR 0020 revision 1" ends. The migration points every link to a superseded revision at the current file. A reader who needs the text of an earlier revision reads git history, which the log row says. [`nist-800-53-alignment.md`](../../topics/security/policy/nist-800-53-alignment.md) is re-checked when `revision:` of a lineage it references rises, as it was when one became `superseded`.
+**A link names the lineage file.** No link or citation names a revision, so the form "ADR 0020 revision 1" ends. The migration points every link to a superseded revision at the current file. A reader who needs the text of an earlier revision reads git history, which the log row says. [`nist-800-53-alignment.md`](../topics/security/policy/nist-800-53-alignment.md) is re-checked when `revision:` of a lineage it references rises, as it was when one became `superseded`.
 
 **A decision holds why, and a topic doc holds how.** A decision states the problem, the choice, the boundary, its invariants, the options that lost and what would reopen it. A command's flags, its stages and their order, a file's fields and a check's list of rules are in the topic doc the decision links, and the decision does not restate them. The test: if renaming a flag or reordering a step would force a revision, the decision is holding specification. No check counts words. A reader reviews a Decision of more than about 500 words for it.
 
-**Weight is the only axis.** There is no `type:` or `class:` field beside `weight:`, and no `tool` weight. `full` is for a decision that touches a trust boundary, a credential, a path that can lose data or block recovery, or takes more than one pull request to reverse, and `light` is anything smaller that is still worth a record, as [Weights](../README.md#weights) says. `topic:` groups records for readers. What a record is about does not change its template or its lifecycle.
+**Weight is the only axis.** There is no `type:` or `class:` field beside `weight:`, and no `tool` weight. `full` is for a decision that touches a trust boundary, a credential, a path that can lose data or block recovery, or takes more than one pull request to reverse, and `light` is anything smaller that is still worth a record, as [Weights](README.md#weights) says. `topic:` groups records for readers. What a record is about does not change its template or its lifecycle.
 
-**A record that is not a decision leaves the set.** A record that turns out to be a convention or an implementation detail has what is worth keeping moved to the conventions or the topic doc that fits, its file deleted, and its number retired so the retired-number check fails a reference to it. A record that holds a leaning or an open question, not a chosen solution, becomes an [exploration](../../explorations/README.md), and the references to it are reworded, since nothing durable links to an exploration. Git keeps the text. This replaces "a record is never removed" of [compacting](../README.md#compacting-accepted-records); it never merges one record into another, which stays retired.
+**A record that is not a decision leaves the set.** A record that turns out to be a convention or an implementation detail has what is worth keeping moved to the conventions or the topic doc that fits, its file deleted, and its number retired so the retired-number check fails a reference to it. A record that holds a leaning or an open question, not a chosen solution, becomes an [exploration](../explorations/README.md), and the references to it are reworded, since nothing durable links to an exploration. Git keeps the text. This replaces "a record is never removed" of [compacting](README.md#compacting-accepted-records); it never merges one record into another, which stays retired.
 
-**The existing records convert in one migration.** Every lineage moves to this form together, and the records that are not decisions leave the set in it, so no record is left half converted. Which records leave or change weight, and how the work is cut, belong to the project that carries it ([a plan is a project's](../../projects/README.md), never a decision's).
+**The existing records convert in one migration.** Every lineage moves to this form together, and the records that are not decisions leave the set in it, so no record is left half converted. Which records leave or change weight, and how the work is cut, belong to the project that carries it ([a plan is a project's](../projects/README.md), never a decision's).
 
 ## Alternatives considered
 
@@ -96,11 +95,11 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 ## Non-goals
 
 - A check that fails or warns on a project's size or on how many projects are active. Size is a review.
-- A priority for projects. [ADR 0082 (Choosing the next project)](../0082-choosing-the-next-project.md) stands.
+- A priority for projects. [ADR 0082 (Choosing the next project)](0082-choosing-the-next-project.md) stands.
 - Requiring a lineage to cite its nearest sibling.
 - A way to find a sibling that shares no words with the draft.
 - Merging one record into another.
-- Changing `relies_on:`, which [ADR 0080 (Reliance on working decisions)](../0080-reliance-on-working-decisions.md) owns.
+- Changing `relies_on:`, which [ADR 0080 (Reliance on working decisions)](0080-reliance-on-working-decisions.md) owns.
 - A check on the length of a Decision.
 - Judging which other records are conventions, beyond the ones the migration's project names.
 - A limit on how long a pending revision may stay open.
@@ -120,6 +119,19 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 - Tool records still need revisions that a topic doc could have taken, after the content rule.
 - A lineage needs two pending revisions at once.
 
-## Revision notes
+## Revision log
 
-Revision 8 left the directory form, the `superseded` cut and the "never removed" rule as revision 6 set them. This revision stores a lineage as one file with a log, keeps a pending revision as a copy, and says what a decision may hold. Every Decision point, Invariant, Non-goal and trigger of revision 8 is kept except "Merging or demoting accepted records", which becomes "Merging one record into another".
+Newest first, one sentence a cell. The old text is in git.
+
+| Rev | Accepted | What changed | Why |
+| :--- | :--- | :--- | :--- |
+| 9 | | Stores a decision as one file with a revision log and a pending copy, and removes the records that are not decisions. | Most lineages have one revision and a superseded revision kept less of an old solution than git does. |
+| 8 | 2026-12-08 | Has a project declare its initiative when it is added, lists a draft's same-topic siblings, and drops narrows and related. | The initiative label was added afterwards and its absence meant both standing alone and never considered, and no step asked when a project was added. |
+| 7 | 2026-12-07 | Leaves the size of a project and the number of active projects to the maintainer's judgement when a plan is confirmed. | The reason is not recorded. |
+| 6 | 2026-12-06 | Keeps accepted records whole and makes a new case of an existing question a new revision, so records are no longer merged or demoted. | The reason is not recorded. |
+| 5 | 2026-11-13 | Requires a confirmed plan and a fixed scope before building, sizes a project to close alone, and cuts a superseded record to what it decided. | The reason is not recorded. |
+| 4 | 2026-11-07 | Moves open questions to explorations, adds two decision weights and requires an approved decision before a project starts. | The reason is not recorded. |
+| 3 | 2026-10-20 | Lets a project doc be deleted when each revision it names is accepted or still named by a remaining project. | The reason is not recorded. |
+| 2 | 2026-09-24 | Lets several projects implement one decision, with the last one to close accepting it. | The reason is not recorded. |
+| 1 | 2026-09-22 | Adds also_implements as a validated, non-gating field, and a generated view of open decisions no project covers. | The reason is not recorded. |
+| 0 | 2026-09-22 | The first solution. | |

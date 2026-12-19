@@ -30,7 +30,7 @@ Anything with a pass/fail rule or a decision in it is Python under `tools/`, tes
 
 `tools/utils/` has the one reader each of `secret_catalog.yaml` and `app_catalog.yaml`, both refusing a repeated name. They need only PyYAML, so a pre-commit hook can import them.
 
-`tools/doc_scripts/` has the documentation checks and generators of [ADR 0037 (Decision and project workflow)](../../../decisions/0037-decision-and-project-documentation-workflow/revision-003.md). They read `docs/` from the repository root, not the working directory.
+`tools/doc_scripts/` has the documentation checks and generators of [ADR 0037 (Decision and project workflow)](../../../decisions/0037-decision-and-project-workflow.md). They read `docs/` from the repository root, not the working directory.
 
 | Module | Runs in |
 | :--- | :--- |

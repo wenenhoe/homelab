@@ -29,7 +29,7 @@ CI or the documentation checks, and those had grown up in three places:
 - inline `run:` blocks in workflows, with no way to test them;
 - bash and Python side by side in `.github/scripts/`;
 - the documentation-workflow scripts from
-  [ADR 0037 (Decision and project workflow)](0037-decision-and-project-documentation-workflow/revision-002.md),
+  [ADR 0037 (Decision and project workflow)](0037-decision-and-project-workflow.md),
   also in `.github/scripts/`, while their tests live in
   `tools/tests/doc_scripts/` and reach back across with a `sys.path` edit.
 

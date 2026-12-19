@@ -50,7 +50,7 @@ allowed_paths:
 
 # Decision Records as Single Files
 
-Carries out [ADR 0037 revision 9 (Decision and project workflow)](../decisions/0037-decision-and-project-documentation-workflow/revision-009.md): a lineage becomes one flat file with a revision log, a pending revision is a copy beside it, and the records that are not decisions leave the set. It is staged because the tooling has to read the new form before any record is in it, the conversion is a change of its own that can be reverted alone, and the records that leave are each read before they go.
+Carries out [ADR 0037 revision 9 (Decision and project workflow)](../decisions/0037-decision-and-project-workflow.next.md): a lineage becomes one flat file with a revision log, a pending revision is a copy beside it, and the records that are not decisions leave the set. It is staged because the tooling has to read the new form before any record is in it, the conversion is a change of its own that can be reverted alone, and the records that leave are each read before they go.
 
 ## Scope
 
@@ -60,7 +60,7 @@ Not in: what any record decided; merging one record into another; a limit on the
 
 ## Decision
 
-Implements [ADR 0037 revision 9 (Decision and project workflow)](../decisions/0037-decision-and-project-documentation-workflow/revision-009.md). Closing this project accepts it.
+Implements [ADR 0037 revision 9 (Decision and project workflow)](../decisions/0037-decision-and-project-workflow.next.md). Closing this project accepts it.
 
 ## Execution plan
 

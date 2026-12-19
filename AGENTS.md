@@ -50,9 +50,9 @@ goes in a topic doc or the conventions.
 Before implementing a project, open its `decision:` revision.
 `approved` means proceed; anything else means stop and ask.
 
-A change that sets a decision revision `superseded` cuts that revision to its
-frozen sections in the same change; see
-[`docs/decisions/README.md#superseded-revisions`](docs/decisions/README.md#superseded-revisions).
+A change that accepts a decision's pending copy replaces the file's text,
+condenses it and deletes the copy in the same change; see
+[`docs/decisions/README.md#revising-an-accepted-record`](docs/decisions/README.md#revising-an-accepted-record).
 
 Before deleting a finished project doc, work through the closing
 checklist in
@@ -98,7 +98,7 @@ access, see
   sets them. A hook's `--reset-author` is declined, since it changes the author.
 - **Delegate reading to `repo-reader`.** The `repo-reader` subagent reads files and
   reports, and changes nothing. Use it for a sweep for a term, comparing
-  `allowed_paths`, docs a superseded revision leaves stale, an independent read of a
+  `allowed_paths`, docs a replaced revision leaves stale, an independent read of a
   finished series, Molecule scenarios or tests against
   [`agent-review.md`](docs/topics/engineering/agent-review.md), or a saved check log. Give it the question and ask for `path:line`
   for each claim. Open each cited line before relying on it, and say in the handover
@@ -175,7 +175,7 @@ is deleted with it, and a leftover reads as work still pending.
 A comment, topic doc or config names a file by its current name; a renamed or
 removed file is not mentioned by its old one. Only a decision revision keeps
 an old name, with the note
-[`docs/decisions/README.md#editing-a-revision`](docs/decisions/README.md#editing-a-revision)
+[`docs/decisions/README.md#editing-a-record`](docs/decisions/README.md#editing-a-record)
 describes.
 
 ## Command blocks for the operator

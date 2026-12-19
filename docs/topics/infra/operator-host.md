@@ -117,6 +117,17 @@ rm -f "$keys"
 
 Run it twice: the second run changes nothing. The role's Molecule scenarios cover it ([`molecule-testing.md`](../testing/molecule-testing.md)).
 
+## The shell on the host
+
+The role configures SSH and the baseline and does not touch the operator's shell. The profile the controller needs is the one [`vm-provisioning.md`](vm-provisioning.md#running) describes: `TF_DATA_DIR` outside the checkout and the `TF_CLI_ARGS_<command>` loop that adds `-var-file`. Put it in `~/.bashrc` on the host, with the `uv` directory:
+
+```sh
+# operator host: paste alone; it appends the pinned uv's directory to the interactive shell's profile
+printf '%s\n' 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+```
+
+With the profile set, the explicit `-var-file` in the commands on this page is redundant: Tofu reads the same file twice and the result is the same. The credentials file itself is a credential and arrives with the controller's other credentials, not through the role.
+
 ## Verifying
 
 From the laptop, with one token inserted, each of these asks for the PIN and a touch. A login with no token fails, and so does one with an ordinary software key:

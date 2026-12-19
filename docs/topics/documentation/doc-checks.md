@@ -39,7 +39,7 @@ Nothing is stored for what the views compute:
 
 - **Project tables:** the Unblocks counts, Status and Blocker cells, row order, and the approved-first order of decisions come from frontmatter alone.
 - **Reliance:** the index's "Relies on" note, and a project's "rests on ADR-NNNN (state)" label while its revision has an unmet `relies_on:` ([ADR 0082 (Choosing the next project)](../../decisions/0082-choosing-the-next-project.md)).
-- **Cites and cited by:** the index's "Cites" and "Cited by" notes and the same two rows in a decision page's header. A lineage cites the lineages that the links in the text of its current revision name, a link to any revision of a lineage counting for the lineage, and is cited by those whose current revision links it. A link in a superseded revision, frontmatter and a link to itself are not read, so a lineage that cites nothing and is cited by nothing has neither ([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-008.md)). The links are read as [the drift check](#docs-drift-check) reads them.
+- **Cites and cited by:** the index's "Cites" and "Cited by" notes and the same two rows in a decision page's header. A lineage cites the lineages that the links in the text of its current revision name, a link to any revision of a lineage counting for the lineage, and is cited by those whose current revision links it. A link in a superseded revision, frontmatter and a link to itself are not read, so a lineage that cites nothing and is cited by nothing has neither ([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)). The links are read as [the drift check](#docs-drift-check) reads them.
 - **Roadmap:** a row per initiative in the numbered list under [`## Initiatives`](../../projects/README.md#initiatives), then one for the projects that declare `standalone:` when there are any, and one for projects with neither. A project is In progress (building or de-risking), Startable (not started, Blocker `—`) or Waiting; a done one is not shown. That list is the only stored order.
 
 The generator writes nothing, naming each problem, when a `super_project` is missing from the list, an initiative is listed twice or unused, or two lineage directories share a number (see the [renumber helper](project-checks.md#renumbering-a-patch-series-lineages)). A stale view fails the commit and shows the diff.
@@ -80,12 +80,11 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 
 | Check | Fails when |
 | :--- | :--- |
-| Lineages | A lineage breaks [its rules](../../decisions/README.md#lineages-and-revisions) or [states](../../decisions/README.md#revision-states): a missing generation, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a `narrows` or `related` field, which no longer exists, a bad `former_ids`, or a lineage absent from the index |
+| Lineages | A lineage breaks [its rules](../../decisions/README.md#records) or [states](../../decisions/README.md#states): a missing generation, two `accepted` or `approved`, a `superseded` revision without a successor that declares it back, `title`, `short` or `topic` differing between revisions, a repeated `short`, a `narrows` or `related` field, which no longer exists, a bad `former_ids`, or a lineage absent from the index |
 | Headings | Revision 0 does not open `# NNNN. <title>`, or a revision has a `**Status:**` line |
 | Assumptions | An `approved` or `accepted` revision has a bullet under `Assumptions` ([the gate](../../decisions/README.md#assumptions)) |
 | Weight | `weight` is not `full` or `light`, or a `light` revision has a forbidden section or exceeds `LIGHT_MAX_WORDS` ([weights](../../decisions/README.md#weights)) |
-| Superseded shape | A `superseded` revision has a section beyond [the frozen ones](../../decisions/README.md#superseded-revisions) |
-| Revision log | A [single-file record](../../decisions/README.md#single-file-records) lacks `## Revision log` as its last section, has rows that do not run from its `revision:` down to 0 or lack the columns, a date or a reason where one is required, or has a pending copy whose rows below its own differ from the file's ([`doc_log.py`](../../../tools/doc_scripts/doc_log.py)) |
+| Revision log | A [single-file record](../../decisions/README.md#records) lacks `## Revision log` as its last section, has rows that do not run from its `revision:` down to 0 or lack the columns, a date or a reason where one is required, or has a pending copy whose rows below its own differ from the file's ([`doc_log.py`](../../../tools/doc_scripts/doc_log.py)) |
 | Pending copy | A `.next.md` has no file beside it, is not one revision on from it, or a `light` record is `approved` |
 
 ### Projects
@@ -121,7 +120,7 @@ A section that does not apply says so and why, and one not known yet says `Unkno
 | Where the old name is | Result |
 | :--- | :--- |
 | Outside `docs/decisions/` | Fails, giving the new path or saying it was removed |
-| In a decision revision | The name stays; its first mention needs `(renamed: new)`, `(removed)` or `(removed; replaced by: new)` after it. A link to the current file stands in, and a table row needs none ([editing a revision](../../decisions/README.md#editing-a-revision)) |
+| In a decision revision | The name stays; its first mention needs `(renamed: new)`, `(removed)` or `(removed; replaced by: new)` after it. A link to the current file stands in, and a table row needs none ([editing a revision](../../decisions/README.md#editing-a-record)) |
 
 It checks the whole tree against the whole history on every run, so a reference that went stale is caught by the next run. CI fetches the history (`fetch-depth: 0`); in a shallow clone the check says so and passes.
 

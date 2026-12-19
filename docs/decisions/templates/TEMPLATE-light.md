@@ -14,7 +14,7 @@ weight: light                # no Invariants, Non-goals or Validation, and a sho
 # NNNN. Problem title
 
 For a decision that touches no trust boundary, credential or recovery path and takes one pull request to reverse. Anything bigger uses
-[`TEMPLATE-single-file.md`](TEMPLATE-single-file.md); anything the code already makes obvious is a topic doc or a convention, not a decision.
+[`TEMPLATE.md`](TEMPLATE.md); anything the code already makes obvious is a topic doc or a convention, not a decision.
 
 ## Problem
 

@@ -23,7 +23,7 @@ An `approved` revision authorizes a project to build. Authorizing it on a bounda
 
 ## Decision
 
-Everything in revision 0 stands except where this revision says otherwise. Revision 0's sentences that contrast `relies_on:` with `related:` no longer apply, since [ADR 0037 revision 8](0037-decision-and-project-documentation-workflow/revision-008.md) removes `related:`.
+Everything in revision 0 stands except where this revision says otherwise. Revision 0's sentences that contrast `relies_on:` with `related:` no longer apply, since [ADR 0037 revision 8](0037-decision-and-project-workflow.md) removes `related:`.
 
 **A revision rests only on accepted decisions.** An `approved` or `accepted` revision with a `relies_on:` entry needs every target lineage to have an `accepted` revision. This replaces revision 0's rule that an `approved` revision needs a target that is `approved` or `accepted`. A `working` revision may declare any reliance and is not checked, as before, but it cannot become `approved` until every target has an `accepted` revision.
 
@@ -31,7 +31,7 @@ Everything in revision 0 stands except where this revision says otherwise. Revis
 
 **The reliances that already stand stay warnings.** Those that were in an `approved` or `accepted` revision on the base are printed as warnings, as revision 0 prints them, until their targets have an `accepted` revision. The change that clears the last of them switches CI to `--strict`, which applies the rule above to every entry and ends the exemption.
 
-**A cycle settles as one lineage, or one entry goes.** Reliances in a loop cannot all be met, since each waits on another that is not accepted. Its members are revised into one lineage under [ADR 0037 revision 6 (Decision and project workflow)](0037-decision-and-project-documentation-workflow/revision-006.md), or an entry that was never a dependence is removed.
+**A cycle settles as one lineage, or one entry goes.** Reliances in a loop cannot all be met, since each waits on another that is not accepted. Its members are revised into one lineage under [ADR 0037 revision 6 (Decision and project workflow)](0037-decision-and-project-workflow.md), or an entry that was never a dependence is removed.
 
 The "rests on" label in the planning view and the "Relies on" note in the decisions index stay while an entry stands. `relies_on:` is not removed by this revision.
 

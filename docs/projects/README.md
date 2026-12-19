@@ -335,7 +335,7 @@ in `also_implements:`.
 [`check_project_close.py`](../../tools/doc_scripts/check_project_close.py)
 fails a PR that deletes a project doc and does neither; see
 [`docs/topics/documentation/project-checks.md#project-close-check`](../topics/documentation/project-checks.md#project-close-check), and
-[ADR 0037 revision 3 (Decision and project workflow)](../decisions/0037-decision-and-project-documentation-workflow/revision-003.md)
+[ADR 0037 revision 3 (Decision and project workflow)](../decisions/0037-decision-and-project-workflow.md)
 for the reasoning.
 
 That PR condenses the revision first, while it is still `approved` and can
@@ -347,9 +347,9 @@ so a revision left heavy with detail that mattered only while building stays
 heavy until then. Nothing checks that it was done, so it is on the closing
 checklist.
 
-The revision this one supersedes is cut to its frozen sections in the same PR
-([Superseded revisions](../decisions/README.md#superseded-revisions)); the
-drift check fails the PR otherwise.
+When the decision is a pending copy, the same PR replaces the decision's file
+with it and deletes the copy ([Revising an accepted record](../decisions/README.md#revising-an-accepted-record));
+the drift check fails the PR otherwise.
 
 ### Closing checklist
 

@@ -49,7 +49,7 @@ as touching both paths.
 
 ## Project size
 
-No check reads a project's size, its chain of `depends_on` or the number of active projects ([ADR 0037 revision 7](../../decisions/0037-decision-and-project-documentation-workflow/revision-007.md)). The rules are in [`docs/projects/README.md#sizing-a-project`](../../projects/README.md#sizing-a-project), and the maintainer applies them when a plan is confirmed.
+No check reads a project's size, its chain of `depends_on` or the number of active projects ([ADR 0037 revision 7](../../decisions/0037-decision-and-project-workflow.md)). The rules are in [`docs/projects/README.md#sizing-a-project`](../../projects/README.md#sizing-a-project), and the maintainer applies them when a plan is confirmed.
 
 ## Scope suggestions
 
@@ -114,7 +114,7 @@ without writing anything.
 ## Project close check
 
 [`tools/doc_scripts/check_project_close.py`](../../../tools/doc_scripts/check_project_close.py) enforces the closing rule in
-[ADR 0037 revision 3 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-003.md),
+[ADR 0037 revision 3 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md),
 as [When a project finishes](../../projects/README.md#when-a-project-finishes) describes it:
 each revision a deleted doc named on the base, in `decision:` or
 `also_implements:`, must be `accepted` afterwards or named in either field by a
@@ -137,8 +137,8 @@ view lists it, so the gap is visible but not blocked.
 ## Project start check
 
 [`tools/doc_scripts/check_project_start.py`](../../../tools/doc_scripts/check_project_start.py) enforces the start rules in
-[ADR 0037 revision 4 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-004.md)
-and [revision 5](../../decisions/0037-decision-and-project-documentation-workflow/revision-005.md),
+[ADR 0037 revision 4 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)
+and [revision 5](../../decisions/0037-decision-and-project-workflow.md),
 which [the lifecycle](../../projects/README.md#lifecycle) states: the decision revision a
 new project may name, and what a change that sets a project `building` must carry. A rename
 counts as an added doc.
@@ -155,7 +155,7 @@ when the project closes).
 
 It also judges where an added project belongs
 ([`doc_grouping.py`](../../../tools/doc_scripts/doc_grouping.py),
-[ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-008.md)).
+[ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)).
 A project doc declares exactly one of `super_project:` and `standalone:`, and the check fails a doc that
 declares neither or both. It also fails `standalone:` beside a coupling signal: a `depends_on` entry between the
 added project and another, in either direction, or the same `decision:` or `also_implements:` lineage as another
@@ -171,7 +171,7 @@ It reads the docs as they stand after the change, and a doc that does not parse 
 
 [`tools/doc_scripts/check_accepted_records.py`](../../../tools/doc_scripts/check_accepted_records.py) holds the rules for
 compacting accepted decisions in
-[ADR 0037 revision 4 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-004.md),
+[ADR 0037 revision 4 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md),
 described for the maintainer in
 [`docs/decisions/README.md#compacting-accepted-records`](../../decisions/README.md#compacting-accepted-records).
 It enforces two rules:
@@ -183,7 +183,7 @@ It enforces two rules:
   before the comparison.
 - **Revisions of a single-file record.** The same parts of a file that was `accepted` on the base
   may change in a change that raises `revision:` by one and adds that revision's row to the
-  [log](../../decisions/README.md#single-file-records); otherwise it is the frozen-section failure above.
+  [log](../../decisions/README.md#records); otherwise it is the frozen-section failure above.
 - **Removed lineages.** A lineage that held an `accepted` or `superseded`
   revision on the base must still exist afterwards, or its number must be listed in
   [`retired-numbers.md`](../../decisions/retired-numbers.md): an accepted record stays
@@ -224,9 +224,9 @@ revisions no project names. What a hit means is the maintainer's call.
 
 [`tools/doc_scripts/suggest_adr_siblings.py`](../../../tools/doc_scripts/suggest_adr_siblings.py)
 is a helper, not a check: no hook or job runs it, it changes no file, and it exits 0 whatever it finds
-([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-documentation-workflow/revision-008.md)).
+([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)).
 Run it from `tools/` on a draft revision 0 before opening a lineage, as item 4 of
-[the checklist before a lineage](../../decisions/README.md#lineages-and-revisions) asks:
+[the checklist before a lineage](../../decisions/README.md#records) asks:
 
 ```text
 python3 -m doc_scripts.suggest_adr_siblings DRAFT [--top N]

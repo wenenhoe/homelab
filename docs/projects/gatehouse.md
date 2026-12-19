@@ -6,7 +6,7 @@ status: not-started
 plan: draft
 blocked: false
 summary: A web console on its own VM that reviews and lands a patch series from the laptop or the phone over the tailnet, with a merge token that lives for one series.
-decision: ADR-0114/0
+decision: ADR-0114
 ---
 
 # Gatehouse: Landing a Series from the Phone

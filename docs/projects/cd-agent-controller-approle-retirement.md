@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: Delete controller's AppRole; admin access mints short-lived tokens on demand.
-decision: ADR-0047/0
+decision: ADR-0047
 super_project: pull-based-cd
 depends_on:
   - project: PROJ-cd-agent

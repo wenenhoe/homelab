@@ -5,7 +5,7 @@ type: project
 status: building
 blocked: false
 summary: A dedicated VLAN, default-deny firewall policy and laptop-only Tailscale route for the coding-agent host.
-decision: ADR-0053/0
+decision: ADR-0053
 super_project: coding-agent-host
 allowed_paths:
   - docs/decisions/0053-network-reach-of-the-coding-agent-host/**

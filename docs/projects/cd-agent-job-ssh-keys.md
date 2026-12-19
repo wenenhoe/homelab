@@ -6,8 +6,8 @@ status: not-started
 plan: draft
 blocked: false
 summary: Chained jobs on the CD forge, the monthly leaf-credential rotation that uses them, and the per-job SSH key that its redeploy needs.
-decision: ADR-0074/0
-also_implements: [ADR-0075/0]
+decision: ADR-0074
+also_implements: [ADR-0075]
 super_project: pull-based-cd
 allowed_paths:
   - ansible/roles/cd_agent/**

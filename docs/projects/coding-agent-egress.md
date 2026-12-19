@@ -5,8 +5,8 @@ type: project
 status: not-started
 blocked: false
 summary: The untrusted-tier egress proxy and the coding-agent zone's resolver in VLAN 45, the flows that reach them from the coding-agent and DMZ zones, the address filter that keys them, and canary probes that check the coding-agent boundary from outside the host.
-decision: ADR-0116/0
-also_implements: [ADR-0053/0]
+decision: ADR-0116
+also_implements: [ADR-0053]
 super_project: coding-agent-host
 allowed_paths:
   - docs/topics/infra/coding-agent-network.md

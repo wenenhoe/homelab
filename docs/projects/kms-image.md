@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: Build the Windows activation host's server-only image from the upstream py-kms in this repository, attest it, and replace the 11notes images and the kms-gui app.
-decision: ADR-0091/0
+decision: ADR-0091
 plan: draft
 allowed_paths:
   - docker/kms/**

@@ -159,7 +159,102 @@ is set `accepted` in the PR that closes the project.
 
 ### Stage 5 — The host
 
-The CD forge VM in VLAN 25, VMIDs 250 to 299, next to the operator host, with the role applied and `sshd` accepted from the operator host alone. Its address is fixed when the VM is declared and is what the AppRoles bind to. The `flows.yaml` entries are the laptop and operator host to the forge's HTTPS port, the forge to GitHub for the mirror, and the runners to the managed hosts, OpenBao and the cloud APIs, each with a deny control from the zones that must not reach it. It has a certificate from step-ca, a name in BIND9 and a backup of the repositories and the registry's blobs with a retention. The `credential-expiry` heartbeat endpoint is declared with the host (see Open items).
+The CD forge VM in VLAN 25, VMIDs 250 to 299, next to the operator host, with the role applied and `sshd` accepted from the operator host alone. Its address is fixed when the VM is declared and is what the AppRoles bind to. The `flows.yaml` entries are the laptop and operator host to the forge's HTTPS port, the forge to GitHub for the mirror, and the runners to the managed hosts, OpenBao and the cloud APIs, each with a deny control from the zones that must not reach it. It has a certificate from step-ca, a name in BIND9 and a backup: the forge is a host of the catalog's backup pipeline ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)), with the pipeline's roles applied from the operator host and not by `deploy.yaml`, an identity on `storage` scoped to its own prefix, and its cloud targets, transfer cap and retention set from a dump measured on the forge. The checks to run on the node are [below](#stage-5-checks-on-the-node). The `credential-expiry` heartbeat endpoint is declared with the host (see Open items).
+
+#### Stage 5 checks on the node
+
+Run by the maintainer once the VM exists, with the results in the private drill record and not here. The memory run and the address `storage` sees are [`node-checks.md`](../topics/infra/node-checks.md). The address a job's key is authorized from is the forge VM's own; it is `192.168.25.3` when the VM takes VMID 253, the one the [scheme](../topics/infra/vm-provisioning.md#vmid--vlan--ip-scheme) reserves, and the inventory, the gateway's default and the AppRole docs all name it.
+
+The restore check proves that the forge's backup returns the repositories and an image whole. Take the forge's backup as [`backup.md`](../topics/disaster-recovery/backup.md#running-a-backup-now) describes and wait for its signature, then restore it into a scratch host by [`fire-drill.md`](../topics/disaster-recovery/fire-drill.md#real-fire-drill), applying the forge's role to the scratch VM from the operator host. The repositories and an image are compared before and after, with a read token the restored database also holds. Run these on the operator host. Set the forge's address, then read the token:
+
+```sh
+# the operator host: paste alone; it waits for the forge's URL
+read -r -p 'forge URL: ' forge
+```
+
+```sh
+# the operator host, same shell: paste alone; it waits for a read token, hidden
+read -rs -p 'read token: ' tok; echo
+```
+
+```sh
+# the operator host, same shell: paste once the token is read; the file holds it, not an argument
+umask 077; hdr=$(mktemp)
+printf 'Authorization: token %s\n' "$tok" > "$hdr"; unset tok
+```
+
+```sh
+# the operator host, same shell: paste alone; defines the listing and records each repository's head commit
+snapshot() {
+  FORGE="$forge" HDR="$hdr" python3 - <<'PY'
+import json, os, urllib.error, urllib.request
+base = os.environ["FORGE"].rstrip("/") + "/api/v1"
+name, value = open(os.environ["HDR"]).read().strip().split(": ", 1)
+def get(path):
+    with urllib.request.urlopen(urllib.request.Request(base + path, headers={name: value})) as r:
+        return json.load(r)
+page = 1
+while True:
+    data = get(f"/repos/search?limit=50&page={page}")["data"]
+    if not data:
+        break
+    for repo in data:
+        try:
+            head = get(f"/repos/{repo['full_name']}/branches/{repo['default_branch']}")["commit"]["id"]
+        except urllib.error.HTTPError:
+            head = "-"
+        print(repo["full_name"], head)
+    page += 1
+PY
+}
+snapshot | sort > "$HOME/forge-before.txt"
+wc -l < "$HOME/forge-before.txt"
+```
+
+```sh
+# the operator host, same shell: paste alone; it waits for an image the registry holds, as host/owner/name:tag, already logged in to
+read -r -p 'image: ' image
+```
+
+```sh
+# the operator host, same shell: records the image's digest
+docker pull "$image" > /dev/null && docker image inspect --format '{{index .RepoDigests 0}}' "$image" > "$HOME/forge-digest-before.txt"
+cat "$HOME/forge-digest-before.txt"
+```
+
+After the restore, point `forge` at the scratch forge and compare. The restored database holds the same token, so the file still works:
+
+```sh
+# the operator host, same shell: paste alone; it waits for the scratch forge's URL
+read -r -p 'scratch forge URL: ' forge
+```
+
+```sh
+# the operator host, same shell: paste once the scratch forge is up; the image is pulled from the scratch forge, so its name carries that host
+snapshot | sort > "$HOME/forge-after.txt"
+diff -u "$HOME/forge-before.txt" "$HOME/forge-after.txt" && echo repositories identical
+```
+
+```sh
+# the operator host, same shell: paste alone; it waits for the image's name on the scratch forge
+read -r -p 'scratch image: ' image
+```
+
+```sh
+# the operator host, same shell
+docker pull "$image" > /dev/null && docker image inspect --format '{{index .RepoDigests 0}}' "$image" | sed 's/^[^@]*//' > "$HOME/forge-digest-after.txt"
+sed 's/^[^@]*//' "$HOME/forge-digest-before.txt" | diff - "$HOME/forge-digest-after.txt" && echo digest identical
+```
+
+Destroy the scratch VM and remove what the check left:
+
+```sh
+# the operator host, same shell
+rm -f "$hdr" "$HOME"/forge-before.txt "$HOME"/forge-after.txt "$HOME"/forge-digest-before.txt "$HOME"/forge-digest-after.txt
+unset hdr forge image
+```
+
+The forge's listing and image paths are those of its REST API and registry; confirm them against the documentation of the pinned version before the run, as [ADR 0044](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md) requires of every line the build rests on. When the forge is built, promote this check to a topic doc ([closing checklist](README.md#closing-checklist)).
 
 ### Stage 6 — Delivery and rotation
 
@@ -219,7 +314,7 @@ credentials change, on any suspected exposure, and every 90 days. The
 - `allowed_paths` still names the files of the agent built so far (`ansible/roles/cd_agent/**`, `tools/cd_agent/**` and the rest). The paths of the forge's role and playbook are set when building starts.
 - The `cd_agent` role, its runner and the topic docs that describe them are built and on `main`, and no host runs them. What happens to them once the forge's role replaces them is decided in Stage 1.
 - Token lifetime is a project decision ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)).
-- The VM goes in VLAN 25, VMIDs 250 to 299, next to the operator host, built after VM 401's retirement frees memory. Its memory is not measured: the agent's 2 to 4 GB plus the forge, a runner for each job identity and disk for registry blobs. The coding-agent host keeps no path to it ([ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md)). Traffic between two hosts in one VLAN is switched without reaching OPNsense, so the `sshd` source restriction to the operator host is enforced on the VM itself, not at the firewall.
+- The VM goes in VLAN 25, VMIDs 250 to 299, next to the operator host, built after VM 401's retirement frees memory. Its memory is not measured: the agent's 2 to 4 GB plus the forge, a runner for each job identity and disk for registry blobs; the open node-capacity exploration has the sums by allocation and [`node-checks.md`](../topics/infra/node-checks.md#a-measured-memory-run) the run that measures it. The coding-agent host keeps no path to it ([ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md)). Traffic between two hosts in one VLAN is switched without reaching OPNsense, so the `sshd` source restriction to the operator host is enforced on the VM itself, not at the firewall.
 - The OpenBao snapshot push joins the jobs on this host once `cd-agent-snapshot` exists (Stage 2); it needs a native `rclone`, not Docker, which the role installs.
 - Each job's heartbeat uses ADR 0072's mechanism, pushed by a step on success only ([ADR 0072 (Job heartbeats)](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)). The `credential-expiry` job's endpoint is not declared, because one nothing pushes to alerts once its interval passes; add it with the host. That edit touches `main.yaml`, the secret catalog and the inventory group's variables, which this project's `allowed_paths` must then name.
 - The deploy, maintenance and credential-expiry jobs cannot log in to OpenBao yet; what is missing is delivering each job's credentials, which Stage 6 does. Applying the role before that is settled starts jobs that fail on every run.

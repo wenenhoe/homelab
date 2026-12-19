@@ -111,9 +111,28 @@ Not maintained as compliance evidence, and not linked from the ADRs
 and projects it references — they stay untouched, deliberately (see
 ADR 0028 linked above for why). `check_doc_drift.py` catches
 one specific staleness case mechanically: a linked ADR going
-`status: superseded` fails the build until this page is reviewed (see
+a linked ADR at a later revision than its row under [Reviewed at](#reviewed-at) fails the build until this page is reviewed (see
 [`docs/topics/documentation/doc-checks.md#docs-drift-check`](../../documentation/doc-checks.md#docs-drift-check)). It does
 *not* catch a still-`accepted` ADR's reasoning changing enough to
 break a mapping, or a new ADR that should be added here — both stay on
 whoever's making that change, the same way most of this repo's
 cross-doc currency does.
+
+## Reviewed at
+
+The revision of each linked ADR the mapping above was checked against. `check_doc_drift.py` fails when a linked ADR is at a later revision than its row, or has none, so the mapping is reviewed in the change that revises the decision.
+
+| ADR | Revision |
+| :--- | ---: |
+| 0001 | 0 |
+| 0010 | 0 |
+| 0012 | 0 |
+| 0020 | 1 |
+| 0025 | 0 |
+| 0026 | 1 |
+| 0028 | 0 |
+| 0047 | 0 |
+| 0049 | 0 |
+| 0071 | 0 |
+| 0111 | 0 |
+| 0121 | 0 |

@@ -2,7 +2,8 @@
 shared by check_retired_numbers.py.
 
 A number is retired when its lineage was merged into another (it is that
-lineage's `former_ids`). Nothing redirects it: a reference to it names a record that is not there, and
+lineage's `former_ids`), or when its record left the set and was listed in
+`docs/decisions/retired-numbers.md`. Nothing redirects it: a reference to it names a record that is not there, and
 the link-target check does not see one written as text. This finds the three
 shapes a reference takes:
 
@@ -25,7 +26,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from doc_scripts.doc_frontmatter import REVISION_PATH_RE, ROOT, load_lineages
+from doc_scripts.doc_frontmatter import FLAT_PATH_RE, REVISION_PATH_RE, ROOT, load_lineages
 from doc_scripts.doc_frozen import FROZEN_FIELDS, FROZEN_SECTIONS, HELD_STATUSES, split
 
 EXCLUDE_PREFIXES = ("tools/tests/doc_scripts/",)
@@ -33,7 +34,9 @@ EXCLUDE_PREFIXES = ("tools/tests/doc_scripts/",)
 _NUMBER = r"(\d{4})(?!\d)"
 _PROSE_RE = re.compile(r"\bADRs?([ -])" + _NUMBER)
 _NEXT_RE = re.compile(r"(?:,\s*(?:(?:and|or)\s+)?|\s+(?:and|or|through|to)\s+|\s*[&/\u2013-]\s*)(?:ADRs?[ -])?" + _NUMBER)
-_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]*?(?:^|/)(\d{4})-[a-z0-9-]+/revision-[^)\s]*?\.md)(?:#[^)]*)?\)")
+_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]*?(?:^|/)(\d{4})-[a-z0-9-]+(?:/revision-[^)\s]*?|(?:\.next)?)\.md)(?:#[^)]*)?\)")
+RETIRED_LIST = "docs/decisions/retired-numbers.md"
+_RETIRED_ENTRY_RE = re.compile(r"^- (\d{4}): (.+?)[ \t]*$", re.MULTILINE)
 _LINK_TEXT_NUMBER_RE = re.compile(r"(?<![\d./-])" + _NUMBER)
 _FORMER_FIELD_RE = re.compile(r"^former_ids:[^\n]*(?:\n[ \t]*-[^\n]*)*", re.MULTILINE)
 _FORMERLY_RE = re.compile(r"Formerly\s+ADR-\d{4}(?:,\s*ADR-\d{4})*")
@@ -52,6 +55,14 @@ class Hit:
     listed: bool = False  # one of several numbers after `ADRs`, so a rewrite can leave the list reading wrong
 
 
+def listed_numbers(root: Path = ROOT) -> dict[str, str]:
+    """number -> what became of it, for each number listed in the retired-numbers file: a record that left the set."""
+    listed = root / RETIRED_LIST
+    if not listed.is_file():
+        return {}
+    return dict(_RETIRED_ENTRY_RE.findall(listed.read_text(encoding="utf-8")))
+
+
 def retired_numbers(root: Path = ROOT) -> dict[str, tuple[str, str | None]]:
     """number -> (what became of it, the live number that replaces it, or None).
     A number a lineage holds is never retired, whatever else says."""
@@ -61,6 +72,8 @@ def retired_numbers(root: Path = ROOT) -> dict[str, tuple[str, str | None]]:
         for rev in lineage.revisions:
             for former in rev.fm.get("former_ids", []):
                 retired[former[4:]] = (f"merged into ADR {lineage.number}", lineage.number)
+    for number, fate in listed_numbers(root).items():
+        retired.setdefault(number, (fate, None))
     live = {lineage.number for lineage in lineages}
     return {n: v for n, v in retired.items() if n not in live}
 
@@ -89,7 +102,7 @@ def _inside(offset: int, spans: list[tuple[int, int]]) -> bool:
 
 
 def _frozen_spans(rel: str, text: str) -> list[tuple[int, int]]:
-    if not REVISION_PATH_RE.search(rel) or split(text)[0].get("status") not in HELD_STATUSES:
+    if not (REVISION_PATH_RE.search(rel) or FLAT_PATH_RE.search(rel)) or split(text)[0].get("status") not in HELD_STATUSES:
         return []
     return _spans(_FIELD_RE, text) + _spans(_SECTION_RE, text)
 

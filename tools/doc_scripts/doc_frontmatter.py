@@ -62,14 +62,20 @@ VALID_STATUS = {
 }
 KIND_TYPE = {"adr-revision": "adr", "project": "project", "exploration": "exploration"}
 
+# The directory form: a lineage is a directory of one file per revision. It is read beside the flat form until the migration ends it
+# (docs/projects/adr-single-file-records.md).
 REVISION_PATH_RE = re.compile(r"docs/decisions/(\d{4})-[a-z0-9-]+/revision-(\d{3})\.md$")
 LINEAGE_DIR_RE = re.compile(r"^\d{4}-[a-z0-9-]+$")
 REVISION_FILE_RE = re.compile(r"^revision-(\d{3})\.md$")
+# The flat form: a lineage is one `NNNN-slug.md`, and a pending revision is a full copy beside it, `NNNN-slug.next.md`.
+FLAT_PATH_RE = re.compile(r"docs/decisions/(\d{4})-[a-z0-9-]+(\.next)?\.md$")
+FLAT_NAME_RE = re.compile(r"^(\d{4})-[a-z0-9-]+?(\.next)?\.md$")
 ADR_ID_RE = re.compile(r"^ADR-\d{4}$")
 SHORT_NAME_MAX = 40
 # A revision is named by its label: the generation number ("0", "1").
 REVISION_LABEL = r"(?:0|[1-9]\d*)"
-REVISION_REF_RE = re.compile(rf"^(ADR-\d{{4}})/({REVISION_LABEL})$")
+# A pin names a lineage (`ADR-0013`: the file as it stands), its pending copy (`ADR-0013/next`), or, for a directory lineage, a revision (`ADR-0013/2`).
+REVISION_REF_RE = re.compile(rf"^(ADR-\d{{4}})(?:/({REVISION_LABEL}|next))?$")
 PROJECT_ID_RE = re.compile(r"^PROJ-[a-z0-9-]+$")
 EXPLORATION_ID_RE = re.compile(r"^EXP-([a-z0-9]+(?:-[a-z0-9]+)*)$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -77,12 +83,19 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 BLANKET_PATHS = {"*", "**", "**/*", "*/**", "./**", "./*"}
 
 
+def is_adr_path(posix: str) -> bool:
+    """Whether a repo-relative path is a decision record: a revision file of a lineage directory, or a single-file record or its pending copy."""
+    return bool(REVISION_PATH_RE.search(posix) or FLAT_PATH_RE.search(posix))
+
+
 def doc_kind(path: Path) -> str:
     posix = path.as_posix()
-    if REVISION_PATH_RE.search(posix):
+    if REVISION_PATH_RE.search(posix) or FLAT_PATH_RE.search(posix):
         return "adr-revision"
     if "docs/decisions/" in posix:
-        raise SystemExit(f"{path}: docs/decisions/ holds lineage directories (NNNN-slug/revision-NNN.md) only")
+        raise SystemExit(
+            f"{path}: docs/decisions/ holds decision files (NNNN-slug.md, NNNN-slug.next.md) and lineage directories (NNNN-slug/revision-NNN.md) only"
+        )
     if "docs/projects/" in posix:
         return "project"
     if "docs/explorations/" in posix:
@@ -132,11 +145,26 @@ def _relies_on(path: Path, data: dict) -> None:
 
 def _validate_revision(path: Path, data: dict) -> None:
     m = REVISION_PATH_RE.search(path.as_posix())
-    lineage_no, revision_no = m.group(1), int(m.group(2))
-    if data["id"] != f"ADR-{lineage_no}":
-        _fail(path, f"id '{data['id']}' doesn't match its directory (expected ADR-{lineage_no})")
-    if data.get("revision") != revision_no or not _is_int(data.get("revision")):
-        _fail(path, f"'revision' must be {revision_no}, matching its filename")
+    flat = FLAT_PATH_RE.search(path.as_posix()) if m is None else None
+    if m is not None:
+        lineage_no, revision_no = m.group(1), int(m.group(2))
+        if data["id"] != f"ADR-{lineage_no}":
+            _fail(path, f"id '{data['id']}' doesn't match its directory (expected ADR-{lineage_no})")
+        if data.get("revision") != revision_no or not _is_int(data.get("revision")):
+            _fail(path, f"'revision' must be {revision_no}, matching its filename")
+    else:
+        lineage_no = flat.group(1)
+        if data["id"] != f"ADR-{lineage_no}":
+            _fail(path, f"id '{data['id']}' doesn't match its file name (expected ADR-{lineage_no})")
+        if not _is_int(data.get("revision")) or data["revision"] < 0:
+            _fail(path, "'revision' must be the generation, a whole number from 0")
+        for gone in ("supersedes", "superseded_by"):
+            if gone in data:
+                _fail(path, f"'{gone}' is not a field of a single-file record: the revision log says what a revision replaced")
+        if data["status"] == "superseded":
+            _fail(path, "a single-file record is never 'superseded': the log keeps what it replaced")
+        if flat.group(2) and data["status"] not in ("working", "approved"):
+            _fail(path, "a pending copy (.next.md) is 'working' or 'approved'")
     if "candidate" in data:
         _fail(path, "'candidate' is no longer a field: competing solutions are weighed in an exploration")
     if data.get("topic") not in TOPICS:
@@ -277,8 +305,25 @@ class Revision:
 @dataclass(frozen=True)
 class Lineage:
     number: str
-    dir: Path
-    revisions: tuple[Revision, ...]
+    dir: Path  # the lineage's directory, or its file for the flat form
+    revisions: tuple[Revision, ...]  # the flat form has the file, then its pending copy if there is one
+
+    @property
+    def flat(self) -> bool:
+        return self.dir.is_file()
+
+    @property
+    def slug(self) -> str:
+        return self.dir.stem if self.flat else self.dir.name
+
+    def pin(self, ref: str | None) -> Revision | None:
+        """The revision a pin names: the file as it stands for a bare pin, the pending copy for `next`, a generation for `N`."""
+        if ref is None:
+            return self.current()
+        if ref == "next":
+            pending = self.pending_successors()
+            return pending[0] if pending else None
+        return self.get(int(ref))
 
     @property
     def id(self) -> str:
@@ -293,6 +338,8 @@ class Lineage:
         the accepted (or retired) one, else the newest one still being
         worked, else the newest of whatever remains.
         """
+        if self.flat:
+            return self.revisions[0]
         for statuses in (("accepted", "retired"), ("working", "approved")):
             matching = [r for r in self.revisions if r.status in statuses]
             if matching:
@@ -309,6 +356,7 @@ def _read_lineages(root: Path) -> list[Lineage]:
     if not decisions.is_dir():
         return []
     lineages = []
+    lineages.extend(_read_flat_lineages(decisions))
     for lineage_dir in sorted(p for p in decisions.iterdir() if p.is_dir() and LINEAGE_DIR_RE.match(p.name)):
         revisions = []
         for f in lineage_dir.glob("*.md"):
@@ -320,6 +368,29 @@ def _read_lineages(root: Path) -> list[Lineage]:
         if not revisions:
             raise SystemExit(f"{lineage_dir}: lineage directory has no revision files")
         lineages.append(Lineage(lineage_dir.name[:4], lineage_dir, tuple(revisions)))
+    return sorted(lineages, key=lambda lineage: (lineage.number, lineage.dir.name))
+
+
+def _read_flat_lineages(decisions: Path) -> list[Lineage]:
+    """The single-file records: each `NNNN-slug.md`, with its pending `NNNN-slug.next.md` copy if there is one."""
+    lineages = []
+    names = {p.name for p in decisions.glob("*.md")}
+    for name in sorted(names):
+        m = FLAT_NAME_RE.match(name)
+        if not m or is_template(name):
+            continue
+        if m.group(2):
+            if name.replace(".next.md", ".md") not in names:
+                raise SystemExit(f"{decisions / name}: a pending copy needs the file it replaces, {name.replace('.next.md', '.md')}")
+            continue
+        path = decisions / name
+        fm = read_frontmatter(path)
+        revisions = [Revision(path, fm["revision"], fm)]
+        pending = decisions / name.replace(".md", ".next.md")
+        if pending.is_file():
+            fm = read_frontmatter(pending)
+            revisions.append(Revision(pending, fm["revision"], fm))
+        lineages.append(Lineage(name[:4], path, tuple(revisions)))
     return lineages
 
 

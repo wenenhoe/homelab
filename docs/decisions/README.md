@@ -40,6 +40,45 @@ Lineages, states, supersession and editing work the same for both weights.
 A light record that turns out to need invariants becomes a new, full
 revision. The generated decision index marks a light one.
 
+## Single-file records
+
+[ADR 0037 revision 9 (Decision and project workflow)](0037-decision-and-project-documentation-workflow/revision-009.md) stores a decision as one file. Until
+every lineage has converted, the directory form of the sections below still holds for the lineages that keep it, and a lineage is read in either form.
+
+- **One file.** `NNNN-slug.md`, the slug taken from `short:` when the file is created and never renamed. The number is the identity and is never reused.
+  `revision:` is the current generation, `solution:` the current answer and `status:` the state of the file's text. There is no `supersedes:`, no
+  `superseded_by:` and no `superseded` state: the log keeps what a revision replaced. The heading is `# NNNN. <title>`.
+- **Current text only.** A file keeps nothing of a solution it replaced. `## Alternatives considered` keeps every option that lost in any revision, once,
+  with the reason it lost.
+- **A revision log.** `## Revision log` is the file's last section: a table with the columns `Rev`, `Accepted`, `What changed` and `Why`, one row per
+  revision, newest first, one sentence a cell. The first row says what the first solution was. Every row but the file's own has a date, and the file's own
+  has one once it is `accepted`. A change that needs more than a sentence a cell is a decision of its own, or belongs in the commit message. The generated
+  History view is built from the rows, and the old text is in git.
+- **A material change is a new revision.** Problem, Decision, Invariants, Non-goals and Reconsideration triggers of an `accepted` file change only in the
+  change that raises `revision:` by one and adds that revision's row. [`check_accepted_records.py`](../../tools/doc_scripts/check_accepted_records.py)
+  compares the file with the base branch. The `Editorial-Fix:` trailer and [Editing a revision](#editing-a-revision) apply as before. Both weights follow it.
+- **A pending revision is a full copy.** `NNNN-slug.next.md` has the same frontmatter with `revision:` one higher and `status:` `working` or `approved`,
+  and is the whole text the file will become, so the difference between the two files is the review. A lineage has at most one, and the copy's log rows
+  below its own match the file's. The same template checks run on it: an `approved` copy has no open assumptions. An editorial fix to the file is made in the
+  copy too. Accepting the copy is one change: it replaces the file's text, fills in `Accepted` and its row, and deletes the copy. A copy no longer pursued is
+  deleted, and an option worth keeping goes to the file's Alternatives. A lineage with no accepted text yet is one file edited in place. There is no
+  maximum age for a copy.
+- **States.** A full record is `working`, `approved`, `accepted`, `abandoned` or `retired`. A light record is `working`, `accepted` or `retired`.
+- **Pins.** A project's `decision:` and `also_implements:` name `ADR-NNNN`, or `ADR-NNNN/next` while the project builds on the pending copy. The change that
+  accepts a copy rewrites its pins to `ADR-NNNN`.
+- **Links.** A link names the lineage's file. No link or citation names a revision. [`nist-800-53-alignment.md`](../topics/security/policy/nist-800-53-alignment.md)
+  records the revision of each linked ADR it was reviewed against under `Reviewed at`, and the drift check fails when a revision has risen past its row.
+- **Why, not how.** A decision states the problem, the choice, the boundary, its invariants, the options that lost and what would reopen it. A command's
+  flags, its stages and their order, a file's fields and a check's list of rules are in the topic doc the decision links, and the decision does not restate
+  them. If renaming a flag or reordering a step would force a revision, the decision is holding specification. A Decision of more than about 500 words is
+  read for it.
+- **One axis.** `weight:` is the only one: no `type:`, no `class:`. `full` is for a decision that touches a trust boundary, a credential, a path that can lose
+  data or block recovery, or takes more than one pull request to reverse, and `light` is anything smaller that is still worth a record.
+- **A record that is not a decision leaves the set.** A convention or an implementation detail has what is worth keeping moved to the conventions or the topic
+  doc that fits, and its file is deleted. A leaning or an open question becomes an [exploration](../explorations/README.md). The number is listed in
+  [`retired-numbers.md`](retired-numbers.md) with what became of it, and the retired-number check fails a reference to it. Git keeps the text.
+- **Templates.** [`TEMPLATE-single-file.md`](TEMPLATE-single-file.md) and [`TEMPLATE-single-file-light.md`](TEMPLATE-single-file-light.md).
+
 ## Lineages and revisions
 
 One **lineage** per problem: a directory `NNNN-problem-slug/` holding one
@@ -316,3 +355,5 @@ The generated [decision index](https://wenenhoe.github.io/homelab/decision-index
 [open decisions](https://wenenhoe.github.io/homelab/decision-index/#open-decisions) with the projects that
 implement them, and the [history](https://wenenhoe.github.io/homelab/decision-index/#history) of superseded
 and abandoned revisions.
+
+A number that left the set is listed in [`retired-numbers.md`](retired-numbers.md).

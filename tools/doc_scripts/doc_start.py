@@ -74,14 +74,15 @@ def start_errors(added: list[str], result_root: Path = ROOT) -> list[str]:
     added = sorted({p for p in added if PROJECT_DOC_RE.fullmatch(p)})
     if not added:
         return []
-    revisions = {(lineage.id, rev.label): rev for lineage in load_lineages(result_root) for rev in lineage.revisions}
+    lineages = {lineage.id: lineage for lineage in load_lineages(result_root)}
     errors = []
     for path in added:
         fm = read_frontmatter(result_root / path)
         match = REVISION_REF_RE.match(fm["decision"]) if isinstance(fm.get("decision"), str) else None
         if fm["status"] != "not-started" or match is None:
             continue
-        rev = revisions.get((match.group(1), match.group(2)))
+        lineage = lineages.get(match.group(1))
+        rev = lineage.pin(match.group(2)) if lineage else None
         if rev is not None and rev.status != "approved" and fm.get("plan") != "draft":
             errors.append(
                 f"{path}: a new project is not-started, but {fm['decision']} is {rev.status} — a project starts on an approved decision. "

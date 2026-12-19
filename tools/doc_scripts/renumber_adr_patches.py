@@ -22,7 +22,7 @@ from pathlib import Path
 
 from doc_scripts.doc_frontmatter import LINEAGE_DIR_RE, ROOT
 
-NEW_LINEAGE_FILE_RE = re.compile(r"^--- /dev/null\n\+\+\+ b/docs/decisions/(\d{4})-([a-z0-9-]+)/", re.MULTILINE)
+NEW_LINEAGE_FILE_RE = re.compile(r"^--- /dev/null\n\+\+\+ b/docs/decisions/(\d{4})-([a-z0-9-]+?)(?:/|(?:\.next)?\.md\n)", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -42,15 +42,17 @@ class Collision:
 
 
 def held_numbers(root: Path) -> dict[str, str]:
-    """Lineage number -> directory name, for every lineage directory in the tree."""
+    """Lineage number -> directory (or file) name without its extension, for every lineage in the tree."""
     decisions = root / "docs" / "decisions"
     if not decisions.is_dir():
         return {}
-    return {p.name[:4]: p.name for p in sorted(decisions.iterdir()) if p.is_dir() and LINEAGE_DIR_RE.match(p.name)}
+    held = {p.name[:4]: p.name for p in sorted(decisions.iterdir()) if p.is_dir() and LINEAGE_DIR_RE.match(p.name)}
+    held.update({p.stem: p.stem for p in sorted(decisions.glob("[0-9][0-9][0-9][0-9]-*.md")) if not p.name.endswith(".next.md")})
+    return {number.split("-")[0]: name for number, name in held.items()}
 
 
 def added_lineages(texts: dict[str, str]) -> dict[str, str]:
-    """Lineage number -> slug, for every lineage directory the patches create a file in."""
+    """Lineage number -> slug, for every lineage directory or single-file record the patches create a file in."""
     added: dict[str, str] = {}
     for name, text in texts.items():
         for number, slug in NEW_LINEAGE_FILE_RE.findall(text):

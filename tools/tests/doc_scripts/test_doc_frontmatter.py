@@ -24,9 +24,13 @@ class TestDocKind:
     def test_kind_is_decided_by_location(self, rel, kind):
         assert fm_mod.doc_kind(Path("/repo") / rel) == kind
 
-    @pytest.mark.parametrize("rel", ["docs/decisions/0013-secret-storage.md", "docs/decisions/drafts/some-draft.md"])
-    def test_flat_files_and_drafts_are_rejected(self, rel):
-        with pytest.raises(SystemExit, match="lineage directories"):
+    @pytest.mark.parametrize("rel", ["docs/decisions/0013-secret-storage.md", "docs/decisions/0013-secret-storage.next.md"])
+    def test_a_single_file_record_and_its_pending_copy_are_decisions(self, rel):
+        assert fm_mod.doc_kind(Path("/repo") / rel) == "adr-revision"
+
+    @pytest.mark.parametrize("rel", ["docs/decisions/some-draft.md", "docs/decisions/drafts/some-draft.md"])
+    def test_other_files_and_drafts_are_rejected(self, rel):
+        with pytest.raises(SystemExit, match="holds decision files"):
             fm_mod.doc_kind(Path("/repo") / rel)
 
     def test_outside_decisions_and_projects_is_rejected(self):
@@ -35,9 +39,9 @@ class TestDocKind:
 
 
 class TestReadFrontmatter:
-    def test_flat_adr_files_no_longer_validate(self, root):
+    def test_a_single_file_record_needs_its_fields(self, root):
         path = write_doc(root, "docs/decisions/0001-x.md", {"id": "ADR-0001", "title": "t", "type": "adr", "status": "accepted"})
-        with pytest.raises(SystemExit, match="lineage directories"):
+        with pytest.raises(SystemExit, match="revision"):
             fm_mod.read_frontmatter(path)
 
     def test_type_must_match_location(self, root):
@@ -390,7 +394,7 @@ class TestProjectValidation:
     @pytest.mark.parametrize(
         "overrides",
         [
-            pytest.param({"decision": "ADR-0013"}, id="decision without a revision"),
+            pytest.param({"decision": "ADR-0013/"}, id="decision with an empty revision"),
             pytest.param({"decision": ["ADR-0013/1"]}, id="decision is a list"),
             pytest.param({"super_project": "Pull Based"}, id="super_project isn't a slug"),
         ],
@@ -434,7 +438,5 @@ class TestLineageLoading:
         with pytest.raises(SystemExit, match="no revision files"):
             fm_mod.load_lineages(root)
 
-    def test_flat_files_are_not_lineages(self, root):
-        write_doc(root, "docs/decisions/0001-flat.md", {"id": "ADR-0001", "title": "t", "type": "adr", "status": "accepted"})
-        assert fm_mod.load_lineages(root) == []
+    def test_a_missing_tree_has_no_lineages(self, root):
         assert fm_mod.load_lineages(root / "nowhere") == []

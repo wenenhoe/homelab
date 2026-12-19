@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from doc_scripts.doc_citations import lineage_citations
-from doc_scripts.doc_frontmatter import GENERATED_VIEWS, REVISION_PATH_RE, ROOT, Lineage, docs_in, is_template, load_lineages, read_frontmatter
+from doc_scripts.doc_frontmatter import GENERATED_VIEWS, ROOT, Lineage, docs_in, is_adr_path, is_template, load_lineages, read_frontmatter
 from doc_scripts.generate_doc_indexes import generated_blocks, intro_path, planning_overview
 from doc_scripts.view_model import Block, Grid, Groups, Note, Table
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -318,7 +318,8 @@ def _documents(root: Path, lineages: list[Lineage]) -> list[Document]:
     each directory that has one and the README of `docs/`."""
     projects = [(path, read_frontmatter(path)) for path in docs_in(root / "docs/projects")]
     decisions = [(revision.path, revision.fm) for lineage in lineages for revision in lineage.revisions]
-    decisions += [(path, {}) for path in sorted((root / "docs/decisions").glob("*.md")) if not is_template(path.name)]
+    known = {path for path, _ in decisions}
+    decisions += [(path, {}) for path in sorted((root / "docs/decisions").glob("*.md")) if not is_template(path.name) and path not in known]
     topics = sorted(
         path for path in (root / "docs/topics").rglob("*.md") if not is_template(path.name) and path.relative_to(root).as_posix() not in GENERATED_VIEWS
     )
@@ -516,11 +517,13 @@ def _decision_facts(
     for name, ids in (("Cites", cites[front["id"]]), ("Cited by", cited_by[front["id"]])):
         if ids:
             facts.append({"label": name, "html": ", ".join(lineage_link(adr) for adr in ids)})
-    reference = f"{front['id']}/{label}"
+    # A pin names the single file as `ADR-NNNN`, its pending copy as `ADR-NNNN/next` and a directory lineage's revision as `ADR-NNNN/N`.
+    pending = document.source.endswith(".next.md")
+    references = {front["id"] + "/next" if pending else front["id"]} if lineage.flat else {f"{front['id']}/{label}"}
     implementing = [
         other
         for other in documents
-        if other.source.startswith("docs/projects/") and other.front and reference in (other.front.get("decision"), *other.front.get("also_implements", []))
+        if other.source.startswith("docs/projects/") and other.front and references & {other.front.get("decision"), *other.front.get("also_implements", [])}
     ]
     if implementing:
         links = ", ".join(_link(document, other.source, Path(other.source).stem, resolve) for other in implementing)
@@ -582,10 +585,10 @@ def _crumbs(document: Document, title: str, base: str, lineages: dict[str, Linea
         tail: list[tuple[str, str | None]] = []
     elif source == "docs/decisions/README.md":
         tail = [("Guide", None)]
-    elif REVISION_PATH_RE.search(source):
+    elif is_adr_path(source):
         lineage = lineages[document.front["id"]]
         label = next(r.label for r in lineage.revisions if r.path == root / source)
-        tail = [(f"ADR {lineage.number}", None), (f"revision {label}", None)]
+        tail = [(f"ADR {lineage.number}", None), ("pending revision" if source.endswith(".next.md") else f"revision {label}", None)]
     elif section.name == "Projects":
         tail = [(Path(source).stem, None)]
     elif section.name == "Topics" and source.count("/") >= 3:
@@ -765,7 +768,7 @@ def build(root: Path = ROOT, stamp: Stamp | None = None, draw: Draw = diagrams.d
         for number in range(len(page.diagrams)):
             body = body.replace(MARKER.format(number), _figure(next(drawn)))
         resolve = link_resolver(document.source, _page_addresses(targets, document.depth), lambda path: (root / path).is_dir())
-        revision_page = bool(REVISION_PATH_RE.search(document.source))
+        revision_page = is_adr_path(document.source)
         if revision_page:
             facts, notice = _decision_facts(document, documents, lineages, citations, root, resolve)
         else:

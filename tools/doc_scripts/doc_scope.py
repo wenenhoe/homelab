@@ -120,12 +120,18 @@ def matches(pattern: str, path: str) -> bool:
 
 
 def revision_path(ref: object, root: Path) -> str | None:
-    """Repo-relative path of the revision a reference like `ADR-0004/1` names, if it exists."""
+    """Repo-relative path of the revision a pin like `ADR-0004`, `ADR-0004/next` or `ADR-0004/1` names, if it exists."""
     m = REVISION_REF_RE.match(ref) if isinstance(ref, str) else None
     if not m:
         return None
-    filename = f"revision-{int(m.group(2)):03d}.md"
-    found = sorted((root / "docs" / "decisions").glob(f"{m.group(1)[4:]}-*/{filename}"))
+    decisions = root / "docs" / "decisions"
+    number = m.group(1)[4:]
+    if m.group(2) is None:
+        found = sorted(p for p in decisions.glob(f"{number}-*.md") if not p.name.endswith(".next.md"))
+    elif m.group(2) == "next":
+        found = sorted(decisions.glob(f"{number}-*.next.md"))
+    else:
+        found = sorted(decisions.glob(f"{number}-*/revision-{int(m.group(2)):03d}.md"))
     return found[0].relative_to(root).as_posix() if found else None
 
 
@@ -149,6 +155,10 @@ def lifecycle_paths(fm: dict, base_frontmatter: Callable[[str], dict | None], ro
         if path is None:
             continue
         paths.setdefault(path, role)
+        if path.endswith(".next.md"):
+            # Accepting a pending copy replaces the file it sits beside.
+            paths.setdefault(path.replace(".next.md", ".md"), "superseded")
+            continue
         label = ref_label((base_frontmatter(path) or {}).get("supersedes"))
         predecessor = revision_path(f"{ref.partition('/')[0]}/{label}", root) if label is not None else None
         if predecessor:

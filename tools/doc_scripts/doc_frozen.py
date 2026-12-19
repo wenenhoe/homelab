@@ -16,6 +16,8 @@ import re
 
 import yaml
 
+from doc_scripts.doc_log import parse_log
+
 FROZEN_SECTIONS = ("Problem", "Decision", "Invariants", "Non-goals", "Reconsideration triggers")
 FROZEN_FIELDS = ("title", "solution")
 # Revisions in these states on the base are held to the rule.
@@ -96,6 +98,15 @@ def condense_superseded(text: str) -> str:
     return head + "\n" + "\n\n".join(c for c in chunks if c) + "\n"
 
 
+def _revised(base_text: str, head_text: str) -> bool:
+    """Whether a single-file record's head text is the next revision of its base text: `revision:` one higher, with the row for it in the log."""
+    before, after = split(base_text), split(head_text)
+    old, new = before[0].get("revision"), after[0].get("revision")
+    if not (isinstance(old, int) and isinstance(new, int) and new == old + 1):
+        return False
+    return new in {row.revision for row in parse_log(after[1])[0]} and new not in {row.revision for row in parse_log(before[1])[0]}
+
+
 def frozen_errors(changes: list[tuple[str, str, str]], editorial: set[str]) -> list[str]:
     """`changes` are (path, base text, head text) for revisions that exist on both sides; only
     the ones whose base status is held are judged. `editorial` are the paths a commit declared
@@ -105,9 +116,12 @@ def frozen_errors(changes: list[tuple[str, str, str]], editorial: set[str]) -> l
         if split(base_text)[0].get("status") not in HELD_STATUSES or path in editorial:
             continue
         parts = changed_parts(base_text, head_text)
+        if parts and _revised(base_text, head_text):
+            continue  # a new revision of a single-file record: `revision:` rose by one and the log has its row
         if parts:
             errors.append(
-                f"{path}: changes {', '.join(parts)}, which an accepted revision keeps fixed — write a new revision. "
+                f"{path}: changes {', '.join(parts)}, which an accepted revision keeps fixed — write a new revision "
+                "(for a single-file record, raise `revision:` by one and add its row to the log). "
                 "A typo or wrong fact that was wrong at the time is an editorial fix: say so with an `Editorial-Fix: <path>` trailer on a commit of the change"
             )
     return errors

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _doc_fixtures import assert_one_error, revision
+from _doc_fixtures import assert_one_error, record, revision
 from doc_scripts import check_doc_drift as drift
 
 INDEX_DIRS = ("docs", "docs/decisions", "docs/architecture", "docs/projects", "docs/topics")
@@ -172,25 +172,39 @@ class TestAdrLinkNames:
 
 
 class TestNistAlignment:
-    def test_link_to_a_superseded_lineage_revision_fails(self, repo):
-        revision(repo.root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(repo.root, "0013-secret-storage", 1, status="accepted", supersedes=0)
-        repo.write("docs/topics/security/policy/nist-800-53-alignment.md", "[old](../../../decisions/0013-secret-storage/revision-000.md)\n")
-        drift.check_nist_alignment_currency()
-        assert len(drift.errors) == 1, drift.errors
-        assert "now status: superseded" in drift.errors[0]
+    PAGE = "docs/topics/security/policy/nist-800-53-alignment.md"
 
-    def test_link_to_the_accepted_revision_passes(self, repo):
-        revision(repo.root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
-        revision(repo.root, "0013-secret-storage", 1, status="accepted", supersedes=0)
-        repo.write("docs/topics/security/policy/nist-800-53-alignment.md", "[now](../../../decisions/0013-secret-storage/revision-001.md)\n")
+    def reviewed(self, *rows: str) -> str:
+        return "\n## Reviewed at\n\n| ADR | Revision |\n| :--- | ---: |\n" + "".join(f"| {row} |\n" for row in rows)
+
+    def test_a_linked_lineage_with_no_row_fails(self, repo):
+        record(repo.root, "0013-secret-storage", 1)
+        repo.write(self.PAGE, "[a](../../../decisions/0013-secret-storage.md)\n")
+        drift.check_nist_alignment_currency()
+        assert_one_error(drift.errors, "ADR 0013", "no row under 'Reviewed at'", "| 0013 | 1 |")
+
+    def test_a_row_behind_the_lineage_revision_fails(self, repo):
+        record(repo.root, "0013-secret-storage", 2)
+        repo.write(self.PAGE, "[a](../../../decisions/0013-secret-storage.md)\n" + self.reviewed("0013 | 1"))
+        drift.check_nist_alignment_currency()
+        assert_one_error(drift.errors, "reviewed against ADR 0013 revision 1", "now revision 2")
+
+    def test_a_row_at_the_revision_passes(self, repo):
+        record(repo.root, "0013-secret-storage", 2)
+        repo.write(self.PAGE, "[a](../../../decisions/0013-secret-storage.md)\n" + self.reviewed("0013 | 2"))
         drift.check_nist_alignment_currency()
         assert drift.errors == []
 
+    def test_a_link_to_a_superseded_directory_revision_fails_once_the_lineage_moved_on(self, repo):
+        revision(repo.root, "0013-secret-storage", 0, status="superseded", superseded_by=1)
+        revision(repo.root, "0013-secret-storage", 1, status="accepted", supersedes=0)
+        repo.write(self.PAGE, "[old](../../../decisions/0013-secret-storage/revision-000.md)\n" + self.reviewed("0013 | 0"))
+        drift.check_nist_alignment_currency()
+        assert_one_error(drift.errors, "ADR 0013", "now revision 1")
+
     def test_links_outside_lineages_are_ignored(self, repo):
-        repo.write("docs/decisions/0001-flat.md", "# not a lineage\n")
         repo.write("docs/topics/deploy/host-vars.md", "# Host vars\n")
-        repo.write("docs/topics/security/policy/nist-800-53-alignment.md", "[flat](../../../decisions/0001-flat.md) and [other](../deploy/host-vars.md)\n")
+        repo.write(self.PAGE, "[index](../../../decisions/README.md) and [other](../deploy/host-vars.md)\n")
         drift.check_nist_alignment_currency()
         assert drift.errors == []
 

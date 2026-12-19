@@ -26,7 +26,7 @@ from doc_scripts.doc_scope import PROJECT_DOC_RE
 
 def _revision_key(ref: object) -> tuple[str, str] | None:
     m = REVISION_REF_RE.match(ref) if isinstance(ref, str) else None
-    return (m.group(1), m.group(2)) if m else None
+    return (m.group(1), m.group(2) or "") if m else None
 
 
 def _revision_keys(fm: dict) -> list[tuple[str, str]]:
@@ -52,7 +52,16 @@ def close_errors(deleted: list[str], base_project: Callable[[str], dict | None],
     deleted = sorted({p for p in deleted if PROJECT_DOC_RE.fullmatch(p)})
     if not deleted:
         return []
-    revisions = {(lineage.id, rev.label): rev for lineage in load_lineages(result_root) for rev in lineage.revisions}
+    lineages = {lineage.id: lineage for lineage in load_lineages(result_root)}
+
+    def revision_after(key: tuple[str, str]):
+        """The revision a pin names once the change is applied. A pending copy that was accepted has become the file."""
+        lineage = lineages.get(key[0])
+        if lineage is None:
+            return None
+        return (lineage.pin("next") or lineage.current()) if key[1] == "next" else lineage.pin(key[1] or None)
+
+    revisions = {key: revision_after(key) for path in deleted for key in _revision_keys(base_project(path) or {})}
     still_named = {key for path in docs_in(result_root / "docs" / "projects") for key in _revision_keys(read_frontmatter(path))}
     errors = []
     for path in deleted:
@@ -66,7 +75,7 @@ def close_errors(deleted: list[str], base_project: Callable[[str], dict | None],
             rev = revisions.get(key)
             if (rev is not None and rev.status == "accepted") or key in still_named:
                 continue
-            ref = f"{key[0]}/{key[1]}"
+            ref = f"{key[0]}/{key[1]}" if key[1] else key[0]
             state = rev.status if rev is not None else "absent"
             errors.append(
                 f"{path}: deleted, but {ref} is {state} afterwards and no remaining project doc names it — "

@@ -63,7 +63,7 @@ flowchart LR
 - **Keep the controller on the workstation.** Leaves every infrastructure credential in the account that handles untrusted content. Rejected ([ADR 0056 (Workstation credentials)](../0056-credentials-held-by-the-maintainer-workstation/revision-000.md)).
 - **WSL2 on the laptop.** Puts the infrastructure credentials on the maintainer's general-purpose machine. Rejected; the laptop holds only the hardware-backed key.
 - **A separate workstation, so the laptop holds no key to this host.** The earlier design: a workstation VM with no path here. Costs a VM's memory on a node with limited headroom and a remote-access path to reach it, and the laptop would still be the only device that can open this host. Rejected for the hardware-backed key.
-- **The CD agent.** Zero inbound ports and pollers only; interactive operator access does not fit. Rejected.
+- **The CD agent.** Unattended jobs only; interactive operator access does not fit. Rejected.
 - **Wait for the CD agent.** Does not cover Tofu or break-glass, and is blocked on [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md). Rejected.
 
 ## Consequences

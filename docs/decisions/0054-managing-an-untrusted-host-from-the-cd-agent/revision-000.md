@@ -4,7 +4,7 @@ revision: 0
 type: adr
 title: Managing an untrusted host from the CD agent
 short: Untrusted host management
-solution: Rebuild from the Tofu definition at each start, a dedicated key and inventory group, and a timer-driven management job with its own identity on the CD agent
+solution: Rebuild from the Tofu definition at each start, a dedicated key and inventory group, and a scheduled management job with its own identity on the CD agent
 summary: How a host that runs untrusted code is built and kept patched by a controller holding production credentials, without either side inheriting the other's authority.
 topic: security-hardening
 status: approved
@@ -28,7 +28,7 @@ Converging in place does not remove an implant, and a controller running against
 
 The host runs on demand, started when the maintainer wants the agent and stopped afterwards, so it need not exist between sessions.
 
-The host's configuration (agent and management accounts, Claude Code, sandbox settings, `sshd` restrictions) is an Ansible role with its own Molecule scenario ([`coding-agent-host.md`](../../projects/coding-agent-host.md)), and a clone's first-boot configuration today carries only its network. Only the operator host holds Tofu credentials ([ADR 0058 (Operator work host)](../0058-where-operator-work-runs/revision-000.md)), the CD agent runs no Tofu job, and the CD agent starts jobs from timers alone ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)). So a start that ends in a converge needs a division of work that keeps the operator host, which holds production credentials, out of any session with the untrusted host.
+The host's configuration (agent and management accounts, Claude Code, sandbox settings, `sshd` restrictions) is an Ansible role with its own Molecule scenario ([`coding-agent-host.md`](../../projects/coding-agent-host.md)), and a clone's first-boot configuration today carries only its network. Only the operator host holds Tofu credentials ([ADR 0058 (Operator work host)](../0058-where-operator-work-runs/revision-000.md)), the CD agent runs no Tofu job, and the CD agent starts jobs from a schedule or a new commit alone ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)). So a start that ends in a converge needs a division of work that keeps the operator host, which holds production credentials, out of any session with the untrusted host.
 
 **Threat model.** The adversary controls the target host. The asset is the controller's credentials and its other targets. The attack path is the management connection and the data returned over it.
 
@@ -45,14 +45,14 @@ sequenceDiagram
     OP->>PX: Tofu replaces the VM from its definition, using only the Proxmox credentials
     Note over OP,H: The operator host never opens a session to the host
     H->>H: First boot: create the management account with its public key, restrict sshd to the CD agent's address
-    CD->>H: Management job, from its own timer: is the host reachable, and is there no converge marker?
+    CD->>H: Management job, on its own schedule: is the host reachable, and is there no converge marker?
     CD->>H: If so, converge the host, then write the marker
     Note over CD,H: A host that is not running is a quiet no-op
     Note over CD: Until the CD agent exists, the operator host runs the converge
 ```
 
 - **Rebuild first.** The host is replaced from the Tofu definition each time it is started, and on suspicion of compromise. While it runs it patches itself with unattended security updates ([ADR 0043 (Host hardening baseline)](../0043-host-os-hardening-baseline/revision-000.md)'s first area), so Ansible reaches it only in the converge that follows a start, or a deliberate re-converge.
-- **Who does what at a start.** The operator host runs Tofu and nothing else: it replaces the VM, using only the Proxmox credentials, and never opens a session to it. The clone's first-boot configuration creates the management account with its public key and restricts `sshd` to the CD agent's address, and does nothing more. The CD agent's management job runs from its own timer and checks that the host is reachable and has no converge marker; if so it converges the host and writes the marker. The exit status of those checks is all it reads before converging. A host that is not running is a quiet no-op, since the host is meant to be off between sessions. Until the CD agent exists, the operator host runs the converge.
+- **Who does what at a start.** The operator host runs Tofu and nothing else: it replaces the VM, using only the Proxmox credentials, and never opens a session to it. The clone's first-boot configuration creates the management account with its public key and restricts `sshd` to the CD agent's address, and does nothing more. The CD agent's management job runs on its own schedule and checks that the host is reachable and has no converge marker; if so it converges the host and writes the marker. The exit status of those checks is all it reads before converging. A host that is not running is a quiet no-op, since the host is meant to be off between sessions. Until the CD agent exists, the operator host runs the converge.
 - **Own inventory group.** The host is in none of `managed_hosts`, `app_hosts`, or `patched_hosts`, so no existing play or job reaches it with a shared key.
 - **Own key and account.** A dedicated SSH key for a management account named per the repo's `<x>admin` convention, overriding the `all.vars` key at group level. The account is root-equivalent on the host by design; the control is the direction of trust, not narrow sudo.
 - **Own execution identity.** The CD agent's job for this host runs as its own user holding only that key: no OpenBao token and no other host's key. Plays against it use no `fetch` or `synchronize`, and treat facts and registered results as untrusted input.
@@ -68,7 +68,7 @@ sequenceDiagram
 ## Consequences
 
 - Each start ends with one interactive Claude `/login`, and work not fetched before the next start is gone ([ADR 0050 (Agent changes to production)](../0050-agent-authored-changes-reaching-production/revision-000.md)).
-- A start takes a clone, a first boot, the CD agent's next poll, and a converge, and the host is not usable until that converge finishes.
+- A start takes a clone, a first boot, the CD agent's next scheduled run, and a converge, and the host is not usable until that converge finishes.
 - Rebuild-first depends on the Tofu Ubuntu module ([`tofu/ubuntu-vms.md`](../../topics/infra/tofu/ubuntu-vms.md#modules)).
 
 ## Invariants
@@ -89,4 +89,4 @@ A CI check that the host's group resolves to its own key and to no shared key. A
 
 ## Reconsideration triggers
 
-- Clone, first boot, poll and converge make a start too slow, or the template and its first-boot configuration become more to maintain than a boot image would be: compare net-booting a stateless image.
+- Clone, first boot, scheduled run and converge make a start too slow, or the template and its first-boot configuration become more to maintain than a boot image would be: compare net-booting a stateless image.

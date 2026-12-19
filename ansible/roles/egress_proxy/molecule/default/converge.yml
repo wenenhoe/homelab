@@ -1,0 +1,30 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    # Three consumers: one at the container's own address and one at loopback, both of the trusted tier the
+    # proxy serves, and one of the other tier, whose name must never reach this proxy. The names resolve
+    # through /etc/hosts (prepared below) to local listeners, so the scenario needs no Internet.
+    egress_proxy_tier: trusted
+    egress_proxy_port: 3128
+    egress_consumers:
+      - { name: own-address, tier: trusted, address: "{{ ansible_facts['default_ipv4']['address'] }}" }
+      - { name: loopback, tier: trusted, address: 127.0.0.1 }
+      - { name: other-tier, tier: untrusted, address: 10.9.9.9 }
+    egress_allowlists:
+      own-address: [own.example.test]
+      loopback: [loop.example.test, .tree.example.test]
+      other-tier: [other.example.test]
+  tasks:
+    - name: Resolve the test names to loopback, where the listeners are
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "127.0.0.1 own.example.test loop.example.test leaf.tree.example.test other.example.test unlisted.example.test"
+        regexp: 'example\.test'
+        # /etc/hosts is a bind mount in the container, which a rename over it refuses.
+        unsafe_writes: true
+
+    - name: Include egress_proxy role
+      ansible.builtin.include_role:
+        name: egress_proxy

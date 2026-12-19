@@ -168,7 +168,7 @@ run "publishes_the_hosts_for_the_inventory_generator" {
   command = plan
 
   assert {
-    condition     = length(output.ansible_hosts) == 5
+    condition     = length(output.ansible_hosts) == 6
     error_message = "ansible_hosts must name exactly the VMs the root declares"
   }
 
@@ -195,6 +195,20 @@ run "publishes_the_hosts_for_the_inventory_generator" {
   assert {
     condition     = output.ansible_hosts.tailscale.ip_address == "192.168.20.2" && output.ansible_hosts.tailscale.admin_username == "tsadmin"
     error_message = "the tailscale entry must carry the VMID-derived address and the admin user the inventory used"
+  }
+
+  assert {
+    condition     = output.ansible_hosts["egress-trusted"].ip_address == "192.168.45.2" && output.ansible_hosts["egress-trusted"].admin_username == "egressadmin"
+    error_message = "the trusted-tier proxy must be at the address the gateway's play admits the operator hosts to, VMID 452"
+  }
+}
+
+run "places_the_trusted_tier_proxy_in_the_egress_vlan" {
+  command = plan
+
+  assert {
+    condition     = module.egress_proxy_trusted.vm_id == 452 && module.egress_proxy_trusted.hostname == "egress-trusted"
+    error_message = "the trusted-tier proxy must be VMID 452, named egress-trusted"
   }
 }
 
@@ -233,7 +247,7 @@ run "keeps_the_canaries_out_of_the_inventory" {
   }
 
   assert {
-    condition     = length(output.ansible_hosts) == 5 && !contains(keys(output.ansible_hosts), "canary-services")
+    condition     = length(output.ansible_hosts) == 6 && !contains(keys(output.ansible_hosts), "canary-services")
     error_message = "a canary holds no Ansible role, so the inventory generator must not see it"
   }
 }
@@ -268,7 +282,7 @@ run "declares_the_operator_host_on_its_vmid" {
   }
 
   assert {
-    condition     = length(output.ansible_hosts) == 5 && !contains(keys(output.ansible_hosts), "operator-host")
+    condition     = length(output.ansible_hosts) == 6 && !contains(keys(output.ansible_hosts), "operator-host")
     error_message = "the operator host configures itself, so the inventory generator must not see it"
   }
 }

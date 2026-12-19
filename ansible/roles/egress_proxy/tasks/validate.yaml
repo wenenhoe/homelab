@@ -1,0 +1,12 @@
+---
+# The shape of the one source and of this host's input, checked before anything is installed. The shapes
+# are in the filter, and ansible/tests/test_egress_allowlists.py runs it against the real source.
+- name: Check the one source and this host's input
+  ansible.builtin.assert:
+    that: egress_proxy_problems | length == 0
+    quiet: true
+    fail_msg: "{{ egress_proxy_problems | join(' ') }}"
+  vars:
+    egress_proxy_problems: >-
+      {{ egress_consumers | egress_proxy_errors(egress_allowlists, egress_proxy_tier,
+                                                egress_proxy_port, egress_proxy_listen_address) }}

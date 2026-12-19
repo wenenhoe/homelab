@@ -1,0 +1,50 @@
+---
+# Each case is the role run with one thing wrong; it must fail on the check that names that thing. A bare
+# `rescue:` could not tell the expected failure from an unrelated one. The shapes are the filter's, whose
+# every case is in ansible/tests/test_egress_allowlists.py: this scenario proves the role hands it its own
+# values, one case for each input.
+- name: Converge
+  hosts: all
+  gather_facts: false
+  # A check that stopped working must not let the role change the control node.
+  check_mode: true
+  vars:
+    egress_proxy_valid:
+      egress_proxy_tier: trusted
+      egress_proxy_port: 3128
+      egress_proxy_listen_address: 192.168.45.2
+      egress_consumers:
+        - {name: canary, tier: trusted, address: 192.168.40.8}
+      egress_allowlists:
+        canary: [pypi.org]
+    egress_proxy_cases:
+      - name: an unknown tier
+        override: {egress_proxy_tier: both}
+        expect: egress_proxy_tier must be trusted or untrusted
+      - name: a privileged port
+        override: {egress_proxy_port: 80}
+        expect: egress_proxy_port must be an integer from 1024 to 65535
+      - name: a wildcard listen address
+        override: {egress_proxy_listen_address: "*"}
+        expect: egress_proxy_listen_address must be one literal IPv4 address
+      - name: a consumer that is a whole network
+        override:
+          egress_consumers:
+            - {name: canary, tier: trusted, address: 192.168.40.0/24}
+        expect: Every egress_consumers entry needs
+      - name: a consumer with no allowlist
+        override:
+          egress_allowlists: {}
+        expect: Every consumer needs an allowlist
+      - name: a name that would start a new directive
+        override:
+          egress_allowlists:
+            canary: ["pypi.org\nhttp_access allow all"]
+        expect: lower-case host name
+  tasks:
+    - name: Run the role once per bad input, expecting each to be refused
+      ansible.builtin.include_tasks: tasks/case.yml
+      loop: "{{ egress_proxy_cases }}"
+      loop_control:
+        loop_var: egress_proxy_case
+        label: "{{ egress_proxy_case.name }}"

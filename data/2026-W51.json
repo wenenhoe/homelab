@@ -796,6 +796,464 @@
    "bot": false,
    "group": "Project: cd-agent",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "b7e93f5ca95ff19b52445337395da9b3e82017a4",
+   "date": "2026-12-19T11:31:13+08:00",
+   "kind": "pr",
+   "pr": 1617,
+   "title": "record the host placement trial results",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "c42e0d9a0843b68738d6967e6c7d916858f92bec",
+   "date": "2026-12-19T11:40:51+08:00",
+   "kind": "pr",
+   "pr": 1618,
+   "title": "run the uses check on the forge before each job",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "e785ce2df2eaa9f75e5c420540fe887310a57d05",
+   "date": "2026-12-19T13:03:36+08:00",
+   "kind": "pr",
+   "pr": 1619,
+   "title": "record the capacity trial and held instance",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "1e6d4155283cdee449ed5b28f895d2780ff22c59",
+   "date": "2026-12-19T13:14:37+08:00",
+   "kind": "pr",
+   "pr": 1620,
+   "title": "refuse terminal and forwarding on canary sshd",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "b94547400b24252d7236ab91c99e13d6da744b64",
+   "date": "2026-12-19T13:25:37+08:00",
+   "kind": "pr",
+   "pr": 1621,
+   "title": "record the pre-job check and GitHub mirror results",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "9bd9a2cb35d93ad601e44d499714f4baa55ec1b8",
+   "date": "2026-12-19T13:49:20+08:00",
+   "kind": "pr",
+   "pr": 1622,
+   "title": "treat a canary's reply as untrusted",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "59b9f89eb8bde5d89ecd9f00a2418152cf32a422",
+   "date": "2026-12-19T15:09:17+08:00",
+   "kind": "pr",
+   "pr": 1623,
+   "title": "size the CD forge and back it up through the pipeline",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: cd-agent",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "9e2afc480f49fe98fc7560e8546bc389ed080403",
+   "date": "2026-12-19T15:25:22+08:00",
+   "kind": "pr",
+   "pr": 1624,
+   "title": "name the forge in plans that still name the agent host",
+   "type": "docs",
+   "bot": false,
+   "group": "Project planning (several projects)",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "74d6bbdfe5701333d271fa5f6f61a084b8373756",
+   "date": "2026-12-19T15:28:31+08:00",
+   "kind": "pr",
+   "pr": 1625,
+   "title": "drop timer and poll wording from approved records",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "b7b861129eb44394e9f1abaa2c9bf4b3c125b923",
+   "date": "2026-12-19T15:45:12+08:00",
+   "kind": "pr",
+   "pr": 1626,
+   "title": "state ADRs 0018 and 0050 without a live agent",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "6e0354f98f872fbe95714ccea5f808a41cde44ab",
+   "date": "2026-12-19T15:59:38+08:00",
+   "kind": "pr",
+   "pr": 1627,
+   "title": "add the egress zone and its scratch run",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": [
+    [
+     "project",
+     "egress-trusted-tier",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "c7d537f0487843036721925c5fa15bef96ac4be9",
+   "date": "2026-12-19T18:14:42+08:00",
+   "kind": "pr",
+   "pr": 1628,
+   "title": "add a stand-in address once, not per listener",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "3cd968ff8e5dbeda507cbc28462aedb018047228",
+   "date": "2026-12-19T22:52:05+08:00",
+   "kind": "pr",
+   "pr": 1629,
+   "title": "approve single-file decision records",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 r009 \u00b7 decision and project documentation workflow",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "007344f42d87700e2e116794d30bac89ec652c8f",
+   "date": "2026-12-19T22:55:55+08:00",
+   "kind": "pr",
+   "pr": 1630,
+   "title": "open the single-file records project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: adr-single-file-records",
+   "events": [
+    [
+     "project",
+     "adr-single-file-records",
+     "opened (building)"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "2e1fcbf7d54f8bd67240ed4668758577ce026e08",
+   "date": "2026-12-19T22:59:24+08:00",
+   "kind": "pr",
+   "pr": 1631,
+   "title": "read single-file decision records beside lineages",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: adr-single-file-records",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "6568d5aeb869c0ede58fbdf0173dccb7d9462fa2",
+   "date": "2026-12-19T23:02:52+08:00",
+   "kind": "pr",
+   "pr": 1632,
+   "title": "widen single-file records scope to linking files",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: adr-single-file-records",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "d8faecf034cdfad0c8b0f9de0806da3468ea75b3",
+   "date": "2026-12-19T23:09:10+08:00",
+   "kind": "pr",
+   "pr": 1633,
+   "title": "convert every lineage to one file with a revision log",
+   "type": "docs",
+   "bot": false,
+   "group": "tools/",
+   "events": [
+    [
+     "adr",
+     "ADR 0018 proposal \u00b7 secrets store unsealing",
+     "added (working)"
+    ],
+    [
+     "adr",
+     "ADR 0020 proposal \u00b7 automation identity scope",
+     "added (approved)"
+    ],
+    [
+     "adr",
+     "ADR 0022 proposal \u00b7 controller tls trust",
+     "added (approved)"
+    ],
+    [
+     "adr",
+     "ADR 0100 proposal \u00b7 recording a system s integration",
+     "added (working)"
+    ],
+    [
+     "adr",
+     "ADR 0108 proposal \u00b7 images a deploy runs",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "47e793bc0f46ebe3dda3a94ae0e922deeba8db8a",
+   "date": "2026-12-19T23:12:16+08:00",
+   "kind": "pr",
+   "pr": 1634,
+   "title": "settle records read for demotion and light",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: adr-single-file-records",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "3e1892fad12e35907f4ec236c92ee6d0cb286935",
+   "date": "2026-12-19T23:15:24+08:00",
+   "kind": "pr",
+   "pr": 1635,
+   "title": "convert 0037 and write the single-file README",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: adr-single-file-records",
+   "events": [
+    [
+     "adr",
+     "ADR 0037 proposal \u00b7 decision and project workflow",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "2438964290ed7499fbca335d23ca183efe037530",
+   "date": "2026-12-19T23:50:48+08:00",
+   "kind": "pr",
+   "pr": 1636,
+   "title": "fill the revision log reasons from the commits",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "f5ae6f6f7a1e620ae223eb479813c284aace646a",
+   "date": "2026-12-19T23:53:57+08:00",
+   "kind": "pr",
+   "pr": 1637,
+   "title": "pin a decision by lineage, not by revision",
+   "type": "docs",
+   "bot": false,
+   "group": "Project planning (several projects)",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "8108c38718b97ce8dd87735566674bc61c513b58",
+   "date": "2026-12-19T23:57:26+08:00",
+   "kind": "pr",
+   "pr": 1638,
+   "title": "read only single-file decision records",
+   "type": "refactor",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "477873706acc4cf49f03c0c7c019cefa7d928d8d",
+   "date": "2026-12-20T00:00:34+08:00",
+   "kind": "pr",
+   "pr": 1639,
+   "title": "accept 0037 revision 9 and close its project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: adr-single-file-records",
+   "events": [
+    [
+     "project",
+     "adr-single-file-records",
+     "closed"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "5a408a38334539a0aff0e4e1764d76aaeedb8901",
+   "date": "2026-12-20T00:29:08+08:00",
+   "kind": "pr",
+   "pr": 1640,
+   "title": "mark the egress zone stage done",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "1e5f233186e5e66673acc81bee0c513a616cda50",
+   "date": "2026-12-20T00:32:15+08:00",
+   "kind": "pr",
+   "pr": 1641,
+   "title": "widen the trusted-tier egress scope to its doc rows",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "54e1154b9efa9603e3d9a14c72fae9106a2178af",
+   "date": "2026-12-20T00:37:25+08:00",
+   "kind": "pr",
+   "pr": 1642,
+   "title": "add the trusted-tier proxy VM and its role",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": [
+    [
+     "component",
+     "role egress_proxy",
+     "added"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "dc05664c38c27f54bd143bc1eb4eb68729f0f5cb",
+   "date": "2026-12-20T00:47:17+08:00",
+   "kind": "pr",
+   "pr": 1643,
+   "title": "read grep -q input from a here-string",
+   "type": "fix",
+   "bot": false,
+   "group": "tofu/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "599f6ff1d648df97a724109c86c9ebbca9c0316d",
+   "date": "2026-12-20T01:06:39+08:00",
+   "kind": "pr",
+   "pr": 1644,
+   "title": "describe the operator's shell profile",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: operator-host-takeover",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a233788eb83eeffa5acb258930d890a1dc45f768",
+   "date": "2026-12-20T01:17:45+08:00",
+   "kind": "pr",
+   "pr": 1645,
+   "title": "pin every molecule-dind:base to one digest",
+   "type": "chore",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "06940d60e23a3f6e80e5ca2230e1c60fe4f9234f",
+   "date": "2026-12-20T01:49:37+08:00",
+   "kind": "pr",
+   "pr": 1647,
+   "title": "record the reasons for three log rows",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "c5824d3ff2114dc12acd73aec682fe3916076644",
+   "date": "2026-12-20T01:53:05+08:00",
+   "kind": "pr",
+   "pr": 1648,
+   "title": "drop the revision-file link form from retired",
+   "type": "refactor",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "7577f0e190be4704557bc5add4fc9cb2931ce885",
+   "date": "2026-12-20T02:08:01+08:00",
+   "kind": "pr",
+   "pr": 1646,
+   "title": "promote 10 updates from maintenance",
+   "type": "chore",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "b17a1c1684307bd17b8532ad01c62c7985107b6b",
+   "date": "2026-12-20T02:25:38+08:00",
+   "kind": "pr",
+   "pr": 1649,
+   "title": "add the tunnel kind for the egress proxies",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
   }
  ]
 }

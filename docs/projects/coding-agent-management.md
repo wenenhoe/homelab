@@ -5,7 +5,7 @@ type: project
 status: not-started
 blocked: false
 summary: Rebuild-first management of the coding-agent host from the Tofu definition at each start, with a dedicated key and a CD-agent job that holds nothing else.
-decision: ADR-0054/0
+decision: ADR-0054
 super_project: coding-agent-host
 depends_on:
   - project: PROJ-cd-agent

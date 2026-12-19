@@ -6,7 +6,7 @@ status: building
 plan: confirmed
 blocked: false
 summary: Moves every decision lineage to one flat file with a revision log, takes the records that are not decisions out of the set, and ends the directory form.
-decision: ADR-0037/9
+decision: ADR-0037/next
 standalone: "documentation tooling that no other project depends on and that names no decision another project builds on"
 sweep_terms:
   - superseded_by

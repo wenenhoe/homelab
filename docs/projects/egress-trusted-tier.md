@@ -5,7 +5,7 @@ type: project
 status: building
 blocked: false
 summary: The egress zone in VLAN 45, the trusted-tier proxy that gives the management zone its only way to the Internet, the per-VM address filter that keys it, and the temporary rule for a down proxy.
-decision: ADR-0116/0
+decision: ADR-0116
 super_project: controller-separation
 allowed_paths:
   - docs/topics/infra/egress-proxy.md

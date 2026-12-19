@@ -5,8 +5,8 @@ type: project
 status: not-started
 blocked: false
 summary: The trusted-tier egress allowlist for VLAN 25, then the controller's toolchain and credentials moved onto the operator host.
-decision: ADR-0058/0
-also_implements: [ADR-0116/0]
+decision: ADR-0058
+also_implements: [ADR-0116]
 plan: draft
 super_project: controller-separation
 depends_on:

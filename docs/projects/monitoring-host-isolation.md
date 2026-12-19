@@ -5,7 +5,7 @@ type: project
 status: building
 blocked: false
 summary: Bring VM 202 under management and move Beszel/Gatus onto a dedicated on-prem host.
-decision: ADR-0042/0
+decision: ADR-0042
 super_project: off-site-monitoring
 allowed_paths:
   - ansible/inventory/inventory.yaml

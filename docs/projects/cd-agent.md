@@ -6,11 +6,11 @@ status: de-risking
 plan: draft
 blocked: false
 summary: A dedicated, pull-based automation host that runs the deploy, maintenance, and credential-expiry jobs, with the CIDR-bound AppRoles it logs in with and the delivery and rotation of each job's credentials.
-decision: ADR-0044/0
+decision: ADR-0044
 also_implements:
-  - ADR-0043/0
-  - ADR-0020/1
-  - ADR-0022/1
+  - ADR-0043
+  - ADR-0020/next
+  - ADR-0022/next
 super_project: pull-based-cd
 allowed_paths:
   - ansible/roles/cd_agent/**

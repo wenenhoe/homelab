@@ -6,7 +6,7 @@ status: not-started
 plan: draft
 blocked: false
 summary: Remove every infrastructure credential from VM 401 and destroy it, once the operator host has taken the controller and landing no longer needs the VM.
-decision: ADR-0056/0
+decision: ADR-0056
 super_project: controller-separation
 depends_on:
   - project: PROJ-operator-host-takeover

@@ -153,7 +153,8 @@ tofu -chdir=tofu init
 tofu -chdir=tofu plan -var-file="$HOME/.config/tofu/credentials.tfvars"
 ```
 
-To stop repeating the flags, set them in the shell profile. `TF_CLI_ARGS_<command>`
+To stop repeating the flags, set them in the shell profile (`~/.bashrc`, on the
+operator host as well: [`operator-host.md`](operator-host.md#the-shell-on-the-host)). `TF_CLI_ARGS_<command>`
 adds arguments to one command only, which `init` needs since it takes no `-var-file`,
 and after `cd tofu` no `-chdir` is needed:
 

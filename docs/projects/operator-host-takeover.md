@@ -33,7 +33,7 @@ Update at the start and end of each PR that works a stage.
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
 | 1 | The VLAN 25 allowlist on the trusted-tier proxy | Not started | A canary in VLAN 25 reaches every allowlisted destination and no other |
-| 2 | Move the controller: toolchain, `main-domain`, a freshly issued AppRole secret, the Tofu credentials file, the shared SSH key. No credential moves before Stage 1 | Not started | A deploy in check mode, a `tofu plan`, and an `openbao_utils.shell` login all succeed from the operator host, and then `vault-bootstrap` is bound to the host's address and the lldap web route is limited to it |
+| 2 | Move the controller: toolchain and shell profile ([`operator-host.md`](../topics/infra/operator-host.md#the-shell-on-the-host)), `main-domain`, a freshly issued AppRole secret, the Tofu credentials file, the shared SSH key. No credential moves before Stage 1 | Not started | A deploy in check mode, a `tofu plan`, and an `openbao_utils.shell` login all succeed from the operator host, and then `vault-bootstrap` is bound to the host's address and the lldap web route is limited to it |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 

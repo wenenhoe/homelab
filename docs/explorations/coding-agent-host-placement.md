@@ -174,6 +174,13 @@ runs, so the placement is decided before the stages that build it.
   getting root, and on a cloud network that filters by address only, which is
   why the proxy has to be in the instance. On the node it still takes the
   memory this question started from.
+- **One instance won once and kept.** Creation is attempted until it succeeds,
+  and the instance is then held, so capacity is needed once and not for each
+  session, and a fresh workspace per session is a user or a rootless container
+  on it. It needs the instance to stay busy enough not to be reclaimed, and it
+  bills for what exceeds the allowance. Running a hypervisor on it to create
+  virtual machines is not shown to work: whether the A1 shape offers nested
+  virtualization and whether Proxmox VE supports Arm64 were not established.
 - **A small paid instance outside any free allowance.** Avoids the allowance and
   the Wazuh competition for it, at a monthly cost and the same Arm64 and
   credential questions if it is Arm.
@@ -224,17 +231,31 @@ shows what runs on the architecture, not how fast. Capacity was not shown by it.
   every account, so allowing it leaves a path to any account's API, the
   attacker's own included. This holds for a proxy on the node as much as for one
   in the cloud.
-- **Capacity.** The first attempt to create 2 OCPU and 8 GB in the account's
-  home region returned "out of host capacity". A count over several days has not
-  been taken, so capacity is neither shown nor ruled out.
+- **Capacity.** Over about 17 hours the account's home region, which has one
+  availability domain, refused all 26 attempts to create an Ampere instance
+  with "out of host capacity", at every hour of the day. Two of them were manual
+  and asked for 2 OCPU and 8 GB, and one asked for 1 OCPU and 6 GB; the rest
+  were a loop that asked for 2 OCPU and 8 GB every 30 minutes. The attempts are
+  not independent, since a region out of capacity refuses all of them, so the
+  count does not give a rate. It shows that on that day creation at session
+  start could not be relied on, and it does not show whether a smaller size or
+  another week would differ.
+- **Idle instances.** The Always Free page says Oracle may reclaim an instance
+  that is idle for 7 days: CPU at the 95th percentile, network and, on A1,
+  memory all under 20%. An instance used only during sessions would meet that.
+  The same page says one or two A1 instances are allowed, and that the A1 shape
+  can be resized, so a small instance could be created first and grown. Whether
+  growing needs capacity too is not stated. These were read through a summary of
+  the page and are to be read again before anything relies on them.
 
 ## Leaning
 
-Nothing is chosen. The trials above leave Arm64, remote control and the
-same-VM proxy shown to work on a test instance, and the capacity count is the
-open one. A measured state of a live host that shows a gap is placed by
+Nothing is chosen. The trials above show Arm64, remote control and the
+same-VM proxy working on an emulated test guest, and show no Ampere capacity in
+the home region over 17 hours, so the instance created for each session cannot
+be assumed. A measured state of a live host that shows a gap is placed by
 [the classification](../topics/security/policy/data-classification.md#placing-information).
-If the count passes, the leaning is:
+If capacity appears, the leaning is:
 
 An instance created for each session, if Arm64 and capacity are shown to work, since
 the host already runs on demand and the node has no room for it. The stages that
@@ -250,12 +271,12 @@ proxy under a separate user is enough for a host with nothing to steal but its
 own token. That is a smaller claim than ADR 0053 makes, and it would need a
 revision of it.
 
-Capacity is now the larger risk than the allowance: a session costs cents when
-billed, but a destroyed instance may not come back. Repeating the creation at
-several times of day settles it before any stage is built. If creation fails
-often, the stopped instance and the small paid instance are the options to
-reopen.
+Capacity is the larger risk than the allowance: a session costs cents when
+billed, but a destroyed instance may not come back. The first day found none.
+If a longer, faster count also finds none, the held instance, the stopped
+instance and the small paid instance are the options to take up, and the paid
+one has no capacity to wait for.
 
 Still to test on an instance: whether a managed setting outranks a conflicting
 value in the agent's own settings, whether the file tool can read the Claude
-login, and a count of creation attempts across days.
+login, and a longer count of creation attempts, faster than 30 minutes.

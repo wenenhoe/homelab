@@ -20,9 +20,9 @@ reboot of `security` was operator-driven, so a human was at the keyboard
 whenever an unseal prompt appeared. It named the condition that would end
 that: unattended reboots becoming normal.
 
-That condition now holds. The CD agent runs `maintenance.yaml` on the 1st
+That condition holds once the CD agent runs `maintenance.yaml` on the 1st
 and 15th at 03:00 ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)),
-and the `apt` role reboots a host whenever a package upgrade leaves
+because the `apt` role reboots a host whenever a package upgrade leaves
 `/var/run/reboot-required`, a kernel update being the usual cause. A
 reboot of `security` leaves OpenBao sealed until someone supplies the
 shares, and the `deploy`, `rotation` and `redeploy-storage` jobs fail

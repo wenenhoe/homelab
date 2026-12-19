@@ -33,7 +33,7 @@ EXCLUDE_PREFIXES = ("tools/tests/",)
 # Names that were once a repo file but are also the name of a file a container or role creates at run time.
 IGNORED_NAMES = frozenset({"conf.yaml", "conf.yml"})
 
-ADR_PATH_RE = re.compile(r"docs/decisions/[^/]+/[^/]+\.md")
+ADR_PATH_RE = re.compile(r"docs/decisions/(?:[^/]+/)?[^/]+\.md")
 NOTE_RE = re.compile(r"\((?:renamed|removed)\b")
 
 

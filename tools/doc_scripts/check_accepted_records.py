@@ -26,9 +26,10 @@ import tempfile
 from pathlib import Path
 
 from doc_scripts.check_project_close import export_docs
-from doc_scripts.doc_frontmatter import LINEAGE_DIR_RE, REVISION_PATH_RE, ROOT, load_lineages
+from doc_scripts.doc_frontmatter import FLAT_PATH_RE, LINEAGE_DIR_RE, REVISION_PATH_RE, ROOT, load_lineages
 from doc_scripts.doc_frozen import HELD_STATUSES, frozen_errors, split
 from doc_scripts.doc_git import file_at, git
+from doc_scripts.doc_retired import listed_numbers
 
 TRAILER_RE = re.compile(r"^Editorial-Fix:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 
@@ -38,17 +39,18 @@ def base_lineages(root: Path, base: str) -> dict[str, set[str]]:
     lineages: dict[str, set[str]] = {}
     for path in git(root, "ls-tree", "-r", "--name-only", base, "docs/decisions/").splitlines():
         m = REVISION_PATH_RE.search(path)
-        if m and LINEAGE_DIR_RE.match(path.split("/")[2]):
+        flat = FLAT_PATH_RE.search(path) if path.count("/") == 2 else None
+        if (m and LINEAGE_DIR_RE.match(path.split("/")[2])) or (flat and not flat.group(2)):
             text = file_at(root, base, path)
             status = split(text)[0].get("status") if text else None
-            lineages.setdefault(m.group(1), set()).add(str(status))
+            lineages.setdefault((m or flat).group(1), set()).add(str(status))
     return lineages
 
 
 def removal_errors(base_lineages: dict[str, set[str]], result_root: Path = ROOT) -> list[str]:
     """`base_lineages` maps each lineage number on the base to the statuses its revisions had.
     Judged on what the change leaves: a lineage that held an accepted or superseded revision stays."""
-    live = {lineage.number for lineage in load_lineages(result_root)}
+    live = {lineage.number for lineage in load_lineages(result_root)} | set(listed_numbers(result_root))
     return [
         f"ADR {number}: removed, but it held an accepted or superseded revision — it stays in the tree, and a new revision changes what it decided"
         for number, statuses in sorted(base_lineages.items())
@@ -78,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
 
     changes = []
     for name in names:
-        if REVISION_PATH_RE.search(name):
+        if REVISION_PATH_RE.search(name) or (FLAT_PATH_RE.search(name) and not name.endswith(".next.md")):
             before, after = file_at(args.root, base, name), file_at(args.root, head, name)
             if before is not None and after is not None:
                 changes.append((name, before, after))

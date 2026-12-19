@@ -107,7 +107,7 @@ def siblings(draft: Path, lineages: list[Lineage], root: Path = ROOT, top: int =
     """The `top` lineages of the draft's topic that share the most words with it, with the words, best first and by number among equals."""
     front, body = split(draft.read_text(encoding="utf-8"))
     own = words(front, body)
-    cited = linked_lineages(draft, body, {lineage.dir.resolve(): lineage.id for lineage in lineages}, root)
+    cited = linked_lineages(draft, body, {rev.path.resolve(): lineage.id for lineage in lineages for rev in lineage.revisions}, root)
     ranked = []
     for lineage in lineages:
         current = lineage.current()

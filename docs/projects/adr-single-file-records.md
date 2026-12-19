@@ -62,8 +62,8 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The tooling reads the flat file, the `.next.md` copy, the log and the new pins beside the directory form | In progress | A flat record and a directory lineage both load, pass the drift, accepted-record, scope and retired-number checks, and appear in the generated index and the site; the README, templates and `AGENTS.md` describe the new form |
-| 2 | Every lineage converts to its flat file, with its log, and every link and pin follows | Not started | No directory lineage remains except the ones stage 4 removes with the old form, `git log --follow` reaches each record's earlier revisions, and every frozen section equals the one it came from |
+| 1 | The tooling reads the flat file, the `.next.md` copy, the log and the new pins beside the directory form | Done | A flat record and a directory lineage both load, pass the drift, accepted-record, scope and retired-number checks, and appear in the generated index and the site; the README, templates and `AGENTS.md` describe the new form |
+| 2 | Every lineage converts to its flat file, with its log, and every link and pin follows | In progress | No directory lineage remains except the ones stage 4 removes with the old form, `git log --follow` reaches each record's earlier revisions, and every frozen section equals the one it came from |
 | 3 | The 12 records read for demotion, the two explorations and the six light candidates are settled, and the Decisions that restate a topic doc are trimmed | Not started | Each of the 20 records named in Scope has left, changed weight or stayed with a reason in the layer's message, and no reference to a deleted number resolves |
 | 4 | The directory form ends | Not started | The loader, the checks and the README name no directory lineage, `superseded` or `/N`, and the checks that read them are gone with their tests |
 

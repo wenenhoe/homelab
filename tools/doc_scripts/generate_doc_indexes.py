@@ -31,9 +31,22 @@ from pathlib import Path
 from doc_scripts.doc_citations import lineage_citations
 from doc_scripts.doc_coverage import COVERAGE_RELATIVE, coverage_block
 from doc_scripts.doc_explorations import load_explorations
-from doc_scripts.doc_frontmatter import DECISION_INDEX, PLANNING_VIEW, ROOT, TOPICS, Lineage, docs_in, lineages_loaded_once, load_lineages, read_frontmatter
+from doc_scripts.doc_frontmatter import (
+    DECISION_INDEX,
+    PLANNING_VIEW,
+    ROOT,
+    TOPICS,
+    Lineage,
+    Revision,
+    docs_in,
+    lineages_loaded_once,
+    load_lineages,
+    read_frontmatter,
+)
 from doc_scripts.doc_graph import duplicate_lineage_errors
+from doc_scripts.doc_log import parse_log
 from doc_scripts.doc_reliance import unmet_reliances
+from doc_scripts.doc_retired import RETIRED_LIST
 from doc_scripts.view_model import Block, Generated, Grid, GridCell, Groups, Note, Plan, PlanHold, PlanItem, Table
 
 # Project status -> display text for the regenerated table.
@@ -79,28 +92,49 @@ def _awaits_decision(fm: dict, decision_status: str | None) -> bool:
     return fm["status"] == "not-started" and not fm.get("blocked") and "decision" in fm and decision_status != "approved"
 
 
+def _pins(root: Path) -> dict[str, tuple[Lineage, Revision]]:
+    """Every reference a project's `decision:` or `also_implements:` can use -> the lineage and revision it names:
+    `ADR-NNNN` (the file as it stands), `ADR-NNNN/next` (its pending copy) and `ADR-NNNN/N` (a revision of a directory lineage)."""
+    pins: dict[str, tuple[Lineage, Revision]] = {}
+    for lineage in load_lineages(root):
+        pins[lineage.id] = (lineage, lineage.current())
+        pending = lineage.pending_successors() if lineage.flat else []
+        if pending:
+            pins[f"{lineage.id}/next"] = (lineage, pending[0])
+        if not lineage.flat:
+            pins.update({f"{lineage.id}/{rev.label}": (lineage, rev) for rev in lineage.revisions})
+    return pins
+
+
+def _revision_path(lineage: Lineage, rev: Revision) -> str:
+    """A revision's path under docs/decisions/."""
+    return rev.path.relative_to(lineage.dir.parent).as_posix()
+
+
 def _decision_statuses(root: Path) -> dict[str, str]:
-    """`ADR-NNNN/label` -> status, the same reference a project's `decision:` uses."""
-    return {f"{lineage.id}/{rev.label}": rev.status for lineage in load_lineages(root) for rev in lineage.revisions}
+    """A project's `decision:` reference -> the status of the revision it names."""
+    return {ref: rev.status for ref, (_, rev) in _pins(root).items()}
 
 
 def _decision_shorts(root: Path) -> dict[str, str]:
-    """`ADR-NNNN/label` -> the revision's short name."""
-    return {f"{lineage.id}/{rev.label}": rev.fm["short"] for lineage in load_lineages(root) for rev in lineage.revisions}
+    """A project's `decision:` reference -> the revision's short name."""
+    return {ref: rev.fm["short"] for ref, (_, rev) in _pins(root).items()}
 
 
 def _decision_paths(root: Path) -> dict[str, str]:
-    """`ADR-NNNN/label` -> the revision's path under docs/decisions/."""
-    return {f"{lineage.id}/{rev.label}": f"{lineage.dir.name}/{rev.path.name}" for lineage in load_lineages(root) for rev in lineage.revisions}
+    """A project's `decision:` reference -> the revision's path under docs/decisions/."""
+    return {ref: _revision_path(lineage, rev) for ref, (lineage, rev) in _pins(root).items()}
 
 
 def _rests_on(root: Path) -> dict[str, list[str]]:
     """`ADR-NNNN/label` -> the unmet reliances of that revision, as `ADR-NNNN (working)`. Derived
     on each run and never stored, so settling the target changes the label with no edit."""
     rests_on: dict[str, list[str]] = {}
+    pins = _pins(root)
     for unmet in unmet_reliances(root):
-        ref = f"{unmet.reliant.fm['id']}/{unmet.reliant.label}"
-        rests_on.setdefault(ref, []).append(f"{unmet.target} ({unmet.target_state})")
+        for ref, (lineage, rev) in pins.items():
+            if (lineage.id, rev.label) == (unmet.reliant.fm["id"], unmet.reliant.label):
+                rests_on.setdefault(ref, []).append(f"{unmet.target} ({unmet.target_state})")
     return rests_on
 
 
@@ -360,8 +394,11 @@ def _holds(root: Path, roadmap: list[tuple[str | None, list[tuple[str, str, Path
     statuses = _decision_statuses(root)
     paths = _decision_paths(root)
     rests_on: dict[str, set[str]] = {}
+    pins = _pins(root)
     for unmet in unmet_reliances(root):
-        rests_on.setdefault(f"{unmet.reliant.fm['id']}/{unmet.reliant.label}", set()).add(unmet.target)
+        for ref, (lineage, rev) in pins.items():
+            if (lineage.id, rev.label) == (unmet.reliant.fm["id"], unmet.reliant.label):
+                rests_on.setdefault(ref, set()).add(unmet.target)
     named = _implementing_projects(root)
     open_refs = {ref.split("/")[0]: ref for ref in sorted(named) if statuses.get(ref) in ("working", "approved")}
     behind: dict[str, set[str]] = {}
@@ -385,7 +422,7 @@ def _holds(root: Path, roadmap: list[tuple[str | None, list[tuple[str, str, Path
             continue
         lineage = lineages[adr]
         current = lineage.current()
-        target = f"decisions/{paths[open_refs[adr]]}" if adr in open_refs else f"decisions/{lineage.dir.name}/{current.path.name}"
+        target = f"decisions/{paths[open_refs[adr]]}" if adr in open_refs else f"decisions/{_revision_path(lineage, current)}"
         holds.append(PlanHold(lineage.number, current.fm["short"], target, len(held)))
     return tuple(sorted(holds, key=lambda hold: (-hold.projects, hold.number))[:HOLDS_SHOWN])
 
@@ -448,7 +485,7 @@ def _cell(text: str) -> str:
 
 
 def _lineage_link(lineage: Lineage, prefix: str = "") -> str:
-    return f"[{lineage.number}]({prefix}{lineage.dir.name}/{lineage.current().path.name})"
+    return f"[{lineage.number}]({prefix}{_revision_path(lineage, lineage.current())})"
 
 
 def _adr_solution_cells(lineage: Lineage, prefix: str = "") -> tuple[str, str, str]:
@@ -465,10 +502,11 @@ def _adr_solution_cells(lineage: Lineage, prefix: str = "") -> tuple[str, str, s
         first = open_revisions[0]
         solution = "Undecided between: " + "; or ".join(f"({_short_label(r)}) {r.fm['solution']}" for r in open_revisions)
         status = ", ".join(f"{ADR_STATUS_DISPLAY[r.status]} ({_short_label(r)})" for r in open_revisions)
-        adr_cell = f"[{lineage.number}]({prefix}{lineage.dir.name}/{first.path.name})"
+        adr_cell = f"[{lineage.number}]({prefix}{_revision_path(lineage, first)})"
     else:
         solution = current.fm["solution"]
-        status = ADR_STATUS_DISPLAY[current.status] + (f" ({_revision_label(current)})" if len(lineage.revisions) > 1 else "")
+        has_history = current.number > 0 if lineage.flat else len(lineage.revisions) > 1
+        status = ADR_STATUS_DISPLAY[current.status] + (f" ({_revision_label(current)})" if has_history else "")
         if current.weight == "light":
             status += ", light"
         adr_cell = _lineage_link(lineage, prefix)
@@ -577,17 +615,18 @@ def needs_project_block(root: Path = ROOT) -> Block:
     with neither field set — see ADR 0037 revision 1's Consequences.
     """
     lineages = load_lineages(root)
-    covered: set[str] = set()
+    pins = _pins(root)
+    covered: set[tuple[str, str]] = set()
     for path in docs_in(root / "docs/projects"):
         fm = read_frontmatter(path)
-        if "decision" in fm:
-            covered.add(fm["decision"])
-        covered.update(fm.get("also_implements", []))
+        for ref in [*([fm["decision"]] if "decision" in fm else []), *fm.get("also_implements", [])]:
+            if ref in pins:
+                covered.add((pins[ref][0].id, pins[ref][1].label))
 
     entries: list[tuple[int, tuple[str, ...]]] = []
     for lineage in lineages:
         open_revisions = [r for r in lineage.revisions if r.status in ("working", "approved")]
-        uncovered = [r for r in open_revisions if f"{lineage.id}/{r.label}" not in covered]
+        uncovered = [r for r in open_revisions if (lineage.id, r.label) not in covered]
         if not uncovered:
             continue
         current = lineage.current()
@@ -597,7 +636,7 @@ def needs_project_block(root: Path = ROOT) -> Block:
             # pending successor proposing to replace it — show that, not the
             # already-implemented parent.
             for r in uncovered:
-                adr_cell = f"[{lineage.number}](decisions/{lineage.dir.name}/{r.path.name})"
+                adr_cell = f"[{lineage.number}](decisions/{_revision_path(lineage, r)})"
                 solution = f"Proposed revision {r.label}: {r.fm['solution']}"
                 status = f"{ADR_STATUS_DISPLAY[r.status]} (proposed revision {r.label})"
                 entries.append((_approved_first([r]), (adr_cell, title, problem, _cell(solution), status)))
@@ -612,7 +651,7 @@ def needs_project_block(root: Path = ROOT) -> Block:
 
 
 def _implementing_projects(root: Path) -> dict[str, list[str]]:
-    """`ADR-NNNN/label` -> the project docs that name it in `decision:` or `also_implements:`, by file name."""
+    """A project's `decision:` reference -> the project docs that name it in `decision:` or `also_implements:`, by file name."""
     named: dict[str, list[str]] = {}
     for path, fm in sorted(((p, read_frontmatter(p)) for p in docs_in(root / "docs/projects")), key=lambda item: item[0].name):
         for ref in [*([fm["decision"]] if "decision" in fm else []), *fm.get("also_implements", [])]:
@@ -624,14 +663,18 @@ def open_decisions_block(root: Path = ROOT, prefix: str = "decisions/", project_
     """Every `approved` or `working` revision, approved first, each group in lineage order,
     with the projects that implement it. Unlike the awaiting-a-project view this lists the
     covered ones too, so it is the whole set of decisions still open."""
-    named = _implementing_projects(root)
+    pins = _pins(root)
+    named: dict[tuple[str, str], list[str]] = {}
+    for ref, names in _implementing_projects(root).items():
+        if ref in pins:
+            named.setdefault((pins[ref][0].id, pins[ref][1].label), []).extend(names)
     entries = []
     for lineage in load_lineages(root):
         for rev in lineage.revisions:
             if rev.status not in ("working", "approved"):
                 continue
-            projects = ", ".join(f"[`{n.removesuffix('.md')}`]({project_prefix}{n})" for n in named.get(f"{lineage.id}/{rev.label}", [])) or "—"
-            adr_cell = f"[{lineage.number}]({prefix}{lineage.dir.name}/{rev.path.name})"
+            projects = ", ".join(f"[`{n.removesuffix('.md')}`]({project_prefix}{n})" for n in named.get((lineage.id, rev.label), [])) or "—"
+            adr_cell = f"[{lineage.number}]({prefix}{_revision_path(lineage, rev)})"
             entries.append(
                 (
                     rev.status != "approved",
@@ -644,6 +687,24 @@ def open_decisions_block(root: Path = ROOT, prefix: str = "decisions/", project_
     return Table(("ADR", "Revision", "Decision", "Status", "Implemented by"), (":---",) * 5, rows)
 
 
+def _replaced_rows(lineage: Lineage, prefix: str) -> list[tuple[str, ...]]:
+    """One row for each revision of a single-file record that a later one replaced, from its log: the log row of revision N says what replaced revision N-1."""
+    current = lineage.current()
+    rows, _ = parse_log(current.path.read_text(encoding="utf-8").split("\n---\n", 1)[-1])
+    link = f"[{lineage.number}]({prefix}{_revision_path(lineage, current)})"
+    return [
+        (
+            link,
+            "original" if row.revision == 1 else f"revision {row.revision - 1}",
+            _cell(current.fm["short"]),
+            "Replaced",
+            _cell(f"revision {row.revision} ({row.accepted}): {row.changed}"),
+        )
+        for row in sorted(rows, key=lambda r: r.revision)
+        if row.revision >= 1 and row.revision <= current.number
+    ]
+
+
 def history_block(root: Path = ROOT, prefix: str = "decisions/") -> Block:
     """The revisions that no longer answer their problem: superseded ones, with the revision that
     replaced them, and abandoned ones. The By number view shows only the current revision of a lineage."""
@@ -653,9 +714,11 @@ def history_block(root: Path = ROOT, prefix: str = "decisions/") -> Block:
             if rev.status not in ("superseded", "abandoned"):
                 continue
             successor = lineage.get(rev.fm.get("superseded_by"))
-            replaced_by = f"[revision {successor.label}]({prefix}{lineage.dir.name}/{successor.path.name})" if successor else "—"
-            adr_cell = f"[{lineage.number}]({prefix}{lineage.dir.name}/{rev.path.name})"
+            replaced_by = f"[revision {successor.label}]({prefix}{_revision_path(lineage, successor)})" if successor else "—"
+            adr_cell = f"[{lineage.number}]({prefix}{_revision_path(lineage, rev)})"
             rows.append((adr_cell, _revision_label(rev), _cell(rev.fm["short"]), ADR_STATUS_DISPLAY[rev.status], replaced_by))
+        if lineage.flat:
+            rows.extend(_replaced_rows(lineage, prefix))
     if not rows:
         return Note("No revision has been superseded or abandoned.")
     return Table(("ADR", "Revision", "Decision", "Status", "Replaced by"), (":---",) * 5, tuple(rows))
@@ -736,6 +799,8 @@ def validate_adrs(root: Path = ROOT) -> None:
     number, which would otherwise be indexed side by side.
     """
     for path in docs_in(root / "docs/decisions"):
+        if path.name == Path(RETIRED_LIST).name:
+            continue  # the list of retired numbers, which is not a decision
         read_frontmatter(path)
     errors = duplicate_lineage_errors(load_lineages(root), root)
     if errors:

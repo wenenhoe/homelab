@@ -181,9 +181,13 @@ It enforces two rules:
   names frozen, and that bullet says what is not a change and which
   `Editorial-Fix: <path>` trailer excuses a file. Whitespace is collapsed
   before the comparison.
+- **Revisions of a single-file record.** The same parts of a file that was `accepted` on the base
+  may change in a change that raises `revision:` by one and adds that revision's row to the
+  [log](../../decisions/README.md#single-file-records); otherwise it is the frozen-section failure above.
 - **Removed lineages.** A lineage that held an `accepted` or `superseded`
-  revision on the base must still exist afterwards: an accepted record stays
-  in the tree, and a change to what it decided is a new revision.
+  revision on the base must still exist afterwards, or its number must be listed in
+  [`retired-numbers.md`](../../decisions/retired-numbers.md): an accepted record stays
+  in the tree, a record that left the set is listed, and a change to what a record decided is a new revision.
 
 It reads the docs as they stand after the change for the removal rule, and a doc that does not parse
 fails the check.

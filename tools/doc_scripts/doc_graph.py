@@ -11,6 +11,7 @@ from pathlib import Path
 
 from doc_scripts.doc_frontmatter import REVISION_REF_RE, ROOT, Lineage, Revision, docs_in, load_lineages, read_frontmatter, ref_label
 from doc_scripts.doc_frozen import FROZEN_SECTIONS, condense_superseded, surplus_sections
+from doc_scripts.doc_log import log_errors, parse_log
 from doc_scripts.doc_scope import STAGE_KINDS, stages
 
 # A project's status fixes which state its linked decision revision must
@@ -74,8 +75,13 @@ def _supersession_errors(lineage: Lineage, rev: Revision, root: Path) -> list[st
 
 
 def _generation_errors(lineage: Lineage, root: Path) -> list[str]:
-    """Generations run 000..NNN with no gaps."""
+    """Generations run 000..NNN with no gaps. A single-file record has its file and at most a pending copy, one generation on."""
     rel = lineage.dir.relative_to(root)
+    if lineage.flat:
+        if len(lineage.revisions) == 2 and lineage.revisions[1].number != lineage.revisions[0].number + 1:
+            current, copy = lineage.revisions
+            return [f"{rel}: the pending copy is revision {copy.number}; it must be revision {current.number + 1}, one on from the file"]
+        return []
     generations = sorted({r.number for r in lineage.revisions})
     if generations != list(range(len(generations))):
         return [f"{rel}: revision numbers must run 000..NNN with no gaps, found {generations}"]
@@ -106,6 +112,34 @@ def duplicate_lineage_errors(lineages: list[Lineage], root: Path = ROOT) -> list
     return errors
 
 
+# A light record is `working`, `accepted` or `retired`; a full one may also be `approved` or `abandoned` (ADR 0037 revision 9).
+LIGHT_STATUSES = {"working", "accepted", "retired"}
+
+
+def _flat_errors(lineage: Lineage, root: Path) -> list[str]:
+    """The rules of a single-file record: its log, its states by weight, and that its pending copy carries the same history."""
+    if not lineage.flat:
+        return []
+    errors: list[str] = []
+    logs = []
+    for rev in lineage.revisions:
+        rel = rev.path.relative_to(root)
+        body = rev.path.read_text(encoding="utf-8").split("\n---\n", 1)[-1]
+        pending = rev is not lineage.revisions[0]
+        errors.extend(f"{rel}: {message}" for message in log_errors(body, rev.number, rev.status, pending))
+        if rev.weight == "light" and rev.status not in LIGHT_STATUSES:
+            errors.append(f"{rel}: weight: light is working, accepted or retired, not {rev.status}")
+        logs.append(parse_log(body)[0])
+    if len(logs) == 2:
+        accepted_rows, pending_rows = logs
+        if pending_rows[1:] != accepted_rows:
+            errors.append(
+                f"{lineage.revisions[1].path.relative_to(root)}: the log rows below its own revision differ from those of "
+                f"{lineage.dir.name}; an editorial fix to the file is made in the copy too"
+            )
+    return errors
+
+
 def lineage_errors(root: Path = ROOT) -> list[str]:
     lineages = load_lineages(root)
     errors = duplicate_lineage_errors(lineages, root)
@@ -127,8 +161,10 @@ def lineage_errors(root: Path = ROOT) -> list[str]:
             values = {r.fm[field] for r in lineage.revisions}
             if len(values) > 1:
                 errors.append(f"{rel}: '{field}' differs across revisions ({sorted(values)}) — it names the problem, so it stays the same")
+        errors.extend(_flat_errors(lineage, root))
         for rev in lineage.revisions:
-            errors.extend(_supersession_errors(lineage, rev, root))
+            if not lineage.flat:
+                errors.extend(_supersession_errors(lineage, rev, root))
             rev_rel = rev.path.relative_to(root)
             for reliance in rev.fm.get("relies_on", []):
                 if reliance["adr"] not in by_id:
@@ -146,8 +182,8 @@ _STATUS_LINE_RE = re.compile(r"^\*\*Status:\*\*", re.MULTILINE)
 
 
 def heading_errors(root: Path = ROOT) -> list[str]:
-    """Revision 0 opens with `# NNNN. <title>`, the lineage's
-    number and frontmatter title. A later revision names its own
+    """Revision 0 of a directory lineage, and every single-file record, opens with `# NNNN. <title>`, the lineage's
+    number and frontmatter title. A later revision of a directory lineage names its own
     solution in its H1, so only revision 0 is checked. No revision repeats its
     state as a `**Status:**` body line: the frontmatter `status` is the one record.
     """
@@ -156,7 +192,7 @@ def heading_errors(root: Path = ROOT) -> list[str]:
         for rev in lineage.revisions:
             rel = rev.path.relative_to(root)
             body = rev.path.read_text(encoding="utf-8").split("\n---\n", 1)[-1]
-            if rev.number == 0:
+            if rev.number == 0 or lineage.flat:
                 h1 = _H1_RE.search(body)
                 expected = f"{lineage.number}. {rev.fm['title']}"
                 if not h1 or h1.group(1) != expected:
@@ -294,13 +330,24 @@ def project_errors(root: Path = ROOT) -> list[str]:
             errors.append(f"{path.relative_to(root)}: id {fm['id']} is also used by {projects[fm['id']][0].name}")
         projects[fm["id"]] = (path, fm)
 
-    revisions = {(lineage.id, rev.label): rev for lineage in load_lineages(root) for rev in lineage.revisions}
+    by_id = {lineage.id: lineage for lineage in load_lineages(root)}
+
+    def resolve(ref: str) -> Revision | None:
+        """The revision a pin names: the lineage's file, its pending copy, or a generation of a directory lineage."""
+        m = REVISION_REF_RE.match(ref)
+        lineage = by_id.get(m.group(1))
+        return lineage.pin(m.group(2)) if lineage else None
+
+    def pin_key(ref: str) -> tuple[str, str]:
+        m = REVISION_REF_RE.match(ref)
+        rev = resolve(ref)
+        return (m.group(1), rev.label if rev else m.group(2) or "")
+
     # `decision:` only; `also_implements:` gates nothing, so it never counts as naming.
     unfinished_namers: dict[tuple[str, str], set[str]] = {}
     for pid, (_, fm) in projects.items():
         if "decision" in fm and fm["status"] != "done":
-            m = REVISION_REF_RE.match(fm["decision"])
-            unfinished_namers.setdefault((m.group(1), m.group(2)), set()).add(pid)
+            unfinished_namers.setdefault(pin_key(fm["decision"]), set()).add(pid)
     graph: dict[str, list[str]] = {}
     for pid, (path, fm) in projects.items():
         rel = path.relative_to(root)
@@ -319,15 +366,13 @@ def project_errors(root: Path = ROOT) -> list[str]:
             else:
                 graph[pid].append(target)
         for ref in fm.get("also_implements", []):
-            m = REVISION_REF_RE.match(ref)
-            rev = revisions.get((m.group(1), m.group(2)))
+            rev = resolve(ref)
             if rev is None:
                 errors.append(f"{rel}: also_implements {ref} doesn't resolve to a lineage revision")
         if "decision" not in fm:
             continue
-        m = REVISION_REF_RE.match(fm["decision"])
-        key = (m.group(1), m.group(2))
-        rev = revisions.get(key)
+        key = pin_key(fm["decision"])
+        rev = resolve(fm["decision"])
         allowed = PROJECT_DECISION_GATE[fm["status"]]
         shared = fm["status"] == "done" and bool(unfinished_namers.get(key))
         if shared:

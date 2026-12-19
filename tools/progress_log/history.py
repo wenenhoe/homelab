@@ -16,6 +16,7 @@ from progress_log import classify
 TZ = timezone(timedelta(hours=8))  # Asia/Singapore, which has no daylight saving; weeks run Monday to Sunday
 RECORD, FIELD = "\x1e", "\x1f"
 ADR_DOC = re.compile(r"^docs/decisions/(\d{4})-([^/]+)/revision-(\d+(?:-[a-z])?)\.md$")
+ADR_FLAT_DOC = re.compile(r"^docs/decisions/(\d{4})-([a-z0-9-]+?)(\.next)?\.md$")
 # What counts as a component of the homelab; one file's appearing or going is the component's.
 COMPONENTS = (
     (re.compile(r"^docker/([^/]+)/compose\.ya?ml(?:\.j2)?$"), "app"),
@@ -54,6 +55,12 @@ def _status_change(repo: Path, before: str | None, after: str, path: str) -> str
     return f"{was} → {now}" if was and now and was != now else None
 
 
+def _had_lineage_directory(repo: Path, rev: str, number: str) -> bool:
+    """Whether the tree at `rev` holds the directory of the lineage with this number: its record was converted, not added."""
+    names = git(repo, "ls-tree", "--name-only", rev, "docs/decisions/", check=False).splitlines()
+    return any(name.startswith(f"docs/decisions/{number}-") and not name.endswith(".md") for name in names)
+
+
 def _events(repo: Path, sha: str, before: str | None, files: list[tuple[str, str]]) -> list[list[str]]:
     events: list[list[str]] = []
     components: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -69,6 +76,14 @@ def _events(repo: Path, sha: str, before: str | None, files: list[tuple[str, str
         elif m := ADR_DOC.match(path):
             label = f"ADR {m.group(1)} r{m.group(3)} · {classify.humanise(m.group(2))}"
             if status == "A":
+                events.append(["adr", label, f"added ({frontmatter_status(repo, sha, path)})"])
+            elif status == "M" and (change := _status_change(repo, before, sha, path)):
+                events.append(["adr", label, change])
+        elif m := ADR_FLAT_DOC.match(path):
+            label = f"ADR {m.group(1)}{' proposal' if m.group(3) else ''} · {classify.humanise(m.group(2))}"
+            if status == "A":
+                if not m.group(3) and before and _had_lineage_directory(repo, before, m.group(1)):
+                    continue  # a lineage directory that became one file is a conversion, not a new decision
                 events.append(["adr", label, f"added ({frontmatter_status(repo, sha, path)})"])
             elif status == "M" and (change := _status_change(repo, before, sha, path)):
                 events.append(["adr", label, change])

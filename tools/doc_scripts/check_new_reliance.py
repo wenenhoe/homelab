@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 from doc_scripts.check_project_close import export_docs
-from doc_scripts.doc_frontmatter import LINEAGE_DIR_RE, REVISION_PATH_RE, ROOT
+from doc_scripts.doc_frontmatter import FLAT_PATH_RE, LINEAGE_DIR_RE, REVISION_PATH_RE, ROOT
 from doc_scripts.doc_git import base_frontmatter_loader, git
 from doc_scripts.doc_reliance import RelianceKey, added_reliances, standing_reliances
 
@@ -36,7 +36,7 @@ def base_standing(root: Path, base: str) -> set[RelianceKey]:
     paths = [
         path
         for path in git(root, "ls-tree", "-r", "--name-only", base, "docs/decisions/").splitlines()
-        if REVISION_PATH_RE.search(path) and LINEAGE_DIR_RE.match(path.split("/")[2])
+        if (REVISION_PATH_RE.search(path) and LINEAGE_DIR_RE.match(path.split("/")[2])) or (FLAT_PATH_RE.search(path) and path.count("/") == 2)
     ]
     return standing_reliances([fm for fm in (load(path) for path in paths) if fm])
 
@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         base, result = git(args.root, "merge-base", args.base, args.head).strip(), args.head
         diff = ["diff", "--name-only", "--no-renames", "-z", base, args.head]
-    if not any(REVISION_PATH_RE.search(name) for name in git(args.root, *diff).split("\0")):
+    if not any(REVISION_PATH_RE.search(name) or FLAT_PATH_RE.search(name) for name in git(args.root, *diff).split("\0")):
         print("No decision revision added or changed; no reliance to check.")
         return 0
 

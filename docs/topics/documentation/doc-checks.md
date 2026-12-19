@@ -61,7 +61,7 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Scheduled jobs | The Schedule overview table of [`scheduled-jobs.md`](../engineering/ci/scheduled-jobs.md#schedule-overview) lacks a row for a workflow with a `schedule` trigger, has a row for one without, or gives a cron that differs from the workflow's |
 | Service records | An `app_catalog` entry's `doc:` is missing, or the doc lacks a non-empty `Dependencies`, `Data`, `Exposure`, `Threat model`, `Observability`, `Disaster recovery` or `Lifecycle` section, in that order ([below](#service-records)) |
 | Fetch hosts | An entry of [`.claude/fetch-hosts.json`](../../../.claude/fetch-hosts.json) has a host the guard would not match (not lowercase, a wildcard, a path), repeats a host, has a `path_prefix` that does not start and end with `/`, or has a `for` that is not `app:<name>` (a key of `app_catalog`), `role:<name>` (a directory of `ansible/roles/`) or `path:<path>` naming something that exists. An acknowledged app is gone, has a host too, or has no reason. A host differs from the table under [Fetching a page](../engineering/hosted-sessions.md#fetching-a-page). An app with no host and no acknowledgement is a warning, not a failure, because a new host widens what the subagent can read and naming one is the maintainer's decision, which a failing run would turn into an entry written to satisfy the check ([ADR 0122 revision 2](../../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-002.md), [`doc_fetch_hosts.py`](../../../tools/doc_scripts/doc_fetch_hosts.py)) |
-| NIST alignment | An ADR linked from [`nist-800-53-alignment.md`](../security/policy/nist-800-53-alignment.md) is `superseded` |
+| NIST alignment | An ADR linked from [`nist-800-53-alignment.md`](../security/policy/nist-800-53-alignment.md) has no row under its `Reviewed at`, or its revision has risen past the row |
 | Policy flow names | A row of the [zone policy](../infra/tofu/opnsense-gateway.md#zone-policy) lacks a unique flow name, a link to that section names no flow, or a doc linking the gateway doc cites a row by number ([`doc_policy_flows.py`](../../../tools/doc_scripts/doc_policy_flows.py)) |
 
 ### Links and mentions
@@ -85,6 +85,8 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Assumptions | An `approved` or `accepted` revision has a bullet under `Assumptions` ([the gate](../../decisions/README.md#assumptions)) |
 | Weight | `weight` is not `full` or `light`, or a `light` revision has a forbidden section or exceeds `LIGHT_MAX_WORDS` ([weights](../../decisions/README.md#weights)) |
 | Superseded shape | A `superseded` revision has a section beyond [the frozen ones](../../decisions/README.md#superseded-revisions) |
+| Revision log | A [single-file record](../../decisions/README.md#single-file-records) lacks `## Revision log` as its last section, has rows that do not run from its `revision:` down to 0 or lack the columns, a date or a reason where one is required, or has a pending copy whose rows below its own differ from the file's ([`doc_log.py`](../../../tools/doc_scripts/doc_log.py)) |
+| Pending copy | A `.next.md` has no file beside it, is not one revision on from it, or a `light` record is `approved` |
 
 ### Projects
 
@@ -128,7 +130,8 @@ It checks the whole tree against the whole history on every run, so a reference 
 [`tools/doc_scripts/check_retired_numbers.py`](../../../tools/doc_scripts/check_retired_numbers.py), a local pre-commit hook like the
 drift check, so CI runs it in `pre-commit-checks`. A decision number is
 retired when its lineage was merged into another (it is that lineage's
-`former_ids`). Nothing redirects it, and the
+`former_ids`), or when its record left the set and was listed in
+[`retired-numbers.md`](../../decisions/retired-numbers.md). Nothing redirects it, and the
 drift check reads link targets, not text, so a stale
 number written as text passed it. This reads every tracked or new text file,
 code, workflows and config included, and fails on:

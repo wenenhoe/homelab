@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from fake_proxy import proxy
 from network_checks import probe, runner
 from network_checks.flow_list import FlowList, load_flow_list
 
@@ -212,6 +213,23 @@ class TestExecute:
 
         assert {flow_id: outcome.passed for flow_id, outcome in outcomes.items()} == {"open": True, "shut": False, "blocked": True, "leak": False}
         assert outcomes["leak"].message == "the attempt succeeded"
+
+    def test_a_tunnel_flow_is_sent_with_its_target_and_decided_by_the_proxys_answer(self, write_flows, fake_ssh, tmp_path):
+        def tunnel(flow_id, target, **extra):
+            return {"id": flow_id, "from": "alpha", "kind": "tunnel", "target": target, **extra}
+
+        with proxy({"pypi.org"}) as port:
+            to = {"address": "127.0.0.1", "port": port}
+            flows = [
+                tunnel("listed", "pypi.org", to=to, expect="allow"),
+                tunnel("unlisted", "example.com", to=to, expect="deny", control="listed"),
+                tunnel("listed-denied", "pypi.org", to=to, expect="deny", control="listed"),
+            ]
+            flow_list = loaded(write_flows, flows)
+            outcomes = run(flow_list, fake_ssh)
+
+        assert {flow_id: outcome.passed for flow_id, outcome in outcomes.items()} == {"listed": True, "unlisted": True, "listed-denied": False}
+        assert outcomes["unlisted"].message == "blocked: the proxy answered 403"
 
     def test_a_deny_is_failed_when_its_control_cannot_connect(self, write_flows, fake_ssh, closed_port):
         flow_list = loaded(write_flows, [flow("down", "alpha", closed_port), flow("blocked", "beta", closed_port, expect="deny", control="down")])

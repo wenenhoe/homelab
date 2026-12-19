@@ -32,7 +32,7 @@ No other zone's rules reach the zone. The management zone still reaches the Inte
 
 ## How the checks show it
 
-[`flows.yaml`](../../../tools/network_checks/flows.yaml) carries the zone with its canary at `192.168.45.8` ([`network-boundary-checks.md`](network-boundary-checks.md#the-flows-in-the-list)): its gateway DNS, time and echo, its Internet, and a deny with a control for each flow it must not have, both ways between it and every other zone, to the secrets store, the Minecraft and KMS hosts and the node. The proxy address takes its port and SSH from the desktops canary, where the play lists it as an operator host, and every other zone's canary is refused, beside that control.
+[`flows.yaml`](../../../tools/network_checks/flows.yaml) carries the zone with its canary at `192.168.45.8` ([`network-boundary-checks.md`](network-boundary-checks.md#the-flows-in-the-list)): its gateway DNS, time and echo, its Internet, and a deny with a control for each flow it must not have, both ways between it and every other zone, to the secrets store, the Minecraft and KMS hosts and the node. The proxy address takes its port and SSH from the desktops canary, where the play lists it as an operator host, and every other zone's canary is refused, beside that control. Three `tunnel` flows from the desktops canary try the proxy itself: a tunnel to each of the canary consumer's two names, and a refusal of a name it does not list ([`network-boundary-checks.md`](network-boundary-checks.md#the-tunnel-flows)).
 
 The [`egress-zone`](scratch-gateway-runs.md#the-egress-zone-run) scratch run tries them from a VM tagged 45. A scratch gateway has no proxy, so the run shows the zone and who may reach the proxy's address, not a proxy filtering a name.
 

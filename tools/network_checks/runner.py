@@ -85,6 +85,7 @@ def _spec(flow: Flow, timeout: float) -> dict[str, object]:
         "port": destination.port,
         "protocol": destination.protocol,
         "query": flow.query,
+        "target": flow.target,
         "timeout": timeout,
     }
 

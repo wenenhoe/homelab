@@ -2,7 +2,7 @@
 
 The runner sends this file on the standard input of the canary's `python3`, so it uses the standard library only
 and nothing it needs is installed on the canary. The flows come as one JSON argument, a list of objects with
-`id`, `kind`, `address`, `port`, `protocol`, `query` and `timeout`. Each result is `{"id", "status", "detail"}`:
+`id`, `kind`, `address`, `port`, `protocol`, `query`, `target` and `timeout`. Each result is `{"id", "status", "detail"}`:
 `ok` when the attempt succeeded, `failed` when it did not (refused, silent, unreachable), and `error` when the
 probe itself could not be run, which the runner counts as a failure even for a deny.
 
@@ -23,6 +23,8 @@ DNS_CLASS_IN = 1
 DNS_RESPONSE_FLAG = 0x8000
 NTP_PACKET = b"\x1b" + 47 * b"\x00"
 NTP_SERVER_MODE = 4
+TUNNEL_PORT = 443
+TUNNEL_REPLY_LIMIT = 4096
 
 
 class ProbeError(Exception):
@@ -104,7 +106,35 @@ def _ping(spec):
     return (OK, "replied") if done.returncode == 0 else (FAILED, "no reply")
 
 
-PROBES = {"connect": _connect, "dns": _dns, "ntp": _ntp, "ping": _ping}
+def _status_code(reply):
+    """The status code of the HTTP response in `reply`, or none when its first line is not a status line."""
+    parts = reply.split(b"\r\n", 1)[0].split(b" ", 2)
+    if len(parts) < 2 or not parts[0].startswith(b"HTTP/1.") or not (len(parts[1]) == 3 and parts[1].isdigit()):
+        return None
+    return int(parts[1])
+
+
+def _tunnel(spec):
+    """Ask the proxy for a tunnel to the target on port 443. A proxy answers 200 only once it has reached the target, so
+    that answer shows a tunnel and any other (a 403 for a name the consumer is not allowed) shows none."""
+    request = f"CONNECT {spec['target']}:{TUNNEL_PORT} HTTP/1.1\r\nHost: {spec['target']}:{TUNNEL_PORT}\r\nConnection: close\r\n\r\n"
+    with socket.create_connection((spec["address"], spec["port"]), timeout=spec["timeout"]) as sock:
+        sock.sendall(request.encode("ascii"))
+        reply = b""
+        while b"\r\n\r\n" not in reply and len(reply) < TUNNEL_REPLY_LIMIT:
+            chunk = sock.recv(TUNNEL_REPLY_LIMIT - len(reply))
+            if not chunk:
+                break
+            reply += chunk
+    code = _status_code(reply)
+    if code is None:
+        return (FAILED, "the reply was not an HTTP response")
+    if code == 200:
+        return (OK, "the proxy opened a tunnel")
+    return (FAILED, f"the proxy answered {code}")
+
+
+PROBES = {"connect": _connect, "dns": _dns, "ntp": _ntp, "ping": _ping, "tunnel": _tunnel}
 
 
 def probe(spec):

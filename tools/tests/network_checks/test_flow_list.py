@@ -35,6 +35,17 @@ def test_the_protocol_defaults_to_the_kinds_own(write_flows, good):
     assert by_id["time"].destination == Destination("10.2.0.1", 123, "udp")
 
 
+def test_a_tunnel_flow_names_the_proxy_and_the_name_it_asks_a_tunnel_to(write_flows, good):
+    good["flows"].append(
+        {"id": "tunnel", "from": "alpha", "to": {"address": "10.2.0.1", "port": 3128}, "kind": "tunnel", "target": "pypi.org", "expect": "allow"}
+    )
+    flow_list = load_flow_list(write_flows(good))
+
+    flow = {flow.id: flow for flow in flow_list.flows}["tunnel"]
+    assert (flow.destination, flow.target) == (Destination("10.2.0.1", 3128, "tcp"), "pypi.org")
+    assert {flow.id: flow for flow in flow_list.flows}["beta-web"].target is None
+
+
 def test_a_ping_has_no_port_or_protocol(write_flows, good):
     good["flows"].append({"id": "echo", "from": "alpha", "to": {"address": "10.2.0.1"}, "kind": "ping", "expect": "allow"})
     flow_list = load_flow_list(write_flows(good))
@@ -79,6 +90,9 @@ def test_a_destination_may_be_a_name(write_flows, good):
         pytest.param(lambda d: d["flows"][1].update(control="alpha-ssh"), "an allow and takes no `control`", id="allow-with-control"),
         pytest.param(lambda d: d["flows"][0].pop("query"), "needs a `query`", id="dns-without-query"),
         pytest.param(lambda d: d["flows"][1].update(query="host.lab"), "takes a `query` only when it is a dns flow", id="query-on-connect"),
+        pytest.param(lambda d: d["flows"][1].update(kind="tunnel"), "tunnel flow and needs a `target`", id="tunnel-without-target"),
+        pytest.param(lambda d: d["flows"][1].update(kind="tunnel", target="not a name"), "tunnel flow and needs a `target`", id="tunnel-target-shape"),
+        pytest.param(lambda d: d["flows"][1].update(target="pypi.org"), "takes a `target` only when it is a tunnel flow", id="target-on-connect"),
         pytest.param(lambda d: d["flows"][0].update(tags="smoke"), "`tags` to be a list", id="tags-not-a-list"),
     ],
 )

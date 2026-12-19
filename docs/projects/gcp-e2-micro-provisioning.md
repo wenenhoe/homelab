@@ -28,7 +28,7 @@ pass ([ADR 0043 (Host hardening baseline)](../decisions/0043-host-hardening-base
 and credentials the host holds
 ([ADR 0047 (First-credential bootstrap)](../decisions/0047-first-credential-bootstrap.md)).
 
-This project runs standalone. The module's layout follows Tofu's root module
+This project runs standalone. The e2-micro lives in a project other than the landing VM's, whose service account may create and delete any instance in its own project ([ADR 0056 (Workstation credentials)](../decisions/0056-workstation-credentials.md)). The module's layout follows Tofu's root module
 ([`vm-provisioning.md`](../topics/infra/vm-provisioning.md#tofu-project)).
 Its credentials follow
 [ADR 0048 (Tofu credentials)](../decisions/0048-tofu-credentials.md),
@@ -59,8 +59,8 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Agent handoff
 
-- **Allowed to change:** documentation only until ADR 0073 is `approved`.
-- **Must not change:** the Proxmox modules under `tofu/modules/` and the inventory generator in `tools/tofu_inventory/`, or any credential or state file in a commit.
+- **Allowed to change:** documentation only until ADR 0073 is `approved`. The spike that settles its assumptions runs by hand in a project made for it, and what it finds is recorded in the ADR.
+- **Must not change:** the Proxmox modules under `tofu/modules/`, or any credential or state file in a commit. Stage 2 changes the inventory generator in `tools/tofu_inventory/` only to include the e2-micro, and no other stage does.
 - **Required checks:** `pre-commit run --all-files`.
 
 ## Risks
@@ -72,6 +72,10 @@ Stage status is `Not started`, `In progress`, or `Done`.
   `tofu/` ([`vm-provisioning.md`](../topics/infra/vm-provisioning.md#tofu-project)).
 - The off-site monitor cannot be rebuilt if the GCP account's recovery
   factors are lost with the site; tracked as an assumption in ADR 0073.
+- A landing VM built as an `e2-micro` in a free-tier region draws on the same hours as the
+  monitor if both billing accounts are one, and the monitor alone uses most of a month.
+  Landing then falls to a billed `e2-small` or to another cloud, which is
+  [`vm-lifecycle-tofu.md`](vm-lifecycle-tofu.md)'s and ADR 0056's to settle.
 
 ## Open items
 

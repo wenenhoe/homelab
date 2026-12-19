@@ -34,7 +34,7 @@ Requires Python >=3.14 for the unparenthesized `except A, B:` below
 earlier versions.
 
 Uses hvac for the OpenBao client - see
-docs/decisions/0104-which-client-library-each-external-service-uses/revision-000.md. No
+docs/decisions/0104-python-client-libraries.md. No
 paramiko/SSH involved here, unlike secret_store.py/openbao_utils/bootstrap.py:
 this runs directly on `security` itself (see OPENBAO_BASE_URL below),
 so there's no remote root-cert fetch to make: the certificate is

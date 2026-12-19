@@ -2,7 +2,7 @@
 
 One bot, one group chat with [Topics](https://telegram.org/blog/topics-in-groups-collectible-usernames)
 enabled, a different topic per concern — see
-[ADR 0011 (Alert routing)](../../decisions/0011-alert-routing-and-noise/revision-000.md) for why.
+[ADR 0011 (Alert routing)](../../decisions/0011-alert-routing.md) for why.
 The backup and relay failures share the Backups topic, as two halves of the
 same disaster-recovery path; both kinds of certificate failure share Certs:
 

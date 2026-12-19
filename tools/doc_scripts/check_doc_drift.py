@@ -91,6 +91,8 @@ def check_doc_indexes() -> None:
         for doc in sorted(base.rglob("*.md") if recursive else base.glob("*.md")):
             if doc.name == "README.md" or is_template(doc.name) or doc.relative_to(ROOT).as_posix() in GENERATED_VIEWS:
                 continue
+            if FLAT_PATH_RE.search(doc.relative_to(ROOT).as_posix()):
+                continue  # a decision record is listed by the generated decision index, not by its directory's README
             rel = doc.relative_to(base).as_posix()
             if rel not in index:
                 fail(f"{label}/README.md: {rel} exists but isn't linked in its index")

@@ -57,7 +57,7 @@ Observable conditions that mean this project is done.
 
 A project that introduces a system (an app, a service a role deploys, or an
 external dependency) adds one line per section of its service record
-([ADR 0100](../decisions/0100-recording-how-a-system-is-integrated/revision-000.md)),
+([ADR 0100](../decisions/0100-recording-a-system-s-integration.md)),
 and replaces the placeholder path with a link to the record:
 
 - [ ] `Dependencies` of `docs/topics/<group>/<system>.md` states what it needs and what needs it.

@@ -39,14 +39,14 @@ copy ([`molecule-fixtures.md`](../testing/molecule-fixtures.md)).
 `secret/data/hosts/<hostname>/<concern>/<name>` mirrors
 `host_vars/<hostname>.yaml`; `secret/data/hosts/all/<concern>/<name>`
 mirrors `group_vars/all/*.yaml` — see
-[ADR 0021 (Ownerless secret paths)](../../decisions/0021-secret-path-layout-for-secrets-with-no-host-owner/revision-000.md)
+[ADR 0021 (Ownerless secret paths)](../../decisions/0021-ownerless-secret-paths.md)
 for why the split follows the inventory structure. Cloud provider
 credentials are the one exception, on their own top-level
 `secret/data/cloud_credentials/{leaf,rotation}/*` family instead of
 under any host, since they anticipate a consumer split
 (deploy-only vs. rotation-only identity) that `hosts/*` has no reason
-to model — see [ADR 0021 (Ownerless secret paths)](../../decisions/0021-secret-path-layout-for-secrets-with-no-host-owner/revision-000.md)
-and [ADR 0023 (Cloud credential logic reuse)](../../decisions/0023-reusing-cloud-credential-logic-with-the-secrets-store/revision-000.md).
+to model — see [ADR 0021 (Ownerless secret paths)](../../decisions/0021-ownerless-secret-paths.md)
+and [ADR 0023 (Cloud credential logic reuse)](../../decisions/0023-cloud-credential-logic-reuse.md).
 
 ## systemd units
 
@@ -68,13 +68,13 @@ handler exists (see
 One Telegram topic per concern, shared across whichever apps alert
 into it (Beszel, backups, cert-renewal all route through the
 same scheme) rather than one topic per app — see
-[ADR 0011 (Alert routing)](../../decisions/0011-alert-routing-and-noise/revision-000.md) and
+[ADR 0011 (Alert routing)](../../decisions/0011-alert-routing.md) and
 [`telegram-notifications.md`](../monitoring/telegram-notifications.md) for the
 concern → topic mapping itself.
 
 ## Role inputs
 
-A role declares what it reads in `meta/argument_specs.yml`, one spec for each entry point that a role, a playbook or a scenario calls: the `tasks_from` file without its extension, `main` when there is none ([ADR 0125 (Role and scenario design)](../../decisions/0125-how-ansible-roles-and-scenarios-are-shaped/revision-000.md)). Ansible checks a spec at its entry point and nothing at one the file does not name, so [`test_role_call_specs.py`](../../../ansible/tests/test_role_call_specs.py) reads every `include_role`, `import_role`, play `roles:` entry and role dependency and fails on a call at an entry point with no spec. `ansible-lint` fails a role with no spec file and checks the format of each one ([`pre-commit.md`](pre-commit.md)).
+A role declares what it reads in `meta/argument_specs.yml`, one spec for each entry point that a role, a playbook or a scenario calls: the `tasks_from` file without its extension, `main` when there is none ([ADR 0125 (Role and scenario design)](../../decisions/0125-role-and-scenario-design.md)). Ansible checks a spec at its entry point and nothing at one the file does not name, so [`test_role_call_specs.py`](../../../ansible/tests/test_role_call_specs.py) reads every `include_role`, `import_role`, play `roles:` entry and role dependency and fails on a call at an entry point with no spec. `ansible-lint` fails a role with no spec file and checks the format of each one ([`pre-commit.md`](pre-commit.md)).
 
 A spec declares:
 
@@ -123,7 +123,7 @@ A playbook holds its hosts, order, tags and guards, and calls roles for the work
 
 Tests under `ansible/tests/` and `tools/tests/` are written pytest-native
 and run with `uv run pytest ansible/tests/ tools/tests/ -n auto --dist worksteal`; the choice is in
-[ADR 0069 (Python test style)](../../decisions/0069-how-python-unit-tests-are-written-and-run/revision-000.md).
+[ADR 0069 (Python test style)](../../decisions/0069-python-test-style.md).
 Which behaviours get a test, what each kind of test asserts and how coverage
 is read are in [`python-tests.md`](../testing/python-tests.md); this section is
 how a test is written.
@@ -179,7 +179,7 @@ how a test is written.
   so a `match=` regex can't pass on the path instead of the message.
 - **Test doubles.** A test chooses a double in this
   order, from
-  [ADR 0070 (Test doubles binding)](../../decisions/0070-what-a-unit-tests-doubles-are-bound-to/revision-000.md).
+  [ADR 0070 (Test doubles binding)](../../decisions/0070-test-doubles-binding.md).
   The real object when it builds without I/O (a `requests.Response`, a
   `subprocess.CompletedProcess`, an SDK model object). When the object
   also does I/O (a session, a client, a channel), the real one with only
@@ -226,7 +226,7 @@ how a test is written.
 
 Bats tests under `tools/tests/shell/` cover the shell scripts that decide an
 outcome worth protecting; the choice is
-[ADR 0086 (Shell script tests)](../../decisions/0086-testing-the-control-flow-of-shell-scripts/revision-000.md),
+[ADR 0086 (Shell script tests)](../../decisions/0086-shell-script-tests.md),
 and how to run them and what the harness does is in
 [`shell-tests.md`](../testing/shell-tests.md).
 

@@ -19,7 +19,7 @@ reason, `waiting on` the projects it depends on that still exist, or `waiting
 on` its decision revision, named by its short name, when that is not yet
 approved; more than one are joined with a semicolon. `—` means nothing does, so a not-started project with
 `—` can be started. Neither cell is stored, per
-[ADR 0082 (Choosing the next project)](decisions/0082-choosing-which-project-to-take-up-next/revision-002.md).
+[ADR 0082 (Choosing the next project)](decisions/0082-choosing-the-next-project.md).
 
 **Covers**, in every table of projects, is the project's `summary:`.
 

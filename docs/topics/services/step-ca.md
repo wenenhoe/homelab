@@ -20,7 +20,7 @@ restart with an already-initialized `data` volume keeps its identity. The
 duration update runs on every start, so a changed
 `STEP_CA_DEFAULT_CERT_DURATION` reaches a CA whose config already exists;
 a failed update stops the script before `exec step-ca`. See
-[ADR 0007 (Internal CA initialization)](../../decisions/0007-internal-ca-initialization-and-identity-persistence/revision-000.md)
+[ADR 0007 (Internal CA initialization)](../../decisions/0007-internal-ca-initialization.md)
 for why: the stock auto-init can't keep the CA's own password and the
 provisioner's password independent, and has no flag for claim
 durations.
@@ -29,7 +29,7 @@ The script is mounted read-only from the stack directory, not seeded into a volu
 
 The claim duration itself is set to 240h, not step-ca's own 24h
 default — see
-[ADR 0008 (Internal certificate lifetime)](../../decisions/0008-internal-certificate-lifetime/revision-001.md).
+[ADR 0008 (Internal certificate lifetime)](../../decisions/0008-internal-certificate-lifetime.md).
 The heartbeat margin bounds how short it can go
 ([`gatus.md`](../monitoring/gatus.md#the-cert-renewer-liveness-push)). A renewal
 keeps the lifetime of the certificate it renews, so a certificate issued under an

@@ -11,8 +11,8 @@ related: [ADR-0045, ADR-0050, ADR-0051, ADR-0053, ADR-0054, ADR-0055, ADR-0116]
 # Where should the coding-agent host run: on the node, or on a cloud instance?
 
 The coding-agent host is planned as a VM in VLAN 30 on the Proxmox node
-([ADR 0051](../decisions/0051-coding-agent-execution-isolation/revision-000.md),
-[ADR 0053](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md)).
+([ADR 0051](../decisions/0051-coding-agent-isolation.md),
+[ADR 0053](../decisions/0053-coding-agent-network-reach.md)).
 It is the largest single host the node would take on
 ([`node-capacity.md`](node-capacity.md)), and a cloud instance could host it
 instead. Its isolation, egress, management and access each rest on where it
@@ -31,10 +31,10 @@ runs, so the placement is decided before the stages that build it.
   question is therefore how to be ready for that case at the least cost, and the
   stages that build the host can wait for it.
 - **An own host is not the only place.**
-  [ADR 0122](../decisions/0122-where-coding-agent-work-is-built-and-tried/revision-000.md)
+  [ADR 0122](../decisions/0122-where-coding-agent-work-runs.md)
   lets the provider's cloud sessions do this work too, and keeps an own host as
   the fallback. This question is about that host.
-- **It already runs on demand.** [ADR 0054](../decisions/0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md)
+- **It already runs on demand.** [ADR 0054](../decisions/0054-untrusted-host-management.md)
   starts it when the maintainer wants the agent and rebuilds it from its Tofu
   definition each time, so it need not exist between sessions. That fits an
   instance created for a session, and it does not need an always-on cloud host.
@@ -42,7 +42,7 @@ runs, so the placement is decided before the stages that build it.
   on a hypervisor shared with the rest of the lab. A cloud instance shares none of
   that hypervisor and sits in another provider's account.
 - **Egress.** The coding-agent zone reaches the Internet only through the
-  untrusted-tier proxy of [ADR 0116](../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md),
+  untrusted-tier proxy of [ADR 0116](../decisions/0116-egress-for-default-deny-zones.md),
   which filters by destination name. A cloud network filters by address, so a
   host there still needs a filtering proxy beside it. The untrusted-tier proxy
   also serves the DMZ, so it cannot leave with the coding-agent host unless the
@@ -68,7 +68,7 @@ runs, so the placement is decided before the stages that build it.
   keeps a credential that can write to GitHub off the host, and
   `deliver_series` runs only where `CLAUDE_CODE_REMOTE` is `true`, which
   describes a machine that is thrown away. A host built for each session fits
-  that, and [ADR 0056 (Workstation credentials)](../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md)
+  that, and [ADR 0056 (Workstation credentials)](../decisions/0056-workstation-credentials.md)
   uses the same shape for the host that lands a change when Gatehouse is down.
 - **The proxy beside the agent.** ADR 0053 keeps the allowlist on a VM the
   agent cannot reach. A proxy on the same VM, run as another user, can be made
@@ -107,7 +107,7 @@ runs, so the placement is decided before the stages that build it.
   list when the choice is made. The allowance therefore decides little about the
   cost of this host; it matters for Wazuh, which runs all month.
 - **Who else wants it.** The security-event pipeline of
-  [ADR 0045](../decisions/0045-security-event-collection-and-alerting/revision-000.md)
+  [ADR 0045](../decisions/0045-security-event-pipeline.md)
   plans the same allowance for Wazuh, at a size now being considered of 2 OCPU
   and 8 GB. Wazuh's documented minimum for a single-node stack is 4 cores and
   8 GB, so 2 OCPU is half the cores. ADR 0045 holds whether it is adequate as an

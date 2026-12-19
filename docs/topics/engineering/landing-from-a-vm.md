@@ -1,6 +1,6 @@
 # Landing from a VM
 
-`tools/land_from_vm` lands a series from a VM built for the run, so the maintainer's laptop holds no GitHub push credential and no `gh` login ([ADR 0056 (Workstation credentials)](../../decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md)). It is the path while [Gatehouse](../../projects/gatehouse.md) is not built, and the path when it is down. It builds the VM with [`vm-lifecycle.md`](vm-lifecycle.md) and runs [`land_series`](landing-a-series.md) on it.
+`tools/land_from_vm` lands a series from a VM built for the run, so the maintainer's laptop holds no GitHub push credential and no `gh` login ([ADR 0056 (Workstation credentials)](../../decisions/0056-workstation-credentials.md)). It is the path while [Gatehouse](../../projects/gatehouse.md) is not built, and the path when it is down. It builds the VM with [`vm-lifecycle.md`](vm-lifecycle.md) and runs [`land_series`](landing-a-series.md) on it.
 
 ## What it needs
 
@@ -45,5 +45,5 @@ What that gives up: a layer that fails CI stops the run with the earlier layers 
 
 ## What is not covered
 
-- The private security repository. It takes an mbox file with `git am`, not a series, and its path is Gatehouse's profile for it ([ADR 0114 (Remote series landing)](../../decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md)).
+- The private security repository. It takes an mbox file with `git am`, not a series, and its path is Gatehouse's profile for it ([ADR 0114 (Remote series landing)](../../decisions/0114-remote-series-landing.md)).
 - The terminal's size is taken when the session starts, and a resize is not followed.

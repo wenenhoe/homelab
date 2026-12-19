@@ -225,7 +225,7 @@ def weight_errors(root: Path = ROOT) -> list[str]:
             for heading in LIGHT_FORBIDDEN_SECTIONS:
                 if re.search(rf"^## {re.escape(heading)}\s*$", body, re.MULTILINE):
                     errors.append(f"{rel}: weight: light has a '## {heading}' section — a decision that needs one is a full revision")
-            words = len(body.split())
+            words = len(body.split("## Revision log")[0].split())  # the log is the file's record of its history, not its content
             if words > LIGHT_MAX_WORDS:
                 errors.append(
                     f"{rel}: weight: light runs to {words} words, over the {LIGHT_MAX_WORDS} a light revision may hold — make it a full revision or cut it"

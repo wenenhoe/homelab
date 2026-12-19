@@ -36,21 +36,21 @@ allowed_paths:
   - docker/openbao/policies/vault-bootstrap.hcl
   - ansible/roles/secrets/**
   - tools/utils/repo.py
-  - docs/decisions/0018-unsealing-the-secrets-store-after-restart/revision-001.md
-  - docs/decisions/0028-doc-metadata-and-governance/revision-000.md
-  - docs/decisions/0047-first-credential-bootstrap-for-automated-processes/revision-000.md
-  - docs/decisions/0050-agent-authored-changes-reaching-production/revision-000.md
-  - docs/decisions/0054-managing-an-untrusted-host-from-the-cd-agent/revision-000.md
-  - docs/decisions/0056-credentials-held-by-the-maintainer-workstation/revision-000.md
-  - docs/decisions/0058-where-operator-work-runs/revision-000.md
-  - docs/decisions/0061-where-automated-code-review-runs-and-what-it-may-write/revision-001.md
-  - docs/decisions/0064-where-the-code-behind-ci-and-documentation-checks-lives/revision-000.md
-  - docs/decisions/0074-following-one-automation-job-with-another-under-a-different-identity/revision-000.md
-  - docs/decisions/0076-keeping-what-production-runs-apart-from-work-in-progress/revision-000.md
-  - docs/decisions/0080-approved-decisions-resting-on-unfinished-ones/revision-000.md
-  - docs/decisions/0102-knowing-what-a-tofu-change-will-do/revision-000.md
-  - docs/decisions/0114-landing-a-series-from-a-device-other-than-the-laptop/revision-000.md
-  - docs/decisions/0044-prod-automation-trigger-and-execution/revision-000*.md
+  - docs/decisions/0018-secrets-store-unsealing.next.md
+  - docs/decisions/0028-doc-metadata.md
+  - docs/decisions/0047-first-credential-bootstrap.md
+  - docs/decisions/0050-agent-changes-to-production.md
+  - docs/decisions/0054-untrusted-host-management.md
+  - docs/decisions/0056-workstation-credentials.md
+  - docs/decisions/0058-operator-work-host.md
+  - docs/decisions/0061-automated-code-review.md
+  - docs/decisions/0064-ci-and-doc-check-code.md
+  - docs/decisions/0074-job-chaining.md
+  - docs/decisions/0076-branch-separation.md
+  - docs/decisions/0080-reliance-on-working-decisions.md
+  - docs/decisions/0102-tofu-change-review.md
+  - docs/decisions/0114-remote-series-landing.md
+  - docs/decisions/0044-cd-agent-trigger.md
   - docs/decisions/README.md
   - docs/topics/security/openbao/backup-restore.md
   - tools/tests/utils/**
@@ -66,8 +66,8 @@ Replaces manual `ansible-playbook` deploys and rotation runs with a
 dedicated automation host that runs a self-hosted forge: it mirrors the repository, and its scheduler starts each job on a runner that holds only that job's identity. The second half of the
 OpenBao+CD-agent migration this repo originally scoped together —
 OpenBao itself is done; see ADRs
-[0111](../decisions/0111-recovering-the-secrets-store-from-total-loss/revision-000.md) and 0018 through
-[0026](../decisions/0026-detecting-reads-of-high-value-secrets/revision-000.md)
+[0111](../decisions/0111-secrets-store-recovery.md) and 0018 through
+[0026](../decisions/0026-high-value-secret-read-alerts.md)
 and the `security/openbao/` docs for that half.
 
 This is the first of two projects in the `pull-based-cd` initiative; [`cd-agent-controller-approle-retirement.md`](cd-agent-controller-approle-retirement.md) retires `controller`'s standing AppRole once the forge runs the jobs. The host and its AppRoles are one project because the host cannot run a job before its credentials are delivered, and the credentials are delivered to a host that exists.
@@ -80,12 +80,12 @@ Not in: the rest of `tools/` beyond the paths in `allowed_paths`; the `tools/` n
 
 ## Decision
 
-Implements [ADR 0044 revision 0 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md), `working`: it now puts the jobs on a self-hosted forge on its own VM. This project is a draft plan until that revision is `approved`, and its stages are read again against it, in particular the host and the role.
+Implements [ADR 0044 revision 0 (CD agent trigger)](../decisions/0044-cd-agent-trigger.md), `working`: it now puts the jobs on a self-hosted forge on its own VM. This project is a draft plan until that revision is `approved`, and its stages are read again against it, in particular the host and the role.
 
-It also implements [ADR 0020 revision 001 (Automation identity scope)](../decisions/0020-automation-identity-and-access-scope/revision-001.md), `approved`, and [ADR 0022 revision 1 (Controller TLS trust)](../decisions/0022-controller-trust-in-the-secrets-store-tls/revision-001.md), which are set `accepted` in the pull request that closes the project.
+It also implements [ADR 0020 revision 001 (Automation identity scope)](../decisions/0020-automation-identity-scope.next.md), `approved`, and [ADR 0022 revision 1 (Controller TLS trust)](../decisions/0022-controller-tls-trust.next.md), which are set `accepted` in the pull request that closes the project.
 
 It carries out the `secret_id` handoff of
-[ADR 0047 (First-credential bootstrap)](../decisions/0047-first-credential-bootstrap-for-automated-processes/revision-000.md),
+[ADR 0047 (First-credential bootstrap)](../decisions/0047-first-credential-bootstrap.md),
 `approved`: a response-wrapped value requested through `vault-bootstrap`,
 carried on SSH stdin and unwrapped once on the CD forge. The wrapping call
 needs the `vault-bootstrap` AppRole's `secret_id`, typed at a hidden prompt,
@@ -110,12 +110,12 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ### Stage 1 — The forge role and the jobs
 
-Implements [ADR 0044 revision 0 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md). A dedicated VM with a fixed IP, in none of `managed_hosts`, `app_hosts`, or `patched_hosts`, applied from the operator host and never a target of the deploy job. The role installs the forge with one account and a pull mirror of the repository's default branch, fetched anonymously, with Actions enabled on the mirror. Each job identity has its own runner process, its own unprivileged OS user, a sandboxed unit and a label only that runner takes, and is registered to the one repository. Each job is a workflow in the mirror with `run:` steps only: deploy on a push to the mirror, the others on a `schedule`, with `concurrency` and `cancel-in-progress: false` as the lock. The record of the last commit deployed and the retry of a failed one stay repo code under `tools/` with unit tests ([ADR 0064 (CI and doc check code)](../decisions/0064-where-the-code-behind-ci-and-documentation-checks-lives/revision-000.md)); how much of `tools/cd_agent/` remains is decided here. A sync is started by the mirror's interval or by a timer that calls the sync API as a user whose token has `write:repository` and which owns nothing else. A check fails a workflow that has an unqualified `uses:`. The inventory group and a provisioning playbook apply the role, which refuses to run when the machine it runs on is the CD forge. Chains between jobs are [`cd-agent-job-ssh-keys.md`](cd-agent-job-ssh-keys.md)'s. The `credential-expiry` job replaces the weekly user timer on `controller` (`tools/cloud_credentials/systemd/`), running as a weekly schedule on this always-on host.
+Implements [ADR 0044 revision 0 (CD agent trigger)](../decisions/0044-cd-agent-trigger.md). A dedicated VM with a fixed IP, in none of `managed_hosts`, `app_hosts`, or `patched_hosts`, applied from the operator host and never a target of the deploy job. The role installs the forge with one account and a pull mirror of the repository's default branch, fetched anonymously, with Actions enabled on the mirror. Each job identity has its own runner process, its own unprivileged OS user, a sandboxed unit and a label only that runner takes, and is registered to the one repository. Each job is a workflow in the mirror with `run:` steps only: deploy on a push to the mirror, the others on a `schedule`, with `concurrency` and `cancel-in-progress: false` as the lock. The record of the last commit deployed and the retry of a failed one stay repo code under `tools/` with unit tests ([ADR 0064 (CI and doc check code)](../decisions/0064-ci-and-doc-check-code.md)); how much of `tools/cd_agent/` remains is decided here. A sync is started by the mirror's interval or by a timer that calls the sync API as a user whose token has `write:repository` and which owns nothing else. A check fails a workflow that has an unqualified `uses:`. The inventory group and a provisioning playbook apply the role, which refuses to run when the machine it runs on is the CD forge. Chains between jobs are [`cd-agent-job-ssh-keys.md`](cd-agent-job-ssh-keys.md)'s. The `credential-expiry` job replaces the weekly user timer on `controller` (`tools/cloud_credentials/systemd/`), running as a weekly schedule on this always-on host.
 
 ### Stage 2 — AppRoles
 
 Four CIDR-bound AppRoles, per the
-[decision](../decisions/0020-automation-identity-and-access-scope/revision-001.md):
+[decision](../decisions/0020-automation-identity-scope.next.md):
 `cd-agent-deploy` (read on `hosts/*` and `cloud_credentials/leaf/*`,
 `create` but not `update` on `hosts/*`), `cd-agent-rotation`
 (create/update on both `cloud_credentials/leaf/*` and
@@ -149,8 +149,8 @@ and `openbao-controller-secret-id`. See
 ### Stage 4 — Root cert trust
 
 A job has no SSH key to `security`, so it cannot fetch step-ca's root cert
-as [revision 0](../decisions/0022-controller-trust-in-the-secrets-store-tls/revision-000.md)
-does. [Revision 1](../decisions/0022-controller-trust-in-the-secrets-store-tls/revision-001.md)
+as [revision 0](../decisions/0022-controller-tls-trust.md)
+does. [Revision 1](../decisions/0022-controller-tls-trust.next.md)
 has the root, which is public, delivered to each job's credentials directory
 as `step-ca-root.crt`. `cloud_credentials` uses it when it exists, and a run of
 the `secrets` role that has both that file and a freshly fetched root fails
@@ -159,7 +159,7 @@ is set `accepted` in the PR that closes the project.
 
 ### Stage 5 — The host
 
-The CD forge VM in VLAN 25, VMIDs 250 to 299, next to the operator host, with the role applied and `sshd` accepted from the operator host alone. Its address is fixed when the VM is declared and is what the AppRoles bind to. The `flows.yaml` entries are the laptop and operator host to the forge's HTTPS port, the forge to GitHub for the mirror, and the runners to the managed hosts, OpenBao and the cloud APIs, each with a deny control from the zones that must not reach it. It has a certificate from step-ca, a name in BIND9 and a backup: the forge is a host of the catalog's backup pipeline ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)), with the pipeline's roles applied from the operator host and not by `deploy.yaml`, an identity on `storage` scoped to its own prefix, and its cloud targets, transfer cap and retention set from a dump measured on the forge. The checks to run on the node are [below](#stage-5-checks-on-the-node). The `credential-expiry` heartbeat endpoint is declared with the host (see Open items).
+The CD forge VM in VLAN 25, VMIDs 250 to 299, next to the operator host, with the role applied and `sshd` accepted from the operator host alone. Its address is fixed when the VM is declared and is what the AppRoles bind to. The `flows.yaml` entries are the laptop and operator host to the forge's HTTPS port, the forge to GitHub for the mirror, and the runners to the managed hosts, OpenBao and the cloud APIs, each with a deny control from the zones that must not reach it. It has a certificate from step-ca, a name in BIND9 and a backup: the forge is a host of the catalog's backup pipeline ([ADR 0044 (CD agent trigger)](../decisions/0044-cd-agent-trigger.md)), with the pipeline's roles applied from the operator host and not by `deploy.yaml`, an identity on `storage` scoped to its own prefix, and its cloud targets, transfer cap and retention set from a dump measured on the forge. The checks to run on the node are [below](#stage-5-checks-on-the-node). The `credential-expiry` heartbeat endpoint is declared with the host (see Open items).
 
 #### Stage 5 checks on the node
 
@@ -254,7 +254,7 @@ rm -f "$hdr" "$HOME"/forge-before.txt "$HOME"/forge-after.txt "$HOME"/forge-dige
 unset hdr forge image
 ```
 
-The forge's listing and image paths are those of its REST API and registry; confirm them against the documentation of the pinned version before the run, as [ADR 0044](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md) requires of every line the build rests on. When the forge is built, promote this check to a topic doc ([closing checklist](README.md#closing-checklist)).
+The forge's listing and image paths are those of its REST API and registry; confirm them against the documentation of the pinned version before the run, as [ADR 0044](../decisions/0044-cd-agent-trigger.md) requires of every line the build rests on. When the forge is built, promote this check to a topic doc ([closing checklist](README.md#closing-checklist)).
 
 ### Stage 6 — Delivery and rotation
 
@@ -262,7 +262,7 @@ For one job: request a wrapped `secret_id` for its AppRole, send the
 wrapping token to the CD forge over SSH stdin, unwrap it there into the job's
 `0400` file, and write the other three files, which are not secret, beside
 it. A job's second `secret_id`, such as `cd-agent-deploy`'s for
-`redeploy-storage` ([ADR 0074 (Job chaining)](../decisions/0074-following-one-automation-job-with-another-under-a-different-identity/revision-000.md)),
+`redeploy-storage` ([ADR 0074 (Job chaining)](../decisions/0074-job-chaining.md)),
 is the same command for another job's directory. The files and their names
 are in
 [`openbao-cd-agent-approles.md`](../topics/security/openbao/openbao-cd-agent-approles.md).
@@ -281,7 +281,7 @@ credentials change, on any suspected exposure, and every 90 days. The
 - [ ] Each runner's credential files are readable only by its own user, verified in the role's Molecule verify.
 - [ ] A runner takes only the jobs of its own label, and a workflow with an unqualified `uses:` fails the check, verified.
 - [ ] The role converges idempotently.
-- [ ] The host's effective apt configuration passes the checks in [`host-hardening.md`](../topics/infra/host-hardening.md#verifying-a-host); the last project to close that names [ADR 0043 (Host hardening baseline)](../decisions/0043-host-os-hardening-baseline/revision-000.md) sets it `accepted`.
+- [ ] The host's effective apt configuration passes the checks in [`host-hardening.md`](../topics/infra/host-hardening.md#verifying-a-host); the last project to close that names [ADR 0043 (Host hardening baseline)](../decisions/0043-host-hardening-baseline.md) sets it `accepted`.
 - [ ] The mirror syncs from GitHub, and a push to `main` reaches a job within the latency ADR 0044's assumptions settle, verified.
 - [ ] The repositories and registry blobs have a backup, and a restore is shown.
 - [ ] All four AppRoles exist with the policies in ADR 0020 revision 001.
@@ -306,17 +306,17 @@ credentials change, on any suspected exposure, and every 90 days. The
 
 - A wrapping token has a short lifetime, so a delivery that stalls between the wrap and the unwrap has to be repeated.
 - A wrong file name or mode breaks a job on its next run, so the command verifies each file before it reports success.
-- The forge is a system whose patch releases follow severity, on a host that holds production credentials ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)).
+- The forge is a system whose patch releases follow severity, on a host that holds production credentials ([ADR 0044 (CD agent trigger)](../decisions/0044-cd-agent-trigger.md)).
 
 ## Open items
 
 - The assumptions of ADR 0044 are settled in the decision, not here: the registry over TLS, the mirror's latency from GitHub, and the VM's size and backup. This is a draft plan until it is `approved`, and the stages are read again then.
 - `allowed_paths` still names the files of the agent built so far (`ansible/roles/cd_agent/**`, `tools/cd_agent/**` and the rest). The paths of the forge's role and playbook are set when building starts.
 - The `cd_agent` role, its runner and the topic docs that describe them are built and on `main`, and no host runs them. What happens to them once the forge's role replaces them is decided in Stage 1.
-- Token lifetime is a project decision ([ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md)).
-- The VM goes in VLAN 25, VMIDs 250 to 299, next to the operator host, built after VM 401's retirement frees memory. Its memory is not measured: the agent's 2 to 4 GB plus the forge, a runner for each job identity and disk for registry blobs; the open node-capacity exploration has the sums by allocation and [`node-checks.md`](../topics/infra/node-checks.md#a-measured-memory-run) the run that measures it. The coding-agent host keeps no path to it ([ADR 0053 (Coding-agent network reach)](../decisions/0053-network-reach-of-the-coding-agent-host/revision-000.md)). Traffic between two hosts in one VLAN is switched without reaching OPNsense, so the `sshd` source restriction to the operator host is enforced on the VM itself, not at the firewall.
+- Token lifetime is a project decision ([ADR 0044 (CD agent trigger)](../decisions/0044-cd-agent-trigger.md)).
+- The VM goes in VLAN 25, VMIDs 250 to 299, next to the operator host, built after VM 401's retirement frees memory. Its memory is not measured: the agent's 2 to 4 GB plus the forge, a runner for each job identity and disk for registry blobs; the open node-capacity exploration has the sums by allocation and [`node-checks.md`](../topics/infra/node-checks.md#a-measured-memory-run) the run that measures it. The coding-agent host keeps no path to it ([ADR 0053 (Coding-agent network reach)](../decisions/0053-coding-agent-network-reach.md)). Traffic between two hosts in one VLAN is switched without reaching OPNsense, so the `sshd` source restriction to the operator host is enforced on the VM itself, not at the firewall.
 - The OpenBao snapshot push joins the jobs on this host once `cd-agent-snapshot` exists (Stage 2); it needs a native `rclone`, not Docker, which the role installs.
-- Each job's heartbeat uses ADR 0072's mechanism, pushed by a step on success only ([ADR 0072 (Job heartbeats)](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)). The `credential-expiry` job's endpoint is not declared, because one nothing pushes to alerts once its interval passes; add it with the host. That edit touches `main.yaml`, the secret catalog and the inventory group's variables, which this project's `allowed_paths` must then name.
+- Each job's heartbeat uses ADR 0072's mechanism, pushed by a step on success only ([ADR 0072 (Job heartbeats)](../decisions/0072-job-heartbeats.md)). The `credential-expiry` job's endpoint is not declared, because one nothing pushes to alerts once its interval passes; add it with the host. That edit touches `main.yaml`, the secret catalog and the inventory group's variables, which this project's `allowed_paths` must then name.
 - The deploy, maintenance and credential-expiry jobs cannot log in to OpenBao yet; what is missing is delivering each job's credentials, which Stage 6 does. Applying the role before that is settled starts jobs that fail on every run.
 - Whether `deploy.yaml`'s `localhost` plays run under the runner unit's sandbox, which makes the filesystem read-only outside the job's state directory, is not confirmed.
 - The OpenBao snapshot write keys are rotated by hand with `create_snapshot_write_keys.py --rotate`: the `rotation` job runs `rotate_leaf_keys.py`, which does not include them, and the expiry check only warns. Adding them is a small change to that script and `rotation.md`. The `cd-agent-rotation` policy already grants write on the whole leaf tier, and `snapshot-push.sh` reads the keys from OpenBao on every run, so a rotation needs no redeploy. Do it when the `rotation` job goes live, so its first run exercises it; this project's `allowed_paths`, if it gains any, must then name both files.
@@ -325,7 +325,7 @@ credentials change, on any suspected exposure, and every 90 days. The
   [`cd-agent-job-ssh-keys.md`](cd-agent-job-ssh-keys.md).
 - The `credential-expiry` job's Gatus push token is a file the host needs besides the four credential files. Whether the delivery command also writes it is not decided.
 - What reminds the maintainer that a 90-day rotation is due is not decided. The `credential-expiry` job cannot read the `secret_id`'s age, since its policy grants no `auth/approle` capability.
-- [ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md) is revised when the CD forge first applies the OPNsense gateway's play ([`opnsense-drift-check.md`](opnsense-drift-check.md) is the first scheduled apply): the credentials file is then no longer only on the host that runs Tofu, and the snapshot token ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md)) is a fourth credential held beside it.
+- [ADR 0048 (Tofu credentials)](../decisions/0048-tofu-credentials.md) is revised when the CD forge first applies the OPNsense gateway's play ([`opnsense-drift-check.md`](opnsense-drift-check.md) is the first scheduled apply): the credentials file is then no longer only on the host that runs Tofu, and the snapshot token ([`opnsense-gateway.md`](../topics/infra/tofu/opnsense-gateway.md)) is a fourth credential held beside it.
 
 ## Closing checklist
 

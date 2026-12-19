@@ -2,7 +2,7 @@
 
 Gives `controller` its own AppRole so day-to-day operation stops
 depending on the initial root token. See
-[ADR 0020 (Automation identity scope)](../../../decisions/0020-automation-identity-and-access-scope/revision-000.md)
+[ADR 0020 (Automation identity scope)](../../../decisions/0020-automation-identity-scope.md)
 for the design this implements.
 
 ## Why a runbook, not an Ansible role
@@ -72,7 +72,7 @@ root cert; [`deployment.md`](deployment.md) covers init and unseal, the one
 place that doesn't use it. `-tls-server-name` is required:
 the leaf cert has no IP SAN, so dialing `127.0.0.1` needs the real SAN
 supplied explicitly (see
-[ADR 0106 (Operator bao CLI access)](../../../decisions/0106-operator-access-to-the-openbao-cli/revision-000.md#context)).
+[ADR 0106 (Operator bao CLI access)](../../../decisions/0106-operator-bao-cli-access.md#context)).
 
 1. **Enable the KV v2 engine**, if not already present (`bao secrets
    list` shows nothing at `secret/` on a fresh Vault):
@@ -112,7 +112,7 @@ supplied explicitly (see
    | Parameters | Why |
    | :--- | :--- |
    | `token_ttl`, `token_max_ttl` (non-renewable) | Covers a full `deploy.yaml` run without a leaked token outliving it by much. A run that needs longer logs in again; no renewal path is added to a role that [its retirement](../../../projects/cd-agent-controller-approle-retirement.md) deletes. |
-   | `secret_id_ttl` | The same rotation cadence as every leaf and rotation credential ([ADR 0109 (Cloud credential expiry)](../../../decisions/0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md)). `cd_agent`'s never-expiring shape suits an always-on host, not a laptop; [re-issuing](#re-issuing-the-secret-id) by hand joins a routine already kept. |
+   | `secret_id_ttl` | The same rotation cadence as every leaf and rotation credential ([ADR 0109 (Cloud credential expiry)](../../../decisions/0109-cloud-credential-expiry.md)). `cd_agent`'s never-expiring shape suits an always-on host, not a laptop; [re-issuing](#re-issuing-the-secret-id) by hand joins a routine already kept. |
    | `secret_id_num_uses=0` (unlimited) | The number of `ansible-playbook` runs in that window can't be predicted. |
 
 5. **Generate `role_id` and `secret_id`:**

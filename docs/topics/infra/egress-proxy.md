@@ -1,6 +1,6 @@
 # Egress proxy
 
-How a host in a zone that denies direct Internet access reaches the few destinations it needs: through a filtering forward proxy in its own VLAN, the egress zone. [ADR 0116 (Egress for default-deny zones)](../../decisions/0116-internet-egress-for-hosts-in-default-deny-zones/revision-000.md) holds the reasoning. This page is what the repository builds of it.
+How a host in a zone that denies direct Internet access reaches the few destinations it needs: through a filtering forward proxy in its own VLAN, the egress zone. [ADR 0116 (Egress for default-deny zones)](../../decisions/0116-egress-for-default-deny-zones.md) holds the reasoning. This page is what the repository builds of it.
 
 ```mermaid
 flowchart LR

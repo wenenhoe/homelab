@@ -3,7 +3,7 @@
 Reference tables for everything under `ansible/`. For the `deploy.yaml`
 play-by-play and role responsibilities during a deploy, see
 [`deployment-flow.md`](deployment-flow.md). See
-[ADR 0001 (Host config from repo)](../../decisions/0001-host-configuration-reproducible-from-repo/revision-000.md) for
+[ADR 0001 (Host config from repo)](../../decisions/0001-host-config-from-repo.md) for
 why every host is Ansible-managed rather than configured by hand.
 
 ## Playbooks
@@ -16,7 +16,7 @@ why every host is Ansible-managed rather than configured by hand.
 | `playbooks/cd-agent.yaml` | `inventory/inventory.yaml` | Provisions the CD agent host (`cd_agent`) from the operator host: `cd_agent` role, which refuses to run on the agent itself. See [`cd-agent-host.md`](cd-agent-host.md). |
 | `playbooks/operator-host.yaml` | `inventory/inventory.yaml` | Configures the operator host (`operator_host`) from itself over a local connection: `operator_host` role, which refuses any machine that does not hold the host's address, then `qemu_guest_agent`. See [`operator-host.md`](../infra/operator-host.md). |
 | `playbooks/cleanup.yaml` | `inventory/inventory.yaml` | Tears down stacks that are deployed/running on a host but no longer listed in its `compose_apps`, with a keep/delete policy for their on-disk content and named Docker volumes. See [`cleanup.md`](cleanup.md). |
-| `playbooks/maintenance.yaml` | `inventory/inventory.yaml` | Server maintenance on `patched_hosts`, one host at a time: `apt` and `fwupd` updates with reboots if required (never on a host with `patch_reboot_allowed: false`, such as `security`, since a reboot seals OpenBao, [ADR 0018](../../decisions/0018-unsealing-the-secrets-store-after-restart/revision-000.md)), the guest agent on `network_infra`, then `host_hardening`, then a prune of the Docker images no container uses on `managed_hosts` ([`docker-daemon.md`](docker-daemon.md#pruning-images)). |
+| `playbooks/maintenance.yaml` | `inventory/inventory.yaml` | Server maintenance on `patched_hosts`, one host at a time: `apt` and `fwupd` updates with reboots if required (never on a host with `patch_reboot_allowed: false`, such as `security`, since a reboot seals OpenBao, [ADR 0018](../../decisions/0018-secrets-store-unsealing.md)), the guest agent on `network_infra`, then `host_hardening`, then a prune of the Docker images no container uses on `managed_hosts` ([`docker-daemon.md`](docker-daemon.md#pruning-images)). |
 | `playbooks/network-infra.yaml` | `inventory/inventory.yaml` | Configures Tailscale on `network_infra`, one host at a time: the `tailscale_node` role, which joins a logged-out node with the key in `TAILSCALE_AUTHKEY`. A check run is `-e network_infra_check=true`. See [`network-infra.md`](../infra/network-infra.md#tailscale-node-configuration). |
 | `playbooks/restore.yaml` | `inventory/inventory.yaml` | Restores one app's named volume(s) from a decrypted backup archive. See [`restore.md`](../disaster-recovery/restore.md). |
 | `playbooks/restore-discovery-setup.yaml` | `inventory/inventory.yaml` | Controller-only: renders the batch-restore manifest + read-only `rclone.conf` `restore_all.py` uses. See [`restore.md`](../disaster-recovery/restore.md). |

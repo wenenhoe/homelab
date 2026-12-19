@@ -37,7 +37,7 @@ A finding never does. The job is skipped, and so passes, on a pull request that 
 
 No misconfiguration scanner covers `tofu/`: Checkov has no checks for the
 `bpg/proxmox` resources it declares, so `tofu validate` in `pr-checks.yml` and the
-`.tftest.hcl` suites are its checks ([ADR 0038](../../../decisions/0038-iac-misconfiguration-scanning/revision-000.md)).
+`.tftest.hcl` suites are its checks ([ADR 0038](../../../decisions/0038-iac-misconfiguration-scanning.md)).
 
 ## Secret scanning on pull requests
 
@@ -98,7 +98,7 @@ A weekly job in the private `homelab-security` repo's own CI (it ticks daily, an
 the first tick of each week runs it) scans every image
 this repo deploys, ranks what it finds, and keeps the results there. It is
 decided in
-[ADR 0071 (Image vulnerability assessment)](../../../decisions/0071-assessing-the-vulnerabilities-of-deployed-container-images/revision-000.md).
+[ADR 0071 (Image vulnerability assessment)](../../../decisions/0071-image-vulnerability-assessment.md).
 This repo's part is the inventory it reads and the rule that no result lands
 here.
 

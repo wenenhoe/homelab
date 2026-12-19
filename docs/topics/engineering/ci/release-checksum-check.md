@@ -2,7 +2,7 @@
 
 Check that each pinned release hash is the publisher's. How it fits the pipeline is in [CI: PR Checks](pipeline.md); the scheduled-job overview is in [`scheduled-jobs.md`](scheduled-jobs.md).
 
-Each downloaded release this repo pins by sha256 (uv, rclone, the OpenBao CLI and the OPNsense image) must have the hash its publisher signed, attested or lists, whoever copied it in ([ADR 0107 (Pinned artifact provenance)](../../../decisions/0107-knowing-a-pinned-artifact-is-the-publishers/revision-001.md)).
+Each downloaded release this repo pins by sha256 (uv, rclone, the OpenBao CLI and the OPNsense image) must have the hash its publisher signed, attested or lists, whoever copied it in ([ADR 0107 (Pinned artifact provenance)](../../../decisions/0107-pinned-artifact-provenance.md)).
 
 | Runs in | When |
 | :--- | :--- |

@@ -853,7 +853,7 @@
       addLabels: ["automerge-candidate"],
     },
     // Renovate only labels. `renovate-automerge.yml` reads the label and the pull request, and Renovate's own
-    // automerge stays off (docs/decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md).
+    // automerge stays off (docs/decisions/0108-images-a-deploy-runs.next.md).
     {
       matchDatasources: ["docker"],
       matchUpdateTypes: ["patch"],

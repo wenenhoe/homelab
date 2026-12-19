@@ -2,7 +2,7 @@
 
 Check that the licence of every pinned dependency is one the repository may adopt, and still the one on record. How it fits the pipeline is in [CI: PR Checks](pipeline.md).
 
-The rule is [ADR 0090 (Adopted software licences)](../../../decisions/0090-licences-of-adopted-software/revision-000.md): software the repository deploys, installs or runs in its tooling and CI carries an OSI-approved licence, read from the upstream source repository the pin comes from. Copyleft is allowed, a licence file that is not recognised counts as not approved, and a hosted service the repository consumes without running its code is outside the rule.
+The rule is [ADR 0090 (Adopted software licences)](../../../decisions/0090-adopted-software-licences.md): software the repository deploys, installs or runs in its tooling and CI carries an OSI-approved licence, read from the upstream source repository the pin comes from. Copyleft is allowed, a licence file that is not recognised counts as not approved, and a hosted service the repository consumes without running its code is outside the rule.
 
 | Runs in | When |
 | :--- | :--- |

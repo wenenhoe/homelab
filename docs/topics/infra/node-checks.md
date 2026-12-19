@@ -57,7 +57,7 @@ rm -rf "$out"; unset out
 
 ## The source address `storage` sees
 
-A key that [ADR 0075 (Job SSH identity)](../../decisions/0075-giving-an-automation-job-its-own-ssh-identity/revision-000.md) authorizes with `from=` is accepted only from the address `storage` sees. The management VLAN's gateway does not translate addresses between zones ([`opnsense-gateway.md`](tofu/opnsense-gateway.md): outbound NAT is automatic and only the WAN uses it), so the address should be the connecting host's own. The check reads it from `storage`'s side.
+A key that [ADR 0075 (Job SSH identity)](../../decisions/0075-job-ssh-identity.md) authorizes with `from=` is accepted only from the address `storage` sees. The management VLAN's gateway does not translate addresses between zones ([`opnsense-gateway.md`](tofu/opnsense-gateway.md): outbound NAT is automatic and only the WAN uses it), so the address should be the connecting host's own. The check reads it from `storage`'s side.
 
 Run it from a host in VLAN 25 that holds a key `storage` accepts: the operator host (`192.168.25.2`, [`operator-host.md`](operator-host.md)) with the shared key, and the CD forge VM with its job's key once both exist. The gateway has to admit the host to port 22 of `storage`, which [`flows.yaml`](../../../tools/network_checks/flows.yaml) declares or does not. `storage`'s admin user is `storeadmin` ([`main.tf`](../../../tofu/main.tf)). Set the values:
 

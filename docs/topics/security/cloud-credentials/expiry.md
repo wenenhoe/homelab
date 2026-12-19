@@ -5,7 +5,7 @@ How the cloud credentials expire and how `check_credential_expiry.py` warns befo
 ## Credential expiry
 
 Every credential, leaf and rotation, expires after 90 days
-([ADR 0109 (Cloud credential expiry)](../../../decisions/0109-knowing-a-cloud-credential-is-about-to-expire/revision-000.md)).
+([ADR 0109 (Cloud credential expiry)](../../../decisions/0109-cloud-credential-expiry.md)).
 Every create and rotate call sets it; no flag is needed.
 
 | Credential | Enforced by | Read back with |
@@ -52,7 +52,7 @@ Token* (made under *My Profile > API Tokens*), a different category from the
 Any non-fresh result posts to the `Backups` topic (as `telegram-notify-cloud-sync` does,
 [`telegram-notifications.md`](../../monitoring/telegram-notifications.md)), with the
 `telegram-token` and `telegram-chat-id` every consumer reads from OpenBao
-([ADR 0021 (Ownerless secret paths)](../../../decisions/0021-secret-path-layout-for-secrets-with-no-host-owner/revision-000.md)).
+([ADR 0021 (Ownerless secret paths)](../../../decisions/0021-ownerless-secret-paths.md)).
 It calls `sendMessage` directly, since the `telegram_notify` role deploys only to
 `managed_hosts` and `controller` is not one. An all-fresh run posts nothing.
 

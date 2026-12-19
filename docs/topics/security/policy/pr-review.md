@@ -1,6 +1,6 @@
 # Pull Request Review
 
-A pull request in this repo is reviewed when the maintainer asks for one. The review runs in `homelab-security`'s CI with a coding agent and its output is a private Issue there; this repo receives nothing from it. The decision is [ADR 0061 revision 1 (Automated code review)](../../../decisions/0061-where-automated-code-review-runs-and-what-it-may-write/revision-001.md), and the rule that keeps output off this repo's surfaces is [`docs/README.md#public-repo`](../../../README.md#public-repo).
+A pull request in this repo is reviewed when the maintainer asks for one. The review runs in `homelab-security`'s CI with a coding agent and its output is a private Issue there; this repo receives nothing from it. The decision is [ADR 0061 revision 1 (Automated code review)](../../../decisions/0061-automated-code-review.md), and the rule that keeps output off this repo's surfaces is [`docs/README.md#public-repo`](../../../README.md#public-repo).
 
 ## Requesting a review
 

@@ -29,7 +29,7 @@ Every `ansible-playbook playbooks/deploy.yaml` run and every
 `tools/cloud_credentials/*.py` invocation authenticates this way.
 `controller`'s AppRole has no CIDR bind — a laptop has no stable
 address to bind to
-([ADR 0020 (Automation identity scope)](../decisions/0020-automation-identity-and-access-scope/revision-000.md)).
+([ADR 0020 (Automation identity scope)](../decisions/0020-automation-identity-scope.md)).
 
 ## Cloud credential rotation & the rotation read-watcher
 
@@ -58,11 +58,11 @@ flowchart LR
 The R2 admin token is the one rotation credential accepted as
 master-equivalent rather than narrowly scoped — Cloudflare's API can't
 mint a scoped delegate for it
-([ADR 0110 (R2 admin token custody)](../decisions/0110-the-r2-admin-token-as-the-rotation-credential/revision-000.md)).
+([ADR 0110 (R2 admin token custody)](../decisions/0110-r2-admin-token-custody.md)).
 The read-watcher's per-read alert is the compensating control. It covers
 the R2 token's path and the B2 application key's and OCI client secret's
 beside it, and runs its own least-privilege AppRole
-([ADR 0026 (High-value secret read alerts)](../decisions/0026-detecting-reads-of-high-value-secrets/revision-001.md))
+([ADR 0026 (High-value secret read alerts)](../decisions/0026-high-value-secret-read-alerts.md))
 rather than reusing `controller`'s broader one — a compromised
 `controller` AppRole still can't read any of those paths silently.
 

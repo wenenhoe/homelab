@@ -24,17 +24,17 @@ allowed_paths:
 
 # CD Agent Chained Jobs, Rotation and Job SSH Keys
 
-Carries out [ADR 0074 (Job chaining)](../decisions/0074-following-one-automation-job-with-another-under-a-different-identity/revision-000.md): one CD forge job starting another that holds different credentials, and the first chain it exists for, a monthly leaf-credential rotation followed by a redeploy of `storage`. It also carries out [ADR 0075 (Job SSH identity)](../decisions/0075-giving-an-automation-job-its-own-ssh-identity/revision-000.md): a job that reaches hosts holds its own key instead of the shared infrastructure key, which `redeploy-storage` needs. It is staged because the chaining mechanism lands with the forge's workflows first, the jobs that use it wait on credentials another project delivers, and the key is generated before `storage` authorizes it.
+Carries out [ADR 0074 (Job chaining)](../decisions/0074-job-chaining.md): one CD forge job starting another that holds different credentials, and the first chain it exists for, a monthly leaf-credential rotation followed by a redeploy of `storage`. It also carries out [ADR 0075 (Job SSH identity)](../decisions/0075-job-ssh-identity.md): a job that reaches hosts holds its own key instead of the shared infrastructure key, which `redeploy-storage` needs. It is staged because the chaining mechanism lands with the forge's workflows first, the jobs that use it wait on credentials another project delivers, and the key is generated before `storage` authorizes it.
 
 ## Scope
 
 In: chaining between jobs with `needs`, and the check on the workflows that guards it; the rotation job and `redeploy-storage` as workflows; a native `rclone` on the CD forge; key generation by the forge's role, the inventory reading a job's key, and authorizing the public half on `storage` for `redeploy-storage`.
 
-Not in: the AppRoles and their delivery ([`cd-agent.md`](cd-agent.md)); rotating the three rotation-tier credentials, which stays human-attended; failure alerts ([ADR 0072 (Job heartbeats)](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)); moving `deploy` off the shared key; an SSH certificate authority.
+Not in: the AppRoles and their delivery ([`cd-agent.md`](cd-agent.md)); rotating the three rotation-tier credentials, which stays human-attended; failure alerts ([ADR 0072 (Job heartbeats)](../decisions/0072-job-heartbeats.md)); moving `deploy` off the shared key; an SSH certificate authority.
 
 ## Decision
 
-Implements [ADR 0074 (Job chaining)](../decisions/0074-following-one-automation-job-with-another-under-a-different-identity/revision-000.md), `working`: chains are now `needs` between runners on the forge of [ADR 0044 (CD agent trigger)](../decisions/0044-prod-automation-trigger-and-execution/revision-000.md), so this project is a draft plan and its stages are read again against both. It also carries out [ADR 0075 (Job SSH identity)](../decisions/0075-giving-an-automation-job-its-own-ssh-identity/revision-000.md), `working` with one open assumption (`storage` sees the agent as `192.168.25.3`), named in `also_implements:`. Stages 3 and 4 do not start before that revision is `approved`, and Stage 3 is where its assumption is checked. Closing this project needs both revisions `accepted`.
+Implements [ADR 0074 (Job chaining)](../decisions/0074-job-chaining.md), `working`: chains are now `needs` between runners on the forge of [ADR 0044 (CD agent trigger)](../decisions/0044-cd-agent-trigger.md), so this project is a draft plan and its stages are read again against both. It also carries out [ADR 0075 (Job SSH identity)](../decisions/0075-job-ssh-identity.md), `working` with one open assumption (`storage` sees the agent as `192.168.25.3`), named in `also_implements:`. Stages 3 and 4 do not start before that revision is `approved`, and Stage 3 is where its assumption is checked. Closing this project needs both revisions `accepted`.
 
 ## Execution plan
 
@@ -51,7 +51,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 
 ### Stage 2 — rotation and `redeploy-storage`
 
-Rotation covers the six leaf credentials only, as rotate-and-revoke: `create_leaf_keys --rotate both` per provider creates a new key, verifies it over rclone, and only then revokes the old one ([ADR 0023 (Cloud credential logic reuse)](../decisions/0023-reusing-cloud-credential-logic-with-the-secrets-store/revision-000.md)). The three rotation-tier credentials stay human-attended, with the credential expiry check as the prompt: B2's is minted from a master key the code never stores, R2's needs a token minted in the Console first, and OCI's is a hard cutover with no rollback ([`rotation.md`](../topics/security/cloud-credentials/rotation.md)).
+Rotation covers the six leaf credentials only, as rotate-and-revoke: `create_leaf_keys --rotate both` per provider creates a new key, verifies it over rclone, and only then revokes the old one ([ADR 0023 (Cloud credential logic reuse)](../decisions/0023-cloud-credential-logic-reuse.md)). The three rotation-tier credentials stay human-attended, with the credential expiry check as the prompt: B2's is minted from a master key the code never stores, R2's needs a token minted in the Console first, and OCI's is a hard cutover with no rollback ([`rotation.md`](../topics/security/cloud-credentials/rotation.md)).
 
 `storage` takes the write leaf only when `deploy.yaml` re-renders its `rclone.conf`, and the deploy job acts only on a changed commit, so `redeploy-storage` follows the rotation job. It runs `deploy.yaml --limit storage,localhost` without waiting for a new commit, as its own user. Rotation is scheduled for the 8th at 02:00, so the redeploy finishes before `cloud_sync`'s 06:00 run and clear of the maintenance runs. The host needs a native `rclone` at the version `cloud_sync` uses, since the verification follows production's request sequence.
 

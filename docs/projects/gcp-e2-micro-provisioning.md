@@ -24,19 +24,19 @@ The GCP project, billing budget, provisioning identity, and the Tofu
 module that creates one e2-micro and its network rules. Not in scope:
 the monitoring stack and Tailscale route
 ([`off-site-monitoring.md`](off-site-monitoring.md)), the host hardening
-pass ([ADR 0043 (Host hardening baseline)](../decisions/0043-host-os-hardening-baseline/revision-000.md)),
+pass ([ADR 0043 (Host hardening baseline)](../decisions/0043-host-hardening-baseline.md)),
 and credentials the host holds
-([ADR 0047 (First-credential bootstrap)](../decisions/0047-first-credential-bootstrap-for-automated-processes/revision-000.md)).
+([ADR 0047 (First-credential bootstrap)](../decisions/0047-first-credential-bootstrap.md)).
 
 This project runs standalone. The module's layout follows Tofu's root module
 ([`vm-provisioning.md`](../topics/infra/vm-provisioning.md#tofu-project)).
 Its credentials follow
-[ADR 0048 (Tofu credentials)](../decisions/0048-where-tofu-credentials-live/revision-000.md),
+[ADR 0048 (Tofu credentials)](../decisions/0048-tofu-credentials.md),
 which keeps Tofu's credentials in a file on the Tofu host.
 
 ## Decision
 
-Implements [ADR 0073 (Off-site cloud auth)](../decisions/0073-how-provisioning-authenticates-to-the-off-site-cloud/revision-000.md),
+Implements [ADR 0073 (Off-site cloud auth)](../decisions/0073-off-site-cloud-auth.md),
 still `working`, so this project is `not-started` or `de-risking` until the revision is `approved`.
 
 ## Execution plan
@@ -79,7 +79,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
   `tofu/`.
 - Whether the free-tier instance's external address is billed. Google's
   free-tier page says it is not; confirm on the billing view.
-- The instance's resident memory with Beszel and Gatus running, and its monthly egress, which [ADR 0049 (Site-loss monitoring)](../decisions/0049-monitoring-that-survives-loss-of-the-site/revision-000.md) leaves open.
+- The instance's resident memory with Beszel and Gatus running, and its monthly egress, which [ADR 0049 (Site-loss monitoring)](../decisions/0049-site-loss-monitoring.md) leaves open.
 
 ## Closing checklist
 

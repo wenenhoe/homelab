@@ -1,7 +1,7 @@
 """The registry of licences: one entry for each pin the repository holds.
 
 An entry names the SPDX expression the pin's publisher states and where it was read
-(docs/decisions/0090-licences-of-adopted-software/revision-000.md):
+(docs/decisions/0090-adopted-software-licences.md):
 
 - A file source is the licence file on the default branch of the upstream
   repository the pin comes from, and the text in it must be the licence the entry

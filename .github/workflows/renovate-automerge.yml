@@ -3,7 +3,7 @@ name: Renovate automerge verdict
 # Reads each Renovate pull request that Renovate's rules labelled `automerge-candidate` and either enables GitHub's
 # auto-merge for it or labels it `needs-manual-review`. GitHub then merges it when the required checks pass.
 # See docs/topics/engineering/ci/renovate.md and
-# docs/decisions/0108-which-images-a-deploy-runs-and-where-they-come-from/revision-001.md.
+# docs/decisions/0108-images-a-deploy-runs.next.md.
 # It runs for every base branch, as every pull request workflow does (ADR 0076); a pull request into another
 # branch than `maintenance` is reported as not a candidate and left alone.
 on:  # yamllint disable-line rule:truthy

@@ -63,7 +63,7 @@ runs, so the placement is decided before the stages that build it.
   account would control a session on the host. Whether remote control works
   against a self-hosted host, what credential it leaves there, and how a
   series leaves it (a cloud session sends a file to the user; a remote
-  control session may not) are not known.
+  control session may not) were tried; see "What the trials showed".
 - **What leaves the host.** A series is the only thing that has to. ADR 0050
   keeps a credential that can write to GitHub off the host, and
   `deliver_series` runs only where `CLAUDE_CODE_REMOTE` is `true`, which
@@ -80,7 +80,8 @@ runs, so the placement is decided before the stages that build it.
   Code's sandbox filters by domain through a proxy outside the sandbox and
   can take its settings from a root-owned file the agent cannot edit, which
   protects the commands it runs and not the Claude process itself. The path of
-  that file and its precedence are to be checked. What a bypass would leak from
+  that file was checked and its precedence over a user file was not; see
+  "What the trials showed". What a bypass would leak from
   a host that holds no credential and a public repository is the Claude token,
   so a short-lived or narrowly scoped one would shrink the loss.
 - **The cloud allowance.** Oracle's documented Always Free Ampere allowance is
@@ -177,14 +178,63 @@ runs, so the placement is decided before the stages that build it.
   the Wazuh competition for it, at a monthly cost and the same Arm64 and
   credential questions if it is Arm.
 
+## What the trials showed
+
+The maintainer ran these on an emulated arm64 guest (Ubuntu 24.04, Claude Code
+2.1.352 for `linux-arm64`), because no Ampere capacity could be had. Emulation
+shows what runs on the architecture, not how fast. Capacity was not shown by it.
+
+- **Arm64 sandbox.** `bwrap` runs, the dependency check passes, and Claude Code
+  installs and signs in with the documented installer. On Ubuntu 24.04 the
+  kernel setting that restricts unprivileged user namespaces is on, so the
+  AppArmor profile for `bwrap` is what lets the sandbox start.
+- **A root-owned settings file.** Claude Code read
+  `/etc/claude-code/managed-settings.json`, and the agent's account could not
+  write it, move it, or add a file beside it. Whether it outranks a conflicting
+  value in the agent's own settings was not tested.
+- **Remote control.** `claude remote-control` ran on the guest, appeared in the
+  provider's web app, and answered prompts sent from there. It opens no listener
+  beyond one on loopback owned by the Claude process, and it kept its session
+  for longer than the three minutes the documentation gives for a refused
+  connection while it reached the provider only through a proxy that allowed a
+  single host, `api.anthropic.com`. Refusals of telemetry and connector hosts did
+  not end it.
+- **What it leaves on the host.** The login is a credential file in the agent's
+  home, readable by the agent's user. From the agent's sandboxed shell an open
+  of that file was refused, while `test -r` said it was readable, so a
+  permission check is no evidence. A file outside the project and its decoy
+  token could be read through the file tool after a permission prompt, so the
+  prompt was the only gate. Whether the file tool reads the credential file was
+  not tested. Remote control also synced the account's skills and plugins into
+  the agent's home, including executable scripts, so the account's own skill
+  set is part of what the host runs.
+- **How a series leaves.** A file written in the session was offered as a
+  download in the web app, and so was one named `.series`. `CLAUDE_CODE_REMOTE`
+  was not set in the session, so `deliver_series` would refuse to run there
+  until the host sets it on purpose.
+- **A same-VM proxy under another user.** With `nftables` dropping every packet
+  the agent's user sends except on loopback, a forwarder under another user was
+  the agent's only way out: direct connections and IPv6 were refused, and
+  unsetting the proxy variables did not help. The agent could still resolve
+  names through the local resolver. An account in the `docker` group reached
+  the network anyway, since the daemon makes the connection as root, so the rule
+  covers an agent without root-equivalent access and a container runtime needs
+  one that is rootless.
+- **What a name allowlist cannot tell.** `api.anthropic.com` is one name for
+  every account, so allowing it leaves a path to any account's API, the
+  attacker's own included. This holds for a proxy on the node as much as for one
+  in the cloud.
+- **Capacity.** The first attempt to create 2 OCPU and 8 GB in the account's
+  home region returned "out of host capacity". A count over several days has not
+  been taken, so capacity is neither shown nor ruled out.
+
 ## Leaning
 
-Nothing is chosen. The trials below are the next step, and they need an Oracle
-account and an instance, which only the maintainer can create; the results are
-recorded here as facts, whichever way they come out, and a measured state of a
-live host that shows a gap is placed by
+Nothing is chosen. The trials above leave Arm64, remote control and the
+same-VM proxy shown to work on a test instance, and the capacity count is the
+open one. A measured state of a live host that shows a gap is placed by
 [the classification](../topics/security/policy/data-classification.md#placing-information).
-If they pass, the leaning is:
+If the count passes, the leaning is:
 
 An instance created for each session, if Arm64 and capacity are shown to work, since
 the host already runs on demand and the node has no room for it. The stages that
@@ -201,16 +251,11 @@ own token. That is a smaller claim than ADR 0053 makes, and it would need a
 revision of it.
 
 Capacity is now the larger risk than the allowance: a session costs cents when
-billed, but a destroyed instance may not come back. Two cheap trials settle it
-before any stage is built: create the instance and run the sandbox's dependency
-check on it, and repeat the creation at several times of day. If creation fails
+billed, but a destroyed instance may not come back. Repeating the creation at
+several times of day settles it before any stage is built. If creation fails
 often, the stopped instance and the small paid instance are the options to
 reopen.
 
-The same instance can answer the three claims the options above rest on, and
-none of them needs more than the instance: whether remote control works on it,
-what credential it leaves there and how a series leaves; whether `nftables`
-rules that match the owning user make a proxy under another user the only way
-out, and whether they hold once the agent's account is in a group that is root
-in effect; and where Claude Code reads a root-owned settings file from and
-which settings it takes over the agent's own.
+Still to test on an instance: whether a managed setting outranks a conflicting
+value in the agent's own settings, whether the file tool can read the Claude
+login, and a count of creation attempts across days.

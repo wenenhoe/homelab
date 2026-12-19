@@ -18,13 +18,13 @@ supersedes: 0
 [0020](revision-000.md) gives `controller`
 one broad AppRole because it's the only automation identity that
 exists today. [ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)
-adds a dedicated automation host (`cd_agent`) that becomes the sole
+adds a dedicated automation host that becomes the sole
 path to prod deploys and takes over the rotation and credential expiry jobs
 [0023](../0023-reusing-cloud-credential-logic-with-the-secrets-store/revision-000.md) schedules.
-`cd_agent` runs four categories of unattended, prod-touching work
+The automation host runs four categories of unattended, prod-touching work
 (deploy/maintenance, credential rotation, the credential expiry check, and the
 OpenBao snapshot push) that don't need the same access to each other's
-material, so one broad identity stops being the right shape. ADR 0044 gives each job its own timer and
+material, so one broad identity stops being the right shape. ADR 0044 gives each job its own schedule and
 its own Unix user, and requires the host to have a fixed address, unlike
 the controller's AppRole today, which has no CIDR binding.
 
@@ -45,7 +45,7 @@ This table shows what each of the four AppRoles reaches, as this revision decide
 | `cd-agent-credential-expiry` | Read on `secret/data/cloud_credentials/leaf/*`, `secret/data/cloud_credentials/rotation/*` and `secret/data/hosts/all/telegram/*` | Writing or rotating anything |
 | `cd-agent-snapshot` | Read on `sys/storage/raft/snapshot` and six named paths under `secret/data/cloud_credentials/leaf/` | The rest of `leaf/*` |
 
-Four AppRoles, all bound to `cd_agent`'s fixed LAN IP via
+Four AppRoles, all bound to the automation host's fixed LAN IP via
 `secret_id_bound_cidrs` and `token_bound_cidrs`:
 
 - `cd-agent-deploy` — read on `secret/data/hosts/*` and
@@ -86,24 +86,24 @@ Four AppRoles, all bound to `cd_agent`'s fixed LAN IP via
   to pull the whole database.
 
 All four AppRoles live on the same host, so the CIDR bind separates
-`cd_agent` from everything else on the network, not the jobs from each
+the automation host from everything else on the network, not the jobs from each
 other. Each job runs as its own Unix user ([ADR 0044 (CD agent trigger)](../0044-prod-automation-trigger-and-execution/revision-000.md)),
 so a compromised job process cannot read another job's `secret_id`. The
 AppRoles stay separate so the policies differ as well as the files;
 root on the host can read all of them.
 
-Each `cd_agent` job authenticates fresh per invocation: a
+Each job on the automation host authenticates fresh per invocation: a
 short-lived token per run, not one long-lived token held in memory
 between runs. The `secret_id` is the credential that persists on
-`cd_agent` (`secret_id_num_uses: 0`, no expiry), as a plain `0400` file
+the automation host (`secret_id_num_uses: 0`, no expiry), as a plain `0400` file
 owned by that job's user. A single-use `secret_id` would mean
 re-issuing it every run, which defeats the point of a durable bootstrap
 secret for an always-on box. It carries the same on-disk exposure as
 any other cached credential in this repo; the CIDR bind and narrow
 policy limit its blast radius, not its use-count.
 
-Each `secret_id` is generated once during `cd_agent`'s own provisioning
-and delivered response-wrapped, unwrapped on `cd_agent` itself, so the
+Each `secret_id` is generated once during the automation host's own provisioning
+and delivered response-wrapped, unwrapped on the automation host itself, so the
 raw value is only ever written to its `0400` file. Until the
 controller's AppRole is retired, the operator host requests the wrapped
 value through `vault-bootstrap` ([ADR 0025 (Admin without root token)](../0025-admin-capability-without-a-standing-root-token/revision-000.md)),
@@ -128,7 +128,7 @@ drill), narrowly scoped and short-lived, never persisted to disk.
   alert names `cd-agent-credential-expiry` as the role. That alert is accepted
   as the weekly signal that the check ran.
 - The snapshot role downloads the whole raft database, sealed under a
-  key that is not on `cd_agent`, and GPG-encrypts it again before it
+  key that is not on the automation host, and GPG-encrypts it again before it
   leaves; its protection rests on the unseal keys never being there.
 - The snapshot job pushes with a native `rclone`, not the throwaway
   container the manual script uses. Access to the Docker socket is
@@ -137,13 +137,13 @@ drill), narrowly scoped and short-lived, never persisted to disk.
 - Until the snapshot job exists, the manual script keeps using
   `controller`'s AppRole ([ADR 0111 (Secrets store recovery)](../0111-recovering-the-secrets-store-from-total-loss/revision-000.md)),
   so that AppRole cannot be deleted before this one is live.
-- Token lifetime (`token_ttl`) per `cd_agent` invocation is a project
+- Token lifetime (`token_ttl`) per job invocation is a project
   decision, bounded below by the longest job run and kept short enough
   that a leaked token from one run doesn't outlive it by much.
-- `secret_id` rotation cadence for `cd_agent`'s four AppRoles is a
-  project decision too: re-running `cd_agent`'s own provisioning is the
+- `secret_id` rotation cadence for the four AppRoles is a
+  project decision too: re-running the automation host's own provisioning is the
   natural mechanism, matching this repo's human-attended pattern for
   cloud rotation-key bootstrap.
-- If `cd_agent`'s LAN IP ever changes, every AppRole's CIDR bind needs
+- If the automation host's LAN IP ever changes, every AppRole's CIDR bind needs
   updating — a manual step, not something the agent's own jobs could
   safely do (it would be the job editing its own trust boundary).

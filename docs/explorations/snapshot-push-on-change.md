@@ -42,7 +42,7 @@ follow the change, without one push per secret when a rotation touches six?
 - The snapshot job's AppRole can save a snapshot and read six named leaf paths;
   it cannot write to the store ([ADR 0020](../decisions/0020-automation-identity-and-access-scope/revision-001.md)).
   Whatever notices a change must reach the CD agent without gaining that access.
-- The `cd_agent` host is not built yet. Until it is, the push is a manual run
+- The CD host is not built yet. Until it is, the push is a manual run
   from `controller`.
 - A job that stops running is noticed by its heartbeat
   ([ADR 0072](../decisions/0072-detecting-scheduled-jobs-that-stop-running/revision-000.md)).

@@ -68,6 +68,8 @@ It refuses a flow list that breaks a rule, selects the flows, drops those `--wit
 
 The exit status is zero only if every flow passed. A selection with no flow exits 2 and passes nothing.
 
+A canary's reply is untrusted ([ADR 0094 (Network boundary checks)](../../decisions/0094-showing-the-network-boundary-behaves-as-declared/revision-000.md)). Each session is run with `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes` and `RequestTTY=no`, whatever `--ssh-command` sets. The runner reads at most 256 KiB of output within the session's time, and a session that sends more or runs longer fails its flows. A line must be a JSON result with a string `id` the runner asked for, once, a status of `ok`, `failed` or `error`, and a string `detail`; any other line fails the session. The detail is cut to 200 characters and its control characters become `?`.
+
 ## The flows in the list
 
 The list declares the eight zones of the gateway's play, each with a canary at host part 08 of its subnet (`192.168.20.8` for services, `.25.8` for management, and so on). The Tofu canary VMs sit at those addresses ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#canary-vms)), and tests fail when the zones differ from the play's or a canary's VMID from the list. It holds these flows:

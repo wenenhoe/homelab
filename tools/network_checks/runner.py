@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import selectors
 import shlex
 import subprocess
 import sys
+import time
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +34,12 @@ from network_checks.flow_list import FLOWS_PATH, Flow, FlowList, FlowListError, 
 DEFAULT_SSH_COMMAND = "ssh -o BatchMode=yes"
 PROBE_TIMEOUT = 3.0
 SESSION_MARGIN = 30.0  # seconds a session may take beyond its probes' own timeouts
+# What a canary's session may send back: the zones the canaries sit in include untrusted ones, so a reply is data to be
+# bounded and checked, never trusted (ADR 0094).
+MAX_OUTPUT_BYTES = 256 * 1024
+DETAIL_LIMIT = 200
+# Added to every session so neither the runner's agent nor its display is offered to a canary, whatever --ssh-command sets.
+SESSION_SSH_OPTIONS = ["-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes", "-o", "RequestTTY=no"]
 
 
 class SessionError(Exception):
@@ -81,27 +89,85 @@ def _spec(flow: Flow, timeout: float) -> dict[str, object]:
     }
 
 
-def run_session(canary: str, user: str, ssh_command: list[str], python: str, specs: list[dict[str, object]], timeout: float) -> dict[str, dict[str, str]]:
-    """The results of `specs` tried from the canary, by flow id. Raises SessionError when no result can be read."""
-    remote = f"{shlex.quote(python)} - {shlex.quote(json.dumps(specs))}"
-    argv = [*ssh_command, f"{user}@{canary}", remote]
+class OutputLimitError(Exception):
+    """A session sent more than it may."""
+
+
+def _exchange(argv: list[str], stdin: str, timeout: float, limit: int = MAX_OUTPUT_BYTES) -> tuple[int, str, str]:
+    """Run `argv`, send `stdin` and read at most `limit` bytes of output within `timeout` seconds, killing the process past either."""
+    proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
-        done = subprocess.run(argv, input=Path(probe.__file__).read_text(), capture_output=True, text=True, check=False, timeout=timeout)
+        try:
+            proc.stdin.write(stdin.encode())
+            proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        deadline = time.monotonic() + timeout
+        chunks: dict[str, list[bytes]] = {"out": [], "err": []}
+        total = 0
+        with selectors.DefaultSelector() as selector:
+            selector.register(proc.stdout, selectors.EVENT_READ, "out")
+            selector.register(proc.stderr, selectors.EVENT_READ, "err")
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                for key, _ in selector.select(remaining):
+                    data = key.fileobj.read1(65536)
+                    if not data:
+                        selector.unregister(key.fileobj)
+                        continue
+                    total += len(data)
+                    if total > limit:
+                        raise OutputLimitError
+                    chunks[key.data].append(data)
+        status = proc.wait(timeout=max(deadline - time.monotonic(), 0.1))
+    finally:
+        proc.kill()
+        proc.wait()
+        for pipe in (proc.stdout, proc.stderr):
+            pipe.close()
+    return status, b"".join(chunks["out"]).decode(errors="replace"), b"".join(chunks["err"]).decode(errors="replace")
+
+
+def _clean(text: str) -> str:
+    """`text` cut to the detail limit with every character a terminal could act on replaced."""
+    return "".join(char if char.isprintable() else "?" for char in text[:DETAIL_LIMIT])
+
+
+def run_session(canary: str, user: str, ssh_command: list[str], python: str, specs: list[dict[str, object]], timeout: float) -> dict[str, dict[str, str]]:
+    """The results of `specs` tried from the canary, by flow id. Raises SessionError when no result can be read.
+
+    The canary is not trusted: its output is bounded, each line must be a result for a flow that was asked for and
+    only once, and the detail is cut and cleaned before it reaches a report.
+    """
+    remote = f"{shlex.quote(python)} - {shlex.quote(json.dumps(specs))}"
+    argv = [*ssh_command, *SESSION_SSH_OPTIONS, f"{user}@{canary}", remote]
+    try:
+        status, stdout, stderr = _exchange(argv, Path(probe.__file__).read_text(), timeout)
     except subprocess.TimeoutExpired as exc:
         raise SessionError(f"the session to {canary} did not finish within {timeout:g} seconds") from exc
+    except OutputLimitError as exc:
+        raise SessionError(f"the session to {canary} sent more than {MAX_OUTPUT_BYTES} bytes") from exc
     except FileNotFoundError as exc:
         raise SessionError(f"can't run {argv[0]}: {exc}") from exc
-    results = {}
-    for line in done.stdout.splitlines():
+    asked = {spec["id"] for spec in specs}
+    results: dict[str, dict[str, str]] = {}
+    for line in stdout.splitlines():
         if not line.strip():
             continue
         try:
             result = json.loads(line)
-            results[result["id"]] = result
+            flow_id, state, detail = result["id"], result["status"], result["detail"]
         except (ValueError, KeyError, TypeError) as exc:
-            raise SessionError(f"the session to {canary} printed a line that is not a result: {line[:80]!r}") from exc
-    if done.returncode != 0 and not results:
-        raise SessionError(f"the session to {canary} failed with status {done.returncode}: {done.stderr.strip()[-200:]}")
+            raise SessionError(f"the session to {canary} printed a line that is not a result: {_clean(line)[:80]!r}") from exc
+        if not (isinstance(flow_id, str) and isinstance(detail, str) and state in (probe.OK, probe.FAILED, probe.ERROR)):
+            raise SessionError(f"the session to {canary} printed a line that is not a result: {_clean(line)[:80]!r}")
+        if flow_id not in asked or flow_id in results:
+            raise SessionError(f"the session to {canary} reported a flow it was not asked for, or twice: {_clean(flow_id)[:40]!r}")
+        results[flow_id] = {"id": flow_id, "status": state, "detail": _clean(detail)}
+    if status != 0 and not results:
+        raise SessionError(f"the session to {canary} failed with status {status}: {_clean(stderr.strip()[-200:])}")
     return results
 
 

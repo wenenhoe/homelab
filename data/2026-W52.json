@@ -1,0 +1,65 @@
+{
+ "week": "2026-W52",
+ "units": [
+  {
+   "cat": "scope",
+   "sha": "9951ee400e27e2b37787e82821157c5fbf241786",
+   "date": "2026-12-21T01:31:52+08:00",
+   "kind": "pr",
+   "pr": 1661,
+   "title": "mark the trusted-tier proxy stage done",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "850cda7502303369c8e5ed1fd4ea025c96f6614f",
+   "date": "2026-12-21T02:08:05+08:00",
+   "kind": "pr",
+   "pr": 1662,
+   "title": "widen the egress scope to the scratch Ubuntu VM root",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "181df7e27f353b968023756d86eb480fbf123959",
+   "date": "2026-12-21T02:11:55+08:00",
+   "kind": "pr",
+   "pr": 1663,
+   "title": "add the node's per-VM address filter to the VM module",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "9ed35f9faa5e1aac2f65cfbe83107e36fb14b7a5",
+   "date": "2026-12-21T02:57:10+08:00",
+   "kind": "pr",
+   "pr": 1664,
+   "title": "mark the address filter stage done",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "26c8b84e5f619f22d72b689a847aa6e80d9406d0",
+   "date": "2026-12-21T03:02:01+08:00",
+   "kind": "pr",
+   "pr": 1665,
+   "title": "add the temporary rule for a down egress proxy",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: egress-trusted-tier",
+   "events": []
+  }
+ ]
+}

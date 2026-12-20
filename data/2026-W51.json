@@ -1254,6 +1254,166 @@
    "bot": false,
    "group": "tools/",
    "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "e5bf4f00b403f14f71b7652647238a3a80894af1",
+   "date": "2026-12-20T12:03:24+08:00",
+   "kind": "pr",
+   "pr": 1650,
+   "title": "plan one VM lifecycle for Tofu roots",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: vm-lifecycle-tofu",
+   "events": [
+    [
+     "adr",
+     "ADR 0104 proposal \u00b7 python client libraries",
+     "added (working)"
+    ],
+    [
+     "project",
+     "vm-lifecycle-tofu",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "f275394b3a1dcfaa379e41a88a26add8d0273107",
+   "date": "2026-12-20T12:24:06+08:00",
+   "kind": "pr",
+   "pr": 1651,
+   "title": "ask how NIST 800-53 should guide the posture",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "9749bc9bcba75d157631904164a34cd679ce38aa",
+   "date": "2026-12-20T12:57:39+08:00",
+   "kind": "pr",
+   "pr": 1652,
+   "title": "end the NIST question in two records",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "21da1fb3e2f38598cf458060c41742492058298f",
+   "date": "2026-12-20T15:07:11+08:00",
+   "kind": "pr",
+   "pr": 1653,
+   "title": "correct the shlink and watcher wording",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "3b4e5f68a6e466d7c10213819813038f81a01ef1",
+   "date": "2026-12-20T15:10:18+08:00",
+   "kind": "pr",
+   "pr": 1654,
+   "title": "drop allowed_paths entries for a removed directory",
+   "type": "docs",
+   "bot": false,
+   "group": "Project planning (several projects)",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "e7357a22e07ca11e1e8192871111318e80eeea3d",
+   "date": "2026-12-20T15:18:22+08:00",
+   "kind": "pr",
+   "pr": 1655,
+   "title": "split NIST guidance out of doc metadata",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0028 proposal \u00b7 doc metadata",
+     "added (working)"
+    ],
+    [
+     "adr",
+     "ADR 0128 \u00b7 nist guided posture",
+     "added (working)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "9df8f1a31b71a774f2f99108ce33ce44ec03323d",
+   "date": "2026-12-20T15:58:45+08:00",
+   "kind": "pr",
+   "pr": 1656,
+   "title": "map more controls on the NIST page",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "8e88623235dcf2d3e8d260e0dd48d80ddee29ae6",
+   "date": "2026-12-20T16:48:32+08:00",
+   "kind": "pr",
+   "pr": 1657,
+   "title": "plan the NIST control file as a draft",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: nist-control-file",
+   "events": [
+    [
+     "project",
+     "nist-control-file",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "planned",
+   "sha": "d00fb660d43d81c0ec4f166fe3217861d65c4a37",
+   "date": "2026-12-20T17:02:53+08:00",
+   "kind": "pr",
+   "pr": 1658,
+   "title": "state design, not gaps, in two records",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "71cb1d6174dff41377aefa63e8be3e859709534c",
+   "date": "2026-12-20T18:07:06+08:00",
+   "kind": "pr",
+   "pr": 1659,
+   "title": "wait for tailscaled to settle before the login read",
+   "type": "fix",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "68408862136108a766fc84f17bc6b037cd7d4a87",
+   "date": "2026-12-20T23:27:25+08:00",
+   "kind": "pr",
+   "pr": 1660,
+   "title": "build the desktops canary for the tunnel flows",
+   "type": "feat",
+   "bot": false,
+   "group": "tofu/",
+   "events": []
   }
  ]
 }

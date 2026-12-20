@@ -68,3 +68,39 @@ The `default` scenario of the role runs a real Squid under systemd and checks, b
 - Squid listens on its own address and no wildcard, its unit holds the sandbox above and a worker runs as the unprivileged user.
 
 A second converge changes nothing. The scenario's origins are local listeners, with the test names mapped to loopback, so it needs no Internet.
+
+## Trying the tunnel flows on the live proxy
+
+The tunnel flows come from the desktops canary, VM 408 at `192.168.40.8` ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#canary-vms)), which the source lists as the canary consumer. The gateway admits a host to the proxy's port only as an operator host, and a canary holds no credential, so the canary is an operator host for the run alone: a run lists it, and the next apply of the play removes it.
+
+```sh
+# operator host: the play's variables with the canary added
+jq '.opnsense_gateway_operator_hosts += ["192.168.40.8"]' "$HOME/.opnsense-play-vars.json" > "$HOME/.opnsense-play-vars-canary.json"
+```
+
+```sh
+# operator host, in ansible/: apply the play with the canary listed
+PLAY="-e opnsense_gateway_ca_file=$HOME/opnsense-firstboot/gateway-cert.pem -e @$HOME/.opnsense-play-vars-canary.json"
+ansible-playbook playbooks/opnsense.yaml --check --diff $PLAY
+ansible-playbook playbooks/opnsense.yaml --diff $PLAY
+```
+
+```sh
+# operator host: paste alone; it waits for the path of the runner's private key
+read -r -p 'runner key: ' runner_key
+```
+
+```sh
+# operator host, in tools/: the three tunnel flows and the control of the deny
+python -m network_checks.runner --ssh-user canary --ssh-command "ssh -i $runner_key -o BatchMode=yes" --tag tunnel
+```
+
+```sh
+# operator host, in ansible/: apply the play without the canary, which removes its rows, and check that nothing is left
+PLAY="-e opnsense_gateway_ca_file=$HOME/opnsense-firstboot/gateway-cert.pem -e @$HOME/.opnsense-play-vars.json"
+ansible-playbook playbooks/opnsense.yaml --diff $PLAY
+ansible-playbook playbooks/opnsense.yaml --check --diff $PLAY
+rm -f "$HOME/.opnsense-play-vars-canary.json"
+```
+
+A pass shows a tunnel to each name of the allowlist and a 403 for a name no one lists. The second apply must change only the canary's rows, and the `--check` after it must report no change.

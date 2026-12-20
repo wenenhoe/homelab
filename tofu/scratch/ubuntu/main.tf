@@ -13,5 +13,6 @@ module "scratch" {
   dns_domain      = var.dns_domain
   dns_servers     = var.dns_servers
   lan_bridge      = var.lan_bridge
+  ip_filter       = var.ip_filter
   tags            = ["scratch"]
 }

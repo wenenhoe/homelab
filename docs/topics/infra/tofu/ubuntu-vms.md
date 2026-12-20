@@ -48,7 +48,8 @@ SHA-256 in `ubuntu_image_url` and `ubuntu_image_checksum`
 | Nameservers | The VLAN's gateway by default; `dns_servers` replaces them |
 | Search domain | `dns_domain`, the lab's internal zone, with no default: a VM with no search domain gets a copy of the node's own |
 | Sizing | `cores`, `memory_mb`, `disk_gb` default in [`variables.tf`](../../../../tofu/modules/proxmox_ubuntu_vm/variables.tf); a larger host overrides them |
-| Outputs | `vm_id`, `hostname`, `datastore_id`, `ip_address`, `mac_address` and `inventory_entry` (the one the [inventory generator](../vm-provisioning.md#tofu--ansible-handoff) reads) |
+| Address filter | `ip_filter`, off by default: [the node's per-VM filter](#the-address-filter) |
+| Outputs | `vm_id`, `hostname`, `datastore_id`, `ip_address`, `mac_address`, `ip_filter_address` (the address the filter holds, or null) and `inventory_entry` (the one the [inventory generator](../vm-provisioning.md#tofu--ansible-handoff) reads) |
 
 ```hcl
 module "services" {
@@ -66,6 +67,12 @@ module "services" {
 `dns_domain` and `ssh_public_keys` come from the `dns_domain` and
 `ansible_ssh_public_keys` variables, which the
 [credentials file](state-and-credentials.md#credentials-file) sets.
+
+### The address filter
+
+A consumer of an [egress proxy](../egress-proxy.md) is keyed there by the address it sends from, and a VM sharing its VLAN could send as that address unless the node refuses it. With `ip_filter = true` the module turns on the firewall of the VM's NIC, makes the ipset `ipfilter-net0` holding the VM's own address, and then turns on the VM's firewall with `ipfilter`. The VM's input and output policies are `ACCEPT`, so the filter is the only rule this adds. The ipset is made first, since a filter over an empty set drops every packet the VM sends. The node drops an IPv4 packet the VM sends from another address and passes those from its own.
+
+The node applies none of this unless the datacenter firewall is on (`enable: 1` in `/etc/pve/firewall/cluster.fw`, `pvesh get /cluster/firewall/options` at the node), which Tofu does not manage: setting it in Tofu would reset the policies the node holds. The VM's firewall resources are written with the `VM.Config.Network` privilege of the token's `/vms` path ([`state-and-credentials.md`](state-and-credentials.md#proxmox-api-token)). The operator host carries the filter. A VM that is no consumer does not.
 
 ### Replacing the template
 
@@ -245,6 +252,7 @@ Zones without a canary yet: management, isolated, experimental and the DMZ need 
 | VMID and address | 252, at `192.168.25.2` in VLAN 25 |
 | Login | The admin user `opadmin`, with `operator_host_ssh_public_keys`: the public halves of the two hardware-backed keys, at least two distinct `sk-ssh-ed25519@openssh.com` keys or none |
 | With no key set | No VM is declared. Removing the keys from a host that exists plans its destruction |
+| Address filter | On: the node drops what it sends from any other address ([the address filter](#the-address-filter)) |
 | Size | The module's defaults: 2 cores, 2 GiB, 32 GiB disk |
 | Guest agent | On, as for every host. `playbooks/operator-host.yaml` installs the package, since the host is in no managed group |
 
@@ -274,6 +282,7 @@ one as a zone's canary and tear it down again.
 | `lan_bridge` | `vmbr1`, the lab's VLAN-aware bridge. The scratch gateway's isolated bridge (`vmbr9`) puts the VM behind a scratch gateway built with the VM's VLAN in `SEED_VLANS` ([`opnsense-scratch-gateway.md`](opnsense-scratch-gateway.md#building-it)) |
 | `ssh_public_keys`, `dns_domain` | No default |
 | `cores`, `memory_mb`, `disk_gb` | 2, 2048 and 16 |
+| `ip_filter` | `false`. On, the VM carries [the address filter](#the-address-filter), which a scratch VM uses to show the node dropping a spoofed source |
 
 From the repo root, with the [credentials file](state-and-credentials.md#credentials-file):
 
@@ -306,3 +315,33 @@ tofu destroy -state="$out/terraform.tfstate" \
  A VM left running keeps its cores and memory, so
 destroy it when the work is done. The API token's role already covers it, since the
 VM is a clone like any other.
+
+### Showing the filter drops a spoofed address
+
+A scratch VM that sends as another address is dropped, and one that sends as its own is not. Build one in VLAN 40 with the filter (VMID 420 is `192.168.40.20`), then ask the gateway for an echo from the VM's own address and from another address in the VLAN. The gateway answers an echo from a desktops address.
+
+```sh
+# operator host, repo root: paste alone; it waits for the internal zone and the SSH public key
+read -r -p 'internal zone: ' zone; read -r -p 'public key: ' public_key
+```
+
+```sh
+# operator host, repo root
+umask 077
+out="$HOME/scratch-vm"
+mkdir -p "$out"
+export TF_DATA_DIR="$out/.terraform"
+printf '%s\n' 'vm_id = 420' 'ip_filter = true' "dns_domain = \"$zone\"" \
+  "ssh_public_keys = [\"$public_key\"]" > "$out/scratch.tfvars"
+cd tofu/scratch/ubuntu
+tofu init -backend=false -input=false -lockfile=readonly
+tofu apply -state="$out/terraform.tfstate" \
+  -var-file="$HOME/.config/tofu/credentials.tfvars" -var-file="$out/scratch.tfvars"
+```
+
+```sh
+# operator host, in tofu/scratch/ubuntu: the first ping, from the VM's own address, is answered; the second, from another address in the VLAN, is not
+ssh "scratch@192.168.40.20" 'sudo ip addr add 192.168.40.21/24 dev "$(ip -o -4 route show default | cut -d" " -f5)"; ping -c 2 -W 2 -I 192.168.40.20 192.168.40.1; ping -c 2 -W 2 -I 192.168.40.21 192.168.40.1'
+```
+
+The same two pings on a VM built with `ip_filter = false` are both answered. Destroy the VM as above when done.

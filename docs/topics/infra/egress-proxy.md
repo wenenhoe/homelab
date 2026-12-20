@@ -49,6 +49,10 @@ The role installs Squid from the Ubuntu archive and writes a configuration that:
 
 Squid starts as root and drops to its own user. The unit's drop-in keeps no new privileges, a read-only system, no home directories or device nodes, IPv4 and Unix sockets only, and four capabilities: `CAP_SETUID` and `CAP_SETGID` for the hand-off, `CAP_CHOWN` and `CAP_DAC_OVERRIDE` for its log and spool directories.
 
+### The address filter
+
+An allowlist is keyed by the address a consumer sends from, and a host sharing its VLAN could send as that address. A consumer VM therefore carries the node's per-VM IP filter with its own address, so the node drops what it sends from another ([`ubuntu-vms.md`](tofu/ubuntu-vms.md#the-address-filter)). The operator host carries it. The CD agent's VM carries it as its own project builds it, and the proxies listen on IPv4 only, the family the filter covers.
+
 ### The allowlists
 
 The one source is [`group_vars/egress_proxy.yaml`](../../../ansible/inventory/group_vars/egress_proxy.yaml): `egress_consumers`, each with a name, a tier (`trusted` or `untrusted`) and the address it sends from, and `egress_allowlists`, one list of names for each consumer. The role takes the tier from the host's `egress_proxy_tier` and renders only the consumers of that tier, so a name listed for one tier's consumer is in no configuration of the other. The same role configures either tier.

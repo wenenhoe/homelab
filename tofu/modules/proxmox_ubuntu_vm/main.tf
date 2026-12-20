@@ -74,6 +74,7 @@ resource "proxmox_virtual_environment_vm" "this" {
     vlan_id     = local.vlan_id
     mac_address = local.mac_address
     model       = "virtio"
+    firewall    = var.ip_filter
   }
 
   initialization {
@@ -96,4 +97,33 @@ resource "proxmox_virtual_environment_vm" "this" {
       keys     = var.ssh_public_keys
     }
   }
+}
+
+# The node's IP filter reads the ipset named ipfilter-net0 for the first NIC. The set holds the VM's own
+# address and is made before the option that turns the filter on: a filter over an empty set drops every
+# packet the VM sends. The VM's own policies accept, so the filter is the only rule this adds.
+resource "proxmox_virtual_environment_firewall_ipset" "ip_filter" {
+  count = var.ip_filter ? 1 : 0
+
+  node_name = var.node_name
+  vm_id     = proxmox_virtual_environment_vm.this.vm_id
+  name      = "ipfilter-net0"
+  comment   = "The address this VM sends from"
+
+  cidr {
+    name = local.ip_address
+  }
+}
+
+resource "proxmox_virtual_environment_firewall_options" "ip_filter" {
+  count = var.ip_filter ? 1 : 0
+
+  node_name     = var.node_name
+  vm_id         = proxmox_virtual_environment_vm.this.vm_id
+  enabled       = true
+  ipfilter      = true
+  input_policy  = "ACCEPT"
+  output_policy = "ACCEPT"
+
+  depends_on = [proxmox_virtual_environment_firewall_ipset.ip_filter]
 }

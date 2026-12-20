@@ -30,3 +30,8 @@ output "inventory_entry" {
     admin_username = var.admin_username
   }
 }
+
+output "ip_filter_address" {
+  description = "The one address the node's IP filter lets the VM send from, or null when the VM carries no filter."
+  value       = var.ip_filter ? local.ip_address : null
+}

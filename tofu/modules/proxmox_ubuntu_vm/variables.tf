@@ -100,3 +100,9 @@ variable "tags" {
   type        = list(string)
   default     = []
 }
+
+variable "ip_filter" {
+  description = "Whether the node's firewall drops IPv4 packets the VM sends from any address but its own. Needs the datacenter firewall on, or the node applies nothing."
+  type        = bool
+  default     = false
+}

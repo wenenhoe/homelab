@@ -525,3 +525,73 @@ run "exposes_what_the_inventory_generator_reads" {
     error_message = "inventory_entry must carry the static address and the login user"
   }
 }
+
+run "carries_no_filter_unless_asked" {
+  command = plan
+
+  module {
+    source = "./modules/proxmox_ubuntu_vm"
+  }
+
+  variables {
+    vm_id = 203
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.network_device[0].firewall == false
+    error_message = "a VM with no filter must keep the NIC's firewall off"
+  }
+
+  assert {
+    condition     = length(proxmox_virtual_environment_firewall_ipset.ip_filter) == 0 && length(proxmox_virtual_environment_firewall_options.ip_filter) == 0
+    error_message = "a VM with no filter must have no ipset and no firewall options"
+  }
+
+  assert {
+    condition     = output.ip_filter_address == null
+    error_message = "a VM with no filter must report none"
+  }
+}
+
+run "holds_the_vm_to_its_own_address_when_filtered" {
+  command = plan
+
+  module {
+    source = "./modules/proxmox_ubuntu_vm"
+  }
+
+  variables {
+    vm_id     = 252
+    ip_filter = true
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.network_device[0].firewall == true
+    error_message = "the NIC's firewall must be on, or the node applies no filter to it"
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_firewall_ipset.ip_filter[0].name == "ipfilter-net0" && proxmox_virtual_environment_firewall_ipset.ip_filter[0].vm_id == 252
+    error_message = "the node's filter reads the set ipfilter-net0 of the VM's first NIC"
+  }
+
+  assert {
+    condition     = length(proxmox_virtual_environment_firewall_ipset.ip_filter[0].cidr) == 1 && one(proxmox_virtual_environment_firewall_ipset.ip_filter[0].cidr).name == "192.168.25.2"
+    error_message = "the set must hold the VM's own address and nothing else"
+  }
+
+  assert {
+    condition = (
+      proxmox_virtual_environment_firewall_options.ip_filter[0].enabled == true &&
+      proxmox_virtual_environment_firewall_options.ip_filter[0].ipfilter == true &&
+      proxmox_virtual_environment_firewall_options.ip_filter[0].input_policy == "ACCEPT" &&
+      proxmox_virtual_environment_firewall_options.ip_filter[0].output_policy == "ACCEPT"
+    )
+    error_message = "the VM's firewall must be on with the filter and accept policies, so the filter is the only rule it adds"
+  }
+
+  assert {
+    condition     = output.ip_filter_address == "192.168.25.2"
+    error_message = "a filtered VM must report the address its filter holds"
+  }
+}

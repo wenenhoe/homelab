@@ -359,7 +359,7 @@ def _expression(env, source, scope):
     return env.compile_expression(source.removeprefix("{{").removesuffix("}}").strip())(**scope)
 
 
-def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, inventory_addresses: bool = True) -> dict:
+def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, inventory_addresses: bool = True, bypass: bool = False) -> dict:
     """The role's defaults with the facts its tasks set, which the rule tasks and the removal read."""
     group_vars = yaml.safe_load((INVENTORY / "group_vars/all/main.yaml").read_text())
     app_hosts = yaml.safe_load((INVENTORY / "inventory.yaml").read_text())["all"]["children"]["managed_hosts"]["hosts"]
@@ -367,6 +367,7 @@ def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, inventor
     scope = {
         **defaults,
         "opnsense_gateway_cd_agent_management": cd_agent,
+        "opnsense_gateway_bypass": bypass,
         "opnsense_gateway_scratch_wan": scratch_wan,
         "caddy_dns_resolvers": group_vars["caddy_dns_resolvers"],
         "groups": {"app_hosts": list(app_hosts)},
@@ -378,10 +379,10 @@ def _scope(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, inventor
     return scope
 
 
-def _written_descriptions(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True) -> list[str]:
+def _written_descriptions(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, bypass: bool = False) -> list[str]:
     """What the rule tasks write, by rendering each task's description over its own loop."""
     env = _rule_env()
-    scope = _scope(defaults, cd_agent=cd_agent, scratch_wan=scratch_wan)
+    scope = _scope(defaults, cd_agent=cd_agent, scratch_wan=scratch_wan, bypass=bypass)
     written = []
     for task in _policy_tasks():
         if "oxlorg.opnsense.rule" not in task or task["oxlorg.opnsense.rule"].get("state") == "absent":
@@ -397,11 +398,11 @@ def _written_descriptions(defaults: dict, *, cd_agent: bool, scratch_wan: bool =
     return written
 
 
-def _wanted(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True) -> list[str]:
+def _wanted(defaults: dict, *, cd_agent: bool, scratch_wan: bool = True, bypass: bool = False) -> list[str]:
     import json
 
     removal = _policy_tasks()[-1]
-    scope = _scope(defaults, cd_agent=cd_agent, scratch_wan=scratch_wan)
+    scope = _scope(defaults, cd_agent=cd_agent, scratch_wan=scratch_wan, bypass=bypass)
     return json.loads(_rule_env().from_string(removal["vars"]["opnsense_gateway_wanted_rules"]).render(**scope))
 
 
@@ -411,6 +412,46 @@ def test_the_rules_the_removal_keeps_are_exactly_the_rules_the_tasks_write(defau
     assert sorted(_wanted(defaults, cd_agent=cd_agent, scratch_wan=scratch_wan)) == sorted(
         _written_descriptions(defaults, cd_agent=cd_agent, scratch_wan=scratch_wan)
     )
+
+
+@pytest.mark.parametrize("bypass", [False, True])
+def test_the_temporary_rule_is_written_and_kept_only_while_its_switch_is_true(defaults, bypass):
+    rule = defaults["opnsense_gateway_rule_names"]["bypass"] % defaults["opnsense_gateway_bypass_zone"]
+
+    assert (rule in _written_descriptions(defaults, cd_agent=False, bypass=bypass)) is bypass
+    assert (rule in _wanted(defaults, cd_agent=False, bypass=bypass)) is bypass
+    assert sorted(_wanted(defaults, cd_agent=False, bypass=bypass)) == sorted(_written_descriptions(defaults, cd_agent=False, bypass=bypass))
+
+
+def test_the_temporary_rule_is_off_by_default_so_a_play_run_without_the_variable_removes_it(defaults):
+    assert defaults["opnsense_gateway_bypass"] is False
+    assert "opnsense_gateway_bypass_endpoints" not in defaults
+
+
+def test_the_temporary_rule_admits_only_the_operator_hosts_to_the_endpoints_on_443_from_the_management_zone(defaults):
+    task = next(
+        task
+        for task in _policy_tasks()
+        if "oxlorg.opnsense.rule" in task and task["oxlorg.opnsense.rule"]["description"].startswith("{{ opnsense_gateway_rule_names.bypass")
+    )["oxlorg.opnsense.rule"]
+
+    assert defaults["opnsense_gateway_bypass_zone"] == "management"
+    assert (task["action"], task["direction"], task["protocol"], task["destination_port"]) == ("pass", "in", "TCP", "443")
+    assert (task["source_net"], task["destination_net"]) == ("operator_hosts", "bypass_endpoints")
+    assert task["state"] == "{{ 'present' if opnsense_gateway_bypass | bool else 'absent' }}"
+    assert defaults["opnsense_gateway_sequences"]["bypass"] < min(
+        value for key, value in defaults["opnsense_gateway_sequences"].items() if key not in {"guard", "cd_agent", "bypass"}
+    )
+
+
+def test_the_temporary_rules_task_is_named_for_the_rule_so_a_check_that_reports_it_changed_names_it(defaults):
+    task = next(
+        task
+        for task in _policy_tasks()
+        if "oxlorg.opnsense.rule" in task and task["oxlorg.opnsense.rule"]["description"].startswith("{{ opnsense_gateway_rule_names.bypass")
+    )
+
+    assert task["name"].endswith(task["oxlorg.opnsense.rule"]["description"].removeprefix("{{ ").removesuffix(" }}").join(["{{ ", " }}"]))
 
 
 def test_every_rule_the_play_writes_has_a_distinct_description_because_the_play_matches_by_it(defaults):

@@ -16,6 +16,7 @@
   loop:
     - opnsense_gateway_scratch_wan
     - opnsense_gateway_cd_agent_management
+    - opnsense_gateway_bypass
     - opnsense_gateway_operator_not_listed_ok
   loop_control:
     loop_var: opnsense_gateway_switch

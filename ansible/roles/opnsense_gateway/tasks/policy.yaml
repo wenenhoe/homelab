@@ -56,6 +56,28 @@
       Set opnsense_gateway_operator_hosts to the IPv4 addresses the operator's work runs from. The guard
       rule admits them to the gateway's management ports, and an empty list would admit nobody.
 
+# A name or address that is not literal would widen what the rule admits: a network or a wildcard is refused.
+- name: Require the endpoints the temporary rule admits
+  ansible.builtin.assert:
+    that:
+      - opnsense_gateway_bypass_endpoints is defined
+      - opnsense_gateway_bypass_endpoints is sequence
+      - opnsense_gateway_bypass_endpoints is not string
+      - opnsense_gateway_bypass_endpoints | length > 0
+      - >-
+        opnsense_gateway_bypass_endpoints | select('match', opnsense_gateway_bypass_endpoint_pattern) | list
+        | length == opnsense_gateway_bypass_endpoints | length
+      - opnsense_gateway_live_zones | selectattr('name', 'eq', opnsense_gateway_bypass_zone) | list | length == 1
+    quiet: true
+    fail_msg: >-
+      With opnsense_gateway_bypass true, set opnsense_gateway_bypass_endpoints to the host names or IPv4
+      addresses the operator hosts reach directly: the state bucket's and its copy's storage hosts and the
+      providers' registries. A network or a wildcard would widen the rule, so each is one literal host.
+      opnsense_gateway_bypass_zone must be one of the zones.
+  vars:
+    opnsense_gateway_bypass_endpoint_pattern: '^((\d{1,3}\.){3}\d{1,3}|([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,})\Z'
+  when: opnsense_gateway_bypass | bool
+
 # The play's own connection is a new HTTPS request on every task, so an alias
 # that leaves out the address it comes from locks the run out part-way, with the
 # policy half applied. Asking the kernel which source address a UDP socket to the
@@ -166,6 +188,42 @@
     destination_port: "443"
     log: false
     reload: true
+
+# The endpoints alias exists only while the rule that names it does: made before the rule, and removed
+# after the rule is, since a rule that names a missing alias cannot be written.
+- name: Name the endpoints the operator hosts reach directly while the proxy is down
+  oxlorg.opnsense.alias:
+    name: bypass_endpoints
+    type: host
+    content: "{{ opnsense_gateway_bypass_endpoints }}"
+    description: Hosts the operator hosts reach directly while the trusted-tier proxy is down
+    reload: true
+  when: opnsense_gateway_bypass | bool
+
+- name: "Temporary egress, or remove it: {{ opnsense_gateway_rule_names.bypass | format(opnsense_gateway_bypass_zone) }}"
+  oxlorg.opnsense.rule:
+    description: "{{ opnsense_gateway_rule_names.bypass | format(opnsense_gateway_bypass_zone) }}"
+    match_fields: [description]
+    sequence: "{{ opnsense_gateway_sequences.bypass }}"
+    state: "{{ 'present' if opnsense_gateway_bypass | bool else 'absent' }}"
+    action: pass
+    quick: true
+    interface: "{{ opnsense_gateway_live_zones | selectattr('name', 'eq', opnsense_gateway_bypass_zone) | map(attribute='interface') | list }}"
+    direction: in
+    ip_protocol: inet
+    protocol: TCP
+    source_net: operator_hosts
+    destination_net: bypass_endpoints
+    destination_port: "443"
+    log: false
+    reload: true
+
+- name: Remove the endpoints alias once no rule names it
+  oxlorg.opnsense.alias:
+    name: bypass_endpoints
+    state: absent
+    reload: true
+  when: not (opnsense_gateway_bypass | bool)
 
 # A zone with gateway_dns: false is paired only with the services not marked dns: true. The removal
 # below reads the same pairs, so a rule left out here is removed, not kept.
@@ -330,6 +388,9 @@
       {%- set wanted = [opnsense_gateway_rule_names.guard] -%}
       {%- if opnsense_gateway_cd_agent_management | bool -%}
       {%- set _ = wanted.append(opnsense_gateway_rule_names.cd_agent | format(opnsense_gateway_cd_agent_zone)) -%}
+      {%- endif -%}
+      {%- if opnsense_gateway_bypass | bool -%}
+      {%- set _ = wanted.append(opnsense_gateway_rule_names.bypass | format(opnsense_gateway_bypass_zone)) -%}
       {%- endif -%}
       {%- for pair in opnsense_gateway_service_pairs -%}
       {%- set _ = wanted.append(opnsense_gateway_rule_names.zone_service | format(pair.0.name, pair.1.name)) -%}

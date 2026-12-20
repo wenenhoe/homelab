@@ -108,3 +108,52 @@ rm -f "$HOME/.opnsense-play-vars-canary.json"
 ```
 
 A pass shows a tunnel to each name of the allowlist and a 403 for a name no one lists. The second apply must change only the canary's rows, and the `--check` after it must report no change.
+
+## When the proxy is down
+
+A `tofu apply` from the operator host reaches the state bucket through the proxy, so a proxy that is down blocks the run that would rebuild it. The gateway's play has a temporary rule for that case: while `opnsense_gateway_bypass` is true, the operator hosts reach `opnsense_gateway_bypass_endpoints` directly on port 443 from the management zone. The endpoints are the state bucket's and its copy's storage hosts and the providers' registries; they depend on the account, so they are not in the repository and the play stops without them. Each must be one host name or IPv4 address: a network or a wildcard is refused, since it would widen the rule.
+
+The play owns the rule. It is present while the variable is true and declared absent otherwise, so a rule left in place after the variable is unset is reported by the next `--check` as a changed task named for the rule, with no further step to find it ([`opnsense-gateway.md`](tofu/opnsense-gateway.md#variables-the-play-needs)). The rule changes nothing while the management zone still reaches the Internet directly, since `management-wan` passes everything but the private ranges; it matters once that flow is narrowed to the proxy's allowlist.
+
+To apply it, the operator host runs the play from the operator host's own address to the gateway, which it reaches without the proxy. Each step is its own block:
+
+```sh
+# operator host: paste alone; it waits for the state bucket's storage host
+read -r -p 'state bucket host: ' bucket_host
+```
+
+```sh
+# operator host: paste alone; it waits for the state copy's storage host
+read -r -p 'state copy host: ' copy_host
+```
+
+```sh
+# operator host: paste alone; it waits for the provider registry's host
+read -r -p 'provider registry host: ' registry_host
+```
+
+```sh
+# operator host: the play's variables with the rule switched on
+umask 077
+jq --arg a "$bucket_host" --arg b "$copy_host" --arg c "$registry_host" '. + {opnsense_gateway_bypass: true, opnsense_gateway_bypass_endpoints: [$a, $b, $c]}' \
+  "$HOME/.opnsense-play-vars.json" > "$HOME/.opnsense-play-vars-bypass.json"
+```
+
+```sh
+# operator host, in ansible/: dry run, then apply, with the rule on
+PLAY="-e opnsense_gateway_ca_file=$HOME/opnsense-firstboot/gateway-cert.pem -e @$HOME/.opnsense-play-vars-bypass.json"
+ansible-playbook playbooks/opnsense.yaml --check --diff $PLAY
+ansible-playbook playbooks/opnsense.yaml --diff $PLAY
+```
+
+Once the proxy is rebuilt, apply the play with the ordinary variables, which removes the rule and its alias, then check that nothing is left:
+
+```sh
+# operator host, in ansible/: the rule off
+PLAY="-e opnsense_gateway_ca_file=$HOME/opnsense-firstboot/gateway-cert.pem -e @$HOME/.opnsense-play-vars.json"
+ansible-playbook playbooks/opnsense.yaml --diff $PLAY
+ansible-playbook playbooks/opnsense.yaml --check --diff $PLAY
+rm -f "$HOME/.opnsense-play-vars-bypass.json"
+```
+
+The second run must report no change. The path is rehearsed on the cadence of [ADR 0101](../../decisions/0101-dr-exercise-cadence.md), with the result kept as that record says.

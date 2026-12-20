@@ -5,7 +5,7 @@ The job-heartbeat monitor, on `security`. Each scheduled job pushes a heartbeat 
 ## Dependencies
 
 - Needs the `caddy-proxy` network, the `data` and `config` volumes, its rendered config and `.env`, and one token per job plus the dashboard password hash and the Telegram credentials, all from OpenBao ([`gatus.md`](../monitoring/gatus.md#tokens)).
-- Needed by the jobs it watches (backups, the cloud relay, certificate renewal and expiry checks, the R2 read watcher). A job that cannot push is silent without it.
+- Needed by the jobs it watches (backups, the cloud relay, certificate renewal and expiry checks, the rotation read watcher). A job that cannot push is silent without it.
 
 ## Data
 

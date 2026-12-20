@@ -21,7 +21,7 @@ flowchart LR
         prenew["cert-renewer-heartbeat@<br/>daily, cert not near expiry"]
         pexpiry["cert-expiry-check success"]
         pfresh["backup freshness check<br/>all apps fresh"]
-        pwatch["R2 watcher heartbeat timer"]
+        pwatch["Rotation read watcher heartbeat timer"]
     end
 
     gatus["Gatus<br/>external endpoints"]

@@ -33,6 +33,6 @@ Not backed up; recovery tier 3. The links are lost with the container and are cr
 
 ## Lifecycle
 
-- Upgrade: bump the pinned server and web client tags and deploy. Unknown: whether a server upgrade migrates its database in place; check the release notes.
+- Upgrade: bump the pinned server and web client tags and deploy. With no volume, bumping the server tag recreates the container and drops every link and visit statistic, whatever the release notes say about migrations; the acceptance in the Data section covers each routine upgrade.
 - Removal: delete its catalog entry and run `cleanup.yaml` ([`cleanup.md`](../deploy/cleanup.md)).
-- Waits on the server before the web client.
+- No start order: the compose file declares no `depends_on`, so the two containers start independently.

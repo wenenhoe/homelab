@@ -6,6 +6,8 @@ Answers the four calls the role makes (`status --json`, `debug prefs`, `up`,
 without a control plane. `debug prefs` prints the keys a real node reports,
 with the values recorded from real nodes. A state with `unreachable_reads`
 fails that many status reads first, as a client does while its daemon is down.
+A state with `settling_reads` then reports NoState for that many reads, as a
+daemon does for a moment after it starts.
 Every call is appended to a log that holds the subcommand and the names of the
 flags, never their values.
 """
@@ -60,6 +62,10 @@ def main(argv):
         sys.exit("failed to connect to local tailscaled; it doesn't appear to be running")
     if argv[:2] == ["status", "--json"]:
         backend = "Running" if state["logged_in"] else "NeedsLogin"
+        if state.get("settling_reads", 0) > 0:
+            state["settling_reads"] -= 1
+            save(state)
+            backend = "NoState"
         print(json.dumps({"BackendState": backend}))
     elif argv[:2] == ["debug", "prefs"]:
         print(json.dumps(state["prefs"], indent="\t"))

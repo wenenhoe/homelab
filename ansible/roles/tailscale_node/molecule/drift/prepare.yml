@@ -8,6 +8,9 @@
       # The first status read fails as it does when the daemon is not running;
       # the stub answers from the second one on.
       unreachable_reads: 1
+      # The read after that one finds the daemon still settling, as a real one
+      # does for a moment after it starts: NoState must not read as logged out.
+      settling_reads: 1
       prefs:
         CorpDNS: true
         RunSSH: false

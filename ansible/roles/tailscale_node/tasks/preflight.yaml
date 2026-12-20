@@ -8,6 +8,26 @@
   changed_when: false
   failed_when: false
   check_mode: false
+  # A daemon reports NoState for a moment after it starts, whether or not the
+  # node is logged in. Read it again until it settles.
+  until: >-
+    tailscale_node_status.rc != 0
+    or (tailscale_node_status.stdout | from_json).BackendState | default('')
+      not in ['', 'NoState']
+  retries: 15
+  delay: 1
+
+- name: Refuse to judge a login the daemon has not settled on
+  ansible.builtin.assert:
+    that:
+      - >-
+        tailscale_node_status.rc != 0
+        or (tailscale_node_status.stdout | from_json).BackendState | default('')
+          not in ['', 'NoState']
+    quiet: true
+    fail_msg: >-
+      {{ inventory_hostname }}: tailscaled still reports NoState after 15 reads,
+      so whether the node is logged in is unknown. Check the daemon, then run the role again.
 
 # A client that cannot reach its daemon fails the same way whether the node is
 # new or joined with tailscaled stopped (a crash, a failed upgrade). The daemon's

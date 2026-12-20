@@ -67,6 +67,16 @@ opnsense_gateway_cd_agent_hosts:
   - 192.168.25.3
 opnsense_gateway_cd_agent_zone: management
 
+# The temporary rule for a down trusted-tier proxy (ADR 0116): while this is true the operator hosts reach
+# opnsense_gateway_bypass_endpoints directly on 443 from opnsense_gateway_bypass_zone, which they need to
+# run Tofu when the proxy that carries that traffic is what is being rebuilt. The play owns the rule:
+# present while this is true and declared absent otherwise, so a rule left in place after the variable is
+# unset is reported by the next --check as a changed task named for the rule. The endpoints are the state
+# bucket's and its copy's storage hosts and the providers' registries, which depend on the account, so
+# the play has no default and the operator sets them as -e variables, as for the operator hosts.
+opnsense_gateway_bypass: false
+opnsense_gateway_bypass_zone: management
+
 # What every zone may ask of the gateway itself, except that a zone with
 # gateway_dns: false is not given the services marked dns: true.
 opnsense_gateway_zone_services:
@@ -222,6 +232,7 @@ opnsense_gateway_private_networks:
 opnsense_gateway_rule_names:
   guard: "guard: operator hosts to the gateway's management ports"
   cd_agent: "%s: CD agent to the gateway's API"
+  bypass: "%s: temporary direct egress for the operator hosts"
   zone_service: "%s: %s to the gateway"
   challenge_dns: "%s: app hosts to the challenge resolvers over DNS"
   direct_dns: "%s: direct DNS to anywhere but the gateway"
@@ -233,6 +244,7 @@ opnsense_gateway_rule_names:
 opnsense_gateway_sequences:
   guard: 1
   cd_agent: 2
+  bypass: 3
   zone_services: 100
   challenge_dns: 120
   direct_dns: 150

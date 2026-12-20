@@ -231,7 +231,7 @@
 - name: Make the leaf cert/key world-readable, as root inside a throwaway container (throwaway test key — no real security value)
   community.docker.docker_container:
     name: "{{ molecule_helpers_openbao_container_name }}-chmod-certs"
-    image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     # Only the two files it changes. Root owns neither, so chmod needs FOWNER
     # (container-hardening.md); with no capability it exits 1 with
     # "Operation not permitted".

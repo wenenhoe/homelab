@@ -1,4 +1,4 @@
-FROM busybox:1.38.0-musl@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6 AS data-dir
+FROM busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c AS data-dir
 RUN mkdir -p /data
 
 FROM quxfoo/wastebin:3.9.0@sha256:d441b009827b896b67d7df5d7bf849cc5cff970c505cb50d72c946c3d3fd0a5e
@@ -6,7 +6,7 @@ FROM quxfoo/wastebin:3.9.0@sha256:d441b009827b896b67d7df5d7bf849cc5cff970c505cb5
 # quxfoo/wastebin is FROM scratch — no shell, no libc, nothing a
 # HEALTHCHECK can exec. busybox:musl's wget is a single statically
 # linked binary, so it copies in without pulling in a shell or libc.
-COPY --chmod=755 --from=busybox:1.38.0-musl@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6 /bin/wget /wget
+COPY --chmod=755 --from=busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c /bin/wget /wget
 
 # The image's own USER is app:app (UID/GID 10001, see its Dockerfile
 # and README — "Make sure the ./data folder is writable by the user

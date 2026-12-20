@@ -20,6 +20,7 @@ allowed_paths:
   - tofu/*.tf
   - tofu/modules/proxmox_ubuntu_vm/**
   - tofu/tests/**
+  - tofu/scratch/ubuntu/**
   - tofu/scratch/opnsense/runs/**
   - ansible/roles/egress_proxy/**
   - ansible/filter_plugins/egress_proxy.py

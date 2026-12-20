@@ -9,7 +9,7 @@ A Fabric game server with a map viewer and an in-stack backup container, on `pla
 
 ## Data
 
-- The world, player data and mods in `data`; on-host backup tars in `backups`. No credential that this record can name. The RCON port is exposed on the stack's own Docker network only, which `bluemap` (on `caddy-proxy` alone) is not on. The compose file sets no RCON password for `mc` or `backups`, so both use the image's default.
+- The world, player data and mods in `data`; on-host backup tars in `backups`. No credential that this record can name. The RCON port is exposed on the stack's own Docker network only, which `bluemap` (on `caddy-proxy` alone) is not on. Unknown: the RCON credential `mc` and `backups` use, which the running containers show.
 
 ## Exposure
 
@@ -19,7 +19,7 @@ A Fabric game server with a map viewer and an in-stack backup container, on `pla
 
 ## Threat model
 
-- Anyone who can reach port 25565 can try to join. The `mc` environment sets no online-mode, allow-list or operator variable, so the server runs on the image's defaults and port 25565 is open to whatever can reach `play`. Unknown: the effective values, which the running server's properties show. The network policy treats the only player as a VM ([`tailnet-policy.md`](../infra/tailnet-policy.md)).
+- Anyone who can reach port 25565 can try to join. Unknown: the join settings (online-mode, allow-list, operators), which the running server's properties show. The network policy treats the only player as a VM ([`tailnet-policy.md`](../infra/tailnet-policy.md)).
 - A malicious or broken mod runs inside the server container. The `mc` service downloads the `simply-optimized-up-to-date` modpack and every listed mod from Modrinth at each start, at the newest version of the type the compose file selects, which includes betas. A restart can therefore change the running mod set with no change in the repository, and the upgrade dry run only tests the set as it was at that run.
 - The game version does not move unattended: `VERSION` is fixed in the compose file.
 

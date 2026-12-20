@@ -14,7 +14,7 @@ related: [ADR-0028, ADR-0082, ADR-0100]
 
 ## What bears on it
 
-- **The nearest lineage is 0028 itself.** `suggest_adr_siblings` on a draft of this question, in the topic `documentation-process`, ranked 0028 first, on `nist` and `machine-readable`. The others (0078, 0082, 0100, 0119) shared only common words. So a decision that follows is a revision of 0028, not a new lineage ([lineage test, item 4](../decisions/README.md)).
+- **The nearest lineage is 0028, and its two halves are two problems.** `suggest_adr_siblings` on a draft of this question, in the topic `documentation-process`, ranked 0028 first, on `nist` and `machine-readable`. The others (0078, 0082, 0100, 0119) shared only common words. 0028 decides two things: how docs carry machine-readable metadata and generated indexes, and how NIST alignment is shown. A new solution for the second would leave the first standing, which is [lineage test 3](../decisions/README.md): a second problem is a second lineage. The question therefore ends in two records, not one widened revision (see [How it ends](#how-it-ends)).
 - **The page today** covers seven sections and eight control IDs, with a `Reviewed at` table that `check_nist_alignment_currency` enforces: a linked decision at a later revision than its row, or with no row, fails the build.
 - **Control wording** is in the OSCAL catalog of SP 800-53 Rev 5 (release 5.2.0). Most Rev 5 controls leave their parameters to the organisation, so a scope has to say what each parameter means here or it is not testable.
 - **A public status can record a gap.** [Data classification](../topics/security/policy/data-classification.md#placing-information) puts "a gap", "an accepted risk with its reason" and a current state of weakness in the private class, and says a combination of public facts that shows what is broken is classified by what it adds up to. A public file that marks a control `partial`, `planned` or `accepted risk` is that combination. The page's present limits ("what it isn't") are public only because each states what a decision covers, not what a host lacks.
@@ -31,6 +31,15 @@ related: [ADR-0028, ADR-0082, ADR-0100]
 
 **D. C plus the private gap analysis.** As C, with the ranked gaps kept in the private repository and referred to nowhere in public. A gap closes as an ordinary public change described by what it does, and the public file moves from absent to `in place` in that change. The private side reads public by path, as the one-way rule allows.
 
+## How it ends
+
+Two records in one change:
+
+- **A new lineage** for NIST orientation of the security posture, which carries the chosen option's Decision, boundary, invariants, lost options and triggers, and links 0028 as the record it was split from.
+- **A revision of 0028** (`0028-doc-metadata.next.md`, revision 1) that drops the NIST half and condenses the frontmatter schema, which is specification for a topic doc, so that 0028 decides doc metadata and generated indexes only. The revision log says why. Opening the new lineage in the same change as the narrowing is what lets 0028 stand unchanged against the new one ([lineage test 4](../decisions/README.md)).
+
+The `Reviewed at` table of the NIST page then links the new lineage, and its row for 0028 moves to revision 1 in that change.
+
 ## Leaning
 
-D, with a public vocabulary of statuses that never says a control is unmet: a control is `in place`, `not applicable` or `out of scope`, and everything else is absent from the public file and held privately. Open before it is written: whether "absent" itself reveals a gap when the scope is published (a reader can diff the scope against the file), and so whether the scope should be a family-level subset rather than a control list. That is the one fact to check against the classification before a revision of 0028 is drafted. If it does reveal one, B with the file kept private is the fallback.
+D, with a public vocabulary of statuses that never says a control is unmet: a control is `in place`, `not applicable` or `out of scope`, and everything else is absent from the public file and held privately. Open before it is written: whether "absent" itself reveals a gap when the scope is published (a reader can diff the scope against the file), and so whether the scope should be a family-level subset rather than a control list. That is the one fact to check against the classification before either record is drafted. If it does reveal one, B with the file kept private is the fallback.

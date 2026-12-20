@@ -8,6 +8,7 @@
 locals {
   canary_vm_ids = {
     services = 208
+    desktops = 408
   }
 }
 

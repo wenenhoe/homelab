@@ -239,6 +239,19 @@ run "builds_the_services_canary_on_its_vmid" {
   }
 }
 
+run "builds_the_desktops_canary_at_the_address_the_egress_consumer_source_names" {
+  command = plan
+
+  variables {
+    canary_ssh_public_keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIcanary canary"]
+  }
+
+  assert {
+    condition     = module.canary["desktops"].vm_id == 408 && module.canary["desktops"].ip_address == "192.168.40.8"
+    error_message = "the desktops canary must sit at the address the flow list declares for it, which is the canary consumer's address in the egress source"
+  }
+}
+
 run "keeps_the_canaries_out_of_the_inventory" {
   command = plan
 

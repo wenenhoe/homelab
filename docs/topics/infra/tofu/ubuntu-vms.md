@@ -230,11 +230,11 @@ another zone is another volume and the template is replaced.
 | Aspect | Behaviour |
 | :--- | :--- |
 | Which zones | The `canary_vm_ids` map, one entry per zone that has a canary. A zone is added once the gateway admits the runner's host to the canary's address on 22 |
-| VMID and address | The host part is 08, clear of the gateway and the DHCP pool, so the services canary is VMID 208 at `192.168.20.8`. The address is the zone's `canary` in the flow list |
+| VMID and address | The host part is 08, clear of the gateway and the DHCP pool, so the services canary is VMID 208 at `192.168.20.8` and the desktops canary VMID 408 at `192.168.40.8`. The address is the zone's `canary` in the flow list |
 | Login | The admin user `canary`, with `canary_ssh_public_keys`. The key is the runner's own, not the one Ansible uses. With no key set, no canary is built |
 | Size | 1 core, 1 GiB, 8 GiB disk |
 
-Zones without a canary yet: management, desktops, isolated, experimental and the DMZ need a row in the gateway's policy that admits the runner's host to the canary's address.
+Zones without a canary yet: management, isolated, experimental and the DMZ need a row in the gateway's policy that admits the runner's host to the canary's address.
 
 ## Operator host VM
 

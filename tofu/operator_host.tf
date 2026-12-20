@@ -12,4 +12,8 @@ module "operator_host" {
   admin_username  = "opadmin"
   dns_domain      = var.dns_domain
   ssh_public_keys = var.operator_host_ssh_public_keys
+
+  # The trusted tier's proxy keys the operator host's allowlist by the address it sends from, which the
+  # node's filter holds to the VM's own (ADR 0116).
+  ip_filter = true
 }

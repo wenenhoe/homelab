@@ -295,6 +295,16 @@ run "declares_the_operator_host_on_its_vmid" {
   }
 
   assert {
+    condition     = module.operator_host[0].ip_filter_address == "192.168.25.2"
+    error_message = "the operator host's address keys its allowlist at the proxy, so the node must filter it"
+  }
+
+  assert {
+    condition     = module.egress_proxy_trusted.ip_filter_address == null
+    error_message = "only a consumer of the proxy carries the filter"
+  }
+
+  assert {
     condition     = length(output.ansible_hosts) == 6 && !contains(keys(output.ansible_hosts), "operator-host")
     error_message = "the operator host configures itself, so the inventory generator must not see it"
   }

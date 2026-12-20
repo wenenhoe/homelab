@@ -93,3 +93,9 @@ variable "dns_servers" {
   type        = list(string)
   default     = null
 }
+
+variable "ip_filter" {
+  description = "Whether the node's firewall drops IPv4 packets the VM sends from any address but its own."
+  type        = bool
+  default     = false
+}

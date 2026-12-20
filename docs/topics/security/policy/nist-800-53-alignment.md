@@ -44,9 +44,10 @@ from its first sighting, so the time to remediate is measurable against
 a target set per priority band. See
 [`security-scanning.md`](security-scanning.md#image-vulnerability-assessment).
 
-What it isn't: it covers container images only, not host operating
-systems; the remediation targets are measured, not enforced; and a fixed
-package version doesn't mean a published image carries the fix.
+What the match covers: the deployed container images. The remediation
+targets are measured against each finding's first sighting, and an image is
+judged by what it carries, since a fixed package version alone does not show
+that a published image has the fix.
 
 ## CM-2 — Baseline Configuration
 
@@ -109,9 +110,9 @@ That is CM-8's intent for those two kinds of component: one list that is also
 what gets deployed, and a check on every pull request that no listed app is
 missing its entry. The record was written after the structure was in use.
 
-What it isn't: it records what is declared, not what is observed on a host; it
-leaves out host packages, the units and containers a role installs, and anything
-the two lists don't name; and its only review is the check on each change.
+What the match covers: the declared state of hosts and apps, reviewed by the
+check on each change. What a role installs on a host is the baseline of CM-2
+above.
 
 ## CM-3 / CM-5 — Configuration Change Control / Access Restrictions for Change
 

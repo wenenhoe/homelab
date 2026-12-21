@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from doc_scripts.view_model import Grid, GridCell, Note, Table
+from doc_scripts.view_model import Grid, GridCell, Groups, Note, Table
 from doc_site import site
 from doc_site.summary import Tile, tiles
 
@@ -50,6 +50,13 @@ def test_nothing_approved_is_quiet():
 def test_a_section_that_holds_a_note_counts_nothing():
     strip = tiles("project-planning", sections(**{"Open explorations": Note("None.")}))
     assert next(t for t in strip if t.label == "Open explorations").value == 0
+
+
+def test_explorations_grouped_by_topic_are_counted_across_the_groups():
+    one = Table(("Exploration", "Question"), (":---",) * 2, (("a", "q"), ("b", "q")))
+    two = Table(one.headers, one.aligns, (("c", "q"),))
+    strip = tiles("project-planning", sections(**{"Open explorations": Groups((("First", one), ("Second", two)))}))
+    assert next(t for t in strip if t.label == "Open explorations").value == 3
 
 
 def test_a_section_the_page_lacks_counts_nothing_and_links_nowhere():

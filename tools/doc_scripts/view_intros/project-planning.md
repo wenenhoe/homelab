@@ -60,5 +60,6 @@ revisions are listed first: one that no project names is the gap that
 calls for a project, while a working one still has to be settled.
 
 **Open explorations** lists every question in
-[`explorations/`](explorations/README.md) by file name, with its question; it
-shows no dates, so the view depends on the tree alone.
+[`explorations/`](explorations/README.md) by topic, in the decision index's order, each
+with its question and the decisions it bears on; it shows no dates, so the view
+depends on the tree alone.

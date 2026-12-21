@@ -41,16 +41,16 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The candidate forms and the end of a record | In progress | `fetch_host_errors` accepts a `for` that names a decision or an exploration that stands, fails one whose record has ended or never existed, and the doc of the check and the table's topic doc describe both forms, with a unit test for each case. |
+| 1 | The candidate forms and the end of a record | Done | `fetch_host_errors` accepts a `for` that names a decision or an exploration that stands, fails one whose record has ended or never existed, and the doc of the check and the table's topic doc describe both forms, with a unit test for each case. |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
 ## Acceptance criteria
 
-- [ ] An entry whose `for` names a `working` or `approved` decision, or an exploration that exists, passes.
-- [ ] The same entry fails once the decision is accepted, abandoned, retired or superseded, or the exploration is deleted.
-- [ ] An entry that names a record that never existed fails.
-- [ ] No host is added to the fetch host list.
+- [x] An entry whose `for` names a `working` or `approved` decision, or an exploration that exists, passes.
+- [x] The same entry fails once the decision is accepted, abandoned, retired or superseded, or the exploration is deleted.
+- [x] An entry that names a record that never existed fails.
+- [x] No host is added to the fetch host list.
 - [ ] ADR 0122 revision 3 is `accepted`.
 
 ## Agent handoff

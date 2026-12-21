@@ -32,7 +32,7 @@ How the first credential reaches a process that needs it, without a human typing
 
 **What is planned.** The CD agent gets its own CIDR-bound AppRoles ([ADR 0020 revision 1 (Automation identity scope)](0020-automation-identity-scope.next.md)), and [`cd-agent-controller-approle-retirement.md`](../projects/cd-agent-controller-approle-retirement.md) deletes `controller`'s standing AppRole. Neither says how the operator host then authenticates to mint a short-lived token.
 
-**Off-site hosts.** [ADR 0049 (Site-loss monitoring)](0049-site-loss-monitoring.md)'s GCP host and [ADR 0045 (Security event pipeline)](0045-security-event-pipeline.md)'s OCI host run on a provider's hardware and have a route back into the lab over the tailnet. Each of those records is gated on this one being `approved` before any production credential goes onto its host, and [ADR 0073 (Off-site cloud auth)](0073-off-site-cloud-auth.md) names this record as the home for the credentials such a host holds.
+**Off-site hosts.** [ADR 0049 (Site-loss monitoring)](0049-site-loss-monitoring.md)'s GCP host and an OCI host under consideration for a security-event pipeline run on a provider's hardware and have a route back into the lab over the tailnet. Each of those is gated on this one being `approved` before any production credential goes onto its host, and [ADR 0073 (Off-site cloud auth)](0073-off-site-cloud-auth.md) names this record as the home for the credentials such a host holds.
 
 **What a scratch run showed.** Against OpenBao 2.7.0 and step-ca 0.30.2, the versions pinned in `docker/openbao/compose.yaml.j2` and `docker/step-ca/compose.yaml.j2`, with the repo's listener stanza (only the certificate and key files set), a CA initialized as `docker/step-ca/scripts/entrypoint.sh` does, and the repo's own `vault-bootstrap.hcl` (31 checks, all passing):
 
@@ -87,7 +87,7 @@ sequenceDiagram
 - A certificate and key on the operator host is itself a standing credential, renewable for as long as renewal runs. It is narrower than a `secret_id`: bound to a name, a unit and an address, and expiring unless renewed. If renewal lapses, re-issuing it needs the offline password.
 - The second provisioner lives in the CA's own configuration, and `docker/step-ca/scripts/entrypoint.sh` initializes only when that configuration does not exist. A rebuilt `data` volume loses it, and it has to be added again by hand.
 - `vault-bootstrap` stays a standing AppRole used interactively with a `secret_id` typed at a hidden prompt.
-- This record's approval satisfies the claims in ADR 0049 and ADR 0045 that name it. It does not satisfy their separate gate that a hardening pass for the off-site host exists before it holds credentials.
+- This record's approval satisfies the claim in ADR 0049 that names it, and the same claim in any plan for an off-site host. It does not satisfy their separate gate that a hardening pass for the off-site host exists before it holds credentials.
 - The tailnet route from an off-site host back into the lab is bounded by the tailnet's access rules, which this record does not set.
 - When `controller`'s AppRole is retired, its `role_id` and `secret_id` files in `SECRETS_DIR` go with it.
 
@@ -102,7 +102,7 @@ sequenceDiagram
 
 - How Tofu authenticates to the cloud account ([ADR 0073 (Off-site cloud auth)](0073-off-site-cloud-auth.md)) and where Tofu's own credentials live ([ADR 0048 (Tofu credentials)](0048-tofu-credentials.md)).
 - What each AppRole may read ([ADR 0020 revision 1 (Automation identity scope)](0020-automation-identity-scope.next.md)).
-- Hardening any host. On-prem hosts are covered one area at a time by [ADR 0043 (Host hardening baseline)](0043-host-hardening-baseline.md), and the off-site hosts' pass is a separate gate in ADR 0049 and ADR 0045.
+- Hardening any host. On-prem hosts are covered one area at a time by [ADR 0043 (Host hardening baseline)](0043-host-hardening-baseline.md), and the off-site hosts' pass is a separate gate in ADR 0049 and in any plan for an off-site host.
 - The tailnet's access rules for off-site hosts.
 - Attestation-based issuance.
 

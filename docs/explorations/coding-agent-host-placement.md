@@ -5,7 +5,7 @@ type: exploration
 status: open
 summary: "Whether the coding-agent host stays a VM in its own VLAN on the one Proxmox node or runs on demand on a cloud instance, and what that changes for its egress, management and access."
 topic: security-hardening
-related: [ADR-0045, ADR-0050, ADR-0051, ADR-0053, ADR-0054, ADR-0055, ADR-0116]
+related: [ADR-0050, ADR-0051, ADR-0053, ADR-0054, ADR-0055, ADR-0116]
 ---
 
 # Where should the coding-agent host run: on the node, or on a cloud instance?
@@ -106,12 +106,11 @@ runs, so the placement is decided before the stages that build it.
   a month about $3, before the boot volume. Read the rates again on the price
   list when the choice is made. The allowance therefore decides little about the
   cost of this host; it matters for Wazuh, which runs all month.
-- **Who else wants it.** The security-event pipeline of
-  [ADR 0045](../decisions/0045-security-event-pipeline.md)
-  plans the same allowance for Wazuh, at a size now being considered of 2 OCPU
+- **Who else wants it.** A security-event pipeline under
+  consideration plans the same allowance for Wazuh, at a size now being considered of 2 OCPU
   and 8 GB. Wazuh's documented minimum for a single-node stack is 4 cores and
-  8 GB, so 2 OCPU is half the cores. ADR 0045 holds whether it is adequate as an
-  open assumption with a spike, and for the monitored set this question adds
+  8 GB, so 2 OCPU is half the cores. Whether that is adequate is an open question
+  there, to be settled by a spike, and for the monitored set this question adds
   nothing to it. Its images on Arm64 are a second check that record names.
 - **The sums.** Wazuh at 2 OCPU and 8 GB all month, and the host at 2 OCPU and
   8 GB while it is up, is 4 OCPU and 16 GB at once. Against the larger allowance

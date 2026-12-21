@@ -34,8 +34,7 @@ the actual work of adding GCP as a route destination (VM 202
 doesn't reach it for free just because the mechanism already
 exists elsewhere). OCI was the original target for this stage;
 it's now earmarked instead for a dedicated, on-prem-adjacent Wazuh
-instance — see
-[`0045-security-event-pipeline.md`](0045-security-event-pipeline.md)
+instance, a plan still under consideration
 — which is why this stage moved to a different provider rather than
 sharing OCI with it.
 

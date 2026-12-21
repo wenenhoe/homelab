@@ -15,7 +15,7 @@ depends_on:
 
 # Off-Site Monitoring Relocation
 
-Third step of the plan to stop Beszel/Gatus monitoring from being a single point of failure that lives entirely on the host (and site) it's meant to be watching; the first two are [`monitoring-host-isolation.md`](monitoring-host-isolation.md). The target changed from OCI to GCP's e2-micro Always Free instance once OCI was earmarked for a dedicated Wazuh instance instead — see [`0045-security-event-pipeline.md`](../decisions/0045-security-event-pipeline.md).
+Third step of the plan to stop Beszel/Gatus monitoring from being a single point of failure that lives entirely on the host (and site) it's meant to be watching; the first two are [`monitoring-host-isolation.md`](monitoring-host-isolation.md). The target changed from OCI to GCP's e2-micro Always Free instance once OCI was earmarked for a dedicated Wazuh instance under consideration instead.
 
 ## Scope
 
@@ -42,7 +42,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 The actual site-independence win. Reachable by extending VM 202's
 existing subnet route to the new node — no new tunnel technology,
 just a new route destination. OCI was the original target; it's now
-reserved for a dedicated Wazuh instance instead ([ADR 0045 (Security event pipeline)](../decisions/0045-security-event-pipeline.md)), so
+reserved for a dedicated Wazuh instance under consideration instead, so
 the relocation moved to GCP's Always Free e2-micro tier. Still open:
 whether Beszel Hub + Gatus actually fit e2-micro's 1 GB RAM
 together, and whether the relocation moves the full stack or a minimal

@@ -31,8 +31,7 @@ security posture. (Separately, whether OCI's compute budget can carry
 an expanded monitoring stack — Prometheus+Grafana, Wazuh — is its own,
 already-tracked question; see
 [`0042-monitoring-host-loss.md`](0042-monitoring-host-loss.md)
-and
-[`0045-security-event-pipeline.md`](0045-security-event-pipeline.md).
+and the open question of how security events are collected.
 It's unaffected by this decision either way.)
 
 Three facts make the trade-off concrete rather than generic:

@@ -239,7 +239,9 @@ nothing wrong, so a problem is the silence of `seaweedfs-lifecycle` or
   writes the marker, the key's last version goes a day later at the worker's next run
   and the marker on the run after, so three days at the longest, with a day over. A
   marker that stays means the job removes versions and not markers. Either way the worker
-  has stopped or the job is failing: check `docker logs seaweedfs-worker`.
+  has stopped or the job is failing, or the version's lock had not ended when the worker
+  reached it: the check's line for a version ends with `locked until <time>` or
+  `lock ended <time>`, and `docker logs seaweedfs-worker` shows the worker.
 - **`seaweedfs-free-space-check`** fails when the filesystem holding the data volume has
   less than 20% free, the point at which Beszel's disk alert also fires. Clear space or
   grow the disk before the volume fills, since a full volume stops every backup.
@@ -250,6 +252,52 @@ shows up only as the free-space check's silence, once the volume is below 20% fr
 
 `seaweedfs_bucket_noncurrent_max_age_hours`, `seaweedfs_bucket_lone_marker_max_age_hours`
 and `seaweedfs_bucket_min_free_percent` set the limits in the role's defaults.
+
+### Clearing a version the check reports
+
+A version whose line says `lock ended` is held by nothing, and one that says `locked until`
+is not removable yet: the server refuses a delete of a locked version, whoever asks. Delete
+a version whose lock has ended by its `VersionId`, with the bucket-admin identity's keys in
+a `0600` env file made as [Converting a bucket](#converting-a-bucket) describes, in the same
+shell. Deleting a key's last version leaves its delete marker alone, which the check reports
+once it is 96 hours old, and the marker is deleted by its `VersionId` the same way.
+
+List what the last run reported, and read it before deleting:
+
+```sh
+# on storage: same shell as the env file
+list=$(mktemp)
+sudo journalctl -u seaweedfs-lifecycle-check.service --since "3 hours ago" -o cat | sed -n 's/^\(.*\) (\([0-9a-f]\{32\}\)) has been noncurrent.*lock ended.*/\1 \2/p' | sort -u > "$list"
+wc -l < "$list"; cat "$list"
+```
+
+```sh
+# on storage: same shell; deletes each version listed above
+bucket=homelab-backups
+IMG=amazon/aws-cli:2.43.3@sha256:60216609894490414bd7b7e59738bd5fccbc885d131dd2d862c704766307c25d
+while read -r key vid; do
+  docker run --rm --network caddy-proxy --env-file "$env_file" --env AWS_DEFAULT_REGION=us-east-1 \
+    --cap-drop ALL --security-opt no-new-privileges:true --read-only \
+    "$IMG" --endpoint-url http://seaweedfs:8333 s3api delete-object \
+    --bucket "$bucket" --key "$key" --version-id "$vid" && echo "deleted $key"
+done < "$list"
+```
+
+Run the check again:
+
+```sh
+# on storage: same shell
+sudo systemctl start seaweedfs-lifecycle-check.service
+```
+
+If it now reports delete markers with nothing behind them, write those into `$list` the same
+way, with `has been a delete marker with nothing behind it` in place of the pattern above,
+and delete them with the second block. Remove the list and the env file last:
+
+```sh
+# on storage: same shell
+rm -f "$env_file" "$list"; unset env_file list
+```
 
 ### Converting a bucket
 

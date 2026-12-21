@@ -52,9 +52,22 @@ class _Paginator:
         return iter(self.pages)
 
 
+class _ClientError(Exception):
+    pass
+
+
 class _Client:
-    def __init__(self, *pages):
+    exceptions = types.SimpleNamespace(ClientError=_ClientError)
+
+    def __init__(self, *pages, retention=None):
         self.pages = pages
+        self.retention = retention
+
+    def get_object_retention(self, Bucket, Key, VersionId):
+        assert Bucket == "bucket"
+        if self.retention is None:
+            raise _ClientError
+        return {"Retention": {"Mode": "COMPLIANCE", "RetainUntilDate": self.retention}}
 
     def get_paginator(self, name):
         assert name == "list_object_versions"
@@ -128,3 +141,20 @@ def test_the_check_passes_only_when_nothing_is_stuck(check, monkeypatch, capsys,
     out = capsys.readouterr().out
     assert f"noncurrent for more than {LIMITS['max_noncurrent_age_hours']} hours" in out
     assert f"older than {LIMITS['max_lone_marker_age_hours']} hours" in out
+
+
+@pytest.mark.parametrize(
+    ("retention", "said"),
+    [
+        (NOW + timedelta(hours=30), "locked until 2026-12-13 18:00 UTC"),
+        (NOW - timedelta(hours=30), "lock ended 2026-12-11 06:00 UTC"),
+        (None, "lock not readable"),
+    ],
+    ids=["still locked", "lock over", "no retention to read"],
+)
+def test_a_stuck_version_says_when_its_lock_ends(check, monkeypatch, capsys, retention, said):
+    page = {"Versions": [_entry("a", "v1", 300, False)], "DeleteMarkers": [_entry("a", "m1", 250, True)]}
+    monkeypatch.setattr(check.boto3, "client", lambda *args, **kwargs: _Client(page, retention=retention))
+    config = {"endpoint_url": "x", "access_key": "k", "secret_key": "s", "bucket": "bucket", **LIMITS}
+    assert check.check_lifecycle(config, NOW) is False
+    assert f"a (v1) has been noncurrent for 250.0 hours, {said}" in capsys.readouterr().err

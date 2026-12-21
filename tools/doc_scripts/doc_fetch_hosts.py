@@ -3,9 +3,13 @@
 
 Each host names the component it documents as `app:<name>` (a key of `app_catalog`), `role:<name>` (a directory under
 `ansible/roles/`) or `path:<repo path>` (a file or directory that exists), so a removed component fails here and forces its host out
-in the same change. An app with no host is a warning until the file names a host for it or acknowledges it with a reason: a new host
-widens what the subagent can read, which is the maintainer's decision. A tree without the list file is not checked; the guard that reads
-the file refuses every fetch when it is missing.
+in the same change. A tool only a record weighs has no component, so an entry may name that record instead: `decision:ADR-NNNN` for a
+decision whose file is `working` or `approved`, or `exploration:<slug>` for an exploration that exists. The entry fails once the record
+is accepted, abandoned, retired, superseded or deleted, so the host leaves with the question.
+
+An app with no host is a warning until the file names a host for it or acknowledges it with a reason: a new host widens what the
+subagent can read, which is the maintainer's decision. A tree without the list file is not checked; the guard that reads the file
+refuses every fetch when it is missing.
 """
 
 from __future__ import annotations
@@ -16,20 +20,43 @@ from pathlib import Path
 
 from utils.app_catalog import CATALOG_RELATIVE, CatalogError, load_catalog
 
+from doc_scripts.doc_frontmatter import load_lineages
+
 HOSTS_RELATIVE = ".claude/fetch-hosts.json"
 DOC_RELATIVE = "docs/topics/engineering/hosted-sessions.md"
 DOC_SECTION = "Fetching a page"
-KINDS = ("app", "role", "path")
+KINDS = ("app", "role", "path", "decision", "exploration")
+# A decision stands while its file is still being decided or built; any other state means the tool is a component, or was dropped.
+STANDING = ("working", "approved")
 
 _HOST_RE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 _CODE_RE = re.compile(r"`([^`]+)`")
 
 
+def _record_error(root: Path, kind: str, name: str, reference: str) -> str | None:
+    """Why a candidate entry names no record that stands, or None when it does."""
+    if kind == "exploration":
+        return (
+            None
+            if (root / "docs/explorations" / f"{name}.md").is_file()
+            else f"`for` is {reference}, and no such exploration exists, so the host leaves with it"
+        )
+    lineages = {lineage.id: lineage for lineage in load_lineages(root)}
+    if name not in lineages:
+        return f"`for` is {reference}, and no decision has that number"
+    status = lineages[name].current().status
+    if status in STANDING:
+        return None
+    return f"`for` is {reference}, which is {status}: the host leaves with the question, so name the component it became or remove the entry"
+
+
 def _reference_error(root: Path, reference: object, catalog: dict[str, object]) -> str | None:
-    """Why `reference` names no component, or None when it does."""
+    """Why `reference` names no component or standing record, or None when it does."""
     kind, _, name = reference.partition(":") if isinstance(reference, str) else ("", "", "")
     if kind not in KINDS or not name:
-        return f"`for` is {reference!r}, not `app:<name>`, `role:<name>` or `path:<path>`"
+        return f"`for` is {reference!r}, not `app:<name>`, `role:<name>`, `path:<path>`, `decision:ADR-<number>` or `exploration:<slug>`"
+    if kind in ("decision", "exploration"):
+        return _record_error(root, kind, name, reference)
     if kind == "app":
         return None if name in catalog else f"`for` is {reference}, and `app_catalog` has no app of that name"
     if kind == "role":

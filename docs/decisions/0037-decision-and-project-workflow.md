@@ -1,6 +1,6 @@
 ---
 id: ADR-0037
-revision: 9
+revision: 10
 type: adr
 title: "Recording decisions, tracking execution, and keeping docs true"
 short: Decision and project workflow
@@ -23,10 +23,11 @@ A lineage is a directory of one file per solution tried. Measured on `main` on 2
 - **A directory slug is a poor name.** 29 of the 106 slugs differ from their title by more than stop words; `short:` is the name a link already carries.
 - **A record keeps its history through a rename.** `git log --follow` followed ADRs 0037, 0104 and 0123 from a flat file back through the revision file it replaced.
 - **Full is heavy for a small decision.** 17 `weight: full` records have a Decision under 100 words.
+- **A rule that holds of the tree ran on a change.** The grouping check judged only the project docs a change adds, so four docs that predated it declared neither field and a later edit could remove the field from any other unseen. Reading every project doc for it takes milliseconds, and every always-run hook takes under five seconds.
 
 ## Decision
 
-Everything in revisions 0 to 8 stands except where this revision says otherwise.
+Everything in revisions 0 to 9 stands except where this revision says otherwise.
 
 **A lineage is one flat file.** `docs/decisions/NNNN-slug.md`, with no directory per lineage. The slug is taken from `short:` when the lineage is created and never renamed; no check compares it with the title. The number is the identity, is never reused, and is never changed. The two templates move to `docs/decisions/templates/` so the directory holds only records. `revision:` is the current generation, `solution:` is the current answer, and `status:` is the state of the file's text. `supersedes:` and `superseded_by:` go, and `former_ids:` stays. The heading is `# NNNN. <title>`.
 
@@ -50,6 +51,8 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 
 **A record that is not a decision leaves the set.** A record that turns out to be a convention or an implementation detail has what is worth keeping moved to the conventions or the topic doc that fits, its file deleted, and its number retired so the retired-number check fails a reference to it. A record that holds a leaning or an open question, not a chosen solution, becomes an [exploration](../explorations/README.md), and the references to it are reworded, since nothing durable links to an exploration. Git keeps the text. This replaces "a record is never removed" of [compacting](README.md#compacting-accepted-records); it never merges one record into another, which stays retired.
 
+**A check runs where its fault can appear.** A rule that holds of the tree whatever changed it, such as where a project belongs, runs on the whole tree. A rule that compares a change with its base, or that judges a transition, runs on the change. A rule that only files of one kind can break may be filtered to them. [`doc-checks.md`](../topics/documentation/doc-checks.md#where-a-check-runs) holds the table; a check is not moved to the change to save time. Where a project belongs, the grouping rule of revision 8, is judged on every project doc in the tree, so an edit that removes the field, or that couples a standalone project, fails as a new doc does.
+
 **The existing records convert in one migration.** Every lineage moves to this form together, and the records that are not decisions leave the set in it, so no record is left half converted. Which records leave or change weight, and how the work is cut, belong to the project that carries it ([a plan is a project's](../projects/README.md), never a decision's).
 
 ## Alternatives considered
@@ -66,6 +69,9 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 - **Converting only light records first.** There are 8 light revisions, too few to show a problem, and the tooling would read two forms for as long as the pilot ran.
 - **A maximum age for a pending copy.** Three of the five open overlaps are more than two months old and were not a fault; a single maintainer finishes proposals at the pace of the work.
 - **Letting a light file change without a revision.** Two rules for one tree, and the History view would miss its changes.
+- **Judging only added project docs, as revision 8 did.** It saved nothing measurable and missed an edit that removes a field or couples a standalone project, and its reason, not failing docs that predated the rule, ended when the last one was placed.
+- **Moving every check in one pass.** The audit of the hooks and the project and record checks found only the grouping rule misplaced, so the rule is stated and a check is placed by it when it is written.
+- **Narrowing the always-run hooks to a `files:` filter.** Each guards a fault that can be in a file a change did not touch, and each takes about a second or less.
 
 ## Consequences
 
@@ -73,6 +79,7 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 - A log row for a revision that has no `## Revision notes` has its reason written from the successor's text; one the text does not support says the reason is not recorded.
 - A reader who wants the text of a replaced revision reads git, and the log says which change to look at.
 - A deleted record leaves a gap in the numbers, and the retired-number list grows by it.
+- A project doc that loses its `super_project:` or `standalone:` field, or a standalone one that gains a `depends_on` or a shared lineage, fails the change that does it, whatever that change is about.
 - Every change to a Decision is a log row, so a record that is revised often has a long log. The row is one sentence a cell, which keeps the log shorter than the revisions it replaces.
 - A decision that records why and links a topic doc for how is shorter, and a change to a command is a change to its topic doc.
 - Records that left the set are no longer shown as decisions in the index. What was worth keeping is in the conventions, a topic doc or an exploration.
@@ -82,7 +89,8 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 - No check reads a project's stage count, its place in a `depends_on` chain, a stage's prose or the number of active projects.
 - The start gates of revision 5 hold: no project builds on a decision that is not `approved` or on a plan that is a draft, and a project's scope changes after building starts only by a widening pull request that merges first, or at close.
 - A new case of a question an existing lineage answers is a revision of that lineage unless that lineage would stand unchanged.
-- The grouping check judges only project docs a change adds.
+- The grouping check judges every project doc in the tree.
+- A rule of the tree is not placed on the change to save time, and a rule that needs the base is not placed on the tree.
 - A lineage's cites and cited-by come from its text, never from frontmatter, and no helper or hook fails a lineage for the siblings it lists.
 - A lineage is one file, plus at most one `.next.md` copy.
 - A number is never reused or changed, including after its file is deleted.
@@ -117,6 +125,7 @@ Everything in revisions 0 to 8 stands except where this revision says otherwise.
 - A reader needs the text of a replaced revision often enough that the log and git are not enough.
 - Tool records still need revisions that a topic doc could have taken, after the content rule.
 - A lineage needs two pending revisions at once.
+- A whole-tree check grows slow enough that the time of a run is a reason to place it by file or by change.
 
 ## Revision log
 
@@ -124,6 +133,7 @@ Newest first, one sentence a cell. The old text is in git.
 
 | Rev | Accepted | What changed | Why |
 | :--- | :--- | :--- | :--- |
+| 10 | 2026-12-21 | Judges where a project belongs on every project doc in the tree, and places a check by where its fault can appear. | The grouping check judged only added docs, so four docs went unplaced and an edit could remove a field unseen, and no rule said where a check belongs. |
 | 9 | 2026-12-19 | Stores a decision as one file with a revision log and a pending copy, and removes the records that are not decisions. | Most lineages have one revision and a superseded revision kept less of an old solution than git does. |
 | 8 | 2026-12-08 | Has a project declare its initiative when it is added, lists a draft's same-topic siblings, and drops narrows and related. | The initiative label was added afterwards and its absence meant both standing alone and never considered, and no step asked when a project was added. |
 | 7 | 2026-12-07 | Leaves the size of a project and the number of active projects to the maintainer's judgement when a plan is confirmed. | The three warnings never failed and no commit was found to act on them. |

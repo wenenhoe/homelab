@@ -34,15 +34,17 @@ No level is required; don't add one for naming's sake. Decompose a broad
 initiative top-down, or add a `super_project` label once existing
 projects turn out to be coupled — both are fine.
 
-A project doc says where it belongs when it is added: exactly one of
+A project doc says where it belongs: exactly one of
 `super_project: <name>` and `standalone: <one-line reason>`.
-[`check_project_start.py`](../../tools/doc_scripts/check_project_start.py) fails an
-added doc that declares neither or both, and `standalone:` while a `depends_on`
+[`check_doc_drift.py`](../../tools/doc_scripts/check_doc_drift.py) fails any project doc that declares
+neither or both, and `standalone:` while a `depends_on`
 entry, in either direction, or a `decision:` or `also_implements:` lineage another
-project names ties it to that project ([the check](../topics/documentation/project-checks.md#project-start-check)).
+project names ties it to that project ([the check](../topics/documentation/doc-checks.md#docs-drift-check)).
+It reads every project doc on every run, so an edit that removes the field, or a new project
+that couples a standalone one, fails the change that makes it.
 Join the initiative of the project it is coupled with; when that project has none,
 give both a `super_project:` in the same change and add the initiative to the list
-below. A topic in common is not a signal. A doc already in the tree is not judged.
+below. A topic in common is not a signal.
 
 The generated [Super Projects](https://wenenhoe.github.io/homelab/project-planning/#super-projects) view
 groups an initiative's projects and reads them by dependency depth, then by
@@ -63,7 +65,7 @@ dangling one.
 The initiatives, in the order the [Roadmap](https://wenenhoe.github.io/homelab/project-planning/#roadmap) lists them, each with what it delivers. The order says where to look first, not that a later initiative waits for an earlier one. A project's `super_project:` is one of these names, and the generator fails when it is missing here, listed twice or used by no project
 ([ADR 0082 (Choosing the next project)](../decisions/0082-choosing-the-next-project.md)).
 
-1. `controller-separation` — the controller's work moved off VM 401 to an operator host and a managed workstation.
+1. `controller-separation` — the controller's work moved off VM 401 to an operator host and a managed workstation, and series landing moved to a console of its own.
 2. `pull-based-cd` — production deploys run by a self-hosted forge that mirrors the repository, each job on a runner that holds only that job's identity.
 3. `tofu-vm-provisioning` — the gateway, the Proxmox node and the Windows machines built from this repository.
 4. `off-site-monitoring` — monitoring that keeps working when the lab or the site is lost.

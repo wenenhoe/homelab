@@ -26,7 +26,7 @@ approved; more than one are joined with a semicolon. `—` means nothing does, s
 **Roadmap** has one row per initiative, in the order kept in
 [`projects/README.md`](projects/README.md#initiatives), then a row for projects
 that declare `standalone:` when there are any, and a last row for projects with
-no initiative. The order ranks initiatives and says where to
+no initiative when there are any. The order ranks initiatives and says where to
 look first; work in any row that has a startable project. A project is in
 **In progress** when it is building or de-risking, in **Startable** when it is
 not started and its Blocker is `—`, and in **Waiting** when it is not started
@@ -60,5 +60,6 @@ revisions are listed first: one that no project names is the gap that
 calls for a project, while a working one still has to be settled.
 
 **Open explorations** lists every question in
-[`explorations/`](explorations/README.md) by file name, with its question; it
-shows no dates, so the view depends on the tree alone.
+[`explorations/`](explorations/README.md) by topic, in the decision index's order, each
+with its question and the decisions it bears on; it shows no dates, so the view
+depends on the tree alone.

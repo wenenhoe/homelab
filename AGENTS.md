@@ -39,7 +39,7 @@ pointed to instead.
 
 | The change is | It goes in |
 | :--- | :--- |
-| A question with no chosen solution yet | [`docs/explorations/`](docs/explorations/README.md), unless its answer will record something private ([which repository](docs/explorations/README.md#which-repository)) |
+| A question with no chosen solution yet | [`docs/explorations/`](docs/explorations/README.md), framed by the capability it asks for; one that cannot be asked without stating a gap is not an exploration ([what one may say](docs/explorations/README.md#what-an-exploration-may-say)) |
 | A choice made, with its reasons | [`docs/decisions/`](docs/decisions/README.md) |
 | What remains of multi-stage work | [`docs/projects/`](docs/projects/README.md) |
 | How the system behaves on `main` now | [`docs/topics/`](docs/topics/README.md) |

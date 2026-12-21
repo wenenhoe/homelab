@@ -28,6 +28,7 @@ from doc_scripts.doc_graph import (
     project_errors,
     weight_errors,
 )
+from doc_scripts.doc_grouping import grouping_errors
 from doc_scripts.doc_policy_flows import policy_flow_errors
 from doc_scripts.doc_records import record_errors
 from doc_scripts.doc_reliance import reliance_warnings
@@ -537,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
     errors.extend(open_assumption_errors(ROOT))
     errors.extend(weight_errors(ROOT))
     errors.extend(project_errors(ROOT))
+    errors.extend(grouping_errors(ROOT))
     errors.extend(exploration_errors(ROOT))
     errors.extend(stage_word_errors(ROOT))
     errors.extend(policy_flow_errors(ROOT))

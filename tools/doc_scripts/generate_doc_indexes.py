@@ -329,7 +329,7 @@ STANDALONE = "(standalone)"
 
 def _roadmap(root: Path) -> list[tuple[str | None, list[tuple[str, str, Path, dict]]]]:
     """The live projects of each initiative in the kept order, then the `standalone:` ones when there are any (`STANDALONE`), then those of
-    none (`None`), each as (column, id, path, front matter),
+    none (`None`) when there are any, each as (column, id, path, front matter),
     ordered by column, then dependency depth, then file name. A `done` project is not shown.
     Fails, naming each, when the initiative list and the projects' `super_project` values disagree."""
     projects = _load_projects(root)
@@ -355,11 +355,13 @@ def _roadmap(root: Path) -> list[tuple[str | None, list[tuple[str, str, Path, di
     for entries in members.values():
         entries.sort(key=lambda e: (ROADMAP_COLUMNS.index(e[0]), depths[e[1]], e[2].name))
     alone = [STANDALONE] if STANDALONE in members else []
-    return [(name, members.get(name, [])) for name in (*order, *alone, None)]
+    unplaced = [None] if None in members else []
+    return [(name, members.get(name, [])) for name in (*order, *alone, *unplaced)]
 
 
 def roadmap_block(root: Path = ROOT) -> Block:
-    """One row per initiative in the kept order, then a row for the `standalone:` projects when there are any and a row for projects with no `super_project`.
+    """One row per initiative in the kept order, then a row for the `standalone:` projects and one for projects with no `super_project`,
+    each only when there are any.
     A project's column comes from its status and Blocker cell."""
     unblocks = _unblocks(_load_projects(root))
 
@@ -717,14 +719,28 @@ def history_block(root: Path = ROOT, prefix: str = "decisions/") -> Block:
 
 
 def explorations_block(root: Path = ROOT) -> Block:
-    """Every open exploration, by file name. The one place that links an exploration: nothing else
-    may (see doc_explorations.py). Renders into docs/project-planning.md, so links need the prefix.
-    The table reads only the tree, so a rebuilt view is the same whatever the history."""
+    """Every open exploration, grouped by `topic:` in the decision index's order and by file name within a topic.
+    The one place that links an exploration: nothing else may (see doc_explorations.py). Renders into
+    docs/project-planning.md, so links need the prefix. It reads only the tree, so a rebuilt view is the same
+    whatever the history."""
     explorations = load_explorations(root)
     if not explorations:
         return Note("No exploration is open.")
-    rows = tuple((f"[`{path.stem}`](explorations/{path.name})", _cell(fm["title"])) for path, fm in explorations)
-    return Table(("Exploration", "Question"), (":---", ":---"), rows)
+    by_id = {lineage.id: lineage for lineage in load_lineages(root)}
+    sections = []
+    for topic, topic_title in TOPICS.items():
+        rows = tuple(
+            (
+                f"[`{path.stem}`](explorations/{path.name})",
+                _cell(fm["title"]),
+                ", ".join(_lineage_link(by_id[i], "decisions/") for i in fm.get("related", []) if i in by_id) or "—",
+            )
+            for path, fm in explorations
+            if fm["topic"] == topic
+        )
+        if rows:
+            sections.append((topic_title, Table(("Exploration", "Question", "Bears on"), (":---",) * 3, rows)))
+    return Groups(tuple(sections))
 
 
 def render_standalone_projects_table(root: Path = ROOT) -> str:

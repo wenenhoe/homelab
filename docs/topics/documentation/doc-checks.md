@@ -19,6 +19,18 @@ for hook in check-doc-drift check-moved-files check-retired-numbers check-comman
 done
 ```
 
+## Where a check runs
+
+A check runs where its fault can appear. A fault enters by an edit to the doc a rule judges, by an edit to another file the rule reads (a link, a renamed file, a decision revision's state), or by a transition (a project starts building, a record is accepted, a doc is deleted).
+
+| The rule | Run it | Why | Here |
+| :--- | :--- | :--- | :--- |
+| Holds of the tree whatever changed it | On the whole tree, every run | Any edit can break it, and the tree is read in seconds | The [drift check](#docs-drift-check) and the `always_run` hooks above, which take between about 0.3 and 5 seconds each |
+| Holds of the tree, but only files of one kind can break it | On the whole tree, filtered to those files | A cheaper run that cannot miss a fault | The hooks with a `files:` filter, and the `detect-changes` filters of `pr-checks.yml` |
+| Compares a change with its base, or judges a transition | On the change | The base is part of the rule, or the fault exists only at the transition and later edits may depart from it | The [project and record checks](project-checks.md): scope against the base's scope, a plan confirmed before building, a closing project leaving no unaccepted revision, a frozen section of an accepted record |
+
+A rule that holds of the tree is not moved to the change to save time: it then misses the edit that breaks it later, which is how a project doc came to declare neither of `super_project:` and `standalone:` unseen. A rule that needs the base is not moved to the tree. A new check is placed by this table.
+
 ## Doc index generation
 
 [`generate_doc_indexes.py`](../../../tools/doc_scripts/generate_doc_indexes.py) reads every project and decision revision's frontmatter, validating it, and writes three views whole. The hook runs before markdownlint and the drift check, so a bad generation is caught by what follows.
@@ -40,7 +52,7 @@ Nothing is stored for what the views compute:
 - **Project tables:** the Unblocks counts, Status and Blocker cells, row order, and the approved-first order of decisions come from frontmatter alone.
 - **Reliance:** the index's "Relies on" note, and a project's "rests on ADR-NNNN (state)" label while its revision has an unmet `relies_on:` ([ADR 0082 (Choosing the next project)](../../decisions/0082-choosing-the-next-project.md)).
 - **Cites and cited by:** the index's "Cites" and "Cited by" notes and the same two rows in a decision page's header. A record cites the records that the links in the text of its file name, a link to its pending copy counting for the record, and is cited by those whose file links it. Frontmatter and a link to itself are not read, so a lineage that cites nothing and is cited by nothing has neither ([ADR 0037 revision 8 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)). The links are read as [the drift check](#docs-drift-check) reads them.
-- **Roadmap:** a row per initiative in the numbered list under [`## Initiatives`](../../projects/README.md#initiatives), then one for the projects that declare `standalone:` when there are any, and one for projects with neither. A project is In progress (building or de-risking), Startable (not started, Blocker `—`) or Waiting; a done one is not shown. That list is the only stored order.
+- **Roadmap:** a row per initiative in the numbered list under [`## Initiatives`](../../projects/README.md#initiatives), then one for the projects that declare `standalone:` when there are any, and one for projects with neither when there are any. A project is In progress (building or de-risking), Startable (not started, Blocker `—`) or Waiting; a done one is not shown. That list is the only stored order.
 
 The generator writes nothing, naming each problem, when a `super_project` is missing from the list, an initiative is listed twice or unused, or two records share a number (see the [renumber helper](project-checks.md#renumbering-a-patch-series-lineages)). A stale view fails the commit and shows the diff.
 
@@ -60,7 +72,7 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | CI jobs | The [Jobs table](../engineering/ci/pipeline.md#jobs) misses a `pr-checks.yml` job other than `detect-changes` and `trivy-scan` |
 | Scheduled jobs | The Schedule overview table of [`scheduled-jobs.md`](../engineering/ci/scheduled-jobs.md#schedule-overview) lacks a row for a workflow with a `schedule` trigger, has a row for one without, or gives a cron that differs from the workflow's |
 | Service records | An `app_catalog` entry's `doc:` is missing, or the doc lacks a non-empty `Dependencies`, `Data`, `Exposure`, `Threat model`, `Observability`, `Disaster recovery` or `Lifecycle` section, in that order ([below](#service-records)) |
-| Fetch hosts | An entry of [`.claude/fetch-hosts.json`](../../../.claude/fetch-hosts.json) has a host the guard would not match (not lowercase, a wildcard, a path), repeats a host, has a `path_prefix` that does not start and end with `/`, or has a `for` that is not `app:<name>` (a key of `app_catalog`), `role:<name>` (a directory of `ansible/roles/`) or `path:<path>` naming something that exists. An acknowledged app is gone, has a host too, or has no reason. A host differs from the table under [Fetching a page](../engineering/hosted-sessions.md#fetching-a-page). An app with no host and no acknowledgement is a warning, not a failure, because a new host widens what the subagent can read and naming one is the maintainer's decision, which a failing run would turn into an entry written to satisfy the check ([ADR 0122 revision 2](../../decisions/0122-where-coding-agent-work-runs.md), [`doc_fetch_hosts.py`](../../../tools/doc_scripts/doc_fetch_hosts.py)) |
+| Fetch hosts | An entry of [`.claude/fetch-hosts.json`](../../../.claude/fetch-hosts.json) has a host the guard would not match (not lowercase, a wildcard, a path), repeats a host, has a `path_prefix` that does not start and end with `/`, or has a `for` that is not `app:<name>` (a key of `app_catalog`), `role:<name>` (a directory of `ansible/roles/`), `path:<path>` naming something that exists, `decision:ADR-<number>` naming a decision that is `working` or `approved`, or `exploration:<slug>` naming an exploration that exists, so an entry for a candidate tool fails when its record ends. An acknowledged app is gone, has a host too, or has no reason. A host differs from the table under [Fetching a page](../engineering/hosted-sessions.md#fetching-a-page). An app with no host and no acknowledgement is a warning, not a failure, because a new host widens what the subagent can read and naming one is the maintainer's decision, which a failing run would turn into an entry written to satisfy the check ([ADR 0122 revision 2](../../decisions/0122-where-coding-agent-work-runs.md), [`doc_fetch_hosts.py`](../../../tools/doc_scripts/doc_fetch_hosts.py)) |
 | NIST alignment | An ADR linked from [`nist-800-53-alignment.md`](../security/policy/nist-800-53-alignment.md) has no row under its `Reviewed at`, or its revision has risen past the row |
 | Policy flow names | A row of the [zone policy](../infra/tofu/opnsense-gateway.md#zone-policy) lacks a unique flow name, a link to that section names no flow, or a doc linking the gateway doc cites a row by number ([`doc_policy_flows.py`](../../../tools/doc_scripts/doc_policy_flows.py)) |
 
@@ -95,6 +107,7 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Dependencies | `depends_on` names a missing project or itself, or forms a cycle |
 | Non-build stages | A stage matching `STAGE_KINDS` in `doc_scope.py` is not `Done` ([what a stage is](../../projects/README.md#what-a-stage-is)) |
 | Plan | A project whose decision is `working` lacks `plan: draft` |
+| Grouping | A project doc declares neither or both of `super_project:` and `standalone:`, or is `standalone:` beside a coupling signal: a `depends_on` entry between it and another project, in either direction, or the same `decision:` or `also_implements:` lineage, whichever revision. A topic in common is not a signal. The failure names the project, the other project and the signal, and gives the two ways out: join the initiative of the project it is coupled with, or, when that project has none, give both a `super_project:` in the same change and add the initiative to the [Initiatives](../../projects/README.md#initiatives) list ([`doc_grouping.py`](../../../tools/doc_scripts/doc_grouping.py), [ADR 0037 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)) |
 
 ### Reliance and warnings
 

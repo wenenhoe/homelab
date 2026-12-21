@@ -222,6 +222,8 @@ def _block(block: Block, resolve, anchors: Anchors, headings: list[Heading], chi
 
 def _fold_count(block: Block) -> str:
     """How many rows a folded section holds, said beside its heading. A roadmap row is an initiative, which is no count of anything."""
+    if isinstance(block, Groups):
+        return str(sum(len(table.rows) for _, table in block.items))
     return str(len(block.rows)) if isinstance(block, Table) and "In progress" not in block.headers else ""
 
 

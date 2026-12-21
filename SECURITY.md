@@ -21,5 +21,5 @@ What is true on `main` today, each with the document that owns the detail:
 
 - It is not a compliance program. [`nist-800-53-alignment.md`](docs/topics/security/policy/nist-800-53-alignment.md) names the controls its practices resemble and how far each resemblance goes.
 - Trivy's Ansible misconfiguration and secret scans are report-only. Container images are assessed for vulnerabilities, but host operating-system packages are not.
-- No intrusion detection or security-event pipeline is in place; intrusion detection is an open question, and the event pipeline is a draft decision ([ADR 0045](docs/decisions/0045-security-event-pipeline.md)).
+- No intrusion detection or security-event pipeline is in place; intrusion detection is an open question, and how the lab collects security events is an open question.
 - A compromised app host can still tamper with its own backup archives, and a compromised `security` host reaches the cloud credentials. Both residual risks are accepted and stated in the threat model.

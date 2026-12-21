@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _doc_fixtures import revision
 from doc_scripts import doc_fetch_hosts as hosts
 from utils.app_catalog import CATALOG_RELATIVE
 
@@ -51,6 +52,7 @@ def tree(root: Path) -> Tree:
 
 WEB = {"host": "web.example.com", "for": "app:web"}
 ACK_DB = [{"app": "db", "reason": "no host yet"}]
+CANDIDATE = {"host": "candidate.example.com", "for": "decision:ADR-0045"}
 
 
 class TestTheList:
@@ -127,6 +129,51 @@ class TestTheList:
         tree.write(CATALOG_RELATIVE, "app_catalog: [")
 
         assert len(tree.errors()) == 1
+
+
+class TestCandidates:
+    """An entry for a tool that only a record weighs names that record, and leaves with it."""
+
+    def setup_candidate(self, tree, entry, **record):
+        tree.setup([WEB, entry], acknowledged=ACK_DB)
+        if record:
+            revision(tree.root, "0045-security-events", 0, **record)
+
+    @pytest.mark.parametrize("status", ["working", "approved"])
+    def test_a_decision_that_is_still_being_decided_or_built_passes(self, tree, status):
+        self.setup_candidate(tree, CANDIDATE, status=status)
+
+        assert tree.errors() == []
+
+    @pytest.mark.parametrize("status", ["accepted", "abandoned", "retired"])
+    def test_a_decision_that_has_ended_fails_with_where_to_go(self, tree, status):
+        self.setup_candidate(tree, CANDIDATE, status=status)
+
+        [error] = tree.errors()
+
+        assert f"which is {status}" in error
+        assert "name the component it became or remove the entry" in error
+
+    @pytest.mark.parametrize("reference", ["decision:ADR-0099", "decision:0045"], ids=["no such number", "number without ADR"])
+    def test_a_decision_that_does_not_exist_fails(self, tree, reference):
+        self.setup_candidate(tree, {**CANDIDATE, "for": reference}, status="working")
+
+        [error] = tree.errors()
+
+        assert "no decision has that number" in error
+
+    def test_an_exploration_that_exists_passes(self, tree):
+        self.setup_candidate(tree, {"host": "candidate.example.com", "for": "exploration:open-question"})
+        tree.write("docs/explorations/open-question.md", "---\nid: EXP-open-question\n---\n")
+
+        assert tree.errors() == []
+
+    def test_an_exploration_that_was_deleted_fails(self, tree):
+        self.setup_candidate(tree, {"host": "candidate.example.com", "for": "exploration:open-question"})
+
+        [error] = tree.errors()
+
+        assert "no such exploration exists" in error
 
 
 class TestAcknowledgements:

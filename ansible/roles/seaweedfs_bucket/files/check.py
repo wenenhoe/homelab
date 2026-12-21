@@ -11,7 +11,7 @@ and Gatus alerts (docs/topics/monitoring/gatus.md). Two checks, each its own uni
                 leaves, or the next version. A marker is alone once the worker has removed the last version behind it
                 and goes on the run after, and its own age counts from the prune that wrote it, so the limit is the
                 days from prune to that second run, with a day over. One that stays longer is a job that removes
-                versions and not markers.
+                versions and not markers. Each version it reports also says when its lock ends.
     free-space  the filesystem that holds the data volume has at least `min_free_percent` free.
 
 usage: check.py lifecycle|free-space CONFIG_JSON
@@ -54,6 +54,16 @@ def lone_marker_ages(entries, now):
             yield key, versions[0]["VersionId"], (now - versions[0]["LastModified"]).total_seconds()
 
 
+def lock_note(client, bucket, key, version, now):
+    """Say when a version's lock ends, so a version only its lock holds is told from one nothing holds."""
+    try:
+        until = client.get_object_retention(Bucket=bucket, Key=key, VersionId=version)["Retention"]["RetainUntilDate"]
+    except client.exceptions.ClientError:
+        return "lock not readable"
+    when = f"{until.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+    return f"locked until {when}" if until > now else f"lock ended {when}"
+
+
 def check_lifecycle(config, now):
     client = boto3.client(
         "s3",
@@ -69,7 +79,8 @@ def check_lifecycle(config, now):
     stuck = [(key, version, age) for key, version, age in noncurrent_ages(entries, now) if age > limit]
     alone = [(key, version, age) for key, version, age in lone_marker_ages(entries, now) if age > marker_limit]
     for key, version, age in stuck:
-        print(f"{key} ({version}) has been noncurrent for {age / 3600:.1f} hours", file=sys.stderr)
+        note = lock_note(client, config["bucket"], key, version, now)
+        print(f"{key} ({version}) has been noncurrent for {age / 3600:.1f} hours, {note}", file=sys.stderr)
     for key, version, age in alone:
         print(f"{key} ({version}) has been a delete marker with nothing behind it for {age / 3600:.1f} hours", file=sys.stderr)
     print(

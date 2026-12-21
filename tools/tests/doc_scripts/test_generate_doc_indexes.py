@@ -327,10 +327,10 @@ class TestRoadmapTable:
             "| (no initiative) | — | [`loose`](projects/loose.md) | — |",
         ]
 
-    def test_the_last_row_is_there_when_every_project_has_an_initiative(self, root, rows):
+    def test_there_is_no_row_for_projects_with_none_when_every_project_has_an_initiative(self, root, rows):
         initiatives(root, "alpha")
         project(root, "a", super_project="alpha")
-        assert rows()[-1] == "| (no initiative) | — | — | — |"
+        assert rows() == ["| `alpha` | — | [`a`](projects/a.md) | — |"]
 
     def test_the_status_and_blocker_decide_the_column(self, root, rows):
         initiatives(root, "t")

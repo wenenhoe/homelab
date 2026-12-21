@@ -60,6 +60,210 @@
    "bot": false,
    "group": "Project: egress-trusted-tier",
    "events": []
+  },
+  {
+   "cat": "scope",
+   "sha": "ecc31d95616e02fe0c4d3b5c0aee032e33c63a4f",
+   "date": "2026-12-21T11:19:14+08:00",
+   "kind": "pr",
+   "pr": 1676,
+   "title": "place the unclassified projects",
+   "type": "docs",
+   "bot": false,
+   "group": "Project planning (several projects)",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "a986181dd2459698a041b06605e679167a0db158",
+   "date": "2026-12-21T12:22:23+08:00",
+   "kind": "pr",
+   "pr": 1677,
+   "title": "hide the roadmap row for no initiative when empty",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "3d489864e66a8dbf7d450e7de6d8d8eccfb464c5",
+   "date": "2026-12-21T14:02:00+08:00",
+   "kind": "pr",
+   "pr": 1678,
+   "title": "judge every project doc for where it belongs",
+   "type": "fix",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "99ccb6159409e3305b2d45cf220a0379476ccef4",
+   "date": "2026-12-21T18:24:12+08:00",
+   "kind": "pr",
+   "pr": 1679,
+   "title": "ask the open design questions",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "2e01ccd3f85989a80f4842f6a645769fea404634",
+   "date": "2026-12-21T18:27:43+08:00",
+   "kind": "pr",
+   "pr": 1680,
+   "title": "open every question here, framed by capability",
+   "type": "docs",
+   "bot": false,
+   "group": "Root files",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "cecb76e16da47e239adf9cacce7cea0adbe72959",
+   "date": "2026-12-21T19:06:34+08:00",
+   "kind": "pr",
+   "pr": 1681,
+   "title": "ask how a trusted address is tied to a machine",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "32165f76f10758f87e16573f03092b5a9d0ef32d",
+   "date": "2026-12-21T21:09:23+08:00",
+   "kind": "pr",
+   "pr": 1682,
+   "title": "group the open explorations by topic",
+   "type": "feat",
+   "bot": false,
+   "group": "tools/",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "cb730182427cf695787a83b197fd96bf9b914916",
+   "date": "2026-12-21T21:14:15+08:00",
+   "kind": "pr",
+   "pr": 1683,
+   "title": "turn the security event pipeline ADR into an exploration",
+   "type": "refactor",
+   "bot": false,
+   "group": "Project: off-site-monitoring",
+   "events": []
+  },
+  {
+   "cat": "built",
+   "sha": "8429e666af53788f19356316456100ca7403a267",
+   "date": "2026-12-21T21:30:52+08:00",
+   "kind": "pr",
+   "pr": 1684,
+   "title": "name the lock end of each reported version",
+   "type": "feat",
+   "bot": false,
+   "group": "ansible/roles/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "d20f262e3737b740cfa4f20ba4c60ca7d8890a15",
+   "date": "2026-12-21T23:25:33+08:00",
+   "kind": "pr",
+   "pr": 1685,
+   "title": "ask how a candidate tool's docs are read",
+   "type": "docs",
+   "bot": false,
+   "group": "docs/",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "cd85f8ace93ebd4ec2c47c55aa87f1f53b879f6b",
+   "date": "2026-12-21T23:28:42+08:00",
+   "kind": "pr",
+   "pr": 1686,
+   "title": "approve a host for a candidate tool in ADR 0122",
+   "type": "docs",
+   "bot": false,
+   "group": "Decisions",
+   "events": [
+    [
+     "adr",
+     "ADR 0122 proposal \u00b7 where coding agent work runs",
+     "added (approved)"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "79a11e14851a30c4105dedd0e850258d4cbe8092",
+   "date": "2026-12-21T23:31:51+08:00",
+   "kind": "pr",
+   "pr": 1687,
+   "title": "open the candidate fetch hosts project",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: candidate-fetch-hosts",
+   "events": [
+    [
+     "project",
+     "candidate-fetch-hosts",
+     "opened (not-started)"
+    ]
+   ]
+  },
+  {
+   "cat": "scope",
+   "sha": "78f308fe7be2155a2bbaf36b9b259bfd646492ab",
+   "date": "2026-12-21T23:35:47+08:00",
+   "kind": "pr",
+   "pr": 1688,
+   "title": "start building the candidate fetch hosts",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: candidate-fetch-hosts",
+   "events": [
+    [
+     "project",
+     "candidate-fetch-hosts",
+     "not-started \u2192 building"
+    ]
+   ]
+  },
+  {
+   "cat": "built",
+   "sha": "9463932ee2539e2a3ec2a7d76a6cf84ebfa0d412",
+   "date": "2026-12-21T23:39:22+08:00",
+   "kind": "pr",
+   "pr": 1689,
+   "title": "let a fetch host name a candidate record",
+   "type": "feat",
+   "bot": false,
+   "group": "Project: candidate-fetch-hosts",
+   "events": []
+  },
+  {
+   "cat": "planned",
+   "sha": "69c9fb3dcc973e77286b59cc2191961343a9a0be",
+   "date": "2026-12-21T23:42:33+08:00",
+   "kind": "pr",
+   "pr": 1690,
+   "title": "accept a host for a candidate tool in ADR 0122",
+   "type": "docs",
+   "bot": false,
+   "group": "Project: candidate-fetch-hosts",
+   "events": [
+    [
+     "project",
+     "candidate-fetch-hosts",
+     "closed"
+    ]
+   ]
   }
  ]
 }

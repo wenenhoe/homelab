@@ -23,28 +23,36 @@ slug), `type: exploration`, `title` (the question, without naming a solution),
 facts that matter, the options with what each would cost, and optionally a
 leaning.
 
-## Which repository
+## What an exploration may say
 
-A question is placed when it is opened, by what answering it will record and
-not by how its text reads. It is opened here unless the answer will record
-something the [data classification](../topics/security/policy/data-classification.md#placing-information)
-puts in a private class: a weakness or exposure that is not yet fixed, a window in
-which something is unavailable, unmonitored or about to expire, or a measured
-state of a live host that shows a gap. That holds even when the question is a
-design question and its text states nothing sensitive. Such a question is opened
-in the maintainer's private repository, not here.
+Every exploration is opened here; there is no private tier. What decides whether a
+question can be one is how it is asked, not where it is filed. An exploration asks for
+a capability: its title, facts and options read as a design question and what each
+option costs, and say nothing about a weakness, an exposure, a window in which
+something is unavailable or unmonitored, a date, or a measured state of a live host
+([data classification](../topics/security/policy/data-classification.md#placing-information)).
+An open question in a record that already says `Unknown` is public and may be an
+exploration.
 
-A session that cannot read that repository still places the question with this
-test. It does not open the question here: it says that it belongs on the private
-side and why, keeps the wording in the conversation, and leaves it for a session
-that can file it there. When the placement is unclear it takes the private side
-and says which classification question left it unclear.
+A question that cannot be asked without stating such a fact is not an exploration, and
+neither is one that reads as neutral but, with the public facts beside it, shows a gap
+neither shows alone. It is a finding in the private tracker, filed by hand and triaged,
+and its reason is the finding's description. The public side gets the work once it can
+be described by what it does: an exploration framed by the capability, or an ADR or
+project. The finding names that item in its `tracked_in`, and the public item never
+names the finding or its reason.
 
-Placement looks forward and does not edit the past. A public exploration is
-never changed to reflect a private result: the weakness is fixed by an ordinary
-change described by what it does, and the exploration is deleted when its
-question ends. A public question whose answer will turn out to need the private
-side is moved by the maintainer, with the private copy filed first.
+A question about the private tracker's own tools is neither: it concerns no part of this repository and is tracked there.
+
+A session that meets such a question does not open it here. It says in its reply, which
+is no file of the repository, that it belongs in the tracker and which question of
+[placing information](../topics/security/policy/data-classification.md#placing-information)
+made it so, and leaves the filing to the maintainer. When it is unclear whether a
+question reads as neutral, it takes the finding.
+
+A public exploration is never changed to reflect a private result: the weakness is
+fixed by an ordinary change described by what it does, and the exploration is deleted
+when its question ends.
 
 ## How one ends
 

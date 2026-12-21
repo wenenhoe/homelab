@@ -223,5 +223,5 @@ The revision of each linked ADR the mapping above was checked against. `check_do
 | 0111 | 0 |
 | 0112 | 4 |
 | 0121 | 0 |
-| 0122 | 2 |
+| 0122 | 3 |
 | 0128 | 0 |

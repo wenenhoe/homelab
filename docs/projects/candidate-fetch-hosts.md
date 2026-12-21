@@ -2,10 +2,16 @@
 id: PROJ-candidate-fetch-hosts
 title: "Fetch hosts for candidate tools"
 type: project
-status: not-started
+status: building
 blocked: false
 summary: "Let the fetch host list name a decision that is not yet accepted or an open exploration instead of a component, and fail the entry when that record ends, then accept the decision."
 decision: ADR-0122/next
+allowed_paths:
+  - tools/doc_scripts/doc_fetch_hosts.py
+  - tools/tests/doc_scripts/test_doc_fetch_hosts.py
+  - docs/topics/engineering/hosted-sessions.md
+  - docs/topics/documentation/doc-checks.md
+  - docs/explorations/fetch-hosts-for-*.md
 standalone: "A change to how the fetch host list is checked; no depends_on link or other project names ADR 0122, so nothing ties it to another project."
 ---
 
@@ -17,7 +23,7 @@ that ends it are the same change, and a project because the revision is accepted
 
 ## Scope
 
-- The two new forms of `for` in `.claude/fetch-hosts.json`, a decision and an exploration, and the check that an entry
+- The two new forms of `for` in the fetch host list, a decision and an exploration, and the check that an entry
   of either names a record that still stands: a decision that is `working` or `approved`, or an exploration that exists.
 - The failure that ends such an entry when its record is accepted, abandoned, retired, superseded or deleted, so the
   host leaves with the question.
@@ -35,7 +41,7 @@ Update at the start and end of each PR that works a stage.
 
 | # | Stage | Status | Exit condition |
 | :-: | :--- | :--- | :--- |
-| 1 | The candidate forms and the end of a record | Not started | `fetch_host_errors` accepts a `for` that names a decision or an exploration that stands, fails one whose record has ended or never existed, and the doc of the check and the table's topic doc describe both forms, with a unit test for each case. |
+| 1 | The candidate forms and the end of a record | In progress | `fetch_host_errors` accepts a `for` that names a decision or an exploration that stands, fails one whose record has ended or never existed, and the doc of the check and the table's topic doc describe both forms, with a unit test for each case. |
 
 Stage status is `Not started`, `In progress`, or `Done`.
 
@@ -44,7 +50,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 - [ ] An entry whose `for` names a `working` or `approved` decision, or an exploration that exists, passes.
 - [ ] The same entry fails once the decision is accepted, abandoned, retired or superseded, or the exploration is deleted.
 - [ ] An entry that names a record that never existed fails.
-- [ ] No host is added to `.claude/fetch-hosts.json`.
+- [ ] No host is added to the fetch host list.
 - [ ] ADR 0122 revision 3 is `accepted`.
 
 ## Agent handoff
@@ -52,7 +58,7 @@ Stage status is `Not started`, `In progress`, or `Done`.
 Stop conditions are in [`README.md#stop-conditions`](README.md#stop-conditions); they apply without being restated here.
 
 - **Allowed to change:** `allowed_paths` in the frontmatter, enforced.
-- **Must not change:** `.claude/fetch-hosts.json` and the table of hosts in the topic doc; the guard that reads the list;
+- **Must not change:** the fetch host list itself and the table of hosts in the topic doc; the guard that reads the list;
   any decision revision other than ADR 0122's own.
 - **Relevant files and interfaces:** `tools/doc_scripts/doc_fetch_hosts.py` and its tests, `load_lineages` in
   `tools/doc_scripts/doc_frontmatter.py` for a lineage's state.

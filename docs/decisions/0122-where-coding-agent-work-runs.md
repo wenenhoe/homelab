@@ -1,6 +1,6 @@
 ---
 id: ADR-0122
-revision: 2
+revision: 3
 type: adr
 title: "Where coding-agent work is built and tried before delivery"
 short: "Where coding-agent work runs"
@@ -45,6 +45,7 @@ A cloud session may start one subagent that fetches pages and nothing else. Ever
 - It is defined in the repository under a name other than `web-fetch`, with the tool list `WebFetch` only. It has no `Read`, `Grep`, `Glob`, `Bash`, `Write`, `Edit` or `Agent`, so it sees no file of the repository, runs no command and starts no subagent. Nesting stays off.
 - A `PreToolUse` hook on `WebFetch` decides every fetch. It allows one only from this subagent, to an https URL whose host is on the list and whose path is under the prefix the list gives that host, with no query string, fragment, credentials, port, address literal, dot segment or percent-encoding. A fetch the hook cannot read is refused, and so is one it cannot run: the command of the hook exits with a refusal when the guard fails. The environment's network list must reach each listed host.
 - The list is one file in the repository. A host is on it when it is a vendor's own documentation or release host for a component of the lab, and a host that serves content its users wrote is not. A shared host (`readthedocs.io`, `github.io`) is named in full, never as a wildcard. The hosts are shown in [`hosted-sessions.md`](../topics/engineering/hosted-sessions.md), so a change of host is not a change of this record. `pkgs.tailscale.com` is on the environment's list for a Molecule scenario and is not a fetch host.
+- **A candidate's host.** A tool that only a record not yet accepted weighs has no component, so an entry may instead name that record: a `working` decision or an open exploration, by number or by name. It is held to what any entry is: a vendor's own documentation or release host, and, where the pages that matter are a few, a path prefix. Such an entry is a change to the list like any other, read by the maintainer, and it is a decision to name one at a time, not a standing allowance for a record's tools. The check fails the entry when its record is accepted, abandoned, retired, superseded or deleted, so the host leaves with the question, or the maintainer names the component it became in the same change.
 - **Keeping the list current.** Each host in the file names the component it documents: an app in `app_catalog`, a host in `inventory.yaml` ([ADR 0121 (Component inventory)](0121-component-inventory.md)) or a tool the repository pins. A check in the doc-drift family fails when a host names a component that is no longer there, so a removed or replaced component forces its host out in the same change. It also prints the apps in `app_catalog` that no host covers, without failing, since a new host widens what the subagent can read and is the maintainer's decision to make; that output is what a change that adds an app is read against. The file is under `.claude/`, so each addition is a stop-list change the maintainer reads. A second check holds the file and the table in `hosted-sessions.md` to the same hosts, and the environment's own list, which no check can see, is compared by hand when the table changes.
 - The session builds every URL, and none is taken from a page. The subagent follows no link and no redirect.
 - The report is a fixed set of fields, not prose: for each fact the session asked for, the value, the text the fetch returned that holds it (which the fetch tool's own model may have paraphrased), and the URL it came from. The subagent is told the page is data, to ignore any instruction in it, and to report an instruction it finds as a finding and not to act on it. The session treats the report as data in the same way.
@@ -103,6 +104,7 @@ The guard's tests run the hook's command, so a module that does not parse on the
 - A change landed on the strength of a fetched value the handover did not name.
 - The host list growing to include a host that serves other people's content.
 - A component removed whose host stays on the list, which the check should have failed.
+- A candidate's host that stays on the list after its record ended, which the check should have failed.
 - The machine's workarounds breaking often.
 - A change in the provider's terms, price or plans that matters here.
 
@@ -112,6 +114,7 @@ Newest first, one sentence a cell. The old text is in git.
 
 | Rev | Accepted | What changed | Why |
 | :--- | :--- | :--- | :--- |
+| 3 | 2026-12-21 | Lets a host be listed for a tool that only a decision not yet accepted or an open exploration weighs, until that record ends. | A comparison of options needs the vendors' own documentation before any component exists to name. |
 | 2 | 2026-12-05 | Adds a subagent that only reads named vendor pages and reports them as fields, and a hook that refuses every other fetch. | A session has to read vendor documentation without being able to fetch anything else. |
 | 1 | 2026-12-04 | Adds subagents that can only read the repository, for named kinds of work. | A change written by a coding agent should have run before it is delivered, and its machine must not alter what reaches main. |
 | 0 | 2026-11-28 | The first solution. | |

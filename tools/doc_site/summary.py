@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from doc_scripts.view_model import Block, Grid, Table
+from doc_scripts.view_model import Block, Grid, Groups, Table
 
 # A project in a roadmap cell: a link whose text is its file name in code. A done project is not listed, so every link is a live one.
 PROJECT_LINK = re.compile(r"\[`[^`]+`\]\(")
@@ -27,6 +27,8 @@ class Tile:
 def _table(sections: dict[str, tuple[str, Block]], heading: str) -> tuple[str, Table | None]:
     """The section's anchor and its rows; no rows when the section holds a note, or is not there."""
     anchor, block = sections.get(heading, ("", None))
+    if isinstance(block, Groups):  # the rows of every group, counted as one table
+        return anchor, Table(block.items[0][1].headers, block.items[0][1].aligns, tuple(r for _, t in block.items for r in t.rows)) if block.items else None
     return anchor, block if isinstance(block, Table) else None
 
 

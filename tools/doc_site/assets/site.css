@@ -142,7 +142,8 @@ details.init>ul li:last-child{border-bottom:0}
  details.view>summary h2{margin:0;font-size:1rem;color:var(--text)}
  main>.overview+details.legend{margin-top:1.25rem}
  details.view>summary .count{font-weight:400;color:var(--text-light)}
- details.view>summary::after{content:"\203A";margin-left:auto;width:.75rem;text-align:center;color:var(--text-light)}
+ /* the right margin keeps the turned chevron of an open fold inside its row: the glyph turns wider than its box */
+ details.view>summary::after{content:"\203A";margin:0 .5rem 0 auto;width:.75rem;text-align:center;color:var(--text-light)}
  details.view[open]>summary::after{transform:rotate(90deg)}
 }
 

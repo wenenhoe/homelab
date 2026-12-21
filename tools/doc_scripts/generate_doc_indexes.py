@@ -719,14 +719,28 @@ def history_block(root: Path = ROOT, prefix: str = "decisions/") -> Block:
 
 
 def explorations_block(root: Path = ROOT) -> Block:
-    """Every open exploration, by file name. The one place that links an exploration: nothing else
-    may (see doc_explorations.py). Renders into docs/project-planning.md, so links need the prefix.
-    The table reads only the tree, so a rebuilt view is the same whatever the history."""
+    """Every open exploration, grouped by `topic:` in the decision index's order and by file name within a topic.
+    The one place that links an exploration: nothing else may (see doc_explorations.py). Renders into
+    docs/project-planning.md, so links need the prefix. It reads only the tree, so a rebuilt view is the same
+    whatever the history."""
     explorations = load_explorations(root)
     if not explorations:
         return Note("No exploration is open.")
-    rows = tuple((f"[`{path.stem}`](explorations/{path.name})", _cell(fm["title"])) for path, fm in explorations)
-    return Table(("Exploration", "Question"), (":---", ":---"), rows)
+    by_id = {lineage.id: lineage for lineage in load_lineages(root)}
+    sections = []
+    for topic, topic_title in TOPICS.items():
+        rows = tuple(
+            (
+                f"[`{path.stem}`](explorations/{path.name})",
+                _cell(fm["title"]),
+                ", ".join(_lineage_link(by_id[i], "decisions/") for i in fm.get("related", []) if i in by_id) or "—",
+            )
+            for path, fm in explorations
+            if fm["topic"] == topic
+        )
+        if rows:
+            sections.append((topic_title, Table(("Exploration", "Question", "Bears on"), (":---",) * 3, rows)))
+    return Groups(tuple(sections))
 
 
 def render_standalone_projects_table(root: Path = ROOT) -> str:

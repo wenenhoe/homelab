@@ -120,15 +120,29 @@ class TestPlanningView:
     def test_no_exploration_says_so(self, root):
         assert generator.render_explorations_table(root) == "No exploration is open."
 
-    def test_the_table_has_a_row_per_exploration_in_file_name_order_and_no_date(self, root):
+    def test_a_table_per_topic_in_vocabulary_order_with_a_row_per_exploration_in_file_name_order(self, root):
         exploration(root, slug="b-second", title="Second | question")
         exploration(root, slug="a-first")
+        exploration(root, slug="c-hardening", topic="security-hardening")
         assert generator.render_explorations_table(root).splitlines() == [
-            "| Exploration | Question |",
-            "| :--- | :--- |",
-            "| [`a-first`](explorations/a-first.md) | Where does the state live? |",
-            r"| [`b-second`](explorations/b-second.md) | Second \| question |",
+            "### Deployment & platform",
+            "",
+            "| Exploration | Question | Bears on |",
+            "| :--- | :--- | :--- |",
+            "| [`a-first`](explorations/a-first.md) | Where does the state live? | — |",
+            r"| [`b-second`](explorations/b-second.md) | Second \| question | — |",
+            "",
+            "### Security & hardening",
+            "",
+            "| Exploration | Question | Bears on |",
+            "| :--- | :--- | :--- |",
+            "| [`c-hardening`](explorations/c-hardening.md) | Where does the state live? | — |",
         ]
+
+    def test_the_decisions_an_exploration_bears_on_are_linked(self, root):
+        revision(root, "0007-seven", 0, status="accepted", short="seven")
+        exploration(root, related=["ADR-0007"])
+        assert "| [0007](decisions/0007-seven.md) |" in generator.render_explorations_table(root)
 
     def test_the_table_is_the_same_before_and_after_the_explorations_are_committed(self, root):
         repo = GitRepo(root, generator)

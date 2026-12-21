@@ -1,4 +1,4 @@
-"""The grouping rule: a project a change adds declares one of `super_project:` and `standalone:`, and is not `standalone:` beside a coupling signal."""
+"""The grouping rule: every project declares one of `super_project:` and `standalone:`, and is not `standalone:` beside a coupling signal."""
 
 from __future__ import annotations
 
@@ -6,12 +6,10 @@ import pytest
 from _doc_fixtures import project
 from doc_scripts import doc_grouping as grouping
 
-ADDED = ["docs/projects/new.md"]
-
 
 def errors(root, **fields) -> list[str]:
     project(root, "new", **fields)
-    return grouping.grouping_errors(ADDED, root)
+    return grouping.grouping_errors(root)
 
 
 def test_a_project_that_joins_an_initiative_passes(root):
@@ -70,22 +68,33 @@ def test_the_failure_says_to_join_the_initiative_the_other_project_has(root):
 
 def test_the_failure_says_to_form_an_initiative_when_the_other_project_has_none(root):
     project(root, "other", decision="ADR-0002")
-    (message,) = errors(root, standalone="alone", decision="ADR-0002")
+    (message,) = [m for m in errors(root, standalone="alone", decision="ADR-0002") if m.startswith("docs/projects/new.md")]
     assert "give both a `super_project:` in this change and add the initiative to the list in docs/projects/README.md#initiatives" in message
 
 
-def test_two_projects_added_together_that_both_say_standalone_are_each_coupled(root):
+def test_two_standalone_projects_on_one_lineage_are_each_coupled(root):
     project(root, "first", standalone="alone", decision="ADR-0002")
     project(root, "second", standalone="alone", decision="ADR-0002")
-    messages = grouping.grouping_errors(["docs/projects/first.md", "docs/projects/second.md"], root)
+    messages = grouping.grouping_errors(root)
     assert [m.split(":")[0] for m in messages] == ["docs/projects/first.md", "docs/projects/second.md"]
 
 
-def test_a_project_already_in_the_tree_is_not_judged(root):
+def test_a_project_already_in_the_tree_that_declares_neither_is_judged(root):
     project(root, "old")
-    assert grouping.grouping_errors([], root) == []
+    (message,) = grouping.grouping_errors(root)
+    assert message.startswith("docs/projects/old.md: declares neither")
 
 
-def test_a_path_that_is_not_a_project_doc_is_not_judged(root):
-    project(root, "new")
-    assert grouping.grouping_errors(["docs/projects/README.md", "docs/topics/new.md"], root) == []
+def test_a_standalone_project_that_a_later_project_depends_on_fails(root):
+    project(root, "old", standalone="alone")
+    project(root, "later", super_project="base", depends_on=[{"project": "PROJ-old", "reason": "needs it"}])
+    (message,) = grouping.grouping_errors(root)
+    assert message.startswith("docs/projects/old.md:")
+    assert "`PROJ-later` waiting on it with `depends_on`" in message
+
+
+def test_the_readme_and_the_template_are_not_projects(root):
+    (root / "docs/projects").mkdir(parents=True, exist_ok=True)
+    (root / "docs/projects/README.md").write_text("# Projects\n", encoding="utf-8")
+    (root / "docs/projects/TEMPLATE.md").write_text("# Template\n", encoding="utf-8")
+    assert grouping.grouping_errors(root) == []

@@ -19,6 +19,18 @@ for hook in check-doc-drift check-moved-files check-retired-numbers check-comman
 done
 ```
 
+## Where a check runs
+
+A check runs where its fault can appear. A fault enters by an edit to the doc a rule judges, by an edit to another file the rule reads (a link, a renamed file, a decision revision's state), or by a transition (a project starts building, a record is accepted, a doc is deleted).
+
+| The rule | Run it | Why | Here |
+| :--- | :--- | :--- | :--- |
+| Holds of the tree whatever changed it | On the whole tree, every run | Any edit can break it, and the tree is read in seconds | The [drift check](#docs-drift-check) and the `always_run` hooks above, which take between about 0.3 and 5 seconds each |
+| Holds of the tree, but only files of one kind can break it | On the whole tree, filtered to those files | A cheaper run that cannot miss a fault | The hooks with a `files:` filter, and the `detect-changes` filters of `pr-checks.yml` |
+| Compares a change with its base, or judges a transition | On the change | The base is part of the rule, or the fault exists only at the transition and later edits may depart from it | The [project and record checks](project-checks.md): scope against the base's scope, a plan confirmed before building, a closing project leaving no unaccepted revision, a frozen section of an accepted record |
+
+A rule that holds of the tree is not moved to the change to save time: it then misses the edit that breaks it later, which is how a project doc came to declare neither of `super_project:` and `standalone:` unseen. A rule that needs the base is not moved to the tree. A new check is placed by this table.
+
 ## Doc index generation
 
 [`generate_doc_indexes.py`](../../../tools/doc_scripts/generate_doc_indexes.py) reads every project and decision revision's frontmatter, validating it, and writes three views whole. The hook runs before markdownlint and the drift check, so a bad generation is caught by what follows.
@@ -95,6 +107,7 @@ The generator writes nothing, naming each problem, when a `super_project` is mis
 | Dependencies | `depends_on` names a missing project or itself, or forms a cycle |
 | Non-build stages | A stage matching `STAGE_KINDS` in `doc_scope.py` is not `Done` ([what a stage is](../../projects/README.md#what-a-stage-is)) |
 | Plan | A project whose decision is `working` lacks `plan: draft` |
+| Grouping | A project doc declares neither or both of `super_project:` and `standalone:`, or is `standalone:` beside a coupling signal: a `depends_on` entry between it and another project, in either direction, or the same `decision:` or `also_implements:` lineage, whichever revision. A topic in common is not a signal. The failure names the project, the other project and the signal, and gives the two ways out: join the initiative of the project it is coupled with, or, when that project has none, give both a `super_project:` in the same change and add the initiative to the [Initiatives](../../projects/README.md#initiatives) list ([`doc_grouping.py`](../../../tools/doc_scripts/doc_grouping.py), [ADR 0037 (Decision and project workflow)](../../decisions/0037-decision-and-project-workflow.md)) |
 
 ### Reliance and warnings
 

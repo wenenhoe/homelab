@@ -4,7 +4,7 @@ driver:
   name: docker
 platforms:
   - name: egress-proxy-instance
-    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:8ec19573eb657dd5db4259be03d52bff0fcb99f7f3d7531d726541ce0f4fa5cb
+    image: ghcr.io/wenenhoe/molecule-dind:base@sha256:34a677604f641ac318c8e81b03cd551727cd59d552603a1517166f8a979e7722
     privileged: true
     cgroupns_mode: host
     volumes:

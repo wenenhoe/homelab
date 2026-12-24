@@ -7,7 +7,7 @@ driver:
   name: docker
 platforms:
   - name: bind9-primary
-    image: ghcr.io/wenenhoe/molecule-dind:bind9@sha256:d110bb4a7b2faf25c5c49d9256080c0445467df8ff8678e7a97907c3a33aaacf
+    image: ghcr.io/wenenhoe/molecule-dind:bind9@sha256:ebfd1ec309e4dc21b7e46dd926b97674fa39f95a0f36430874adfdb8b5e70481
     privileged: true
     cgroupns_mode: host
     volumes:
@@ -21,7 +21,7 @@ platforms:
       - app_hosts
       - dns
   - name: bind9-secondary
-    image: ghcr.io/wenenhoe/molecule-dind:bind9@sha256:d110bb4a7b2faf25c5c49d9256080c0445467df8ff8678e7a97907c3a33aaacf
+    image: ghcr.io/wenenhoe/molecule-dind:bind9@sha256:ebfd1ec309e4dc21b7e46dd926b97674fa39f95a0f36430874adfdb8b5e70481
     privileged: true
     cgroupns_mode: host
     volumes:

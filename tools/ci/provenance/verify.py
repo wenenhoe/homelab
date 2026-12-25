@@ -39,7 +39,7 @@ from ci.verification import ATTEMPTS, Sleep, attestation, verified
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 # Version 3 or later: version 2 finds no signature on some images that version 3 verifies.
-COSIGN_IMAGE = "ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769"
+COSIGN_IMAGE = "ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d"
 # Where a committed key is mounted inside the container.
 CONTAINER_KEY = "/key.pub"
 

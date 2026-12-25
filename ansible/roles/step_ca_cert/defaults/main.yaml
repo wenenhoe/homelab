@@ -9,7 +9,7 @@ step_ca_cert_network_name: caddy-proxy
 # Bumped in the same Renovate group as docker/step-ca's image pin (the smallstep
 # group in .github/renovate.json5). The two are different tools with their own
 # versions, so the numbers need not match.
-step_ca_cert_step_cli_image: "smallstep/step-cli:0.31.0@sha256:107e8497646c0e7c06cc5b6fd6fa13b5d2001909df6d7da3706b8541ed42bddf"
+step_ca_cert_step_cli_image: "smallstep/step-cli:0.31.1@sha256:e79867a9ea9053d70db0bd96bea9d652b2f02131b36ff08b4d14ec670ed8075a"
 # step-ca's own container name, not localhost: `step` always runs inside
 # a container on caddy-proxy (both this role's one-time issuance and the
 # systemd renewal unit's ExecStart/ExecCondition), which resolves

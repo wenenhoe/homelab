@@ -4,7 +4,7 @@
 # each other. Bump this and openbao_cli_deb_sha256 below together: Renovate
 # (.github/renovate.json5) moves both, taking the hash from the digest GitHub
 # lists for the .deb.
-openbao_cli_version: "2.7.3"
+openbao_cli_version: "2.7.4"
 
 # Renamed upstream from the "bao_*" naming its predecessor project
 # used. The release assets are "openbao_<version>_linux_amd64.deb";
@@ -16,4 +16,4 @@ openbao_cli_deb_url: "https://github.com/openbao/openbao/releases/download/v{{ o
 # checksums.txt.gpgsig. CI checks this pin against that signed file with the
 # key committed under tools/ci/checksums/keys/ — see
 # docs/topics/engineering/ci/release-checksum-check.md.
-openbao_cli_deb_sha256: "0800c71469c1d7a5d5c9fb37ce0e441cad97d9fe122dab70391c8371e290b935"
+openbao_cli_deb_sha256: "7798f67147dbde874f3169ded29fa1fb9978034a5eda2f03c190e2f8e4361816"

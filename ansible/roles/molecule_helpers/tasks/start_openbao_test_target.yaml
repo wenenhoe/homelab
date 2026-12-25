@@ -294,7 +294,7 @@
 - name: Run the real OpenBao image as a throwaway test target
   community.docker.docker_container:
     name: "{{ molecule_helpers_openbao_container_name }}"
-    image: openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    image: openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
     command: server
     networks:
       - name: "{{ molecule_helpers_openbao_network_name }}"

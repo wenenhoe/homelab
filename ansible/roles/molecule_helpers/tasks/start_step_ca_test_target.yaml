@@ -35,7 +35,7 @@
 - name: Run a throwaway step-ca instance for this scenario
   community.docker.docker_container:
     name: "{{ molecule_helpers_step_ca_container_name }}"
-    image: smallstep/step-ca:0.30.2@sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270
+    image: smallstep/step-ca:0.31.0@sha256:6ff9152b060fda4002b866be24f483d2ec306e73ddcf5be7a6b0dea0c4da296a
     env:
       DOCKER_STEPCA_INIT_NAME: "Molecule Throwaway CA"
       DOCKER_STEPCA_INIT_DNS_NAMES: "{{ molecule_helpers_step_ca_container_name }}"

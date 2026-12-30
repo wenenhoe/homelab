@@ -2,7 +2,7 @@ name: gatus
 
 services:
   gatus:
-    image: ghcr.io/wenenhoe/gatus:5.38.0@sha256:34a9b058e576fa98c31ce2a76abf2ea0d72801f0863e8599f5139c207fbb0301
+    image: ghcr.io/wenenhoe/gatus:5.38.0@sha256:9053a48b41c02cc67e77ae1823abbc52357a04e6952969d783c48a866b1cca93
     container_name: gatus
     volumes:
       - data:/data

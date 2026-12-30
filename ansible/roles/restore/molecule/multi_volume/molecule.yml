@@ -15,7 +15,7 @@ driver:
   name: docker
 platforms:
   - name: restore-multi-volume-instance
-    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:9e1fcbc89d840a120ec8c31cfd935bf5d475f8910c64b754cb9371e20aa3ae15
+    image: ghcr.io/wenenhoe/molecule-dind:general@sha256:279fb2464ce6dbb0c778acb6d123e3869bf1dec3023d5be8523e076e1037b99f
     privileged: true
     cgroupns_mode: host
     volumes:

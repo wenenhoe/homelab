@@ -105,5 +105,5 @@ jobs:
           # share GitHub's 60-an-hour limit with every other runner on the IP.
           RENOVATE_HOST_RULES: ${{ format('[{{"matchHost":"api.github.com","token":"{0}"}}]', steps.app-token.outputs.token) }}
         with:
-          renovate-version: "45.19.2@sha256:d336f4437be755d01b251d05b8fbf0f88176d9702157a4399079c0ee50c4d386"
+          renovate-version: "45.61.0@sha256:0f16f4775c300d3edb661f6c93842921ff0a19bf1400bef28aad93bc4b7957aa"
           token: ${{ steps.app-token.outputs.token }}
